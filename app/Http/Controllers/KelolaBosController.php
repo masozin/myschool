@@ -22,6 +22,7 @@ use App\Models\BosSpjPenerima;
 use App\Models\Penerima;
 use App\Models\Ptk;
 use App\Models\Sekolah;
+use App\Models\SekolahLogo;
 use App\Support\Terbilang;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
@@ -2362,8 +2363,17 @@ class KelolaBosController extends Controller
       'diterima' => $p->diterima,
     ])->all();
 
+    // Kop surat: gambar kop landscape yang diunggah
+    // sekolah (menu Logo) bila ada — dokumen ini A4
+    // landscape. View menampilkan kop teks sebagai
+    // cadangan bila gambarnya belum diunggah.
+    $kopLandscape = SekolahLogo::where('sekolah_id', $sekolahId)
+      ->where('tipe', SekolahLogo::TIPE_KOP_LANDSCAPE)
+      ->first();
+
     return [
       'kegiatan' => $judul,
+      'kop' => $kopLandscape?->absolute_path,
       'no_bukti' => $dasar['no_bukti'],
       'kode_rekening' => $dasar['kode_rekening'],
       'tanggal' => collect($grup)->max('tanggal_transaksi'),

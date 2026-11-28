@@ -113,24 +113,35 @@
     $detail = $sekolah->detailTerbaru ?? null;
     $namaSekolah = $detail->nama_sekolah ?? 'Sekolah #' . $sekolah->id;
     $rp = fn($v) => number_format((float) $v, 0, ',', '.');
+    // Titimangsa: tempat dari nama desa sekolah
+    // (mengikuti contoh: "Totorejo, ..."), cadangan
+    // nama kecamatan bila desa belum diisi.
+    $namaDesa = $detail?->village?->name;
     $namaKecamatan = $detail?->district?->name;
-    $tempat = $namaKecamatan ? ucwords(strtolower($namaKecamatan)) : null;
+    $tempat = $namaDesa
+      ? ucwords(strtolower($namaDesa))
+      : ($namaKecamatan ? ucwords(strtolower($namaKecamatan)) : null);
     $tanggalTtd = ($tandaTerima['tanggal'] ?? null)
       ? \Carbon\Carbon::parse($tandaTerima['tanggal'])->translatedFormat('d F Y')
       : now()->translatedFormat('d F Y');
   @endphp
 
-  <div class="kop">
-    <div class="nama-sekolah">{{ $namaSekolah }}</div>
-    @if ($sekolah->npsn ?? null)
-      <div class="baris-kecil">NPSN {{ $sekolah->npsn }}</div>
-    @endif
-    @if ($detail?->alamat_sekolah)
-      <div class="baris-kecil">
-        {{ $detail->alamat_sekolah }}@if ($detail->email) &bull; Email: {{ $detail->email }}@endif
-      </div>
-    @endif
-  </div>
+  @if (!empty($tandaTerima['kop']) && file_exists($tandaTerima['kop']))
+    {{-- Kop gambar (landscape) dari menu Logo sekolah. --}}
+    <div class="kop"><img src="{{ $tandaTerima['kop'] }}" style="width: 100%;"></div>
+  @else
+    <div class="kop">
+      <div class="nama-sekolah">{{ $namaSekolah }}</div>
+      @if ($sekolah->npsn ?? null)
+        <div class="baris-kecil">NPSN {{ $sekolah->npsn }}</div>
+      @endif
+      @if ($detail?->alamat_sekolah)
+        <div class="baris-kecil">
+          {{ $detail->alamat_sekolah }}@if ($detail->email) &bull; Email: {{ $detail->email }}@endif
+        </div>
+      @endif
+    </div>
+  @endif
   <div class="garis-kop"></div>
 
   <div class="judul">TANDA TERIMA</div>
@@ -163,7 +174,7 @@
           <td class="angka">{{ $rp($r['jumlah']) }}</td>
           <td class="angka">{{ $rp($r['pph']) }}</td>
           <td class="angka">{{ $rp($r['diterima']) }}</td>
-          <td class="tengah">{{ $loop->iteration }}</td>
+          <td></td>
         </tr>
       @endforeach
       <tr class="jumlah">
