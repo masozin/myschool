@@ -37,6 +37,7 @@
     <div class="alert alert-warning">Pilih sekolah dulu lewat pemilih di atas — data BOS mengikuti sekolah yang
       dipilih.</div>
   @else
+    <div id="kk-ringkasan">
     {{-- Kepala halaman --}}
     <div class="card mb-4">
       <div class="card-body py-4 d-flex align-items-center gap-4 flex-wrap">
@@ -68,71 +69,95 @@
       $labelPotong =
           $bulanPotong >= 1 ? 's.d. ' . $daftarBulan[$bulanPotong] : '(belum ada bulan berjalan)';
     @endphp
+    @php
+      // Penjelasan tiap kartu kini tinggal di popover
+      // tombol info pada kartunya (dulu paragraf terbuka
+      // di bawah kartu).
+      $ketTerjadwal = $tampilan === 'rencana'
+          ? 'Rencana anggaran bulan ' . $daftarBulan[$bulan] . ' ' . $tahunAcuan . ': hanya baris yang punya jadwal di bulan ini. Tandanya mengikuti pembayaran yang terhubung ke jadwal bulan tersebut — jadwal bulan lalu boleh dibayar terlambat, jadwal bulan depan tidak bisa dibayar lebih dulu.'
+          : 'Anggaran terjadwal kumulatif dari Januari s.d. ' . ($bulanPotong >= 1 ? $daftarBulan[$bulanPotong] : '—') . ' ' . $tahunAcuan . ' pada versi terpilih.'
+              . ($tampilan === 'posisi' ? ' Status membandingkan jadwal Januari s.d. bulan ini dengan seluruh realisasi BKU baris ini — realisasi dapat berasal dari bulan-bulan sebelumnya. Baris yang jadwalnya baru mulai setelah bulan ini berstatus Belum Terjadwal.' : '');
+      $ketSisa = $tampilan === 'belanja'
+          ? 'Daftar kerja: hanya baris yang terjadwal s.d. ' . ($bulanPotong >= 1 ? $daftarBulan[$bulanPotong] : '—') . ' ' . $tahunAcuan . ' dan masih punya sisa — termasuk tunggakan bulan-bulan lalu yang belum masuk BKU. Kolom Tertua Belum Lunas menunjukkan bulan jadwal paling awal yang belum lunas pada baris itu.'
+          : 'Selisih antara yang terjadwal/direncanakan dengan realisasi BKU pada versi terpilih.';
+    @endphp
     <div class="row g-3 mb-4">
       <div class="col-6 col-md-3">
-        <div class="card h-100">
-          <div class="card-body py-3">
-            <div class="text-muted small">Total Anggaran (versi terpilih)</div>
-            <div class="fw-semibold">Rp {{ number_format($totalJumlah, 0, ',', '.') }}</div>
+        <div class="card h-100 bg-label-primary">
+          <div class="card-body py-3 position-relative">
+            <button type="button" class="btn btn-icon btn-sm btn-text-primary position-absolute top-0 end-0 mt-1 me-1"
+              data-bs-toggle="popover" data-bs-trigger="focus" title="Total Anggaran"
+              data-bs-content="Total jumlah seluruh baris kertas kerja pada versi RKAS terpilih, mengikuti saringan yang aktif."><i class="icon-base ri ri-information-line"></i></button>
+            <div class="d-flex align-items-center gap-2">
+              <span class="avatar avatar-sm flex-shrink-0"><span class="avatar-initial rounded bg-primary text-white"><i class="icon-base ri ri-file-list-3-line"></i></span></span>
+              <div>
+                <div class="small">Total Anggaran (versi terpilih)</div>
+                <div class="fw-semibold">Rp {{ number_format($totalJumlah, 0, ',', '.') }}</div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
       <div class="col-6 col-md-3">
-        <div class="card h-100">
-          <div class="card-body py-3">
-            @if ($tampilan === 'rencana')
-              <div class="text-muted small">Total Rencana {{ $daftarBulan[$bulan] }} {{ $tahunAcuan }}</div>
-              <div class="fw-semibold">Rp {{ number_format($totalRencana, 0, ',', '.') }}</div>
-            @else
-              <div class="text-muted small">Terjadwal {{ $labelPotong }}</div>
-              <div class="fw-semibold">Rp {{ number_format($kartu['terjadwal'], 0, ',', '.') }}</div>
-            @endif
+        <div class="card h-100 bg-label-info">
+          <div class="card-body py-3 position-relative">
+            <button type="button" class="btn btn-icon btn-sm btn-text-info position-absolute top-0 end-0 mt-1 me-1"
+              data-bs-toggle="popover" data-bs-trigger="focus"
+              title="{{ $tampilan === 'rencana' ? 'Total Rencana' : 'Terjadwal' }}"
+              data-bs-content="{{ $ketTerjadwal }}"><i class="icon-base ri ri-information-line"></i></button>
+            <div class="d-flex align-items-center gap-2">
+              <span class="avatar avatar-sm flex-shrink-0"><span class="avatar-initial rounded bg-info text-white"><i class="icon-base ri ri-calendar-line"></i></span></span>
+              <div>
+                @if ($tampilan === 'rencana')
+                  <div class="small">Total Rencana {{ $daftarBulan[$bulan] }} {{ $tahunAcuan }}</div>
+                  <div class="fw-semibold">Rp {{ number_format($totalRencana, 0, ',', '.') }}</div>
+                @else
+                  <div class="small">Terjadwal {{ $labelPotong }}</div>
+                  <div class="fw-semibold">Rp {{ number_format($kartu['terjadwal'], 0, ',', '.') }}</div>
+                @endif
+              </div>
+            </div>
           </div>
         </div>
       </div>
       <div class="col-6 col-md-3">
-        <div class="card h-100">
-          <div class="card-body py-3">
-            <div class="text-muted small">Realisasi BKU</div>
-            <div class="fw-semibold">Rp {{ number_format($kartu['realisasi'], 0, ',', '.') }}</div>
+        <div class="card h-100 bg-label-success">
+          <div class="card-body py-3 position-relative">
+            <button type="button" class="btn btn-icon btn-sm btn-text-success position-absolute top-0 end-0 mt-1 me-1"
+              data-bs-toggle="popover" data-bs-trigger="focus" title="Realisasi BKU"
+              data-bs-content="Realisasi dari BKU, terhubung ke versi tempat BKU diinput (umumnya versi yang aktif saat belanja dicatat) — baris pada versi lain bisa tampak belum terealisasi walau belanjanya sudah dicatat di BKU."><i class="icon-base ri ri-information-line"></i></button>
+            <div class="d-flex align-items-center gap-2">
+              <span class="avatar avatar-sm flex-shrink-0"><span class="avatar-initial rounded bg-success text-white"><i class="icon-base ri ri-shopping-cart-line"></i></span></span>
+              <div>
+                <div class="small">Realisasi BKU</div>
+                <div class="fw-semibold">Rp {{ number_format($kartu['realisasi'], 0, ',', '.') }}</div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
       <div class="col-6 col-md-3">
-        <div class="card h-100">
-          <div class="card-body py-3">
-            @if ($tampilan === 'belanja')
-              <div class="text-muted small">Bisa Dibelanjakan</div>
-            @elseif ($tampilan === 'rencana')
-              <div class="text-muted small">Belum Dibelanjakan (Rencana − Realisasi)</div>
-            @else
-              <div class="text-muted small">Sisa (Terjadwal − Realisasi)</div>
-            @endif
-            <div class="fw-semibold">Rp {{ number_format($kartu['sisa'], 0, ',', '.') }}</div>
+        <div class="card h-100 bg-label-warning">
+          <div class="card-body py-3 position-relative">
+            <button type="button" class="btn btn-icon btn-sm btn-text-warning position-absolute top-0 end-0 mt-1 me-1"
+              data-bs-toggle="popover" data-bs-trigger="focus"
+              title="{{ $tampilan === 'belanja' ? 'Bisa Dibelanjakan' : 'Sisa' }}"
+              data-bs-content="{{ $ketSisa }}"><i class="icon-base ri ri-information-line"></i></button>
+            <div class="d-flex align-items-center gap-2">
+              <span class="avatar avatar-sm flex-shrink-0"><span class="avatar-initial rounded bg-warning text-white"><i class="icon-base ri ri-cash-line"></i></span></span>
+              <div>
+                @if ($tampilan === 'belanja')
+                  <div class="small">Bisa Dibelanjakan</div>
+                @elseif ($tampilan === 'rencana')
+                  <div class="small">Belum Dibelanjakan (Rencana − Realisasi)</div>
+                @else
+                  <div class="small">Sisa (Terjadwal − Realisasi)</div>
+                @endif
+                <div class="fw-semibold">Rp {{ number_format($kartu['sisa'], 0, ',', '.') }}</div>
+              </div>
+            </div>
           </div>
         </div>
-      </div>
-      <div class="col-12">
-        <div class="text-muted small"><i class="icon-base ri ri-information-line me-1"></i>Realisasi terhubung ke
-          versi tempat BKU diinput (umumnya versi yang aktif saat belanja dicatat) — baris pada versi lain bisa
-          tampak belum terealisasi walau belanjanya sudah dicatat di BKU.</div>
-        @if ($tampilan === 'posisi')
-          <div class="text-muted small mt-1"><i class="icon-base ri ri-information-line me-1"></i>Posisi
-            s.d. {{ $bulanPotong >= 1 ? $daftarBulan[$bulanPotong] : '—' }} {{ $tahunAcuan }}: status
-            membandingkan jadwal Januari s.d. bulan ini dengan seluruh realisasi BKU baris ini — realisasi dapat
-            berasal dari bulan-bulan sebelumnya. Baris yang jadwalnya baru mulai setelah bulan ini berstatus
-            Belum Terjadwal.</div>
-        @elseif ($tampilan === 'belanja')
-          <div class="text-muted small mt-1"><i class="icon-base ri ri-information-line me-1"></i>Daftar kerja:
-            hanya baris yang terjadwal s.d. {{ $bulanPotong >= 1 ? $daftarBulan[$bulanPotong] : '—' }}
-            {{ $tahunAcuan }} dan masih punya sisa — termasuk tunggakan bulan-bulan lalu yang belum masuk BKU.
-            Kolom Tertua Belum Lunas menunjukkan bulan jadwal paling awal yang belum lunas pada baris itu.</div>
-        @else
-          <div class="text-muted small mt-1"><i class="icon-base ri ri-information-line me-1"></i>Rencana
-            anggaran bulan {{ $daftarBulan[$bulan] }} {{ $tahunAcuan }}: hanya baris yang punya jadwal di bulan
-            ini. Tandanya mengikuti pembayaran yang terhubung ke jadwal bulan tersebut — jadwal bulan lalu boleh
-            dibayar terlambat, jadwal bulan depan tidak bisa dibayar lebih dulu.</div>
-        @endif
       </div>
     </div>
 
@@ -141,11 +166,16 @@
       <div class="row g-3 mb-4">
         @foreach ($ringkasan as $r)
           <div class="col-12 col-md-4">
-            <div class="card h-100">
+            <div class="card h-100 bg-label-secondary">
               <div class="card-body py-3">
-                <div class="text-muted small">{{ $r->nama_sumber_dana ?? 'Sumber dana #' . $r->id_ref_sumber_dana }}</div>
-                <div class="fw-semibold">Rp {{ number_format($r->total, 0, ',', '.') }}</div>
-                <div class="text-muted small">{{ number_format($r->baris, 0, ',', '.') }} baris kertas kerja</div>
+                <div class="d-flex align-items-center gap-2">
+                  <span class="avatar avatar-sm flex-shrink-0"><span class="avatar-initial rounded bg-secondary text-white"><i class="icon-base ri ri-bank-line"></i></span></span>
+                  <div>
+                    <div class="small">{{ $r->nama_sumber_dana ?? 'Sumber dana #' . $r->id_ref_sumber_dana }}</div>
+                    <div class="fw-semibold">Rp {{ number_format($r->total, 0, ',', '.') }}</div>
+                    <div class="small">{{ number_format($r->baris, 0, ',', '.') }} baris kertas kerja</div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -168,11 +198,12 @@
           class="btn {{ $tampilan === $kunciTab ? 'btn-primary' : 'btn-outline-primary' }}">{{ $labelTab }}</a>
       @endforeach
     </div>
+    </div>
 
     {{-- Saringan --}}
     <div class="card mb-4">
       <div class="card-body py-3">
-        <form method="GET" action="{{ url('/kelola-bos/kertas-kerja') }}" class="row g-3 align-items-end">
+        <form method="GET" action="{{ url('/kelola-bos/kertas-kerja') }}" class="row g-3 align-items-end" id="form-saring-kk">
           <input type="hidden" name="tampilan" value="{{ $tampilan }}">
           <div class="col-6 col-md-2">
             <div class="form-floating form-floating-outline">
@@ -273,14 +304,14 @@
             </div>
           </div>
           <div class="col-12 col-md-2 d-flex gap-2">
-            <button type="submit" class="btn btn-primary"><i class="icon-base ri ri-filter-3-line me-1"></i>Saring</button>
-            <a href="{{ url('/kelola-bos/kertas-kerja') }}" class="btn btn-outline-secondary">Atur Ulang</a>
+            <a href="{{ url('/kelola-bos/kertas-kerja') }}" class="btn btn-outline-secondary" id="btn-atur-ulang-kk">Atur Ulang</a>
           </div>
         </form>
       </div>
     </div>
 
     {{-- Tabel --}}
+    <div id="kk-tabel">
     <div class="card">
       <div class="table-responsive">
         <table class="table table-hover mb-0">
@@ -408,10 +439,139 @@
         {{ $baris->links('pagination::bootstrap-5') }}
       </div>
     </div>
+    </div>
 
     @if ($bisaTulisAlias)
       @include('content.kelola-bos.partials.modal-alias')
     @endif
   @endif
 
+@endsection
+
+@section('page-script')
+  <script>
+    (function() {
+      // Popover penjelasan pada kartu ringkasan.
+      function mulaiPopover() {
+        document.querySelectorAll('[data-bs-toggle="popover"]').forEach(function(el) {
+          if (el.dataset.popoverAktif) return;
+          el.dataset.popoverAktif = '1';
+          new bootstrap.Popover(el);
+        });
+      }
+      mulaiPopover();
+
+      // Saringan otomatis tanpa tombol Saring (pola yang
+      // sama dengan halaman BKU): ubah pilihan atau ketik
+      // pencarian -> ringkasan + tabel dimuat ulang via
+      // AJAX, hanya dua wadah itu yang diganti isinya.
+      var form = document.getElementById('form-saring-kk');
+      if (!form) return;
+      var sedangMuat = false;
+      var antreUrl = null;
+
+      function bangunUrl(tambahan) {
+        var params = new URLSearchParams();
+        new FormData(form).forEach(function(nilai, kunci) {
+          if (nilai !== '' && nilai !== null) params.set(kunci, nilai);
+        });
+        var pemilih = document.querySelector('select[name="sekolah_id"]');
+        if (pemilih && pemilih.value) params.set('sekolah_id', pemilih.value);
+        if (tambahan) {
+          Object.keys(tambahan).forEach(function(k) {
+            if (tambahan[k] === null) params.delete(k);
+            else params.set(k, tambahan[k]);
+          });
+        }
+        var qs = params.toString();
+        return form.action + (qs ? '?' + qs : '');
+      }
+
+      async function muat(url) {
+        if (sedangMuat) {
+          antreUrl = url;
+          return;
+        }
+        sedangMuat = true;
+        try {
+          var res = await fetch(url, {
+            headers: {
+              'X-Requested-With': 'XMLHttpRequest'
+            }
+          });
+          if (!res.ok) throw new Error('gagal');
+          var doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+          var ringkasanBaru = doc.getElementById('kk-ringkasan');
+          var tabelBaru = doc.getElementById('kk-tabel');
+          var ringkasan = document.getElementById('kk-ringkasan');
+          var tabel = document.getElementById('kk-tabel');
+          if (!ringkasanBaru || !tabelBaru || !ringkasan || !tabel) throw new Error('wadah');
+          ringkasan.innerHTML = ringkasanBaru.innerHTML;
+          tabel.innerHTML = tabelBaru.innerHTML;
+          history.pushState(null, '', url);
+          mulaiPopover();
+        } catch (e) {
+          window.location.href = url;
+        } finally {
+          sedangMuat = false;
+          if (antreUrl) {
+            var berikut = antreUrl;
+            antreUrl = null;
+            muat(berikut);
+          }
+        }
+      }
+
+      form.querySelectorAll('select').forEach(function(sel) {
+        sel.addEventListener('change', function() {
+          muat(bangunUrl({
+            page: null
+          }));
+        });
+      });
+      var cari = form.querySelector('input[name="cari"]');
+      var jedaKetik = null;
+      if (cari) {
+        cari.addEventListener('input', function() {
+          clearTimeout(jedaKetik);
+          jedaKetik = setTimeout(function() {
+            muat(bangunUrl({
+              page: null
+            }));
+          }, 400);
+        });
+      }
+      form.addEventListener('submit', function(e) {
+        e.preventDefault();
+        muat(bangunUrl({
+          page: null
+        }));
+      });
+
+      // Pagination + tautan urutan kolom di dalam tabel
+      // ikut dimuat via AJAX.
+      document.getElementById('kk-tabel').addEventListener('click', function(e) {
+        var tautan = e.target.closest('a[href]');
+        if (!tautan) return;
+        if (tautan.getAttribute('href').charAt(0) === '#') return;
+        e.preventDefault();
+        muat(tautan.href);
+      });
+
+      // Atur Ulang: navigasi penuh ke keadaan awal
+      // halaman (konteks sekolah Admin dipertahankan).
+      var btnReset = document.getElementById('btn-atur-ulang-kk');
+      if (btnReset) {
+        btnReset.addEventListener('click', function(e) {
+          e.preventDefault();
+          var pemilih = document.querySelector('select[name="sekolah_id"]');
+          window.location.href = form.action + (pemilih && pemilih.value ? '?sekolah_id=' + encodeURIComponent(pemilih.value) : '');
+        });
+      }
+
+      window.addEventListener('popstate', function() {
+        window.location.reload();
+      });
+    })();
+  </script>
 @endsection
