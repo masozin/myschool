@@ -129,7 +129,7 @@
               </tr>
               <tr>
                 <td class="text-muted ps-3">Alamat</td>
-                <td>{{ $siswa->alamat ?? '-' }}</td>
+                <td>{{ $siswa->alamat_lengkap !== '' ? $siswa->alamat_lengkap : '-' }}</td>
               </tr>
               <tr>
                 <td class="text-muted ps-3">No. Telepon</td>

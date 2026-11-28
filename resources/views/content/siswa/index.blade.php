@@ -273,11 +273,24 @@
                         <label for="tgl_lahir">Tanggal Lahir</label>
                       </div>
                     </div>
+                    <div class="col-sm-6">
+                      <label class="form-label" for="cari-alamat-siswa">Cari Desa/Kelurahan</label>
+                      <select id="cari-alamat-siswa" class="form-select">
+                        <option value="">Ketik nama desa…</option>
+                      </select>
+                      <div class="small mt-1">Alamat saat ini:
+                        <span id="alamat-siswa-terpilih" class="fw-semibold">Belum dipilih</span>
+                      </div>
+                      <input type="hidden" name="province_id" id="province_id" value="">
+                      <input type="hidden" name="regency_id" id="regency_id" value="">
+                      <input type="hidden" name="district_id" id="district_id" value="">
+                      <input type="hidden" name="village_id" id="village_id" value="">
+                    </div>
                     <div class="col-sm-6 form-control-validation">
                       <div class="form-floating form-floating-outline">
                         <input type="text" name="alamat" id="alamat" class="form-control"
-                          placeholder="Jl. ..." />
-                        <label for="alamat">Alamat</label>
+                          placeholder="Jl. ..., RT 001/RW 002, Dusun ..." />
+                        <label for="alamat">Detail Alamat (boleh kosong)</label>
                       </div>
                     </div>
                     <div class="col-sm-6 form-control-validation">
@@ -1244,6 +1257,11 @@
             formTambahSiswa.querySelector('[name="tempat_lahir"]').value = data.tempat_lahir ?? '';
             formTambahSiswa.querySelector('[name="tgl_lahir"]').value = data.tgl_lahir ?? '';
             formTambahSiswa.querySelector('[name="alamat"]').value = data.alamat ?? '';
+            formTambahSiswa.querySelector('[name="province_id"]').value = data.province_id ?? '';
+            formTambahSiswa.querySelector('[name="regency_id"]').value = data.regency_id ?? '';
+            formTambahSiswa.querySelector('[name="district_id"]').value = data.district_id ?? '';
+            formTambahSiswa.querySelector('[name="village_id"]').value = data.village_id ?? '';
+            document.getElementById('alamat-siswa-terpilih').textContent = res.alamat_wilayah || 'Belum dipilih';
             formTambahSiswa.querySelector('[name="disabilitas"]').value = data.disabilitas ?? '';
 
             // Step 2 – Orang tua
@@ -1700,6 +1718,53 @@
       });
     }
 
+    // Pencarian alamat satu kotak untuk alamat siswa:
+    // hasil terpilih mengisi kode wilayah (input
+    // tersembunyi province_id s.d. village_id); kolom
+    // alamat teks hanya pelengkap (jalan, RT/RW, dusun).
+    const $cariAlamatSiswa = $('#cari-alamat-siswa');
+    if ($cariAlamatSiswa.length) {
+      $cariAlamatSiswa.select2({
+        placeholder: 'Ketik nama desa/kelurahan…',
+        minimumInputLength: 3,
+        dropdownParent: $('#modal-form-siswa'),
+        ajax: {
+          url: '/cari-desa',
+          dataType: 'json',
+          delay: 300,
+          data: function(params) {
+            return {
+              q: params.term
+            };
+          },
+          processResults: function(data) {
+            return {
+              results: data
+            };
+          },
+          cache: true
+        }
+      });
+      $cariAlamatSiswa.on('select2:select', function(e) {
+        const d = e.params.data;
+        if (!d || !d.village) return;
+        document.getElementById('province_id').value = d.province || '';
+        document.getElementById('regency_id').value = d.regency || '';
+        document.getElementById('district_id').value = d.district || '';
+        document.getElementById('village_id').value = d.village || '';
+        document.getElementById('alamat-siswa-terpilih').textContent = d.text;
+      });
+      // Modal ditutup: bersihkan pilihan wilayah agar
+      // siswa berikutnya mulai dari keadaan bersih.
+      modalElement.addEventListener('hidden.bs.modal', function() {
+        ['province_id', 'regency_id', 'district_id', 'village_id'].forEach(function(id) {
+          document.getElementById(id).value = '';
+        });
+        document.getElementById('alamat-siswa-terpilih').textContent = 'Belum dipilih';
+        $cariAlamatSiswa.val(null).trigger('change');
+      });
+    }
+
     // ── FormValidation Step 1 ───────────────────────────────────────────────
     const fv1 = FormValidation.formValidation(step1, {
       fields: {
@@ -1750,13 +1815,6 @@
           validators: {
             notEmpty: {
               message: 'Pilih agama'
-            }
-          }
-        },
-        alamat: {
-          validators: {
-            notEmpty: {
-              message: 'Alamat wajib diisi'
             }
           }
         },

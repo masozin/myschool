@@ -271,7 +271,11 @@ class SiswaController extends Controller
       'tgl_lahir'      => 'required|date',
       'nik'            => 'nullable|digits:16|unique:tabel_siswa,nik',
       'agama'          => 'required|string',
-      'alamat'         => 'required|string',
+      'alamat'         => 'nullable|string',
+      'province_id'    => 'nullable|string|max:2',
+      'regency_id'     => 'nullable|string|max:5',
+      'district_id'    => 'nullable|string|max:8',
+      'village_id'     => 'nullable|string|max:13',
       'photo'          => 'nullable|image|mimes:jpeg,png,jpg,webp|max:10240',
 
       // Validasi Tabel Registrasi
@@ -334,6 +338,10 @@ class SiswaController extends Controller
         'nik'            => $request->nik,
         'agama'          => $request->agama,
         'alamat'         => $request->alamat,
+        'province_id'    => $request->province_id,
+        'regency_id'     => $request->regency_id,
+        'district_id'    => $request->district_id,
+        'village_id'     => $request->village_id,
         'nama_ayah'      => $request->nama_ayah,
         'tahun_ayah'     => $request->tahun_ayah,
         'nik_ayah'       => $request->nik_ayah,
@@ -417,6 +425,8 @@ class SiswaController extends Controller
       return response()->json([
         'status'    => 'success',
         'data'      => $siswa,
+        // Teks rantai wilayah untuk tampilan alamat di form edit
+        'alamat_wilayah' => $siswa->rantaiAlamat(),
         'is_locked' => $isLocked // Kirim status kunci ke front-end
       ], 200);
     } catch (\Exception $e) {
@@ -448,7 +458,11 @@ class SiswaController extends Controller
       'tgl_lahir'     => 'required|date',
       'nik'           => 'nullable|digits:16|unique:tabel_siswa,nik,' . $id,
       'agama'         => 'required|string',
-      'alamat'        => 'required|string',
+      'alamat'        => 'nullable|string',
+      'province_id'   => 'nullable|string|max:2',
+      'regency_id'    => 'nullable|string|max:5',
+      'district_id'   => 'nullable|string|max:8',
+      'village_id'    => 'nullable|string|max:13',
 
       // Data Ortu
       'nama_ayah'     => 'required|string',
@@ -516,6 +530,10 @@ class SiswaController extends Controller
         'nik'            => $request->nik,
         'agama'          => $request->agama,
         'alamat'         => $request->alamat,
+        'province_id'    => $request->province_id,
+        'regency_id'     => $request->regency_id,
+        'district_id'    => $request->district_id,
+        'village_id'     => $request->village_id,
         'nama_ayah'      => $request->nama_ayah,
         'tahun_ayah'     => $request->tahun_ayah,
         'nik_ayah'       => $request->nik_ayah,
