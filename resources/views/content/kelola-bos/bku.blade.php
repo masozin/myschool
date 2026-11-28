@@ -240,38 +240,46 @@
       <div class="card-body py-3">
         <form method="GET" action="{{ url('/kelola-bos/bku') }}" class="row g-3 align-items-end" id="form-saring-bku">
           <div class="col-6 col-md-2">
-            <label class="form-label">Tahun</label>
-            <select name="tahun" class="form-select">
-              <option value="">Semua tahun</option>
-              @foreach ($daftarTahun as $th)
-                <option value="{{ $th }}" {{ ($tahunTerpilih ?? null) === $th ? 'selected' : '' }}>{{ $th }}</option>
-              @endforeach
-            </select>
+            <div class="form-floating form-floating-outline">
+              <select name="tahun" id="saring-tahun" class="form-select">
+                <option value="">Semua tahun</option>
+                @foreach ($daftarTahun as $th)
+                  <option value="{{ $th }}" {{ ($tahunTerpilih ?? null) === $th ? 'selected' : '' }}>{{ $th }}</option>
+                @endforeach
+              </select>
+              <label for="saring-tahun">Tahun</label>
+            </div>
           </div>
           <div class="col-6 col-md-2">
-            <label class="form-label">Bulan</label>
-            <select name="bulan" class="form-select">
-              <option value="">Semua bulan</option>
-              @foreach (['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'] as $i => $namaBulan)
-                <option value="{{ $i + 1 }}" {{ (int) request('bulan') === $i + 1 ? 'selected' : '' }}>{{ $namaBulan }}</option>
-              @endforeach
-            </select>
+            <div class="form-floating form-floating-outline">
+              <select name="bulan" id="saring-bulan" class="form-select">
+                <option value="">Semua bulan</option>
+                @foreach (['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'] as $i => $namaBulan)
+                  <option value="{{ $i + 1 }}" {{ (int) request('bulan') === $i + 1 ? 'selected' : '' }}>{{ $namaBulan }}</option>
+                @endforeach
+              </select>
+              <label for="saring-bulan">Bulan</label>
+            </div>
           </div>
           <div class="col-6 col-md-2">
-            <label class="form-label">Sumber Dana</label>
-            <select name="sumber_dana" class="form-select">
-              <option value="0">Semua</option>
-              @foreach ($daftarSumberDana ?? [] as $sd)
-                <option value="{{ $sd->id_ref_sumber_dana }}"
-                  {{ ($sumberTerpilih ?? null) === (int) $sd->id_ref_sumber_dana ? 'selected' : '' }}>
-                  {{ $sd->nama_sumber_dana }}</option>
-              @endforeach
-            </select>
+            <div class="form-floating form-floating-outline">
+              <select name="sumber_dana" id="saring-sumber" class="form-select">
+                <option value="0">Semua</option>
+                @foreach ($daftarSumberDana ?? [] as $sd)
+                  <option value="{{ $sd->id_ref_sumber_dana }}"
+                    {{ ($sumberTerpilih ?? null) === (int) $sd->id_ref_sumber_dana ? 'selected' : '' }}>
+                    {{ $sd->nama_sumber_dana }}</option>
+                @endforeach
+              </select>
+              <label for="saring-sumber">Sumber Dana</label>
+            </div>
           </div>
           <div class="col-12 col-md-6">
-            <label class="form-label">Pencarian</label>
-            <input type="text" name="cari" class="form-control" value="{{ request('cari') }}"
-              placeholder="Uraian, no bukti, nama toko…">
+            <div class="form-floating form-floating-outline">
+              <input type="text" name="cari" id="saring-cari" class="form-control" value="{{ request('cari') }}"
+                placeholder="Uraian, no bukti, nama toko…">
+              <label for="saring-cari">Pencarian</label>
+            </div>
           </div>
           <div class="col-12 d-flex gap-2">
             <a href="{{ url('/kelola-bos/bku') }}" class="btn btn-outline-secondary" id="btn-atur-ulang">Atur Ulang</a>
