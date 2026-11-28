@@ -38,10 +38,12 @@
           ])->filter()->implode(', ');
         @endphp
         <div class="col-12">
-          <label class="form-label" for="cari-alamat">Cari Alamat</label>
-          <select id="cari-alamat" class="form-select">
-            <option value="">Ketik nama desa/kelurahan…</option>
-          </select>
+          <div class="form-floating form-floating-outline">
+            <select id="cari-alamat" class="form-select">
+              <option value="">Ketik nama desa/kelurahan…</option>
+            </select>
+            <label for="cari-alamat">Cari Alamat</label>
+          </div>
           <small class="text-muted">Ketik minimal 3 huruf nama desa, lalu pilih dari hasil —
             provinsi sampai desa langsung terisi.</small>
           <div class="small mt-2">Alamat saat ini:

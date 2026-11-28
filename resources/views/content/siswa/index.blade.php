@@ -273,11 +273,13 @@
                         <label for="tgl_lahir">Tanggal Lahir</label>
                       </div>
                     </div>
-                    <div class="col-sm-6">
-                      <label class="form-label" for="cari-alamat-siswa">Cari Desa/Kelurahan</label>
-                      <select id="cari-alamat-siswa" class="form-select">
-                        <option value="">Ketik nama desa…</option>
-                      </select>
+                    <div class="col-sm-6 form-control-validation">
+                      <div class="form-floating form-floating-outline">
+                        <select id="cari-alamat-siswa" class="form-select">
+                          <option value="">Ketik nama desa/kelurahan…</option>
+                        </select>
+                        <label for="cari-alamat-siswa">Cari Desa/Kelurahan</label>
+                      </div>
                       <div class="small mt-1">Alamat saat ini:
                         <span id="alamat-siswa-terpilih" class="fw-semibold">Belum dipilih</span>
                       </div>
