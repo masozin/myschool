@@ -100,7 +100,7 @@
           <div class="card-body py-3 position-relative">
             <button type="button" class="btn btn-icon btn-sm text-primary position-absolute top-0 end-0 mt-1 me-1"
               data-bs-toggle="popover" data-bs-trigger="focus" data-bs-placement="left"
-              title="Total Dana Tersedia" data-bs-content="Dana tersedia = tunai + non tunai. Dihitung per anggaran dari saldo awal bulan terakhir (saldo penutup bulan sebelumnya) ditambah transaksi sesudahnya. Tidak ikut saringan jenis, rekening, dan pencarian.">
+              title="Total Dana Tersedia" data-bs-content="Dana tersedia = tunai + non tunai. Dihitung per anggaran dari saldo awal bulan terakhir (saldo penutup bulan sebelumnya) ditambah transaksi sesudahnya. Tidak ikut saringan pencarian.">
               <i class="icon-base ri ri-information-line"></i>
             </button>
             <div class="d-flex align-items-center gap-2">
@@ -260,7 +260,7 @@
           <div class="col-6 col-md-2">
             <label class="form-label">Sumber Dana</label>
             <select name="sumber_dana" class="form-select">
-              <option value="">Semua</option>
+              <option value="0">Semua</option>
               @foreach ($daftarSumberDana ?? [] as $sd)
                 <option value="{{ $sd->id_ref_sumber_dana }}"
                   {{ ($sumberTerpilih ?? null) === (int) $sd->id_ref_sumber_dana ? 'selected' : '' }}>
@@ -268,27 +268,7 @@
               @endforeach
             </select>
           </div>
-          <div class="col-6 col-md-2">
-            <label class="form-label">Jenis BKU</label>
-            <select name="jenis" class="form-select">
-              <option value="">Semua Belanja</option>
-              @foreach ($daftarJenis as $j)
-                <option value="{{ $j->id_ref_bku }}" {{ (int) request('jenis') === (int) $j->id_ref_bku ? 'selected' : '' }}>
-                  {{ $j->nama_bku }}</option>
-              @endforeach
-            </select>
-          </div>
-          <div class="col-6 col-md-2">
-            <label class="form-label">Rekening</label>
-            <select name="rekening" class="form-select">
-              <option value="">Semua rekening</option>
-              @foreach ($daftarRekening as $r)
-                <option value="{{ $r->kode_rekening }}" {{ request('rekening') === $r->kode_rekening ? 'selected' : '' }}>
-                  {{ $r->kode_rekening }} — {{ $r->nama_rekening }}</option>
-              @endforeach
-            </select>
-          </div>
-          <div class="col-12 col-md-2">
+          <div class="col-12 col-md-6">
             <label class="form-label">Pencarian</label>
             <input type="text" name="cari" class="form-control" value="{{ request('cari') }}"
               placeholder="Uraian, no bukti, nama toko…">
@@ -382,6 +362,12 @@
                   <td>
                     @php
                       $buktiUnikGrup = collect($grupTampil['anggota'])->pluck('no_bukti')->filter()->unique()->values();
+                      // Kanal pembayaran dari jenis BKU anggota
+                      // (ref ARKAS: 4/24 Kas Keluar = tunai,
+                      // 15/35 Kas Keluar Non Tunai).
+                      $kanalGrup = collect($grupTampil['anggota'])->pluck('id_ref_bku')
+                        ->map(fn($j) => in_array((int) $j, [4, 24], true) ? 'tunai' : (in_array((int) $j, [15, 35], true) ? 'non_tunai' : null))
+                        ->filter()->unique()->values();
                     @endphp
                     @if ($buktiUnikGrup->count() === 1)
                       {{ $buktiUnikGrup->first() }}
@@ -389,6 +375,17 @@
                       <span class="text-muted">{{ $buktiUnikGrup->count() }} nota/bukti</span>
                     @else
                       -
+                    @endif
+                    @if ($kanalGrup->isNotEmpty())
+                      <div class="mt-1 d-flex flex-wrap gap-1">
+                        @foreach ($kanalGrup as $kanal)
+                          @if ($kanal === 'tunai')
+                            <span class="badge bg-success">Tunai</span>
+                          @else
+                            <span class="badge bg-primary">Non Tunai</span>
+                          @endif
+                        @endforeach
+                      </div>
                     @endif
                   </td>
                   <td>
@@ -539,7 +536,19 @@
                   @endif
                 </td>
                 <td class="text-nowrap">{{ $b->tanggal_transaksi->format('d-m-Y') }}</td>
-                <td>{{ $b->no_bukti ?? '-' }}</td>
+                <td>
+                  {{ $b->no_bukti ?? '-' }}
+                  {{-- Kanal pembayaran dari jenis BKU (ref ARKAS:
+                       4/24 Kas Keluar = tunai, 15/35 Kas Keluar
+                       Non Tunai). --}}
+                  <div class="mt-1">
+                    @if (in_array((int) $b->id_ref_bku, [4, 24], true))
+                      <span class="badge bg-success">Tunai</span>
+                    @elseif (in_array((int) $b->id_ref_bku, [15, 35], true))
+                      <span class="badge bg-primary">Non Tunai</span>
+                    @endif
+                  </div>
+                </td>
                 <td>
                   @if (!empty($kegiatanPerBaris[$b->id]))
                     <div>
@@ -825,12 +834,13 @@
       if (btnAturUlang) {
         btnAturUlang.addEventListener('click', function(e) {
           e.preventDefault();
-          form.querySelectorAll('select').forEach(function(sel) {
-            sel.selectedIndex = 0;
-          });
-          if (inputCari) inputCari.value = '';
+          // Atur ulang = kembali ke keadaan buka halaman
+          // (bawaan server: bulan berjalan + BOS Reguler),
+          // jadi navigasi penuh, bukan muatan AJAX —
+          // muatan AJAX menghormati pilihan formulir apa
+          // adanya dan tidak menerapkan bawaan itu.
           var sid = sekolahIdAktif();
-          muat(form.action + (sid ? '?sekolah_id=' + encodeURIComponent(sid) : ''));
+          location.href = form.action + (sid ? '?sekolah_id=' + encodeURIComponent(sid) : '');
         });
       }
 

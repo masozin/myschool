@@ -1483,8 +1483,6 @@ class KelolaBosController extends Controller
         'namaSumberTerpilih' => null,
         'daftarSumberDana' => collect(),
         'daftarTahun' => [],
-        'daftarJenis' => collect(),
-        'daftarRekening' => collect(),
         'urut' => 'tanggal',
         'arah' => 'desc',
         'petaAlias' => [],
@@ -1500,6 +1498,19 @@ class KelolaBosController extends Controller
         'pajakGrup' => [],
         'tahunTerpilih' => null,
       ]);
+    }
+
+    // Bawaan buka halaman: langsung tersaring bulan
+    // berjalan. Hanya untuk kunjungan polos — bukan
+    // muatan AJAX (permintaan AJAX selalu membawa
+    // pilihan formulir apa adanya, termasuk "Semua
+    // bulan") dan bukan kunjungan berparameter lain
+    // (tautan hasil saringan menghormati isinya).
+    // Digabung ke request agar pilihan bulan tampil
+    // di formulir dan terbawa tautan halaman.
+    if (!$request->ajax()
+      && !$request->hasAny(['bulan', 'tahun', 'sumber_dana', 'cari', 'urut', 'dir', 'page'])) {
+      $request->merge(['bulan' => (int) now()->format('n')]);
     }
 
     $dasar = fn() => BosKasUmum::query()
@@ -1529,17 +1540,42 @@ class KelolaBosController extends Controller
       ->all();
     $tahunEfektif = $this->tahunEfektif($request, $daftarTahun);
 
-    $saring = function ($q) use ($request, $tahunEfektif) {
+    // Sumber dana terpilih dihitung SEBELUM saringan
+    // baris: sumber kini ikut menyaring baris tabel
+    // (sebelumnya hanya menggerakkan angka total
+    // anggaran di kepala halaman, sehingga terasa
+    // tidak bekerja). Pola pilihannya: parameter
+    // tidak dikirim = bawaan (BOS Reguler bila ada);
+    // dikirim 0 = semua sumber dana (nilai 0 dipakai
+    // karena pengirim AJAX membuang nilai kosong —
+    // "" tidak bisa membedakan "semua" dari "tidak
+    // memilih"); selain itu id sumbernya.
+    $tahunAnggaran = $tahunEfektif ?? (int) now()->format('Y');
+    $kelompok = $this->kelompokVersi($sekolahId);
+    $sumberTerpilih = $request->has('sumber_dana')
+      ? ($request->integer('sumber_dana') > 0 ? $request->integer('sumber_dana') : null)
+      : $this->sumberBawaan($kelompok, $tahunAnggaran);
+
+    $saring = function ($q) use ($request, $tahunEfektif, $sekolahId, $sumberTerpilih) {
       $q->when($tahunEfektif !== null, fn($x) => $x->whereYear('bos_kas_umum.tanggal_transaksi', $tahunEfektif))
         ->when($request->filled('bulan'), fn($x) => $x->whereMonth('bos_kas_umum.tanggal_transaksi', $request->integer('bulan')))
-        ->when($request->filled('jenis'), fn($x) => $x->where('bos_kas_umum.id_ref_bku', $request->integer('jenis')))
-        // Bawaan (tanpa saringan jenis eksplisit): tabel
-        // hanya menampilkan transaksi belanja — baris lain
-        // (terima dana, saldo awal, pajak, tarik tunai, ...)
-        // mengaburkan daftar kerja SPJ. Memilih jenis lain
-        // secara eksplisit tetap menampilkannya.
-        ->when(!$request->filled('jenis'), fn($x) => $x->whereIn('bos_kas_umum.id_ref_bku', self::JENIS_BELANJA))
-        ->when($request->filled('rekening'), fn($x) => $x->where('bos_kas_umum.kode_rekening', $request->input('rekening')))
+        // Tabel BKU adalah daftar kerja SPJ: hanya
+        // transaksi belanja yang tampil — baris lain
+        // (terima dana, saldo awal, pajak, tarik
+        // tunai, ...) mengaburkan daftar. Saringan
+        // jenis sudah dihapus dari formulir.
+        ->whereIn('bos_kas_umum.id_ref_bku', self::JENIS_BELANJA)
+        // Sumber dana menyaring baris lewat anggaran
+        // asal baris (id_anggaran_arkas menunjuk
+        // bos_anggaran yang membawa sumbernya).
+        ->when($sumberTerpilih !== null, function ($x) use ($sekolahId, $sumberTerpilih) {
+          $x->whereIn('bos_kas_umum.id_anggaran_arkas', function ($sub) use ($sekolahId, $sumberTerpilih) {
+            $sub->select('id_arkas')->from('bos_anggaran')
+              ->where('sekolah_id', $sekolahId)
+              ->where('soft_delete', false)
+              ->where('id_ref_sumber_dana', $sumberTerpilih);
+          });
+        })
         ->when($request->filled('cari'), function ($x) use ($request) {
           $cari = '%' . $request->input('cari') . '%';
           $x->where(function ($y) use ($cari) {
@@ -1558,16 +1594,8 @@ class KelolaBosController extends Controller
     // berjalan) untuk sumber dana terpilih — menggantikan
     // total nominal saringan yang menjumlah semua jenis BKU
     // sekaligus sehingga uang yang sama terhitung berulang.
-    // Pilihan sumber mengikuti pola Kertas Kerja: parameter
-    // tidak dikirim = bawaan (BOS Reguler bila ada); dikirim
-    // kosong secara eksplisit = semua sumber dana. Totalnya
-    // jumlah baris RAPBS versi disetujui terakhir, definisi
-    // yang sama dengan ringkasan Kertas Kerja.
-    $tahunAnggaran = $tahunEfektif ?? (int) now()->format('Y');
-    $kelompok = $this->kelompokVersi($sekolahId);
-    $sumberTerpilih = $request->filled('sumber_dana')
-      ? $request->integer('sumber_dana')
-      : ($request->has('sumber_dana') ? null : $this->sumberBawaan($kelompok, $tahunAnggaran));
+    // Totalnya jumlah baris RAPBS versi disetujui terakhir,
+    // definisi yang sama dengan ringkasan Kertas Kerja.
     $idsAnggaran = $this->pilihVersiIds($kelompok, $tahunAnggaran, $sumberTerpilih, null);
     $totalAnggaran = $idsAnggaran
       ? (float) BosRapbs::where('sekolah_id', $sekolahId)
@@ -1644,25 +1672,6 @@ class KelolaBosController extends Controller
       ->orderByDesc('bos_kas_umum.id')
       ->paginate(25)
       ->withQueryString();
-
-    $daftarJenis = BosRefBku::query()
-      ->whereIn('id_ref_bku', function ($q) use ($sekolahId) {
-        $q->select('id_ref_bku')->from('bos_kas_umum')
-          ->where('sekolah_id', $sekolahId)->distinct();
-      })
-      ->orderBy('nama_bku')
-      ->get();
-
-    $daftarRekening = BosRefRekening::query()
-      ->whereIn('kode_rekening', function ($q) use ($sekolahId) {
-        $q->select('kode_rekening')->from('bos_kas_umum')
-          ->where('sekolah_id', $sekolahId)
-          ->whereNotNull('kode_rekening')->distinct();
-      })
-      ->select('kode_rekening', 'nama_rekening')
-      ->distinct()
-      ->orderBy('kode_rekening')
-      ->get();
 
     // Jumlah penerima SPJ (Fase 2) per baris belanja di
     // halaman ini — satu query hitung berkelompok menurut
@@ -1926,8 +1935,6 @@ class KelolaBosController extends Controller
       'kartuAnggaran' => $kartuAnggaran,
       'daftarTahun' => $daftarTahun,
       'tahunTerpilih' => $tahunEfektif,
-      'daftarJenis' => $daftarJenis,
-      'daftarRekening' => $daftarRekening,
       'urut' => $urutKunci,
       'arah' => $arah,
       'petaAlias' => $this->petaAlias($sekolahId, $baris->getCollection()->pluck('uraian')),
@@ -2564,11 +2571,25 @@ class KelolaBosController extends Controller
       ->all();
     $tahunEfektif = $this->tahunEfektif($request, $daftarTahun);
 
-    $saring = function ($q) use ($request, $tahunEfektif) {
+    // Sumber dana mengikuti pilihan di halaman BKU
+    // (pola yang sama dengan bku(): tidak dikirim =
+    // bawaan BOS Reguler; 0 = semua sumber).
+    $kelompokMassal = $this->kelompokVersi($sekolahId);
+    $sumberMassal = $request->has('sumber_dana')
+      ? ($request->integer('sumber_dana') > 0 ? $request->integer('sumber_dana') : null)
+      : $this->sumberBawaan($kelompokMassal, $tahunEfektif ?? (int) now()->format('Y'));
+
+    $saring = function ($q) use ($request, $tahunEfektif, $sekolahId, $sumberMassal) {
       $q->when($tahunEfektif !== null, fn($x) => $x->whereYear('bos_kas_umum.tanggal_transaksi', $tahunEfektif))
         ->when($request->filled('bulan'), fn($x) => $x->whereMonth('bos_kas_umum.tanggal_transaksi', $request->integer('bulan')))
-        ->when($request->filled('jenis'), fn($x) => $x->where('bos_kas_umum.id_ref_bku', $request->integer('jenis')))
-        ->when($request->filled('rekening'), fn($x) => $x->where('bos_kas_umum.kode_rekening', $request->input('rekening')))
+        ->when($sumberMassal !== null, function ($x) use ($sekolahId, $sumberMassal) {
+          $x->whereIn('bos_kas_umum.id_anggaran_arkas', function ($sub) use ($sekolahId, $sumberMassal) {
+            $sub->select('id_arkas')->from('bos_anggaran')
+              ->where('sekolah_id', $sekolahId)
+              ->where('soft_delete', false)
+              ->where('id_ref_sumber_dana', $sumberMassal);
+          });
+        })
         ->when($request->filled('cari'), function ($x) use ($request) {
           $cari = '%' . $request->input('cari') . '%';
           $x->where(function ($y) use ($cari) {
