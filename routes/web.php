@@ -55,6 +55,7 @@ Route::controller(WilayahController::class)->group(function () {
   Route::get('/get-kabupaten/{province_id}', 'getKabupaten')->name('wilayah.kabupaten');
   Route::get('/get-kecamatan/{regency_id}', 'getKecamatan')->name('wilayah.kecamatan');
   Route::get('/get-desa/{district_id}', 'getDesa')->name('wilayah.desa');
+  Route::get('/cari-desa', 'cariDesa')->name('wilayah.cari-desa');
 });
 
 // Root: selalu redirect ke home (login/dashboard) — keputusan Mark

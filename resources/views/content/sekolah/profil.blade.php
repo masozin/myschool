@@ -29,6 +29,15 @@
 
         <div class="fi-hr"></div>
 
+        <div class="col-12">
+          <label class="form-label" for="cari-alamat">Cari Alamat</label>
+          <select id="cari-alamat" class="form-select">
+            <option value="">Ketik nama desa/kelurahan…</option>
+          </select>
+          <small class="text-muted">Ketik minimal 3 huruf nama desa, lalu pilih dari hasil —
+            provinsi sampai desa terisi otomatis. Bisa juga memilih manual lewat daftar di bawah.</small>
+        </div>
+
         @foreach ([['province', 'Provinsi'], ['regency', 'Kabupaten'], ['district', 'Kecamatan'], ['village', 'Desa/Kelurahan']] as [$id, $label])
           <div class="col-12 col-md-6">
             <div class="form-floating form-floating-outline">
@@ -149,17 +158,68 @@
         }
       })();
 
+      // Penanda pengisian otomatis dari pencarian alamat:
+      // selama menyala, penangan change bertingkat diam
+      // agar tidak menimpa pilihan hasil pencarian.
+      let pasangOtomatis = false;
+
       $('#province').on('change', function() {
+        if (pasangOtomatis) return;
         const id = $(this).val();
         if (id) loadDropdown(`/get-kabupaten/${id}`, 'regency');
       });
       $('#regency').on('change', function() {
+        if (pasangOtomatis) return;
         const id = $(this).val();
         if (id) loadDropdown(`/get-kecamatan/${id}`, 'district');
       });
       $('#district').on('change', function() {
+        if (pasangOtomatis) return;
         const id = $(this).val();
         if (id) loadDropdown(`/get-desa/${id}`, 'village');
+      });
+
+      // Pencarian alamat satu kotak (Select2 AJAX):
+      // memilih satu hasil mengisi keempat dropdown
+      // wilayah sekaligus dari kode rantai alamatnya.
+      async function pasangWilayah(d) {
+        if (!d || !d.province || !d.regency || !d.district || !d.village) return;
+        pasangOtomatis = true;
+        try {
+          const elProv = document.getElementById('province');
+          elProv.value = d.province;
+          $(elProv).trigger('change');
+          await loadDropdown(`/get-kabupaten/${d.province}`, 'regency', d.regency);
+          await loadDropdown(`/get-kecamatan/${d.regency}`, 'district', d.district);
+          await loadDropdown(`/get-desa/${d.district}`, 'village', d.village);
+        } finally {
+          pasangOtomatis = false;
+        }
+      }
+
+      $('#cari-alamat').select2({
+        placeholder: 'Ketik nama desa/kelurahan…',
+        minimumInputLength: 3,
+        ajax: {
+          url: '/cari-desa',
+          dataType: 'json',
+          delay: 300,
+          data: function(params) {
+            return {
+              q: params.term
+            };
+          },
+          processResults: function(data) {
+            return {
+              results: data
+            };
+          },
+          cache: true
+        }
+      });
+
+      $('#cari-alamat').on('select2:select', function(e) {
+        pasangWilayah(e.params.data);
       });
 
       const formEl = document.getElementById('form-profil-sekolah');
