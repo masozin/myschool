@@ -53,44 +53,52 @@
       <div class="card-body py-3">
         <form method="GET" action="{{ url('/kelola-bos/perbandingan') }}" class="row g-3 align-items-end">
           <div class="col-6 col-md-2">
-            <label class="form-label">Tahun Anggaran</label>
-            <select name="tahun" class="form-select">
-              <option value="">Pilih tahun</option>
-              @foreach ($daftarTahun as $th)
-                <option value="{{ $th }}" {{ ($tahunTerpilih ?? null) === $th ? 'selected' : '' }}>{{ $th }}</option>
-              @endforeach
-            </select>
+            <div class="form-floating form-floating-outline">
+              <select name="tahun" id="pb-tahun" class="form-select">
+                <option value="">Pilih tahun</option>
+                @foreach ($daftarTahun as $th)
+                  <option value="{{ $th }}" {{ ($tahunTerpilih ?? null) === $th ? 'selected' : '' }}>{{ $th }}</option>
+                @endforeach
+              </select>
+              <label for="pb-tahun">Tahun Anggaran</label>
+            </div>
           </div>
           <div class="col-6 col-md-2">
-            <label class="form-label">Sumber Dana</label>
-            <select name="sumber_dana" class="form-select">
-              <option value="">Pilih sumber</option>
-              @foreach ($daftarSumberDana as $sd)
-                <option value="{{ $sd->id_ref_sumber_dana }}"
-                  {{ ($sumberTerpilih ?? null) === (int) $sd->id_ref_sumber_dana ? 'selected' : '' }}>
-                  {{ $sd->nama_sumber_dana }}</option>
-              @endforeach
-            </select>
+            <div class="form-floating form-floating-outline">
+              <select name="sumber_dana" id="pb-sumber" class="form-select">
+                <option value="">Pilih sumber</option>
+                @foreach ($daftarSumberDana as $sd)
+                  <option value="{{ $sd->id_ref_sumber_dana }}"
+                    {{ ($sumberTerpilih ?? null) === (int) $sd->id_ref_sumber_dana ? 'selected' : '' }}>
+                    {{ $sd->nama_sumber_dana }}</option>
+                @endforeach
+              </select>
+              <label for="pb-sumber">Sumber Dana</label>
+            </div>
           </div>
           <div class="col-12 col-md-3">
-            <label class="form-label">Versi A (sebelum)</label>
-            <select name="versi_a" class="form-select">
-              <option value="">Pilih versi</option>
-              @foreach ($daftarVersi as $v)
-                <option value="{{ $v['id_arkas'] }}" {{ ($versiATerpilih ?? '') === $v['id_arkas'] ? 'selected' : '' }}>
-                  {{ $v['label'] }} ({{ $v['disetujui'] ? 'Disetujui' : 'Draf' }})</option>
-              @endforeach
-            </select>
+            <div class="form-floating form-floating-outline">
+              <select name="versi_a" id="pb-versi-a" class="form-select">
+                <option value="">Pilih versi</option>
+                @foreach ($daftarVersi as $v)
+                  <option value="{{ $v['id_arkas'] }}" {{ ($versiATerpilih ?? '') === $v['id_arkas'] ? 'selected' : '' }}>
+                    {{ $v['label'] }} ({{ $v['disetujui'] ? 'Disetujui' : 'Draf' }})</option>
+                @endforeach
+              </select>
+              <label for="pb-versi-a">Versi A (sebelum)</label>
+            </div>
           </div>
           <div class="col-12 col-md-3">
-            <label class="form-label">Versi B (sesudah)</label>
-            <select name="versi_b" class="form-select">
-              <option value="">Pilih versi</option>
-              @foreach ($daftarVersi as $v)
-                <option value="{{ $v['id_arkas'] }}" {{ ($versiBTerpilih ?? '') === $v['id_arkas'] ? 'selected' : '' }}>
-                  {{ $v['label'] }} ({{ $v['disetujui'] ? 'Disetujui' : 'Draf' }})</option>
-              @endforeach
-            </select>
+            <div class="form-floating form-floating-outline">
+              <select name="versi_b" id="pb-versi-b" class="form-select">
+                <option value="">Pilih versi</option>
+                @foreach ($daftarVersi as $v)
+                  <option value="{{ $v['id_arkas'] }}" {{ ($versiBTerpilih ?? '') === $v['id_arkas'] ? 'selected' : '' }}>
+                    {{ $v['label'] }} ({{ $v['disetujui'] ? 'Disetujui' : 'Draf' }})</option>
+                @endforeach
+              </select>
+              <label for="pb-versi-b">Versi B (sesudah)</label>
+            </div>
           </div>
           <div class="col-12 col-md-2 d-flex gap-2">
             <button type="submit" class="btn btn-primary"><i class="icon-base ri ri-git-compare-line me-1"></i>Bandingkan</button>

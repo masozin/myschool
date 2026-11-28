@@ -175,86 +175,102 @@
         <form method="GET" action="{{ url('/kelola-bos/kertas-kerja') }}" class="row g-3 align-items-end">
           <input type="hidden" name="tampilan" value="{{ $tampilan }}">
           <div class="col-6 col-md-2">
-            <label class="form-label">Tahun Anggaran</label>
-            <select name="tahun" class="form-select">
-              <option value="">Semua tahun</option>
-              @foreach ($daftarTahun as $th)
-                <option value="{{ $th }}" {{ ($tahunTerpilih ?? null) === $th ? 'selected' : '' }}>{{ $th }}</option>
-              @endforeach
-            </select>
+            <div class="form-floating form-floating-outline">
+              <select name="tahun" id="kk-tahun" class="form-select">
+                <option value="">Semua tahun</option>
+                @foreach ($daftarTahun as $th)
+                  <option value="{{ $th }}" {{ ($tahunTerpilih ?? null) === $th ? 'selected' : '' }}>{{ $th }}</option>
+                @endforeach
+              </select>
+              <label for="kk-tahun">Tahun Anggaran</label>
+            </div>
           </div>
           <div class="col-6 col-md-2">
-            <label class="form-label">Sumber Dana</label>
-            <select name="sumber_dana" class="form-select">
-              <option value="">Semua</option>
-              @foreach ($daftarSumberDana as $sd)
-                <option value="{{ $sd->id_ref_sumber_dana }}"
-                  {{ ($sumberTerpilih ?? null) === (int) $sd->id_ref_sumber_dana ? 'selected' : '' }}>
-                  {{ $sd->nama_sumber_dana }}</option>
-              @endforeach
-            </select>
+            <div class="form-floating form-floating-outline">
+              <select name="sumber_dana" id="kk-sumber" class="form-select">
+                <option value="">Semua</option>
+                @foreach ($daftarSumberDana as $sd)
+                  <option value="{{ $sd->id_ref_sumber_dana }}"
+                    {{ ($sumberTerpilih ?? null) === (int) $sd->id_ref_sumber_dana ? 'selected' : '' }}>
+                    {{ $sd->nama_sumber_dana }}</option>
+                @endforeach
+              </select>
+              <label for="kk-sumber">Sumber Dana</label>
+            </div>
           </div>
           @if (($sumberTerpilih ?? null) !== null)
             <div class="col-6 col-md-2">
-              <label class="form-label">Versi RKAS</label>
-              <select name="versi" class="form-select">
-                <option value="" {{ !request('versi') ? 'selected' : '' }}>Terakhir disetujui (bawaan)</option>
-                @foreach ($daftarVersi as $v)
-                  <option value="{{ $v['id_arkas'] }}" {{ request('versi') === $v['id_arkas'] ? 'selected' : '' }}>
-                    {{ $v['label'] }} ({{ $v['disetujui'] ? 'Disetujui' : 'Draf' }})</option>
-                @endforeach
-                <option value="semua" {{ request('versi') === 'semua' ? 'selected' : '' }}>Semua versi</option>
-              </select>
+              <div class="form-floating form-floating-outline">
+                <select name="versi" id="kk-versi" class="form-select">
+                  <option value="" {{ !request('versi') ? 'selected' : '' }}>Terakhir disetujui (bawaan)</option>
+                  @foreach ($daftarVersi as $v)
+                    <option value="{{ $v['id_arkas'] }}" {{ request('versi') === $v['id_arkas'] ? 'selected' : '' }}>
+                      {{ $v['label'] }} ({{ $v['disetujui'] ? 'Disetujui' : 'Draf' }})</option>
+                  @endforeach
+                  <option value="semua" {{ request('versi') === 'semua' ? 'selected' : '' }}>Semua versi</option>
+                </select>
+                <label for="kk-versi">Versi RKAS</label>
+              </div>
             </div>
           @endif
           @if ($tampilan === 'rencana')
             <div class="col-6 col-md-2">
-              <label class="form-label">Bulan Rencana</label>
-              <select name="bulan" class="form-select">
-                @foreach ($daftarBulan as $angkaBulan => $namaBulan)
-                  <option value="{{ $angkaBulan }}" {{ $bulan === $angkaBulan ? 'selected' : '' }}>{{ $namaBulan }}
-                  </option>
-                @endforeach
-              </select>
+              <div class="form-floating form-floating-outline">
+                <select name="bulan" id="kk-bulan" class="form-select">
+                  @foreach ($daftarBulan as $angkaBulan => $namaBulan)
+                    <option value="{{ $angkaBulan }}" {{ $bulan === $angkaBulan ? 'selected' : '' }}>{{ $namaBulan }}
+                    </option>
+                  @endforeach
+                </select>
+                <label for="kk-bulan">Bulan Rencana</label>
+              </div>
             </div>
           @endif
           @if ($tampilan === 'posisi')
             <div class="col-6 col-md-2">
-              <label class="form-label">Status BKU</label>
-              <select name="status" class="form-select">
-                <option value="" {{ $statusFilter === '' ? 'selected' : '' }}>Semua status</option>
-                <option value="sudah" {{ $statusFilter === 'sudah' ? 'selected' : '' }}>Sudah Masuk BKU</option>
-                <option value="sebagian" {{ $statusFilter === 'sebagian' ? 'selected' : '' }}>Sebagian</option>
-                <option value="belum" {{ $statusFilter === 'belum' ? 'selected' : '' }}>Belum Masuk BKU</option>
-                <option value="belum_terjadwal" {{ $statusFilter === 'belum_terjadwal' ? 'selected' : '' }}>Belum
-                  Terjadwal</option>
-              </select>
+              <div class="form-floating form-floating-outline">
+                <select name="status" id="kk-status" class="form-select">
+                  <option value="" {{ $statusFilter === '' ? 'selected' : '' }}>Semua status</option>
+                  <option value="sudah" {{ $statusFilter === 'sudah' ? 'selected' : '' }}>Sudah Masuk BKU</option>
+                  <option value="sebagian" {{ $statusFilter === 'sebagian' ? 'selected' : '' }}>Sebagian</option>
+                  <option value="belum" {{ $statusFilter === 'belum' ? 'selected' : '' }}>Belum Masuk BKU</option>
+                  <option value="belum_terjadwal" {{ $statusFilter === 'belum_terjadwal' ? 'selected' : '' }}>Belum
+                    Terjadwal</option>
+                </select>
+                <label for="kk-status">Status BKU</label>
+              </div>
             </div>
           @elseif ($tampilan === 'rencana')
             <div class="col-6 col-md-2">
-              <label class="form-label">Tanda Belanja</label>
-              <select name="status" class="form-select">
-                <option value="" {{ $statusFilter === '' ? 'selected' : '' }}>Semua tanda</option>
-                <option value="sudah" {{ $statusFilter === 'sudah' ? 'selected' : '' }}>Sudah Dibelanjakan</option>
-                <option value="sebagian" {{ $statusFilter === 'sebagian' ? 'selected' : '' }}>Sebagian</option>
-                <option value="belum" {{ $statusFilter === 'belum' ? 'selected' : '' }}>Belum Dibelanjakan</option>
-              </select>
+              <div class="form-floating form-floating-outline">
+                <select name="status" id="kk-status" class="form-select">
+                  <option value="" {{ $statusFilter === '' ? 'selected' : '' }}>Semua tanda</option>
+                  <option value="sudah" {{ $statusFilter === 'sudah' ? 'selected' : '' }}>Sudah Dibelanjakan</option>
+                  <option value="sebagian" {{ $statusFilter === 'sebagian' ? 'selected' : '' }}>Sebagian</option>
+                  <option value="belum" {{ $statusFilter === 'belum' ? 'selected' : '' }}>Belum Dibelanjakan</option>
+                </select>
+                <label for="kk-status">Tanda Belanja</label>
+              </div>
             </div>
           @endif
           <div class="col-12 col-md-3">
-            <label class="form-label">Kegiatan</label>
-            <select name="kegiatan" class="form-select">
-              <option value="">Semua kegiatan</option>
-              @foreach ($daftarKegiatan as $k)
-                <option value="{{ $k->id_ref_kode }}" {{ request('kegiatan') === $k->id_ref_kode ? 'selected' : '' }}>
-                  {{ $k->id_kode }} {{ $k->uraian_kode }}</option>
-              @endforeach
-            </select>
+            <div class="form-floating form-floating-outline">
+              <select name="kegiatan" id="kk-kegiatan" class="form-select">
+                <option value="">Semua kegiatan</option>
+                @foreach ($daftarKegiatan as $k)
+                  <option value="{{ $k->id_ref_kode }}" {{ request('kegiatan') === $k->id_ref_kode ? 'selected' : '' }}>
+                    {{ $k->id_kode }} {{ $k->uraian_kode }}</option>
+                @endforeach
+              </select>
+              <label for="kk-kegiatan">Kegiatan</label>
+            </div>
           </div>
           <div class="col-12 col-md-3">
-            <label class="form-label">Pencarian</label>
-            <input type="text" name="cari" class="form-control" value="{{ request('cari') }}"
-              placeholder="Uraian, rekening, kegiatan…">
+            <div class="form-floating form-floating-outline">
+              <input type="text" name="cari" id="kk-cari" class="form-control" value="{{ request('cari') }}"
+                placeholder="Uraian, rekening, kegiatan…">
+              <label for="kk-cari">Pencarian</label>
+            </div>
           </div>
           <div class="col-12 col-md-2 d-flex gap-2">
             <button type="submit" class="btn btn-primary"><i class="icon-base ri ri-filter-3-line me-1"></i>Saring</button>

@@ -21,9 +21,11 @@
           <input type="hidden" name="nama_sumber" id="alias-input-sumber">
         </div>
         <div>
-          <label class="form-label" for="alias-input">Alias (nama pendek tampilan)</label>
-          <input type="text" name="alias" id="alias-input" class="form-control" maxlength="255"
-            placeholder="mis. Honor Ekskul" autocomplete="off">
+          <div class="form-floating form-floating-outline">
+            <input type="text" name="alias" id="alias-input" class="form-control" maxlength="255"
+              placeholder="mis. Honor Ekskul" autocomplete="off">
+            <label for="alias-input">Alias (nama pendek tampilan)</label>
+          </div>
           <div class="form-text">Alias hanya mengubah tampilan di myschool — data ARKAS tidak berubah.
             Nama asli tetap terlihat saat nama disorot. Kosongkan untuk menghapus alias.</div>
         </div>

@@ -51,18 +51,22 @@
             <input type="hidden" name="semua" value="1">
           @endif
           <div class="col-6 col-md-2">
-            <label class="form-label">Tahun</label>
-            <select name="tahun" class="form-select">
-              <option value="">Semua tahun</option>
-              @foreach ($daftarTahun as $th)
-                <option value="{{ $th }}" {{ ($tahunTerpilih ?? null) === $th ? 'selected' : '' }}>{{ $th }}</option>
-              @endforeach
-            </select>
+            <div class="form-floating form-floating-outline">
+              <select name="tahun" id="rrek-tahun" class="form-select">
+                <option value="">Semua tahun</option>
+                @foreach ($daftarTahun as $th)
+                  <option value="{{ $th }}" {{ ($tahunTerpilih ?? null) === $th ? 'selected' : '' }}>{{ $th }}</option>
+                @endforeach
+              </select>
+              <label for="rrek-tahun">Tahun</label>
+            </div>
           </div>
           <div class="col-12 col-md-6">
-            <label class="form-label">Pencarian</label>
-            <input type="text" name="cari" class="form-control" value="{{ request('cari') }}"
-              placeholder="Kode rekening atau nama rekening…">
+            <div class="form-floating form-floating-outline">
+              <input type="text" name="cari" id="rrek-cari" class="form-control" value="{{ request('cari') }}"
+                placeholder="Kode rekening atau nama rekening…">
+              <label for="rrek-cari">Pencarian</label>
+            </div>
           </div>
           <div class="col-12 col-md-3 d-flex gap-2">
             <button type="submit" class="btn btn-primary"><i class="icon-base ri ri-filter-3-line me-1"></i>Saring</button>

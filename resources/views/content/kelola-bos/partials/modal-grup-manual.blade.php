@@ -33,9 +33,11 @@
           menjadi satu grup SPJ. Penerima dari grup-grup asal ikut digabung.</p>
         <p class="small" id="gabung-ringkasan"></p>
         <div class="mb-2">
-          <label class="form-label" for="gabung-nama">Nama alias grup gabungan</label>
-          <input type="text" class="form-control" id="gabung-nama" maxlength="120"
-            placeholder="cth. Belanja ATK gabungan Januari">
+          <div class="form-floating form-floating-outline">
+            <input type="text" class="form-control" id="gabung-nama" maxlength="120"
+              placeholder="cth. Belanja ATK gabungan Januari">
+            <label for="gabung-nama">Nama alias grup gabungan</label>
+          </div>
         </div>
       </div>
       <div class="modal-footer">
@@ -110,18 +112,20 @@
             </div>
           </div>
           <div id="isi-grup-nama-tampil-wrap" class="mt-2 d-none">
-            <label class="form-label small fw-semibold" for="isi-grup-nama-tampil">Nama Tampilan Grup</label>
-            <input type="text" id="isi-grup-nama-tampil" class="form-control form-control-sm"
-              placeholder="Kosongkan untuk memakai uraian / alias" maxlength="255">
+            <div class="form-floating form-floating-outline">
+              <input type="text" id="isi-grup-nama-tampil" class="form-control"
+                placeholder="Kosongkan untuk memakai uraian / alias" maxlength="255">
+              <label for="isi-grup-nama-tampil">Nama Tampilan Grup</label>
+            </div>
             <div class="small text-muted mt-1">Nama khusus grup ini saja — tampil di BKU, kwitansi,
               dan Tanda Terima menggantikan uraian, tanpa mengubah grup lain yang uraiannya sama.
               Berbeda dari alias teks yang berlaku untuk semua uraian yang sama persis.</div>
           </div>
           <div id="isi-grup-va" class="mt-2 d-none">
-            <label class="form-label small fw-semibold" for="isi-grup-va-input">Nomor VA SIPLah</label>
-            <div class="d-flex gap-2">
-              <input type="text" id="isi-grup-va-input" class="form-control form-control-sm"
+            <div class="form-floating form-floating-outline">
+              <input type="text" id="isi-grup-va-input" class="form-control"
                 placeholder="Nomor virtual account pembayaran SIPLah" maxlength="50">
+              <label for="isi-grup-va-input">Nomor VA SIPLah</label>
             </div>
             <div class="small text-muted mt-1">Nomor VA tidak tercatat di ARKAS — isian manual ini tersimpan
               sebagai keterangan SPJ untuk nota ini.</div>
@@ -173,9 +177,11 @@
       <div class="modal-body">
         <div class="alert alert-danger py-2 px-3 d-none" id="va-siplah-gagal"></div>
         <p class="small text-muted" id="va-siplah-info">Memuat…</p>
-        <label class="form-label" for="va-siplah-input">Nomor Virtual Account</label>
-        <input type="text" id="va-siplah-input" class="form-control"
-          placeholder="mis. 8808xxxxxxxxxx" autocomplete="off">
+        <div class="form-floating form-floating-outline">
+          <input type="text" id="va-siplah-input" class="form-control"
+            placeholder="mis. 8808xxxxxxxxxx" autocomplete="off">
+          <label for="va-siplah-input">Nomor Virtual Account</label>
+        </div>
         <div class="form-text" id="va-siplah-petunjuk">Nomor VA tidak tercatat di data ARKAS — isian manual ini tersimpan
           sebagai keterangan SPJ grup. Kosongkan untuk menghapus nomor VA.</div>
       </div>
@@ -206,9 +212,11 @@
       <div class="modal-body">
         <div class="alert alert-danger py-2 px-3 d-none" id="nama-grup-gagal"></div>
         <p class="small text-muted" id="nama-grup-info">Memuat…</p>
-        <label class="form-label" for="nama-grup-input">Nama tampilan grup ini</label>
-        <input type="text" id="nama-grup-input" class="form-control" maxlength="255"
-          placeholder="Kosongkan untuk memakai uraian asli" autocomplete="off">
+        <div class="form-floating form-floating-outline">
+          <input type="text" id="nama-grup-input" class="form-control" maxlength="255"
+            placeholder="Kosongkan untuk memakai uraian asli" autocomplete="off">
+          <label for="nama-grup-input">Nama tampilan grup ini</label>
+        </div>
         <div class="form-text">Nama khusus grup/nota ini saja — tampil di BKU, kwitansi, dan
           Tanda Terima menggantikan uraian, tanpa mengubah grup lain yang uraiannya sama.</div>
       </div>
@@ -238,9 +246,11 @@
       <div class="modal-body">
         <div class="alert alert-danger py-2 px-3 d-none" id="nama-baris-gagal"></div>
         <p class="small text-muted" id="nama-baris-info">Memuat…</p>
-        <label class="form-label" for="nama-baris-input">Nama uraian untuk item ini</label>
-        <input type="text" id="nama-baris-input" class="form-control" maxlength="255"
-          placeholder="Kosongkan untuk memakai nama bawaan" autocomplete="off">
+        <div class="form-floating form-floating-outline">
+          <input type="text" id="nama-baris-input" class="form-control" maxlength="255"
+            placeholder="Kosongkan untuk memakai nama bawaan" autocomplete="off">
+          <label for="nama-baris-input">Nama uraian untuk item ini</label>
+        </div>
         <div class="form-text">Nama khusus item ini saja — tampil di BKU dan rincian
           kwitansi menggantikan uraian item ini, tanpa mengubah item lain yang
           uraiannya sama.</div>
@@ -466,9 +476,10 @@
       simpanNamaBagianDariInput();
       var html = '';
       bagianTerpakai().forEach(function(n) {
-        html += '<div class="mb-2"><label class="form-label">Nama Bagian ' + n + '</label>' +
+        html += '<div class="mb-2"><div class="form-floating form-floating-outline">' +
           '<input type="text" class="form-control pecah-nama-input" data-bagian="' + n +
-          '" maxlength="120" value="' + lolosHtml(pecahNama[n] || '') + '"></div>';
+          '" maxlength="120" placeholder="Nama Bagian ' + n + '" value="' + lolosHtml(pecahNama[n] || '') + '">' +
+          '<label>Nama Bagian ' + n + '</label></div></div>';
       });
       wadah.innerHTML = html;
     }

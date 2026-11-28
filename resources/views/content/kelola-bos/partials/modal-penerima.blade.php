@@ -218,16 +218,22 @@
           <div class="col-12" id="form-sub-orang">
             <div class="row g-3">
               <div class="col-md-4">
-                <label class="form-label" for="form-nip">NIP</label>
-                <input type="text" class="form-control" id="form-nip" maxlength="18" placeholder="NIP">
+                <div class="form-floating form-floating-outline">
+                  <input type="text" class="form-control" id="form-nip" maxlength="18" placeholder="NIP">
+                  <label for="form-nip">NIP</label>
+                </div>
               </div>
               <div class="col-md-4">
-                <label class="form-label" for="form-pangkat">Pangkat / Golongan</label>
-                <input type="text" class="form-control" id="form-pangkat" placeholder="Pangkat / Golongan">
+                <div class="form-floating form-floating-outline">
+                  <input type="text" class="form-control" id="form-pangkat" placeholder="Pangkat / Golongan">
+                  <label for="form-pangkat">Pangkat / Golongan</label>
+                </div>
               </div>
               <div class="col-md-4">
-                <label class="form-label" for="form-nik">NIK</label>
-                <input type="text" class="form-control" id="form-nik" maxlength="16" placeholder="NIK (16 digit)">
+                <div class="form-floating form-floating-outline">
+                  <input type="text" class="form-control" id="form-nik" maxlength="16" placeholder="NIK (16 digit)">
+                  <label for="form-nik">NIK</label>
+                </div>
               </div>
             </div>
           </div>
@@ -235,32 +241,44 @@
             <div class="small text-muted" id="form-toko-info">Toko</div>
           </div>
           <div class="col-md-4">
-            <label class="form-label" for="form-volume">Volume</label>
-            <input type="number" class="form-control text-end" id="form-volume" min="0" step="0.01" value="1">
+            <div class="form-floating form-floating-outline">
+              <input type="number" class="form-control text-end" id="form-volume" min="0" step="0.01" value="1" placeholder="Volume">
+              <label for="form-volume">Volume</label>
+            </div>
           </div>
           <div class="col-md-4">
-            <label class="form-label" for="form-satuan">Harga Satuan (Rp)</label>
-            <input type="number" class="form-control text-end" id="form-satuan" min="0" step="0.01" value="0">
+            <div class="form-floating form-floating-outline">
+              <input type="number" class="form-control text-end" id="form-satuan" min="0" step="0.01" value="0" placeholder="Harga Satuan (Rp)">
+              <label for="form-satuan">Harga Satuan (Rp)</label>
+            </div>
           </div>
           <div class="col-md-4">
             <label class="form-label">Jumlah</label>
             <div class="form-control-plaintext fw-semibold text-end" id="form-jumlah-tampil">Rp 0</div>
           </div>
           <div class="col-md-3" data-kolom-pajak="ppn">
-            <label class="form-label" for="form-ppn">PPN (Rp)</label>
-            <input type="number" class="form-control text-end" id="form-ppn" min="0" step="0.01" value="0">
+            <div class="form-floating form-floating-outline">
+              <input type="number" class="form-control text-end" id="form-ppn" min="0" step="0.01" value="0" placeholder="PPN (Rp)">
+              <label for="form-ppn">PPN (Rp)</label>
+            </div>
           </div>
           <div class="col-md-3" data-kolom-pajak="pph">
-            <label class="form-label" for="form-pph">PPh (Rp)</label>
-            <input type="number" class="form-control text-end" id="form-pph" min="0" step="0.01" value="0">
+            <div class="form-floating form-floating-outline">
+              <input type="number" class="form-control text-end" id="form-pph" min="0" step="0.01" value="0" placeholder="PPh (Rp)">
+              <label for="form-pph">PPh (Rp)</label>
+            </div>
           </div>
           <div class="col-md-3" data-kolom-pajak="sspd">
-            <label class="form-label" for="form-sspd">SSPD (Rp)</label>
-            <input type="number" class="form-control text-end" id="form-sspd" min="0" step="0.01" value="0">
+            <div class="form-floating form-floating-outline">
+              <input type="number" class="form-control text-end" id="form-sspd" min="0" step="0.01" value="0" placeholder="SSPD (Rp)">
+              <label for="form-sspd">SSPD (Rp)</label>
+            </div>
           </div>
           <div class="col-md-3" data-kolom-pajak="admin">
-            <label class="form-label" for="form-admin">Biaya Admin (Rp)</label>
-            <input type="number" class="form-control text-end" id="form-admin" min="0" step="0.01" value="0">
+            <div class="form-floating form-floating-outline">
+              <input type="number" class="form-control text-end" id="form-admin" min="0" step="0.01" value="0" placeholder="Biaya Admin (Rp)">
+              <label for="form-admin">Biaya Admin (Rp)</label>
+            </div>
           </div>
           <div class="col-12">
             <div class="d-flex justify-content-between border-top pt-2">
@@ -270,12 +288,16 @@
             <div class="form-text">Diterima = Jumlah &minus; PPN &minus; PPh &minus; SSPD &minus; Biaya Admin.</div>
           </div>
           <div class="col-md-6">
-            <label class="form-label" for="form-rekening">No. Rekening</label>
-            <input type="text" class="form-control" id="form-rekening" maxlength="30" placeholder="No. Rekening">
+            <div class="form-floating form-floating-outline">
+              <input type="text" class="form-control" id="form-rekening" maxlength="30" placeholder="No. Rekening">
+              <label for="form-rekening">No. Rekening</label>
+            </div>
           </div>
           <div class="col-md-6">
-            <label class="form-label" for="form-bank">Nama Bank</label>
-            <input type="text" class="form-control" id="form-bank" placeholder="Nama Bank">
+            <div class="form-floating form-floating-outline">
+              <input type="text" class="form-control" id="form-bank" placeholder="Nama Bank">
+              <label for="form-bank">Nama Bank</label>
+            </div>
           </div>
         </div>
       </div>
@@ -402,46 +424,66 @@
               <h6 id="induk-form-judul" class="mb-3">Tambah Penerima</h6>
               <div class="row g-3">
                 <div class="col-md-6">
-                  <label class="form-label" for="induk-nama" id="induk-nama-label">Nama</label>
-                  <input type="text" class="form-control" id="induk-nama" autocomplete="off">
+                  <div class="form-floating form-floating-outline">
+                    <input type="text" class="form-control" id="induk-nama" autocomplete="off" placeholder="Nama">
+                    <label for="induk-nama" id="induk-nama-label">Nama</label>
+                  </div>
                   <div class="small text-danger d-none" id="induk-nama-galat">Nama wajib diisi.</div>
                 </div>
                 <div class="col-md-6 induk-khusus-toko">
-                  <label class="form-label" for="induk-pemilik">Pemilik</label>
-                  <input type="text" class="form-control" id="induk-pemilik" autocomplete="off">
+                  <div class="form-floating form-floating-outline">
+                    <input type="text" class="form-control" id="induk-pemilik" autocomplete="off" placeholder="Pemilik">
+                    <label for="induk-pemilik">Pemilik</label>
+                  </div>
                 </div>
                 <div class="col-md-4 induk-khusus-orang">
-                  <label class="form-label" for="induk-nik">NIK</label>
-                  <input type="text" class="form-control" id="induk-nik" maxlength="16"
-                    inputmode="numeric" autocomplete="off">
+                  <div class="form-floating form-floating-outline">
+                    <input type="text" class="form-control" id="induk-nik" maxlength="16"
+                      inputmode="numeric" autocomplete="off" placeholder="NIK">
+                    <label for="induk-nik">NIK</label>
+                  </div>
                 </div>
                 <div class="col-md-4 induk-khusus-orang">
-                  <label class="form-label" for="induk-nip">NIP</label>
-                  <input type="text" class="form-control" id="induk-nip" autocomplete="off">
+                  <div class="form-floating form-floating-outline">
+                    <input type="text" class="form-control" id="induk-nip" autocomplete="off" placeholder="NIP">
+                    <label for="induk-nip">NIP</label>
+                  </div>
                 </div>
                 <div class="col-md-4 induk-khusus-orang">
-                  <label class="form-label" for="induk-pangkat">Pangkat / Gol</label>
-                  <input type="text" class="form-control" id="induk-pangkat" autocomplete="off">
+                  <div class="form-floating form-floating-outline">
+                    <input type="text" class="form-control" id="induk-pangkat" autocomplete="off" placeholder="Pangkat / Gol">
+                    <label for="induk-pangkat">Pangkat / Gol</label>
+                  </div>
                 </div>
                 <div class="col-md-4 induk-khusus-toko">
-                  <label class="form-label" for="induk-npwp">NPWP</label>
-                  <input type="text" class="form-control" id="induk-npwp" autocomplete="off">
+                  <div class="form-floating form-floating-outline">
+                    <input type="text" class="form-control" id="induk-npwp" autocomplete="off" placeholder="NPWP">
+                    <label for="induk-npwp">NPWP</label>
+                  </div>
                 </div>
                 <div class="col-md-4 induk-khusus-toko">
-                  <label class="form-label" for="induk-nohp">No HP</label>
-                  <input type="text" class="form-control" id="induk-nohp" autocomplete="off">
+                  <div class="form-floating form-floating-outline">
+                    <input type="text" class="form-control" id="induk-nohp" autocomplete="off" placeholder="No HP">
+                    <label for="induk-nohp">No HP</label>
+                  </div>
                 </div>
                 <div class="col-md-6">
-                  <label class="form-label" for="induk-alamat">Alamat</label>
-                  <input type="text" class="form-control" id="induk-alamat" autocomplete="off">
+                  <div class="form-floating form-floating-outline">
+                    <input type="text" class="form-control" id="induk-alamat" autocomplete="off" placeholder="Alamat">
+                    <label for="induk-alamat">Alamat</label>
+                  </div>
                 </div>
                 <div class="col-md-3">
-                  <label class="form-label" for="induk-rekening">No Rekening</label>
-                  <input type="text" class="form-control" id="induk-rekening" autocomplete="off">
+                  <div class="form-floating form-floating-outline">
+                    <input type="text" class="form-control" id="induk-rekening" autocomplete="off" placeholder="No Rekening">
+                    <label for="induk-rekening">No Rekening</label>
+                  </div>
                 </div>
                 <div class="col-md-3">
-                  <label class="form-label" for="induk-bank">Nama Bank</label>
-                  <input type="text" class="form-control" id="induk-bank" autocomplete="off">
+                  <div class="form-floating form-floating-outline">
+                    <input type="text" class="form-control" id="induk-bank" autocomplete="off" placeholder="Nama Bank">
+                    <label for="induk-bank">Nama Bank</label>
+                  </div>
                 </div>
               </div>
               <div class="d-flex justify-content-end gap-2 mt-3">
