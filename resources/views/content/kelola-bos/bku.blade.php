@@ -475,9 +475,9 @@
                     </span>
                     <div class="meta-grup-baris mt-1 d-flex flex-wrap align-items-center gap-1">
                       @if (!empty($b->is_beli_di_siplah))
-                        @if ($bisaTulisPenerima)
+                        @if ($bisaTulisPenerima || $bisaUbahStatus)
                           <button type="button" class="badge bg-info border-0" data-va-siplah
-                            data-id="{{ $b->id }}" title="Klik untuk mengisi nomor VA">SIPLah</button>
+                            data-id="{{ $b->id }}" title="{{ $bisaTulisPenerima ? 'Klik untuk mengisi nomor VA' : 'Klik untuk melihat nomor VA' }}">SIPLah</button>
                         @else
                           <span class="badge bg-info">SIPLah</span>
                         @endif
@@ -618,9 +618,9 @@
                          memperbaruinya tanpa muat ulang. --}}
                     <div class="meta-grup-baris mt-1 d-flex flex-wrap align-items-center gap-1">
                       @if (!empty($b->is_beli_di_siplah))
-                        @if ($bisaTulisPenerima)
+                        @if ($bisaTulisPenerima || $bisaUbahStatus)
                           <button type="button" class="badge bg-info border-0" data-va-siplah
-                            data-id="{{ $b->id }}" title="Klik untuk mengisi nomor VA">SIPLah</button>
+                            data-id="{{ $b->id }}" title="{{ $bisaTulisPenerima ? 'Klik untuk mengisi nomor VA' : 'Klik untuk melihat nomor VA' }}">SIPLah</button>
                         @else
                           <span class="badge bg-info">SIPLah</span>
                         @endif

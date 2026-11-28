@@ -1896,19 +1896,8 @@ class KelolaBosController extends Controller
     }
 
     // Kode & nama kegiatan per baris untuk kolom
-    // Rekening: baris BKU -> periode RAPBS (id_rapbs_
-    // periode) -> baris RAPBS (id_rapbs_arkas) -> ref
-    // kode (id_ref_kode), pola realisasi Kertas Kerja.
-    // Join ref kode SENGAJA tanpa syarat tahun: varian
-    // ref_kode per id_ref_kode berbagi id_kode &
-    // uraian_kode yang sama, tetapi tahun variannya
-    // tidak mencakup semua tahun anggaran baris RAPBS
-    // (terverifikasi dari data asli 2026-11-28: dengan
-    // syarat tahun, sebagian baris anggaran — honor
-    // 0013, ATK 0024 — kegiatannya tidak ketemu).
-    // Baris tanpa hubungan periode (mis. saldo awal)
-    // tidak punya kegiatan.
-    $kegiatanPerBaris = [];
+    // Rekening — query-nya di petaKegiatanPerBaris()
+    // (dipakai bersama modal isi grup).
     // Id baris halaman diambil lewat getCollection():
     // collect() atas paginator menghasilkan metadata
     // halamannya (current_page, total, ...), BUKAN
@@ -1923,41 +1912,7 @@ class KelolaBosController extends Controller
       }
     }
     $idsKegiatan = array_values(array_unique($idsKegiatan));
-    if ($idsKegiatan) {
-      $refKodeKegiatan = BosRefKode::query()
-        ->select('id_ref_kode')
-        ->selectRaw('MIN(id_kode) as id_kode, MIN(uraian_kode) as uraian_kode')
-        ->groupBy('id_ref_kode');
-      $barisKegiatan = BosKasUmum::query()
-        ->from('bos_kas_umum')
-        ->join('bos_rapbs_periode', function ($j) {
-          $j->on('bos_rapbs_periode.id_arkas', '=', 'bos_kas_umum.id_rapbs_periode')
-            ->on('bos_rapbs_periode.sekolah_id', '=', 'bos_kas_umum.sekolah_id');
-        })
-        ->join('bos_rapbs', function ($j) {
-          $j->on('bos_rapbs.id_arkas', '=', 'bos_rapbs_periode.id_rapbs_arkas')
-            ->on('bos_rapbs.sekolah_id', '=', 'bos_rapbs_periode.sekolah_id');
-        })
-        ->leftJoinSub($refKodeKegiatan, 'ref_kode_kegiatan', function ($j) {
-          $j->on('ref_kode_kegiatan.id_ref_kode', '=', 'bos_rapbs.id_ref_kode');
-        })
-        ->where('bos_kas_umum.sekolah_id', $sekolahId)
-        ->whereIn('bos_kas_umum.id', $idsKegiatan)
-        ->where('bos_rapbs.soft_delete', false)
-        ->get([
-          'bos_kas_umum.id as kas_id',
-          'ref_kode_kegiatan.id_kode as kode_kegiatan',
-          'ref_kode_kegiatan.uraian_kode as nama_kegiatan',
-        ]);
-      foreach ($barisKegiatan as $bk) {
-        if ($bk->kode_kegiatan !== null && $bk->kode_kegiatan !== '') {
-          $kegiatanPerBaris[$bk->kas_id] = [
-            'kode' => $bk->kode_kegiatan,
-            'nama' => $bk->nama_kegiatan,
-          ];
-        }
-      }
-    }
+    $kegiatanPerBaris = $this->petaKegiatanPerBaris($sekolahId, $idsKegiatan);
 
     return view('content.kelola-bos.bku', $konteks + [
       'baris' => $baris,
@@ -3162,6 +3117,70 @@ class KelolaBosController extends Controller
     ]);
   }
 
+  /**
+   * Peta kode & nama kegiatan per baris BKU lewat
+   * rantai RAPBS: baris BKU -> periode RAPBS
+   * (id_rapbs_periode) -> baris RAPBS
+   * (id_rapbs_arkas) -> ref kode (id_ref_kode),
+   * pola realisasi Kertas Kerja. Join ref kode
+   * SENGAJA tanpa syarat tahun: varian ref_kode
+   * per id_ref_kode berbagi id_kode & uraian_kode
+   * yang sama, tetapi tahun variannya tidak
+   * mencakup semua tahun anggaran baris RAPBS
+   * (terverifikasi dari data asli 2026-11-28:
+   * dengan syarat tahun, sebagian baris anggaran
+   * — honor 0013, ATK 0024 — kegiatannya tidak
+   * ketemu). Baris tanpa hubungan periode (mis.
+   * saldo awal) tidak punya kegiatan.
+   *
+   * @param  array<int>  $ids
+   * @return array<int, array{kode: string, nama: ?string}>
+   */
+  private function petaKegiatanPerBaris(int $sekolahId, array $ids): array
+  {
+    $peta = [];
+    $ids = array_values(array_unique(array_filter($ids)));
+    if (!$ids) {
+      return $peta;
+    }
+
+    $refKodeKegiatan = BosRefKode::query()
+      ->select('id_ref_kode')
+      ->selectRaw('MIN(id_kode) as id_kode, MIN(uraian_kode) as uraian_kode')
+      ->groupBy('id_ref_kode');
+    $barisKegiatan = BosKasUmum::query()
+      ->from('bos_kas_umum')
+      ->join('bos_rapbs_periode', function ($j) {
+        $j->on('bos_rapbs_periode.id_arkas', '=', 'bos_kas_umum.id_rapbs_periode')
+          ->on('bos_rapbs_periode.sekolah_id', '=', 'bos_kas_umum.sekolah_id');
+      })
+      ->join('bos_rapbs', function ($j) {
+        $j->on('bos_rapbs.id_arkas', '=', 'bos_rapbs_periode.id_rapbs_arkas')
+          ->on('bos_rapbs.sekolah_id', '=', 'bos_rapbs_periode.sekolah_id');
+      })
+      ->leftJoinSub($refKodeKegiatan, 'ref_kode_kegiatan', function ($j) {
+        $j->on('ref_kode_kegiatan.id_ref_kode', '=', 'bos_rapbs.id_ref_kode');
+      })
+      ->where('bos_kas_umum.sekolah_id', $sekolahId)
+      ->whereIn('bos_kas_umum.id', $ids)
+      ->where('bos_rapbs.soft_delete', false)
+      ->get([
+        'bos_kas_umum.id as kas_id',
+        'ref_kode_kegiatan.id_kode as kode_kegiatan',
+        'ref_kode_kegiatan.uraian_kode as nama_kegiatan',
+      ]);
+    foreach ($barisKegiatan as $bk) {
+      if ($bk->kode_kegiatan !== null && $bk->kode_kegiatan !== '') {
+        $peta[$bk->kas_id] = [
+          'kode' => $bk->kode_kegiatan,
+          'nama' => $bk->nama_kegiatan,
+        ];
+      }
+    }
+
+    return $peta;
+  }
+
   /** Isi satu grup transaksi BKU (modal isi grup & modal pecah di halaman BKU). */
   public function grupAnggota(Request $request, int $id)
   {
@@ -3211,9 +3230,13 @@ class KelolaBosController extends Controller
     // paling spesifik untuk tampilan tiap item.
     $petaAliasGrup = $this->petaAlias($sekolahId, collect($grup)->pluck('uraian'));
     $petaNamaBarisGrup = $this->petaNamaBaris($sekolahId, collect($grup)->pluck('id'));
+    $petaKegiatanGrup = $this->petaKegiatanPerBaris($sekolahId, collect($grup)->pluck('id')->all());
 
     $baris = [];
     foreach ($grup as $r) {
+      // Harga satuan tidak disimpan ARKAS pada baris
+      // BKU — diturunkan dari nominal dibagi volume.
+      $volumeBaris = (float) ($r->volume ?? 0);
       $baris[] = [
         'id' => $r->id,
         'tanggal' => $r->tanggal_transaksi?->format('d-m-Y'),
@@ -3227,6 +3250,10 @@ class KelolaBosController extends Controller
             ?? $namaPerKode[$r->kode_rekening]
             ?? null)
           : null,
+        'kode_kegiatan' => $petaKegiatanGrup[$r->id]['kode'] ?? null,
+        'nama_kegiatan' => $petaKegiatanGrup[$r->id]['nama'] ?? null,
+        'volume' => $volumeBaris,
+        'harga_satuan' => $volumeBaris > 0 ? round((float) $r->saldo / $volumeBaris, 2) : 0.0,
         'nominal' => (float) $r->saldo,
       ];
     }

@@ -70,7 +70,7 @@
 
 {{-- Modal Isi Grup --}}
 <div class="modal fade" id="modal-isi-grup" tabindex="-1">
-  <div class="modal-dialog modal-lg">
+  <div class="modal-dialog modal-xl">
     <div class="modal-content">
       <div class="modal-header">
         <h5 class="modal-title" id="isi-grup-judul">Isi Grup</h5>
@@ -86,13 +86,15 @@
                 <th>Tanggal</th>
                 <th>No Bukti</th>
                 <th>Uraian</th>
+                <th class="text-end">Vol</th>
+                <th class="text-end">Harga Satuan</th>
                 <th class="text-end">Nominal</th>
               </tr>
             </thead>
             <tbody id="isi-grup-tbody"></tbody>
             <tfoot>
               <tr>
-                <td colspan="3" class="text-end fw-semibold">Total</td>
+                <td colspan="5" class="text-end fw-semibold">Total</td>
                 <td class="text-end fw-bold" id="isi-grup-total"></td>
               </tr>
             </tfoot>
@@ -153,11 +155,13 @@
 
 {{--
   Modal VA SIPLah cepat: dibuka dengan mengklik
-  lencana SIPLah di tabel BKU (peran tulis) untuk
+  lencana SIPLah di tabel BKU — peran tulis untuk
   mengisi nomor VA grup tanpa membuka modal isi
-  grup. Status meta grup dibaca segar dari endpoint
-  grup-anggota lalu dikirim apa adanya bersama VA
-  (endpoint meta grup mewajibkan status).
+  grup; Bendahara membukanya dalam mode lihat
+  saja. Status meta grup dibaca segar dari
+  endpoint grup-anggota lalu dikirim apa adanya
+  bersama VA (endpoint meta grup mewajibkan
+  status).
 --}}
 <div class="modal fade" id="modal-va-siplah" tabindex="-1">
   <div class="modal-dialog modal-dialog-centered">
@@ -172,7 +176,7 @@
         <label class="form-label" for="va-siplah-input">Nomor Virtual Account</label>
         <input type="text" id="va-siplah-input" class="form-control"
           placeholder="mis. 8808xxxxxxxxxx" autocomplete="off">
-        <div class="form-text">Nomor VA tidak tercatat di data ARKAS — isian manual ini tersimpan
+        <div class="form-text" id="va-siplah-petunjuk">Nomor VA tidak tercatat di data ARKAS — isian manual ini tersimpan
           sebagai keterangan SPJ grup. Kosongkan untuk menghapus nomor VA.</div>
       </div>
       <div class="modal-footer">
@@ -284,6 +288,13 @@
 
     function fmtRp(v) {
       return 'Rp ' + Math.round(Number(v) || 0).toLocaleString('id-ID');
+    }
+
+    // Volume ARKAS bisa desimal (mis. 2,5) — tampilkan
+    // apa adanya tanpa nol ekor yang tidak perlu.
+    function fmtVol(v) {
+      var n = Number(v) || 0;
+      return n.toLocaleString('id-ID', { maximumFractionDigits: 2 });
     }
 
     async function kirimGrup(url, method, payload) {
@@ -619,8 +630,7 @@
           // Nama anggota: nama uraian BKU baris itu
           // sendiri lebih dulu (nama khusus item ini,
           // diedit dari pensil per item di sini), lalu
-          // alias teks, terakhir uraian asli ARKAS (nama
-          // asli tampil kecil di bawahnya bila berbeda).
+          // alias teks, terakhir uraian asli ARKAS.
           var namaItem = r.nama_baris || r.alias || r.uraian || '-';
           var tombolNamaBaris = res.bisa_tulis ?
             ' <button type="button" class="btn btn-sm btn-icon btn-text-secondary p-0 align-baseline" ' +
@@ -629,20 +639,51 @@
             '" data-uraian="' + lolosHtml(r.uraian || '') +
             '"><i class="icon-base ri ri-pencil-line"></i></button>' :
             '';
+          // Nama-nama rincian (nama asli, nama
+          // kegiatan, nama rekening) DISembunyikan:
+          // muncul sebagai tooltip saat teks nama /
+          // kode kegiatan / kode rekening disorot,
+          // dan sebagai blok rincian saat teks itu
+          // diklik (data-rincian-item <-> isi).
+          var uraianAsliItem = r.uraian || '';
+          var judulAsliItem = namaItem !== uraianAsliItem ?
+            ' title="Asli: ' + lolosHtml(uraianAsliItem) + '"' : '';
+          var kodeItem = [];
+          if (r.kode_kegiatan) {
+            kodeItem.push('<span class="text-decoration-underline" style="cursor:pointer" ' +
+              'data-rincian-item="' + r.id + '" title="' +
+              lolosHtml(r.nama_kegiatan || '') + '">Keg. ' +
+              lolosHtml(r.kode_kegiatan) + '</span>');
+          }
+          if (r.kode_rekening) {
+            kodeItem.push('<span class="text-decoration-underline" style="cursor:pointer" ' +
+              'data-rincian-item="' + r.id + '" title="' +
+              lolosHtml(r.nama_rekening || '') + '">' +
+              lolosHtml(r.kode_rekening) + '</span>');
+          }
+          var isiRincianItem = '<span data-item-asli="' + r.id + '">' +
+            (namaItem !== uraianAsliItem ?
+              '<div>Asli: ' + lolosHtml(uraianAsliItem) + '</div>' : '') +
+            '</span>' +
+            (r.kode_kegiatan ?
+              '<div>Kegiatan: ' + lolosHtml(r.kode_kegiatan) + ' — ' +
+              lolosHtml(r.nama_kegiatan || '-') + '</div>' : '') +
+            (r.kode_rekening ?
+              '<div>Rekening: ' + lolosHtml(r.kode_rekening) + ' — ' +
+              lolosHtml(r.nama_rekening || '-') + '</div>' : '');
           html += '<tr><td class="text-nowrap">' + lolosHtml(r.tanggal || '') + '</td>' +
             '<td>' + lolosHtml(r.no_bukti || '-') + '</td>' +
-            '<td><span data-item-nama="' + r.id + '">' + lolosHtml(namaItem) + '</span>' +
+            '<td><span data-item-nama="' + r.id + '" data-rincian-item="' + r.id + '"' +
+            judulAsliItem + ' style="cursor:pointer">' + lolosHtml(namaItem) + '</span>' +
             tombolNamaBaris +
-            '<span data-item-asli="' + r.id + '">' +
-            (namaItem !== (r.uraian || '') ?
-              '<div class="small text-muted">Asli: ' + lolosHtml(r.uraian || '') + '</div>' :
+            (kodeItem.length ?
+              '<div class="small text-muted">' + kodeItem.join(' &bull; ') + '</div>' :
               '') +
-            '</span>' +
-            (r.nama_rekening ?
-              '<div class="small text-muted">' + lolosHtml(r.kode_rekening || '') + ' — ' +
-              lolosHtml(r.nama_rekening) + '</div>' :
-              '') +
+            '<div class="small text-muted d-none mt-1" data-rincian-isi="' + r.id + '">' +
+            isiRincianItem + '</div>' +
             '</td>' +
+            '<td class="text-end">' + fmtVol(r.volume) + '</td>' +
+            '<td class="text-end">' + fmtRp(r.harga_satuan) + '</td>' +
             '<td class="text-end">' + fmtRp(r.nominal) + '</td></tr>';
         });
         $('isi-grup-tbody').innerHTML = html;
@@ -821,22 +862,46 @@
       }
     });
 
+    // Rincian item modal isi grup: klik teks nama /
+    // kode kegiatan / kode rekening membuka-tutup
+    // blok rincian item itu (nama asli, nama
+    // kegiatan, nama rekening). Menyorot teksnya
+    // menampilkan nama lewat tooltip (atribut
+    // title pada teks yang sama).
+    document.addEventListener('click', function(e) {
+      var pemicuRincian = e.target.closest('[data-rincian-item]');
+      if (!pemicuRincian) return;
+      var isiRincian = document.querySelector(
+        '[data-rincian-isi="' + pemicuRincian.getAttribute('data-rincian-item') + '"]');
+      if (isiRincian) {
+        isiRincian.classList.toggle('d-none');
+      }
+    });
+
     // VA SIPLah cepat dari lencana SIPLah di tabel:
     // klik lencana membuka modal VA; keadaan grup
     // (status meta + VA tersimpan) dibaca segar dari
     // grup-anggota agar status yang dikirim balik
-    // tidak pernah basi.
+    // tidak pernah basi. Peran tulis mengisi VA;
+    // Bendahara (bisa_status tanpa bisa_tulis)
+    // membukanya dalam mode lihat saja.
     var vaEditBarisId = null;
     var vaEditStatus = 'belum';
+    var vaBisaTulis = true;
+    var vaPetunjukBawaan = $('va-siplah-petunjuk').textContent;
 
     document.addEventListener('click', async function(e) {
       var btnVa = e.target.closest('[data-va-siplah]');
       if (!btnVa) return;
       vaEditBarisId = parseInt(btnVa.getAttribute('data-id'), 10);
       vaEditStatus = 'belum';
+      vaBisaTulis = true;
       tampilGalat('va-siplah-gagal', '');
       $('va-siplah-info').textContent = 'Memuat…';
       $('va-siplah-input').value = '';
+      $('va-siplah-input').readOnly = false;
+      $('va-siplah-simpan').classList.remove('d-none');
+      $('va-siplah-petunjuk').textContent = vaPetunjukBawaan;
       bootstrap.Modal.getOrCreateInstance($('modal-va-siplah')).show();
       try {
         var resVa = await kirimGrup(urlDasarGrup + '/' + vaEditBarisId + '/grup-anggota', 'GET');
@@ -846,6 +911,15 @@
         $('va-siplah-input').value = gVa.nomor_va || '';
         $('va-siplah-info').textContent = (gVa.jumlah_baris || 1) + ' baris • total ' +
           fmtRp(gVa.total || 0);
+        // Mode lihat untuk peran status tanpa tulis
+        // (Bendahara): VA tampil, tidak bisa diubah.
+        vaBisaTulis = !!resVa.bisa_tulis;
+        if (!vaBisaTulis) {
+          $('va-siplah-input').readOnly = true;
+          $('va-siplah-simpan').classList.add('d-none');
+          $('va-siplah-petunjuk').textContent =
+            'Mode lihat — nomor VA hanya dapat diisi atau diubah Admin / Operator Sekolah.';
+        }
       } catch (errVa) {
         $('va-siplah-info').textContent = '';
         tampilGalat('va-siplah-gagal', (errVa && errVa.message) || 'Gagal memuat data grup.');
@@ -853,7 +927,7 @@
     });
 
     $('va-siplah-simpan').addEventListener('click', async function() {
-      if (!vaEditBarisId) return;
+      if (!vaEditBarisId || !vaBisaTulis) return;
       var btnSimpanVa = $('va-siplah-simpan');
       tampilGalat('va-siplah-gagal', '');
       btnSimpanVa.disabled = true;
@@ -981,16 +1055,17 @@
         } else {
           var spanNama = document.querySelector(
             '[data-item-nama="' + namaBarisId + '"]');
+          var tampilBaruItem = resBaris.nama_tampil || namaBarisUraianAsli;
           if (spanNama) {
-            spanNama.textContent = resBaris.nama_tampil || namaBarisUraianAsli;
+            spanNama.textContent = tampilBaruItem;
+            spanNama.title = tampilBaruItem !== namaBarisUraianAsli ?
+              'Asli: ' + namaBarisUraianAsli : '';
           }
           var spanAsli = document.querySelector(
             '[data-item-asli="' + namaBarisId + '"]');
           if (spanAsli) {
-            spanAsli.innerHTML = (resBaris.nama_tampil &&
-                resBaris.nama_tampil !== namaBarisUraianAsli) ?
-              '<div class="small text-muted">Asli: ' +
-              lolosHtml(namaBarisUraianAsli) + '</div>' : '';
+            spanAsli.innerHTML = tampilBaruItem !== namaBarisUraianAsli ?
+              '<div>Asli: ' + lolosHtml(namaBarisUraianAsli) + '</div>' : '';
           }
         }
         bootstrap.Modal.getOrCreateInstance($('modal-nama-baris')).hide();
