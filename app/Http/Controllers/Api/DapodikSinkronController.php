@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\MapelMaster;
+use App\Models\Pengampu;
 use App\Models\Ptk;
 use App\Models\Rombel;
 use App\Models\RombelAnggota;
@@ -90,6 +92,10 @@ class DapodikSinkronController extends Controller
         'anggota_baru'     => 0,
         'anggota_diperbarui' => 0,
         'anggota_dilewati' => 0,
+        'pengampu_diadopsi' => 0,
+        'pengampu_tetap'   => 0,
+        'pengampu_tak_cocok' => 0,
+        'mapel_kode_diadopsi' => 0,
         'catatan'          => [],
       ];
 
@@ -381,7 +387,98 @@ class DapodikSinkronController extends Controller
           }
         }
       }
+
+      // ── Pembelajaran -> adopsi pengampu (Fase 2 agen) ──
+      $pembelajaranList = $rb['pembelajaran'] ?? [];
+      if (is_array($pembelajaranList)) {
+        foreach ($pembelajaranList as $pb) {
+          if (is_array($pb)) {
+            $this->adopsiPembelajaran($pb, $rombel, $sekolahId, $semester, $rekap);
+          }
+        }
+      }
     }
+  }
+
+  /**
+   * Adopsi satu pembelajaran Dapodik ke pengampu MySchool: pengampu
+   * dicocokkan berdasar rombel + guru (GUID PTK teradopsi) + mapel
+   * (kode Dapodik mata_pelajaran_id; cadangan nama mapel, sekalian
+   * mengisi kode_dapodik master yang cocok nama). Hanya mengisi
+   * dapodik_id pengampu - pengampu TIDAK dibuat otomatis dan
+   * target_jam tidak diubah.
+   */
+  private function adopsiPembelajaran(array $pb, Rombel $rombel, int $sekolahId, Semester $semester, array &$rekap): void
+  {
+    $pbGuid = $this->ambil($pb, ['pembelajaran_id']);
+    if (!$pbGuid) {
+      return;
+    }
+    if (Pengampu::where('dapodik_id', $pbGuid)->exists()) {
+      $rekap['pengampu_tetap']++;
+      return;
+    }
+    $namaMapel = $this->ambil($pb, ['nama_mata_pelajaran', 'mata_pelajaran_id_str']) ?? '(tanpa nama)';
+
+    $ptkGuid = $this->ambil($pb, ['ptk_id']);
+    $guru = $ptkGuid
+      ? Ptk::where('sekolah_id', $sekolahId)->where('dapodik_id', $ptkGuid)->first()
+      : null;
+    if (!$guru) {
+      $rekap['pengampu_tak_cocok']++;
+      $rekap['catatan'][] = 'Pembelajaran ' . $namaMapel . ' di ' . $rombel->nama_rombel
+        . ' dilewati: gurunya belum teradopsi dari Dapodik.';
+      return;
+    }
+
+    $kodeDapodik = $this->ambil($pb, ['mata_pelajaran_id']);
+    $master = null;
+    if ($kodeDapodik !== null && ctype_digit((string) $kodeDapodik)) {
+      $master = MapelMaster::where('kode_dapodik', (int) $kodeDapodik)
+        ->where(fn ($q) => $q->whereNull('sekolah_id')->orWhere('sekolah_id', $sekolahId))
+        ->first();
+    }
+    if (!$master) {
+      $namaDicari = $this->ambil($pb, ['nama_mata_pelajaran', 'mata_pelajaran_id_str']);
+      if ($namaDicari) {
+        $master = MapelMaster::whereRaw('LOWER(nama) = ?', [mb_strtolower(trim($namaDicari))])
+          ->where(fn ($q) => $q->whereNull('sekolah_id')->orWhere('sekolah_id', $sekolahId))
+          ->first();
+        if ($master && !$master->kode_dapodik && $kodeDapodik !== null && ctype_digit((string) $kodeDapodik)) {
+          $master->update(['kode_dapodik' => (int) $kodeDapodik]);
+          $rekap['mapel_kode_diadopsi']++;
+        }
+      }
+    }
+    if (!$master) {
+      $rekap['pengampu_tak_cocok']++;
+      $rekap['catatan'][] = 'Pembelajaran ' . $namaMapel . ' di ' . $rombel->nama_rombel
+        . ' dilewati: mapelnya belum terpetakan ke master MySchool (kode Dapodik '
+        . ($kodeDapodik ?? '?') . ').';
+      return;
+    }
+
+    $kandidat = Pengampu::where('sekolah_id', $sekolahId)
+      ->where('semester_id', $semester->id)
+      ->where('rombel_id', $rombel->id)
+      ->where('ptk_id', $guru->id)
+      ->whereHas('mapping', fn ($q) => $q->where('mapel_master_id', $master->id))
+      ->get();
+    if ($kandidat->count() !== 1) {
+      $rekap['pengampu_tak_cocok']++;
+      $rekap['catatan'][] = 'Pembelajaran ' . $namaMapel . ' di ' . $rombel->nama_rombel
+        . ' dilewati: ditemukan ' . $kandidat->count() . ' pengampu yang cocok (perlu tepat 1).';
+      return;
+    }
+    $pengampu = $kandidat->first();
+    if ($pengampu->dapodik_id) {
+      $rekap['pengampu_tak_cocok']++;
+      $rekap['catatan'][] = 'Pembelajaran ' . $namaMapel . ' di ' . $rombel->nama_rombel
+        . ' dilewati: pengampunya sudah terikat pembelajaran Dapodik lain.';
+      return;
+    }
+    $pengampu->update(['dapodik_id' => $pbGuid]);
+    $rekap['pengampu_diadopsi']++;
   }
 
   // ─────────────────────────────────────────────────────────────────
