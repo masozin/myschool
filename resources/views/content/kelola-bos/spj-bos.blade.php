@@ -194,15 +194,15 @@
                 <div class="fw-semibold">{{ $info[0] }}</div>
                 <div class="text-muted small">{{ $info[1] }}</div>
                 @if (in_array($jenis, ['pengantar', 'pernyataan', 'sp3b'], true))
-                  @php($nomorTersimpanIni = $nomorTersimpan[$jenis] ?? null)
                   <div data-wadah-nomor="{{ $jenis }}">
-                    @if ($nomorTersimpanIni)
+                    @if (!empty($nomorTersimpan[$jenis]))
                       <div class="input-group input-group-sm mt-2" style="max-width: 360px;">
-                        <input type="text" class="form-control" value="{{ $nomorTersimpanIni }}" readonly>
+                        <input type="text" class="form-control" value="{{ $nomorTersimpan[$jenis] }}" readonly>
                         <span class="input-group-text bg-label-success text-success">
                           <i class="icon-base ri ri-lock-line me-1"></i>Terbit</span>
                       </div>
-                    @else
+                    @endif
+                    @if (empty($nomorTersimpan[$jenis]))
                       <div class="input-group input-group-sm mt-2" style="max-width: 440px;">
                         <input type="text" class="form-control" data-nomor-untuk="{{ $jenis }}"
                           placeholder="Nomor surat (kosong = pola titik)">
