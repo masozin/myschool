@@ -3429,22 +3429,26 @@ class KelolaBosController extends Controller
    * pengguna untuk dokumen BOS) untuk tombol Generate
    * di halaman SPJ BOS.
    * Hanya pratinjau — nomor resmi tidak terpakai sampai
-   * sebuah surat keluar benar-benar diterbitkan.
+   * sebuah surat keluar benar-benar diterbitkan. Tanggal
+   * acuan pratinjau = tanggal surat penerbitan (akhir
+   * tahap) agar pola bulan romawi & tahun pada nomor
+   * pratinjau sama persis dengan nomor terbitnya.
    */
   public function spjNomorBerikutnya(Request $request)
   {
-    $konteks = $this->konteksUmum($request);
-    $sekolah = $konteks['sekolah'];
-    if (!$sekolah || !$sekolah->hasFitur('surat-keluar')) {
+    $k = $this->konteksSpjBos($request);
+    if (!$k || $k['tahun'] === null || !$k['sekolah'] || !$k['sekolah']->hasFitur('surat-keluar')) {
       abort(404);
     }
+    $sekolah = $k['sekolah'];
     \App\Support\NomorSurat::pastikanKategoriBawaan($sekolah->id);
     $kategori = \App\Models\SuratKategori::where('sekolah_id', $sekolah->id)
       ->where('kode', '900')
       ->first();
+    $tanggalSurat = \Carbon\Carbon::create($k['tahun'], $k['tahap'] === 1 ? 6 : 12)->endOfMonth();
 
     return response()->json([
-      'nomor' => \App\Support\NomorSurat::contohBerikutnya($sekolah->id, $kategori),
+      'nomor' => \App\Support\NomorSurat::contohBerikutnya($sekolah->id, $kategori, $tanggalSurat),
     ]);
   }
 
@@ -3472,17 +3476,23 @@ class KelolaBosController extends Controller
   }
 
   /**
-   * Terapkan nomor surat dokumen SPJ: terbitkan nomor
-   * resmi dari penomoran surat keluar (kategori 900) dan
-   * simpan sebagai SuratKeluar bersumber 'spj-bos' beserta
-   * pemetaannya. Sesudah terbit nomor terkunci — cetakan
-   * selalu memakai nomor tersimpan. Memanggil ulang untuk
-   * dokumen yang sudah terbit mengembalikan nomor yang
-   * sama, tidak menerbitkan nomor baru.
+   * Terapkan nomor surat dokumen SPJ. Alurnya: pengguna
+   * Generate dulu (pratinjau), lalu Terapkan mengirim
+   * nomor pratinjau itu ke sini. Di dalam satu transaksi
+   * dengan baris pengaturan terkunci, nomor kiriman
+   * diperiksa terhadap nomor resmi berikutnya saat ini:
+   * bila sama, nomor itu diterbitkan sebagai SuratKeluar
+   * bersumber 'spj-bos' beserta pemetaannya dan terkunci;
+   * bila sudah berubah (ada surat lain terbit lebih dulu),
+   * penerapan ditolak dan nomor terbaru dikembalikan agar
+   * pengguna memeriksanya sebelum menerapkan ulang.
+   * Memanggil ulang untuk dokumen yang sudah terbit
+   * mengembalikan nomor yang sama, tidak menerbitkan baru.
    */
   public function spjNomorTerapkan(Request $request)
   {
     $jenis = (string) $request->input('jenis', '');
+    $nomorKirim = trim((string) $request->input('nomor', ''));
     if (!in_array($jenis, ['pengantar', 'pernyataan', 'sp3b'], true)) {
       abort(422);
     }
@@ -3494,6 +3504,9 @@ class KelolaBosController extends Controller
     $tersimpan = $this->petaNomorSpjTersimpan($k);
     if (isset($tersimpan[$jenis])) {
       return response()->json(['nomor' => $tersimpan[$jenis], 'terkunci' => true]);
+    }
+    if ($nomorKirim === '') {
+      return response()->json(['message' => 'Generate dulu sebelum menerapkan nomor.'], 422);
     }
 
     $sekolahId = $k['sekolahId'];
@@ -3516,8 +3529,24 @@ class KelolaBosController extends Controller
     };
     $tanggalSurat = \Carbon\Carbon::create($k['tahun'], $k['tahap'] === 1 ? 6 : 12)->endOfMonth();
 
-    $nomor = \Illuminate\Support\Facades\DB::transaction(
-      function () use ($k, $jenis, $sekolahId, $perihal, $tujuan, $tanggalSurat, $romawi) {
+    $hasil = \Illuminate\Support\Facades\DB::transaction(
+      function () use ($k, $jenis, $sekolahId, $perihal, $tujuan, $tanggalSurat, $romawi, $nomorKirim) {
+        // Kunci baris pengaturan sekolah: penghitung tidak
+        // boleh bergerak di antara pemeriksaan & penerbitan.
+        \App\Models\SuratPengaturan::untukSekolah($sekolahId);
+        \App\Models\SuratPengaturan::where('sekolah_id', $sekolahId)
+          ->lockForUpdate()
+          ->first();
+        \App\Support\NomorSurat::pastikanKategoriBawaan($sekolahId);
+        $kategori = \App\Models\SuratKategori::where('sekolah_id', $sekolahId)
+          ->where('kode', '900')
+          ->first();
+
+        $diharapkan = \App\Support\NomorSurat::contohBerikutnya($sekolahId, $kategori, $tanggalSurat);
+        if ($nomorKirim !== $diharapkan) {
+          return ['sesuai' => false, 'nomor_baru' => $diharapkan];
+        }
+
         // Pemetaan lama yang suratnya sudah dibatalkan
         // dibuang agar cakupan ini bebas diterbitkan ulang.
         BosSpjNomor::where('sekolah_id', $sekolahId)
@@ -3534,11 +3563,6 @@ class KelolaBosController extends Controller
           'sumber_dana_id' => $k['sumberId'],
           'jenis' => $jenis,
         ]);
-
-        \App\Support\NomorSurat::pastikanKategoriBawaan($sekolahId);
-        $kategori = \App\Models\SuratKategori::where('sekolah_id', $sekolahId)
-          ->where('kode', '900')
-          ->first();
 
         $surat = \App\Models\SuratKeluar::create([
           'sekolah_id' => $sekolahId,
@@ -3561,11 +3585,18 @@ class KelolaBosController extends Controller
           'nomor_surat' => $surat->nomor_surat,
         ]);
 
-        return $surat->nomor_surat;
+        return ['sesuai' => true, 'nomor' => $surat->nomor_surat];
       }
     );
 
-    return response()->json(['nomor' => $nomor, 'terkunci' => true]);
+    if (!$hasil['sesuai']) {
+      return response()->json([
+        'message' => 'Nomor sudah berubah — ada surat lain yang terbit lebih dulu.',
+        'nomor_baru' => $hasil['nomor_baru'],
+      ], 422);
+    }
+
+    return response()->json(['nomor' => $hasil['nomor'], 'terkunci' => true]);
   }
 
   /** Cetak satu dokumen SPJ BOS atau paket gabungannya. */

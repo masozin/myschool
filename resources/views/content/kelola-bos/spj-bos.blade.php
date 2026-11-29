@@ -210,8 +210,8 @@
                           <button type="button" class="btn btn-outline-secondary" data-generate-nomor="{{ $jenis }}"
                             title="Isi nomor berikutnya dari penomoran surat sekolah (pratinjau, belum tersimpan)">
                             <i class="icon-base ri ri-refresh-line me-1"></i>Generate</button>
-                          <button type="button" class="btn btn-primary" data-terapkan-nomor="{{ $jenis }}"
-                            title="Terbitkan nomor resmi, simpan ke daftar Surat Keluar, dan kunci nomornya">
+                          <button type="button" class="btn btn-primary" data-terapkan-nomor="{{ $jenis }}" disabled
+                            title="Generate dulu, lalu terapkan: nomor diterbitkan resmi ke daftar Surat Keluar dan terkunci">
                             Terapkan</button>
                         @endif
                       </div>
@@ -365,17 +365,42 @@
         });
       });
       // Tombol Generate: isi nomor berikutnya dari
-      // penomoran surat sekolah (pratinjau, tidak terpakai).
+      // penomoran surat sekolah (pratinjau, tidak terpakai)
+      // dan aktifkan Terapkan untuk nomor hasil generate.
+      function tombolTerapkan(jenis) {
+        var wadah = document.querySelector('[data-wadah-nomor="' + jenis + '"]');
+        return wadah ? wadah.querySelector('[data-terapkan-nomor]') : null;
+      }
+      var urlNomorBerikutnya = @json(url('/kelola-bos/spj-bos/nomor-berikutnya'))
+        + '?tahun=' + @json($tahunTerpilih) + '&tahap=' + @json($tahapTerpilih)
+        + '&sumber_dana=' + @json($sumberTerpilih);
       document.querySelectorAll('[data-generate-nomor]').forEach(function (tombol) {
         tombol.addEventListener('click', function () {
-          var inp = document.querySelector('[data-nomor-untuk="' + tombol.getAttribute('data-generate-nomor') + '"]');
+          var jenis = tombol.getAttribute('data-generate-nomor');
+          var inp = document.querySelector('[data-nomor-untuk="' + jenis + '"]');
           if (!inp) return;
           tombol.disabled = true;
-          fetch(@json(url('/kelola-bos/spj-bos/nomor-berikutnya')), { headers: { 'Accept': 'application/json' } })
+          fetch(urlNomorBerikutnya, { headers: { 'Accept': 'application/json' } })
             .then(function (r) { return r.json(); })
-            .then(function (d) { if (d && d.nomor) inp.value = d.nomor; })
+            .then(function (d) {
+              if (d && d.nomor) {
+                inp.value = d.nomor;
+                inp.setAttribute('data-digenerate', d.nomor);
+                var tb = tombolTerapkan(jenis);
+                if (tb) tb.disabled = false;
+              }
+            })
             .catch(function () {})
             .finally(function () { tombol.disabled = false; });
+        });
+      });
+      // Isian yang diubah tangan sesudah Generate menonaktifkan
+      // Terapkan lagi — terapkan hanya untuk nomor hasil Generate.
+      document.querySelectorAll('[data-nomor-untuk]').forEach(function (inp) {
+        inp.addEventListener('input', function () {
+          var wadah = inp.closest('[data-wadah-nomor]');
+          var tb = wadah ? wadah.querySelector('[data-terapkan-nomor]') : null;
+          if (tb) tb.disabled = inp.value !== inp.getAttribute('data-digenerate');
         });
       });
       // Tombol Terapkan: terbitkan nomor resmi ke daftar
@@ -386,6 +411,8 @@
       document.querySelectorAll('[data-terapkan-nomor]').forEach(function (tombol) {
         tombol.addEventListener('click', function () {
           var jenis = tombol.getAttribute('data-terapkan-nomor');
+          var inp = document.querySelector('[data-nomor-untuk="' + jenis + '"]');
+          if (!inp || !inp.value) return;
           if (!window.confirm('Terbitkan nomor resmi untuk dokumen ini? Nomor tersimpan di daftar Surat Keluar dan tidak bisa diganti lagi.')) return;
           tombol.disabled = true;
           fetch(@json(url('/kelola-bos/spj-bos/nomor-terapkan')), {
@@ -397,13 +424,32 @@
             },
             body: JSON.stringify({
               jenis: jenis,
+              nomor: inp.value,
               tahun: @json($tahunTerpilih),
               tahap: @json($tahapTerpilih),
               sumber_dana: @json($sumberTerpilih)
             })
           })
-            .then(function (r) { return r.json(); })
-            .then(function (d) {
+            .then(function (r) {
+              return r.json().then(function (d) { return { ok: r.ok, d: d }; });
+            })
+            .then(function (h) {
+              var d = h.d;
+              if (!h.ok) {
+                // Nomor berubah sejak Generate (ada surat lain
+                // terbit lebih dulu): segarkan isian ke nomor
+                // terbaru dan minta periksa sebelum terapkan lagi.
+                if (d && d.nomor_baru) {
+                  inp.value = d.nomor_baru;
+                  inp.setAttribute('data-digenerate', d.nomor_baru);
+                  tombol.disabled = false;
+                  window.alert('Nomor berubah karena ada surat lain yang terbit lebih dulu. Nomor terbaru: '
+                    + d.nomor_baru + ' — silakan periksa, lalu tekan Terapkan lagi.');
+                } else {
+                  window.alert('Nomor belum bisa diterapkan. Coba Generate lagi.');
+                }
+                return;
+              }
               if (!d || !d.nomor) return;
               var wadah = document.querySelector('[data-wadah-nomor="' + jenis + '"]');
               if (!wadah) return;
