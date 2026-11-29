@@ -232,6 +232,34 @@
         </div>
       </div>
 
+      {{-- Dokumen Fase 3: kas bulanan --}}
+      @php
+        $dokumen3 = [
+            'data-kas' => ['Data KAS', 'Data penutupan BKU per bulan pada tahap ini: penerimaan, pengeluaran, saldo tunai & bank, tanggal penutupan (mendatar).', 'ri-safe-2-line'],
+            'k7b' => ['K7B — Register Penutupan Kas', 'Register penutupan kas untuk setiap bulan pada tahap ini (satu register per halaman).', 'ri-booklet-line'],
+            'k7c' => ['K7C — Berita Acara Pemeriksaan Kas', 'Berita acara pemeriksaan kas untuk setiap bulan pada tahap ini (satu berita acara per halaman).', 'ri-file-search-line'],
+        ];
+      @endphp
+      <div class="card mb-4">
+        <div class="card-header py-3">
+          <h6 class="mb-0">Dokumen Kas Bulanan — Tahap {{ $dataSpj['tahap_romawi'] }}
+            {{ $tahunTerpilih }}</h6>
+        </div>
+        <div class="list-group list-group-flush">
+          @foreach ($dokumen3 as $jenis => $info)
+            <div class="list-group-item d-flex align-items-center gap-3 py-3">
+              <span class="avatar avatar-sm flex-shrink-0"><span class="avatar-initial rounded bg-label-success text-success"><i class="icon-base ri {{ $info[2] }}"></i></span></span>
+              <div class="flex-grow-1">
+                <div class="fw-semibold">{{ $info[0] }}</div>
+                <div class="text-muted small">{{ $info[1] }}</div>
+              </div>
+              <a href="{{ $urlCetak($jenis) }}" target="_blank" class="btn btn-outline-primary btn-sm">
+                <i class="icon-base ri ri-printer-line me-1"></i>Cetak PDF</a>
+            </div>
+          @endforeach
+        </div>
+      </div>
+
       {{-- Rincian belanja tahap terpilih per rekening --}}
       <div class="card">
         <div class="card-header py-3">

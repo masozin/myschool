@@ -129,6 +129,14 @@
     .halaman-baru {
       page-break-before: always;
     }
+
+    .halaman {
+      page-break-after: always;
+    }
+
+    .halaman:last-child {
+      page-break-after: auto;
+    }
   </style>
 </head>
 

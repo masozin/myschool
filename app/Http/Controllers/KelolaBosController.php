@@ -3155,6 +3155,71 @@ class KelolaBosController extends Controller
     ];
   }
 
+  /**
+   * Arus kas per bulan satu tahun anggaran untuk
+   * dokumen kas (Data KAS, K7B, K7C): penerimaan &
+   * pengeluaran BKU memakai peta jenis yang sama
+   * dengan peta dana kartu BKU (masuk: pendapatan,
+   * bunga, dan mutasi masuk; keluar: belanja, mutasi
+   * keluar, pajak bunga — pajak belanja & pemindah-
+   * bukuan tidak menggerakkan saldo sehingga tidak
+   * dihitung), arus tunai, saldo akhir bulan dari
+   * saldoKasSpj, dan kumulatif tahun berjalan.
+   */
+  private function kasBulananSpj(int $sekolahId, array $anggaranIds, int $tahun): array
+  {
+    $jenisMasuk = [2, 6, 8, 9, 12];
+    $jenisKeluar = [3, 4, 7, 15];
+    $baris = BosKasUmum::query()
+      ->where('sekolah_id', $sekolahId)
+      ->where('soft_delete', false)
+      ->whereIn('id_anggaran_arkas', $anggaranIds)
+      ->whereIn('id_ref_bku', array_merge($jenisMasuk, $jenisKeluar))
+      ->where('tanggal_transaksi', '>=', $tahun . '-01-01')
+      ->where('tanggal_transaksi', '<', ($tahun + 1) . '-01-01')
+      ->get(['id_ref_bku', 'tanggal_transaksi', 'saldo']);
+    $perBulan = [];
+    for ($m = 1; $m <= 12; $m++) {
+      $perBulan[$m] = ['masuk_bku' => 0.0, 'keluar_bku' => 0.0, 'masuk_tunai' => 0.0, 'keluar_tunai' => 0.0];
+    }
+    foreach ($baris as $b) {
+      $m = (int) substr((string) $b->tanggal_transaksi, 5, 2);
+      if (!isset($perBulan[$m])) {
+        continue;
+      }
+      $jenis = (int) $b->id_ref_bku;
+      if (in_array($jenis, $jenisMasuk, true)) {
+        $perBulan[$m]['masuk_bku'] += (float) $b->saldo;
+      }
+      if (in_array($jenis, $jenisKeluar, true)) {
+        $perBulan[$m]['keluar_bku'] += (float) $b->saldo;
+      }
+      if (in_array($jenis, [9, 12], true)) {
+        $perBulan[$m]['masuk_tunai'] += (float) $b->saldo;
+      }
+      if ($jenis === 4) {
+        $perBulan[$m]['keluar_tunai'] += (float) $b->saldo;
+      }
+    }
+    $fmt = fn($dt) => $dt->format('Y-m-d H:i:s');
+    $kumMasuk = 0.0;
+    $kumKeluar = 0.0;
+    for ($m = 1; $m <= 12; $m++) {
+      $awalBerikut = \Carbon\Carbon::create($tahun, $m, 1)->addMonth()->startOfDay();
+      $saldo = $this->saldoKasSpj($sekolahId, $anggaranIds, $fmt($awalBerikut));
+      $kumMasuk += $perBulan[$m]['masuk_bku'];
+      $kumKeluar += $perBulan[$m]['keluar_bku'];
+      $perBulan[$m]['saldo_tunai'] = $saldo['tunai'];
+      $perBulan[$m]['saldo_bank'] = $saldo['bank'];
+      $perBulan[$m]['saldo_total'] = $saldo['tunai'] + $saldo['bank'];
+      $perBulan[$m]['kumulatif_masuk'] = $kumMasuk;
+      $perBulan[$m]['kumulatif_keluar'] = $kumKeluar;
+      $perBulan[$m]['tanggal_tutup'] = $awalBerikut->copy()->subDay();
+    }
+
+    return $perBulan;
+  }
+
   /** Konteks halaman SPJ BOS: tahun, tahap, sumber dana. */
   private function konteksSpjBos(Request $request): ?array
   {
@@ -3351,6 +3416,7 @@ class KelolaBosController extends Controller
     $jenisValid = [
       'sampul', 'pengantar', 'pernyataan', 'sp3b', 'realisasi', 'paket',
       'kib-b', 'kib-e', 'rekap-kib', 'rekap-pajak', 'bpk-2022', 'bpk-2024',
+      'data-kas', 'k7b', 'k7c',
     ];
     if (!in_array($jenis, $jenisValid, true)) {
       abort(404);
@@ -3360,11 +3426,24 @@ class KelolaBosController extends Controller
       abort(404);
     }
     $data = $this->dataSpjBos($k);
+    // Dokumen kas (Fase 3) memakai arus kas per bulan.
+    if (in_array($jenis, ['data-kas', 'k7b', 'k7c'], true)) {
+      $data['kas'] = $this->kasBulananSpj($k['sekolahId'], $k['anggaranIds'], $data['tahun']);
+      $awalTahap = \Carbon\Carbon::create($data['tahun'], $data['tahap'] === 1 ? 1 : 7, 1);
+      $data['tanggal_penerimaan'] = BosKasUmum::query()
+        ->where('sekolah_id', $k['sekolahId'])
+        ->where('soft_delete', false)
+        ->whereIn('id_anggaran_arkas', $k['anggaranIds'])
+        ->where('id_ref_bku', 2)
+        ->where('tanggal_transaksi', '>=', $awalTahap->format('Y-m-d H:i:s'))
+        ->where('tanggal_transaksi', '<', $awalTahap->copy()->addMonths(6)->format('Y-m-d H:i:s'))
+        ->min('tanggal_transaksi');
+    }
     $dokumen = $jenis === 'paket'
       ? ['sampul', 'pengantar', 'pernyataan', 'sp3b', 'realisasi']
       : [$jenis];
     // Dokumen bertabel lebar dicetak mendatar.
-    $landscape = ['kib-b', 'kib-e', 'bpk-2022', 'bpk-2024'];
+    $landscape = ['kib-b', 'kib-e', 'bpk-2022', 'bpk-2024', 'data-kas'];
 
     return Pdf::loadView('content.kelola-bos.spj.cetak', [
       'd' => $data,
