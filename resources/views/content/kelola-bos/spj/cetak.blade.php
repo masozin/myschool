@@ -14,7 +14,11 @@
 
     .kop {
       text-align: center;
-      line-height: 1.15;
+      line-height: 1;
+    }
+
+    .kop .kop-tengah {
+      text-align: center;
     }
 
     .kop .pem {
@@ -37,7 +41,7 @@
     }
 
     .kop .alamat {
-      font-size: 9pt;
+      font-size: 8pt;
     }
 
     .kop img {
