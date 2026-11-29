@@ -5,6 +5,7 @@
   $titik = fn($w) => '<span style="display: inline-block; width: ' . $w . 'px; border-bottom: 1px dotted #000;">&nbsp;</span>';
   $kertas = [100000, 50000, 20000, 10000, 5000, 2000, 1000];
   $logam = [1000, 500, 200, 100];
+  $auto = $d['pecahan_otomatis'] ?? false;
 @endphp
 
 @foreach ($bulanTahap as $m)
@@ -15,7 +16,33 @@
     // tahun berjalan, K = pengeluaran tunai kumulatif.
     $totalD = $d['saldo_awal']['tunai'] + $kas['kumulatif_masuk_tunai'];
     $totalK = $kas['kumulatif_keluar_tunai'];
+    $saldoBuku = $totalD - $totalK;
     $tutupLalu = $kas['tanggal_tutup']->copy()->subMonth()->endOfMonth();
+    // Mode otomatis: pecah saldo tunai ke pecahan uang
+    // (serakah dari pecahan terbesar; sisa di bawah
+    // pecahan terkecil tampil sebagai perbedaan).
+    $pecah = [];
+    $subA = 0;
+    $subB = 0;
+    $jumlah1 = 0;
+    $jumlah12 = 0;
+    $perbedaan = 0;
+    if ($auto) {
+      $sisa = (int) round($kas['saldo_tunai']);
+      foreach ($kertas as $p) {
+        $pecah[$p] = intdiv($sisa, $p);
+        $sisa -= $pecah[$p] * $p;
+        $subA += $pecah[$p] * $p;
+      }
+      foreach ($logam as $p) {
+        $pecah['L' . $p] = intdiv($sisa, $p);
+        $sisa -= $pecah['L' . $p] * $p;
+        $subB += $pecah['L' . $p] * $p;
+      }
+      $jumlah1 = $subA + $subB;
+      $jumlah12 = $jumlah1 + $kas['saldo_bank'];
+      $perbedaan = $saldoBuku - $jumlah12;
+    }
   @endphp
   <div class="halaman">
     <div class="kanan" style="font-size: 10.5pt;">Formulir BOS K7B</div>
@@ -51,7 +78,7 @@
       <tr class="tebal">
         <td>Saldo Buku Kas Umum (A = D - K)</td>
         <td>:</td>
-        <td>Rp {{ $rp($totalD - $totalK) }}</td>
+        <td>Rp {{ $rp($saldoBuku) }}</td>
       </tr>
     </table>
 
@@ -68,11 +95,23 @@
           <td style="width: 168px;">Lembaran uang kertas</td>
           <td style="width: 62px;" class="kanan">{{ $rp($p) }}</td>
           <td style="width: 14px;" class="tengah">x</td>
-          <td style="width: 58px;">{!! $titik(52) !!}</td>
+          <td style="width: 58px;">
+            @if ($auto)
+              {{ $pecah[$p] }}
+            @else
+              {!! $titik(52) !!}
+            @endif
+          </td>
           <td style="width: 52px;">Lembar</td>
           <td style="width: 10px;">:</td>
           <td style="width: 24px;">Rp</td>
-          <td>{!! $titik(96) !!}</td>
+          <td>
+            @if ($auto)
+              {{ $rp($pecah[$p] * $p) }}
+            @else
+              {!! $titik(96) !!}
+            @endif
+          </td>
         </tr>
       @endforeach
       <tr>
@@ -80,7 +119,13 @@
         <td colspan="5" class="kanan">Sub Jumlah ( a )</td>
         <td>:</td>
         <td>Rp</td>
-        <td>{!! $titik(96) !!}</td>
+        <td>
+          @if ($auto)
+            {{ $rp($subA) }}
+          @else
+            {!! $titik(96) !!}
+          @endif
+        </td>
       </tr>
       @foreach ($logam as $p)
         <tr>
@@ -88,11 +133,23 @@
           <td>Keping Uang logam</td>
           <td class="kanan">{{ $rp($p) }}</td>
           <td class="tengah">x</td>
-          <td>{!! $titik(52) !!}</td>
+          <td>
+            @if ($auto)
+              {{ $pecah['L' . $p] }}
+            @else
+              {!! $titik(52) !!}
+            @endif
+          </td>
           <td>Keping</td>
           <td>:</td>
           <td>Rp</td>
-          <td>{!! $titik(96) !!}</td>
+          <td>
+            @if ($auto)
+              {{ $rp($pecah['L' . $p] * $p) }}
+            @else
+              {!! $titik(96) !!}
+            @endif
+          </td>
         </tr>
       @endforeach
       <tr>
@@ -100,14 +157,26 @@
         <td colspan="5" class="kanan">Sub Jumlah ( b )</td>
         <td>:</td>
         <td>Rp</td>
-        <td>{!! $titik(96) !!}</td>
+        <td>
+          @if ($auto)
+            {{ $rp($subB) }}
+          @else
+            {!! $titik(96) !!}
+          @endif
+        </td>
       </tr>
       <tr>
         <td></td>
         <td colspan="5" class="kanan">Jumlah 1 ( a+b )</td>
         <td>:</td>
         <td>Rp</td>
-        <td>{!! $titik(96) !!}</td>
+        <td>
+          @if ($auto)
+            {{ $rp($jumlah1) }}
+          @else
+            {!! $titik(96) !!}
+          @endif
+        </td>
       </tr>
       <tr>
         <td>2</td>
@@ -119,13 +188,25 @@
         <td colspan="6">Saldo Kas (B = 1+2) &nbsp;&nbsp; Jumlah (1+2)</td>
         <td>:</td>
         <td>Rp</td>
-        <td>{!! $titik(96) !!}</td>
+        <td>
+          @if ($auto)
+            {{ $rp($jumlah12) }}
+          @else
+            {!! $titik(96) !!}
+          @endif
+        </td>
       </tr>
       <tr>
         <td colspan="6">Perbedaan (A - B)</td>
         <td>:</td>
         <td>Rp</td>
-        <td>{!! $titik(96) !!}</td>
+        <td>
+          @if ($auto)
+            {{ $rp($perbedaan) }}
+          @else
+            {!! $titik(96) !!}
+          @endif
+        </td>
       </tr>
     </table>
     <p style="text-align: left;">Tidak ada perbedaan antara Saldo BKU dan saldo Kas</p>

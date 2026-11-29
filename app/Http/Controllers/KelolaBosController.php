@@ -3432,6 +3432,9 @@ class KelolaBosController extends Controller
       abort(404);
     }
     $data = $this->dataSpjBos($k);
+    // Opsi rincian pecahan uang K7B: 'otomatis' memecah
+    // saldo tunai ke pecahan, selain itu kosong (manual).
+    $data['pecahan_otomatis'] = $request->query('pecahan') === 'otomatis';
     // Dokumen kas (Fase 3) memakai arus kas per bulan.
     if (in_array($jenis, ['data-kas', 'k7b', 'k7c'], true)) {
       $data['kas'] = $this->kasBulananSpj($k['sekolahId'], $k['anggaranIds'], $data['tahun']);

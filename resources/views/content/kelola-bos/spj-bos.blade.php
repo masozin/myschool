@@ -236,7 +236,7 @@
       @php
         $dokumen3 = [
             'data-kas' => ['Data KAS', 'Data penutupan BKU per bulan pada tahap ini: penerimaan, pengeluaran, saldo tunai & bank, tanggal penutupan (mendatar).', 'ri-safe-2-line'],
-            'k7b' => ['K7B — Register Penutupan Kas', 'Register penutupan kas untuk setiap bulan pada tahap ini (satu register per halaman).', 'ri-booklet-line'],
+            'k7b' => ['K7B — Register Penutupan Kas', 'Register penutupan kas untuk setiap bulan pada tahap ini (satu register per halaman). Rincian pecahan uang dapat diisi otomatis dari saldo tunai, atau dikosongkan untuk ditulis manual.', 'ri-booklet-line'],
             'k7c' => ['K7C — Berita Acara Pemeriksaan Kas', 'Berita acara pemeriksaan kas untuk setiap bulan pada tahap ini (satu berita acara per halaman).', 'ri-file-search-line'],
         ];
       @endphp
@@ -253,8 +253,15 @@
                 <div class="fw-semibold">{{ $info[0] }}</div>
                 <div class="text-muted small">{{ $info[1] }}</div>
               </div>
-              <a href="{{ $urlCetak($jenis) }}" target="_blank" class="btn btn-outline-primary btn-sm">
-                <i class="icon-base ri ri-printer-line me-1"></i>Cetak PDF</a>
+              @if ($jenis === 'k7b')
+                <a href="{{ $urlCetak($jenis) }}" target="_blank" class="btn btn-outline-primary btn-sm">
+                  <i class="icon-base ri ri-printer-line me-1"></i>Cetak (Pecahan Manual)</a>
+                <a href="{{ $urlCetak($jenis) }}&pecahan=otomatis" target="_blank" class="btn btn-outline-primary btn-sm">
+                  <i class="icon-base ri ri-printer-line me-1"></i>Cetak (Pecahan Otomatis)</a>
+              @else
+                <a href="{{ $urlCetak($jenis) }}" target="_blank" class="btn btn-outline-primary btn-sm">
+                  <i class="icon-base ri ri-printer-line me-1"></i>Cetak PDF</a>
+              @endif
             </div>
           @endforeach
         </div>
