@@ -15,7 +15,7 @@ class RaporTargetCapaian extends Model
 {
   protected $table = 'rapor_target_capaian';
 
-  protected $fillable = ['sekolah_id','mapel_master_id','tingkat','semester_ke','kode','teks','urutan'];
+  protected $fillable = ['sekolah_id','mapel_master_id','tingkat','semester_ke','kode','teks','batas','urutan'];
 
   public function mapelMaster(): BelongsTo
   {

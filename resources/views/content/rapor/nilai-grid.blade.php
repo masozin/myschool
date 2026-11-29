@@ -59,7 +59,7 @@
                   <th style="min-width:6.5rem" title="{{ $tp->ringkasan }}">TP {{ $tp->urutan + 1 }}</th>
                 @endforeach
                 @foreach ($targets as $t)
-                  <th style="min-width:6.5rem" title="{{ $t->teks }}">Sumatif {{ $t->kode ?: $loop->iteration }}</th>
+                  <th style="min-width:6.5rem" title="{{ $t->teks }}{{ $t->batas !== null ? ' (batas ketercapaian: ' . rtrim(rtrim(number_format((float) $t->batas, 2, '.', ''), '0'), '.') . ')' : '' }}">Sumatif {{ $t->kode ?: $loop->iteration }}</th>
                 @endforeach
                 @if ($adaSumatifUmum)
                   <th style="min-width:6.5rem" title="Nilai sumatif lama sebelum model target capaian">Sumatif (lama)</th>

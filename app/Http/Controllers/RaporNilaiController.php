@@ -284,9 +284,13 @@ class RaporNilaiController extends Controller
 
     $perlu = array_filter($berisi, function ($b) use ($min, $maks, $kktp) {
       if ($b['nilai'] === $maks) {
-        return false; // TP yang sama tidak dipuji sekaligus dikuatkan
+        return false; // capaian yang sama tidak dipuji sekaligus dikuatkan
       }
-      return $b['nilai'] === $min || ($kktp !== null && $b['nilai'] < $kktp);
+      // Batas per item (batas ketercapaian target capaian) didahulukan;
+      // bila item tidak punya batas sendiri, pakai KKTP mapel.
+      $batasItem = $b['tp']->batas ?? null;
+      $batas = $batasItem !== null ? (float) $batasItem : $kktp;
+      return $b['nilai'] === $min || ($batas !== null && $b['nilai'] < $batas);
     });
     if ($perlu !== []) {
       usort($perlu, fn ($a, $b) => $a['nilai'] <=> $b['nilai']);
