@@ -130,17 +130,20 @@
     </table>
     <p style="text-align: left;">Tidak ada perbedaan antara Saldo BKU dan saldo Kas</p>
 
-    <div class="kanan" style="margin-top: 12px;">{{ $d['tempat'] }},
-      {{ $kas['tanggal_tutup']->locale('id')->translatedFormat('j F Y') }}</div>
-    <table class="ttd" style="margin-top: 2px;">
+    <table class="ttd" style="margin-top: 12px;">
       <tr>
-        <td style="width: 50%;">
+        <td style="width: 50%;"></td>
+        <td class="tengah">{{ $d['tempat'] }},
+          {{ $kas['tanggal_tutup']->locale('id')->translatedFormat('j F Y') }}</td>
+      </tr>
+      <tr>
+        <td class="tengah">
           Yang diperiksa<br>
           Bendahara/Pemegang Kas
           <div class="nama-ttd" style="margin-top: 40px;">{{ $d['ttd']['bendahara']['nama'] ?? '' }}</div>
           NIP. {{ $d['ttd']['bendahara']['nip'] ?? '-' }}
         </td>
-        <td>
+        <td class="tengah">
           Yang Memeriksa<br>
           Kepala Sekolah
           <div class="nama-ttd" style="margin-top: 40px;">{{ $d['ttd']['kepala']['nama'] ?? '' }}</div>
