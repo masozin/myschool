@@ -3204,16 +3204,22 @@ class KelolaBosController extends Controller
     $fmt = fn($dt) => $dt->format('Y-m-d H:i:s');
     $kumMasuk = 0.0;
     $kumKeluar = 0.0;
+    $kumMasukTunai = 0.0;
+    $kumKeluarTunai = 0.0;
     for ($m = 1; $m <= 12; $m++) {
       $awalBerikut = \Carbon\Carbon::create($tahun, $m, 1)->addMonth()->startOfDay();
       $saldo = $this->saldoKasSpj($sekolahId, $anggaranIds, $fmt($awalBerikut));
       $kumMasuk += $perBulan[$m]['masuk_bku'];
       $kumKeluar += $perBulan[$m]['keluar_bku'];
+      $kumMasukTunai += $perBulan[$m]['masuk_tunai'];
+      $kumKeluarTunai += $perBulan[$m]['keluar_tunai'];
       $perBulan[$m]['saldo_tunai'] = $saldo['tunai'];
       $perBulan[$m]['saldo_bank'] = $saldo['bank'];
       $perBulan[$m]['saldo_total'] = $saldo['tunai'] + $saldo['bank'];
       $perBulan[$m]['kumulatif_masuk'] = $kumMasuk;
       $perBulan[$m]['kumulatif_keluar'] = $kumKeluar;
+      $perBulan[$m]['kumulatif_masuk_tunai'] = $kumMasukTunai;
+      $perBulan[$m]['kumulatif_keluar_tunai'] = $kumKeluarTunai;
       $perBulan[$m]['tanggal_tutup'] = $awalBerikut->copy()->subDay();
     }
 
