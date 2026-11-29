@@ -17,16 +17,49 @@
 
     .kop {
       text-align: center;
+      line-height: 1.15;
     }
 
-    .kop .nama-sekolah {
+    .kop .pem {
+      font-size: 12pt;
+      font-weight: bold;
+    }
+
+    .kop .dinas {
+      font-size: 12pt;
+      font-weight: bold;
+    }
+
+    .kop .sekolah {
       font-size: 14pt;
       font-weight: bold;
       text-transform: uppercase;
     }
 
-    .kop .baris-kecil {
-      font-size: 9.5pt;
+    .kop .npsn {
+      font-size: 10pt;
+    }
+
+    .kop .alamat {
+      font-size: 9pt;
+    }
+
+    .kop .kop-tabel {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .kop .kop-tabel td {
+      vertical-align: middle;
+      padding: 0;
+    }
+
+    .kop .kop-logo {
+      width: 78px;
+    }
+
+    .kop .kop-logo img {
+      width: 72px;
     }
 
     .garis-kop {
@@ -127,22 +160,42 @@
   @endphp
 
   @if (!empty($tandaTerima['kop']) && file_exists($tandaTerima['kop']))
-    {{-- Kop gambar (landscape) dari menu Logo sekolah. --}}
+    {{-- Kop gambar (landscape) dari menu Logo sekolah —
+         tanpa garis pembatas, gambar kop umumnya sudah
+         bergaris sendiri. --}}
     <div class="kop"><img src="{{ $tandaTerima['kop'] }}" style="width: 100%;"></div>
   @else
     <div class="kop">
-      <div class="nama-sekolah">{{ $namaSekolah }}</div>
-      @if ($sekolah->npsn ?? null)
-        <div class="baris-kecil">NPSN {{ $sekolah->npsn }}</div>
-      @endif
-      @if ($detail?->alamat_sekolah)
-        <div class="baris-kecil">
-          {{ $detail->alamat_sekolah }}@if ($detail->email) &bull; Email: {{ $detail->email }}@endif
-        </div>
-      @endif
+      <table class="kop-tabel">
+        <tr>
+          @if (!empty($tandaTerima['logo_kabupaten']) && file_exists($tandaTerima['logo_kabupaten']))
+            <td class="kop-logo"><img src="{{ $tandaTerima['logo_kabupaten'] }}" alt="Logo kabupaten"></td>
+          @endif
+          <td class="kop-tengah">
+            <div class="pem">{{ $tandaTerima['kop_pemerintah'] }}</div>
+            <div class="dinas">DINAS PENDIDIKAN DAN KEBUDAYAAN</div>
+            <div class="sekolah">{{ $namaSekolah }}</div>
+            <div class="npsn">NPSN: {{ $sekolah->npsn ?? '-' }}
+              @if (!empty($tandaTerima['akreditasi']))
+                &middot; TERAKREDITASI {{ strtoupper($tandaTerima['akreditasi']) }}
+              @endif
+            </div>
+            @if (!empty($tandaTerima['alamat_kop']))
+              <div class="alamat">Alamat: {{ $tandaTerima['alamat_kop'] }}
+                @if ($detail?->email)
+                  &middot; Email: {{ $detail->email }}
+                @endif
+              </div>
+            @endif
+          </td>
+          @if (!empty($tandaTerima['logo_kabupaten']) && file_exists($tandaTerima['logo_kabupaten']))
+            <td class="kop-logo"></td>
+          @endif
+        </tr>
+      </table>
     </div>
+    <div class="garis-kop"></div>
   @endif
-  <div class="garis-kop"></div>
 
   <div class="judul">TANDA TERIMA</div>
   <div class="kegiatan">{{ $tandaTerima['kegiatan'] ?? '' }}</div>

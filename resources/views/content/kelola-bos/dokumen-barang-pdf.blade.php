@@ -22,29 +22,52 @@
 
     .kop {
       text-align: center;
+      line-height: 1.15;
     }
 
     .kop .pem {
-      font-size: 13pt;
+      font-size: 12pt;
       font-weight: bold;
     }
 
     .kop .dinas {
-      font-size: 13pt;
+      font-size: 12pt;
       font-weight: bold;
     }
 
     .kop .sekolah {
-      font-size: 15pt;
+      font-size: 14pt;
       font-weight: bold;
     }
 
-    .kop .kecil {
-      font-size: 9.5pt;
+    .kop .npsn {
+      font-size: 10pt;
+    }
+
+    .kop .alamat {
+      font-size: 9pt;
     }
 
     .kop img {
       width: 100%;
+    }
+
+    .kop .kop-tabel {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .kop .kop-tabel td {
+      vertical-align: middle;
+      padding: 0;
+    }
+
+    .kop .kop-logo {
+      width: 78px;
+    }
+
+    .kop .kop-logo img {
+      width: 72px;
     }
 
     .garis-kop {
