@@ -875,6 +875,12 @@ Route::controller(KelolaBosController::class)
     // mengikuti akses baca BKU.
     Route::get('/bku/tanda-terima/{id}', 'cetakTandaTerima')->name('bku.tanda-terima')
       ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
+    // Dokumen Pembelian Barang — cetak PDF per grup
+    // barang: Surat Pesanan, BA Negosiasi, BA Serah
+    // Terima, atau paket ketiganya; mengikuti akses
+    // baca BKU.
+    Route::get('/bku/dokumen-barang/{id}/{jenis}', 'cetakDokumenBarang')->name('bku.dokumen-barang')
+      ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
     // SPJ BOS (Laporan Singkat per tahap) — halaman
     // penyusun dokumen laporan singkat + cetak PDF per
     // dokumen atau paket gabungan; mengikuti akses

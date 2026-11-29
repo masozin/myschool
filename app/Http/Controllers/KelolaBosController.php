@@ -2548,6 +2548,202 @@ class KelolaBosController extends Controller
       ->stream('tanda-terima-' . ($data['no_bukti'] ?? $id) . '.pdf');
   }
 
+  /**
+   * Susun data Dokumen Pembelian Barang satu grup
+   * (mengikuti contoh file "Dokumen Pembelian Barang"
+   * sekolah): Surat Pesanan, Berita Acara Negosiasi,
+   * dan Berita Acara Serah Terima. (Berita Acara
+   * Pendistribusian Barang belum dibuat — keputusan
+   * pengguna 2026-11-29.)
+   * - Barang dari item grup: nama mengikuti rantai nama
+   *   tampilan kwitansi; harga satuan diturunkan dari
+   *   nominal / volume (ARKAS tidak menyimpannya).
+   *   Satuan teks (rim/pak/dll) tidak tersimpan di BKU,
+   *   jadi Banyaknya hanya menampilkan angka volume.
+   * - Harga Penawaran = Harga Negosiasi = harga BKU.
+   * - Identitas toko: nama dari nota; pemilik, alamat,
+   *   dan no. HP dari induk Penerima jenis toko yang
+   *   terhubung ke penerima tersimpan grup (snapshot
+   *   penerima grup tidak menyimpan ketiganya).
+   * - PPN dari jumlah PPN penerima tersimpan grup.
+   */
+  private function dataDokumenBarang(
+    int $sekolahId,
+    string $kunci,
+    array $grup,
+    ?string $nomorPesanan,
+    ?string $nomorBast
+  ): array {
+    $grup = array_values($grup);
+    $dasar = $this->dataKwitansi($sekolahId, $grup, 0);
+    $sekolah = Sekolah::with('detailTerbaru')->find($sekolahId);
+    $detail = $sekolah?->detailTerbaru;
+
+    $fmtVolume = function ($v) {
+      if ($v === null) {
+        return null;
+      }
+      $s = number_format((float) $v, 2, ',', '.');
+      return str_contains($s, ',') ? rtrim(rtrim($s, '0'), ',') : $s;
+    };
+
+    $barang = [];
+    foreach ($grup as $i => $b) {
+      $volume = (float) ($b->volume ?? 0);
+      $jumlah = (float) $b->saldo;
+      $barang[] = [
+        'nama' => $dasar['rincian'][$i]['uraian'] ?? $b->uraian,
+        'volume' => $volume,
+        'volume_fmt' => $fmtVolume($volume),
+        'harga_satuan' => $volume > 0 ? round($jumlah / $volume, 2) : 0.0,
+        'jumlah' => $jumlah,
+      ];
+    }
+
+    $penerimaGrup = BosSpjPenerima::where('sekolah_id', $sekolahId)
+      ->where('grup_kunci', $kunci)
+      ->orderBy('urutan')
+      ->orderBy('id')
+      ->get();
+    $ppn = (float) $penerimaGrup->sum('ppn_rp');
+
+    $toko = [
+      'nama' => $dasar['penerima'],
+      'pemilik' => null,
+      'alamat' => null,
+      'no_hp' => null,
+    ];
+    $penerimaToko = $penerimaGrup->firstWhere('jenis', 'toko');
+    if ($penerimaToko) {
+      $toko['nama'] = $toko['nama'] ?: $penerimaToko->nama;
+      if ($penerimaToko->penerima_id) {
+        $induk = Penerima::where('sekolah_id', $sekolahId)->find($penerimaToko->penerima_id);
+        if ($induk) {
+          $toko['pemilik'] = $induk->pemilik;
+          $toko['alamat'] = $induk->alamat;
+          $toko['no_hp'] = $induk->no_hp;
+        }
+      }
+    }
+
+    $anggaran = BosAnggaran::where('sekolah_id', $sekolahId)
+      ->where('id_arkas', $grup[0]->id_anggaran_arkas)
+      ->where('soft_delete', false)
+      ->first();
+
+    $tanggalPesanan = collect($grup)->min('tanggal_transaksi');
+    $tanggalBa = collect($grup)->max('tanggal_transaksi');
+    $eja = fn($n) => str_replace(' Rupiah', '', Terbilang::rupiah((int) $n));
+    $namaHari = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+    $namaBulan = [1 => 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    $kalimatTanggal = function ($tanggal) use ($eja, $namaHari, $namaBulan) {
+      if (!$tanggal) {
+        return 'hari .......... tanggal .......... bulan .......... tahun ..........';
+      }
+      $t = \Carbon\Carbon::parse($tanggal);
+      return 'hari ' . $namaHari[$t->dayOfWeek]
+        . ' tanggal ' . $eja($t->format('j'))
+        . ' bulan ' . $namaBulan[(int) $t->format('n')]
+        . ' tahun ' . $eja($t->format('Y'));
+    };
+
+    $kop = SekolahLogo::where('sekolah_id', $sekolahId)
+      ->where('tipe', SekolahLogo::TIPE_KOP_POTRAIT)
+      ->first();
+    $namaKab = $detail?->regency?->name;
+    $metaDesa = $detail?->village?->meta;
+
+    return [
+      'sekolah' => $sekolah,
+      'detail' => $detail,
+      'kop' => $kop?->absolute_path,
+      'kop_pemerintah' => $namaKab
+        ? ((stripos($namaKab, 'KOTA') === 0 ? 'PEMERINTAH ' : 'PEMERINTAH KABUPATEN ') . strtoupper($namaKab))
+        : 'PEMERINTAH KABUPATEN',
+      'alamat_kop' => trim(implode(' ', array_filter([
+        $detail?->alamat_sekolah,
+        $detail?->village ? 'Desa ' . $detail->village->name : null,
+        $detail?->district ? 'Kec. ' . $detail->district->name : null,
+        $namaKab ? 'Kab. ' . $namaKab : null,
+        is_array($metaDesa) && !empty($metaDesa['pos']) ? 'Kode Pos ' . $metaDesa['pos'] : null,
+      ]))),
+      'nama_sekolah' => $detail->nama_sekolah ?? 'Sekolah #' . $sekolahId,
+      'alamat_sekolah' => trim(implode(' ', array_filter([
+        $detail?->alamat_sekolah,
+        $detail?->village ? 'Desa ' . $detail->village->name : null,
+        $detail?->district ? 'Kec. ' . $detail->district->name : null,
+        $namaKab ? 'Kab. ' . $namaKab : null,
+      ]))),
+      'tempat' => Str::title(strtolower((string) ($detail?->village?->name ?? $detail?->district?->name ?? ''))),
+      'ttd' => $dasar['ttd'],
+      'no_bukti' => $dasar['no_bukti'],
+      'barang' => $barang,
+      'total' => (float) $dasar['total'],
+      'ppn' => $ppn,
+      'toko' => $toko,
+      'nama_sumber' => $anggaran?->nama_sumber_dana,
+      'tahun' => $tanggalPesanan ? (int) \Carbon\Carbon::parse($tanggalPesanan)->format('Y') : (int) now()->format('Y'),
+      'tanggal_pesanan' => $tanggalPesanan,
+      'tanggal_ba' => $tanggalBa,
+      'kalimat_tanggal_ba' => $kalimatTanggal($tanggalBa),
+      'nomor_pesanan' => $nomorPesanan ?: null,
+      'nomor_bast' => $nomorBast ?: null,
+    ];
+  }
+
+  /**
+   * Cetak Dokumen Pembelian Barang untuk satu grup BKU
+   * berkategori barang: jenis pesanan | negosiasi | bast
+   * | paket (ketiganya dalam satu PDF).
+   * Nomor Pesanan & nomor BAST diisi manual lewat
+   * parameter nomor_pesanan & nomor_bast (kosong =
+   * bertitik di dokumen). Grup non-barang ditolak 404.
+   */
+  public function cetakDokumenBarang(Request $request, int $id, string $jenis)
+  {
+    if (!in_array($jenis, ['pesanan', 'negosiasi', 'bast', 'paket'], true)) {
+      abort(404);
+    }
+    $konteks = $this->konteksUmum($request);
+    $sekolahId = $konteks['sekolahId'];
+    if (!$sekolahId) {
+      abort(404);
+    }
+
+    $baris = BosKasUmum::where('id', $id)
+      ->where('sekolah_id', $sekolahId)
+      ->where('soft_delete', false)
+      ->whereIn('id_ref_bku', self::JENIS_BELANJA)
+      ->first();
+    if (!$baris) {
+      abort(404);
+    }
+
+    $kunci = $this->kunciGrupEfektif($sekolahId, $baris);
+    $grup = $this->barisGrupKwitansi($sekolahId, $baris, $kunci);
+
+    $meta = BosSpjGrup::where('sekolah_id', $sekolahId)
+      ->where('grup_kunci', $kunci)
+      ->first();
+    if ($this->kategoriGrup($grup, $meta)['efektif'] === 'non_barang') {
+      abort(404);
+    }
+
+    $data = $this->dataDokumenBarang(
+      $sekolahId,
+      $kunci,
+      $grup,
+      trim((string) $request->query('nomor_pesanan', '')) ?: null,
+      trim((string) $request->query('nomor_bast', '')) ?: null
+    );
+
+    return Pdf::loadView('content.kelola-bos.dokumen-barang-pdf', [
+      'd' => $data,
+      'jenis' => $jenis,
+    ])->setPaper('a4', 'portrait')
+      ->stream('dokumen-barang-' . $jenis . '-' . ($data['no_bukti'] ?? $id) . '.pdf');
+  }
+
   /** Cetak kwitansi semua transaksi belanja sesuai saringan halaman BKU. */
   public function cetakKwitansiMassal(Request $request)
   {
