@@ -95,6 +95,7 @@ class DapodikSinkronController extends Controller
         'pengampu_diadopsi' => 0,
         'pengampu_tetap'   => 0,
         'pengampu_tak_cocok' => 0,
+        'pengampu_dilewati' => 0,
         'mapel_kode_diadopsi' => 0,
         'catatan'          => [],
       ];
@@ -102,6 +103,11 @@ class DapodikSinkronController extends Controller
       $this->adopsiGtk($data['gtk'] ?? [], $sekolahId, $rekap);
       $this->sinkronSiswa($data['peserta_didik'] ?? [], $sekolahId, $semester, $rekap);
       $this->sinkronRombel($data['rombel'] ?? [], $sekolahId, $semester, $rekap);
+      if (($rekap['pengampu_dilewati'] ?? 0) > 0) {
+        $rekap['catatan'][] = $rekap['pengampu_dilewati']
+          . ' pembelajaran Guru Kelas dilewati: bukan mapel di MySchool'
+          . ' (tugas wali kelas tercatat lewat rombelnya).';
+      }
 
       if ($pratinjau) {
         DB::rollBack();
@@ -139,6 +145,25 @@ class DapodikSinkronController extends Controller
         $nip = $this->ambil($g, ['nip']);
         if ($nip) {
           $ptk = Ptk::where('sekolah_id', $sekolahId)->where('nip', $nip)->first();
+        }
+      }
+      if (!$ptk) {
+        // Cadangan terakhir: nama + tanggal lahir persis (NIK/NIP di
+        // MySchool sering belum terisi). Wajib tepat satu kandidat dan
+        // tercatat di catatan agar bisa diaudit.
+        $namaGtk = $this->ambil($g, ['nama', 'nama_ptk']);
+        $tglGtk = $this->tanggalPd($this->ambil($g, ['tanggal_lahir']));
+        if ($namaGtk && $tglGtk) {
+          $kandidat = Ptk::where('sekolah_id', $sekolahId)
+            ->whereNull('dapodik_id')
+            ->whereRaw('LOWER(nama_ptk) = ?', [mb_strtolower(trim($namaGtk))])
+            ->whereDate('tanggal_lahir', $tglGtk)
+            ->get();
+          if ($kandidat->count() === 1) {
+            $ptk = $kandidat->first();
+            $rekap['catatan'][] = 'PTK ' . $namaGtk
+              . ' teradopsi lewat nama + tanggal lahir (NIK/NIP belum cocok).';
+          }
         }
       }
       if ($ptk && !$ptk->dapodik_id) {
@@ -420,6 +445,14 @@ class DapodikSinkronController extends Controller
     }
     $namaMapel = $this->ambil($pb, ['nama_mata_pelajaran', 'mata_pelajaran_id_str']) ?? '(tanpa nama)';
 
+    // Pembelajaran "Guru Kelas SD/MI/SLB" (kode 400200000) bukan mata
+    // pelajaran di MySchool - itu wadah tugas wali kelas di Dapodik.
+    // Dilewati secara desain, diringkas satu catatan di akhir.
+    if ((string) $this->ambil($pb, ['mata_pelajaran_id']) === '400200000') {
+      $rekap['pengampu_dilewati']++;
+      return;
+    }
+
     $ptkGuid = $this->ambil($pb, ['ptk_id']);
     $guru = $ptkGuid
       ? Ptk::where('sekolah_id', $sekolahId)->where('dapodik_id', $ptkGuid)->first()
@@ -441,9 +474,13 @@ class DapodikSinkronController extends Controller
     if (!$master) {
       $namaDicari = $this->ambil($pb, ['nama_mata_pelajaran', 'mata_pelajaran_id_str']);
       if ($namaDicari) {
-        $master = MapelMaster::whereRaw('LOWER(nama) = ?', [mb_strtolower(trim($namaDicari))])
-          ->where(fn ($q) => $q->whereNull('sekolah_id')->orWhere('sekolah_id', $sekolahId))
-          ->first();
+        // Nama Dapodik memakai bentuk nasional ("...dan Budi Pekerti"),
+        // master MySchool sering bentuk pendeknya - bandingkan sesudah
+        // akhiran itu dibuang dari kedua sisi.
+        $kunciNama = $this->normalNamaMapel($namaDicari);
+        $master = MapelMaster::where(fn ($q) => $q->whereNull('sekolah_id')->orWhere('sekolah_id', $sekolahId))
+          ->get()
+          ->first(fn ($m) => $this->normalNamaMapel($m->nama) === $kunciNama);
         if ($master && !$master->kode_dapodik && $kodeDapodik !== null && ctype_digit((string) $kodeDapodik)) {
           $master->update(['kode_dapodik' => (int) $kodeDapodik]);
           $rekap['mapel_kode_diadopsi']++;
@@ -514,7 +551,14 @@ class DapodikSinkronController extends Controller
     ];
   }
 
-  /** Ambil nilai pertama yang ada & tidak kosong dari daftar kunci. */
+  /** Nama mapel dinormalkan: huruf kecil + buang akhiran "dan Budi Pekerti". */
+  private function normalNamaMapel(?string $nama): string
+  {
+    $n = mb_strtolower(trim((string) $nama));
+
+    return trim(preg_replace('/\s+dan budi pekerti$/', '', $n) ?? $n);
+  }
+
   /**
    * Kunci makna nama rombel: tingkat (angka arab/romawi disetarakan) +
    * sisa huruf cabang. Gaya penulisan bebas - "Kelas 1.A", "kelas 1a",
