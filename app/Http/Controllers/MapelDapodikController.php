@@ -9,7 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 /**
- * Halaman Pemetaan Mapel Dapodik (Admin).
+ * Halaman Pemetaan Mapel Dapodik (Admin + Operator Sekolah).
  *
  * Daftar mata pelajaran Dapodik (dari agen sinkron, tabel
  * tabel_mapel_dapodik_ref) dipasangkan ke master mapel MySchool:
@@ -21,7 +21,9 @@ class MapelDapodikController extends Controller
 {
   private function pastikanAdmin(): void
   {
-    if (!Auth::user()->hasRole('Admin')) {
+    // Pemetaan adalah pekerjaan sinkron (operator sehari-hari), bukan
+    // pengubahan isi master - dibuka untuk Admin + Operator Sekolah.
+    if (!Auth::user()->hasAnyRole(['Admin', 'Operator Sekolah'])) {
       abort(403, 'Anda tidak memiliki akses ke fitur ini.');
     }
   }
@@ -39,7 +41,14 @@ class MapelDapodikController extends Controller
   {
     $this->pastikanAdmin();
 
-    $sekolahList = Sekolah::orderBy('nama')->get(['id', 'nama']);
+    // Nama sekolah ada di relasi detail (nama_sekolah), bukan kolom tabel_sekolah.
+    $sekolahList = Sekolah::with('detailTerbaru')->get()
+      ->map(fn ($s) => (object) [
+        'id'   => $s->id,
+        'nama' => $s->detailTerbaru?->nama_sekolah ?? ('Sekolah #' . $s->id),
+      ])
+      ->sortBy('nama')
+      ->values();
     $sekolahId = $request->integer('sekolah_id')
       ?: MapelDapodikRef::orderBy('sekolah_id')->value('sekolah_id')
       ?: $sekolahList->first()?->id;
