@@ -25,6 +25,7 @@
     <div class="alert alert-warning">Pilih sekolah dulu lewat pemilih di atas — data BOS mengikuti sekolah yang
       dipilih.</div>
   @else
+    <div id="pb-kepala">
     <div class="card mb-4">
       <div class="card-body py-4 d-flex align-items-center gap-4 flex-wrap">
         <div class="avatar avatar-xl flex-shrink-0">
@@ -47,11 +48,15 @@
         @endif
       </div>
     </div>
+    </div>
 
     {{-- Pilihan versi --}}
     <div class="card mb-4">
-      <div class="card-body py-3">
-        <form method="GET" action="{{ url('/kelola-bos/perbandingan') }}" class="row g-3 align-items-end">
+      <div class="card-body py-3 position-relative">
+        <button type="button" class="btn btn-icon btn-sm btn-text-secondary position-absolute top-0 end-0 mt-1 me-1"
+          data-bs-toggle="popover" data-bs-trigger="focus" title="Pilihan bawaan"
+          data-bs-content="Bawaan: tahun berjalan, BOS Reguler, Versi A = versi terakhir disetujui, Versi B = versi terbaru (termasuk draf yang sedang dikerjakan). Mengubah pilihan apa pun langsung membandingkan ulang."><i class="icon-base ri ri-information-line"></i></button>
+        <form method="GET" action="{{ url('/kelola-bos/perbandingan') }}" class="row g-3 align-items-end" id="form-banding">
           <div class="col-6 col-md-2">
             <div class="form-floating form-floating-outline">
               <select name="tahun" id="pb-tahun" class="form-select">
@@ -100,16 +105,11 @@
               <label for="pb-versi-b">Versi B (sesudah)</label>
             </div>
           </div>
-          <div class="col-12 col-md-2 d-flex gap-2">
-            <button type="submit" class="btn btn-primary"><i class="icon-base ri ri-git-compare-line me-1"></i>Bandingkan</button>
-          </div>
         </form>
-        <p class="text-muted small mb-0 mt-2">Bawaan: tahun berjalan, BOS Reguler, Versi A = versi terakhir
-          disetujui, Versi B = versi terbaru (termasuk draf yang sedang dikerjakan). Ubah pilihan di atas lalu
-          klik Bandingkan bila perlu.</p>
       </div>
     </div>
 
+    <div id="pb-hasil">
     @if (!$hasil)
       <div class="alert alert-info">Belum ada perbandingan. Pilih dua versi kertas kerja di atas untuk melihat
         baris yang berubah, baru, dan hilang — bahan menyusun pergeseran berikutnya.</div>
@@ -122,30 +122,70 @@
       {{-- Ringkasan --}}
       <div class="row g-3 mb-4">
         <div class="col-12 col-md-3">
-          <div class="card h-100"><div class="card-body py-3">
-            <div class="text-muted small">Total Versi A — {{ $hasil['versiA']->label_versi ?? '' }}</div>
-            <div class="fw-semibold">{{ $rp($hasil['totalA']) }}</div>
-          </div></div>
+          <div class="card h-100 bg-label-primary">
+            <div class="card-body py-3 position-relative">
+              <button type="button" class="btn btn-icon btn-sm btn-text-primary position-absolute top-0 end-0 mt-1 me-1"
+                data-bs-toggle="popover" data-bs-trigger="focus" title="Total Versi A"
+                data-bs-content="Total jumlah seluruh baris kertas kerja pada Versi A (versi sebelum) untuk tahun dan sumber dana terpilih."><i class="icon-base ri ri-information-line"></i></button>
+              <div class="d-flex align-items-center gap-2">
+                <span class="avatar avatar-sm flex-shrink-0"><span class="avatar-initial rounded bg-primary text-white"><i class="icon-base ri ri-file-list-3-line"></i></span></span>
+                <div>
+                  <div class="small">Total Versi A — {{ $hasil['versiA']->label_versi ?? '' }}</div>
+                  <div class="fw-semibold">{{ $rp($hasil['totalA']) }}</div>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
         <div class="col-12 col-md-3">
-          <div class="card h-100"><div class="card-body py-3">
-            <div class="text-muted small">Total Versi B — {{ $hasil['versiB']->label_versi ?? '' }}</div>
-            <div class="fw-semibold">{{ $rp($hasil['totalB']) }}</div>
-          </div></div>
+          <div class="card h-100 bg-label-info">
+            <div class="card-body py-3 position-relative">
+              <button type="button" class="btn btn-icon btn-sm btn-text-info position-absolute top-0 end-0 mt-1 me-1"
+                data-bs-toggle="popover" data-bs-trigger="focus" title="Total Versi B"
+                data-bs-content="Total jumlah seluruh baris kertas kerja pada Versi B (versi sesudah) untuk tahun dan sumber dana terpilih."><i class="icon-base ri ri-information-line"></i></button>
+              <div class="d-flex align-items-center gap-2">
+                <span class="avatar avatar-sm flex-shrink-0"><span class="avatar-initial rounded bg-info text-white"><i class="icon-base ri ri-file-copy-line"></i></span></span>
+                <div>
+                  <div class="small">Total Versi B — {{ $hasil['versiB']->label_versi ?? '' }}</div>
+                  <div class="fw-semibold">{{ $rp($hasil['totalB']) }}</div>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
         <div class="col-12 col-md-3">
-          <div class="card h-100"><div class="card-body py-3">
-            <div class="text-muted small">Selisih (B − A)</div>
-            <div class="fw-semibold {{ $hasil['selisih'] > 0 ? 'text-success' : ($hasil['selisih'] < 0 ? 'text-danger' : '') }}">
-              {{ $rpTanda($hasil['selisih']) }}</div>
-          </div></div>
+          <div class="card h-100 bg-label-warning">
+            <div class="card-body py-3 position-relative">
+              <button type="button" class="btn btn-icon btn-sm btn-text-warning position-absolute top-0 end-0 mt-1 me-1"
+                data-bs-toggle="popover" data-bs-trigger="focus" title="Selisih (B − A)"
+                data-bs-content="Selisih total Versi B dikurangi Versi A. Positif berarti anggaran bertambah pada versi sesudah; negatif berarti berkurang."><i class="icon-base ri ri-information-line"></i></button>
+              <div class="d-flex align-items-center gap-2">
+                <span class="avatar avatar-sm flex-shrink-0"><span class="avatar-initial rounded bg-warning text-white"><i class="icon-base ri ri-exchange-line"></i></span></span>
+                <div>
+                  <div class="small">Selisih (B − A)</div>
+                  <div class="fw-semibold {{ $hasil['selisih'] > 0 ? 'text-success' : ($hasil['selisih'] < 0 ? 'text-danger' : '') }}">
+                    {{ $rpTanda($hasil['selisih']) }}</div>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
         <div class="col-12 col-md-3">
-          <div class="card h-100"><div class="card-body py-3">
-            <div class="text-muted small">Baris berubah / baru / hilang / tetap</div>
-            <div class="fw-semibold">{{ $hasil['hitung']['berubah'] }} / {{ $hasil['hitung']['baru'] }} /
-              {{ $hasil['hitung']['hilang'] }} / {{ $hasil['hitung']['tetap'] }}</div>
-          </div></div>
+          <div class="card h-100 bg-label-secondary">
+            <div class="card-body py-3 position-relative">
+              <button type="button" class="btn btn-icon btn-sm btn-text-secondary position-absolute top-0 end-0 mt-1 me-1"
+                data-bs-toggle="popover" data-bs-trigger="focus" title="Hitungan baris"
+                data-bs-content="Jumlah baris menurut keadaannya: Berubah = ada di kedua versi tetapi volume, harga, atau jumlahnya berubah; Baru = hanya ada di Versi B; Hilang = hanya ada di Versi A; Tetap = sama persis di kedua versi."><i class="icon-base ri ri-information-line"></i></button>
+              <div class="d-flex align-items-center gap-2">
+                <span class="avatar avatar-sm flex-shrink-0"><span class="avatar-initial rounded bg-secondary text-white"><i class="icon-base ri ri-bar-chart-2-line"></i></span></span>
+                <div>
+                  <div class="small">Baris berubah / baru / hilang / tetap</div>
+                  <div class="fw-semibold">{{ $hasil['hitung']['berubah'] }} / {{ $hasil['hitung']['baru'] }} /
+                    {{ $hasil['hitung']['hilang'] }} / {{ $hasil['hitung']['tetap'] }}</div>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -232,6 +272,93 @@
         @endif
       @endforeach
     @endif
+    </div>
   @endif
 
+@endsection
+
+@section('page-script')
+  <script>
+    (function() {
+      // Popover penjelasan pada kartu ringkasan dan
+      // kartu pilihan versi.
+      function mulaiPopover() {
+        document.querySelectorAll('[data-bs-toggle="popover"]').forEach(function(el) {
+          if (el.dataset.popoverAktif) return;
+          el.dataset.popoverAktif = '1';
+          new bootstrap.Popover(el);
+        });
+      }
+      mulaiPopover();
+
+      // Perbandingan otomatis tanpa tombol Bandingkan
+      // (pola yang sama dengan BKU/Kertas Kerja): ubah
+      // pilihan -> kepala halaman (tombol Cetak) dan
+      // hasil perbandingan dimuat ulang via AJAX.
+      var form = document.getElementById('form-banding');
+      if (!form) return;
+      var sedangMuat = false;
+      var antreUrl = null;
+
+      function bangunUrl() {
+        var params = new URLSearchParams();
+        new FormData(form).forEach(function(nilai, kunci) {
+          if (nilai !== '' && nilai !== null) params.set(kunci, nilai);
+        });
+        var pemilih = document.querySelector('select[name="sekolah_id"]');
+        if (pemilih && pemilih.value) params.set('sekolah_id', pemilih.value);
+        var qs = params.toString();
+        return form.action + (qs ? '?' + qs : '');
+      }
+
+      async function muat(url) {
+        if (sedangMuat) {
+          antreUrl = url;
+          return;
+        }
+        sedangMuat = true;
+        try {
+          var res = await fetch(url, {
+            headers: {
+              'X-Requested-With': 'XMLHttpRequest'
+            }
+          });
+          if (!res.ok) throw new Error('gagal');
+          var doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+          var kepalaBaru = doc.getElementById('pb-kepala');
+          var hasilBaru = doc.getElementById('pb-hasil');
+          var kepala = document.getElementById('pb-kepala');
+          var hasil = document.getElementById('pb-hasil');
+          if (!kepalaBaru || !hasilBaru || !kepala || !hasil) throw new Error('wadah');
+          kepala.innerHTML = kepalaBaru.innerHTML;
+          hasil.innerHTML = hasilBaru.innerHTML;
+          history.pushState(null, '', url);
+          mulaiPopover();
+        } catch (e) {
+          window.location.href = url;
+        } finally {
+          sedangMuat = false;
+          if (antreUrl) {
+            var berikut = antreUrl;
+            antreUrl = null;
+            muat(berikut);
+          }
+        }
+      }
+
+      form.querySelectorAll('select').forEach(function(sel) {
+        sel.addEventListener('change', function() {
+          muat(bangunUrl());
+        });
+      });
+      form.addEventListener('submit', function(e) {
+        e.preventDefault();
+        muat(bangunUrl());
+      });
+
+      window.addEventListener('popstate', function() {
+        window.location.reload();
+      });
+    })();
+  </script>
 @endsection
