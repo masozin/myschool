@@ -48,7 +48,14 @@ class MapelDapodikController extends Controller
     $masterByKode = $masters->filter(fn ($m) => $m->kode_dapodik)
       ->keyBy(fn ($m) => (int) $m->kode_dapodik);
 
+    // Katalog Dapodik ribuan baris: bawaan hanya yang terpakai di
+    // pembelajaran; ?semua=1 menampilkan semuanya, ?cari= menyaring nama.
+    $tampilSemua = $request->boolean('semua');
+    $cari = trim((string) $request->query('cari', ''));
     $refs = MapelDapodikRef::where('sekolah_id', $sekolahId)
+      ->when(!$tampilSemua && $cari === '', fn ($q) => $q->where('dipakai', true))
+      ->when($cari !== '', fn ($q) => $q->where('nama', 'like', '%' . $cari . '%'))
+      ->orderByDesc('dipakai')
       ->orderBy('nama')
       ->get()
       ->map(function ($ref) use ($masterByKode, $masters) {
@@ -59,7 +66,8 @@ class MapelDapodikController extends Controller
         return $ref;
       });
 
-    return view('content.mapel-master.dapodik', compact('refs', 'masters', 'sekolahList', 'sekolahId'));
+    return view('content.mapel-master.dapodik',
+      compact('refs', 'masters', 'sekolahList', 'sekolahId', 'tampilSemua', 'cari'));
   }
 
   public function petakan(Request $request)
@@ -137,6 +145,8 @@ class MapelDapodikController extends Controller
   private function normalNama(?string $nama): string
   {
     $n = mb_strtolower(trim((string) $nama));
+    $n = str_replace([',', '.'], '', $n);
+    $n = preg_replace('/\s+/', ' ', $n) ?? $n;
 
     return trim(preg_replace('/\s+dan budi pekerti$/', '', $n) ?? $n);
   }

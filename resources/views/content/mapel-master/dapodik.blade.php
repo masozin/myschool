@@ -27,16 +27,31 @@
         <div class="alert alert-danger">{{ session('error') }}</div>
       @endif
 
-      @if ($sekolahList->count() > 1)
-        <form method="GET" class="mb-3 d-flex gap-2 align-items-center">
+      <form method="GET" class="mb-3 d-flex gap-2 align-items-center flex-wrap">
+        @if ($sekolahList->count() > 1)
           <label class="form-label mb-0">Sekolah:</label>
           <select name="sekolah_id" class="form-select w-auto" onchange="this.form.submit()">
             @foreach ($sekolahList as $s)
               <option value="{{ $s->id }}" @selected((int) $sekolahId === (int) $s->id)>{{ $s->nama }}</option>
             @endforeach
           </select>
-        </form>
-      @endif
+        @endif
+        <input type="text" name="cari" value="{{ $cari }}" class="form-control w-auto"
+          placeholder="Cari nama mapel Dapodik...">
+        <button class="btn btn-outline-primary btn-sm">Cari</button>
+        @if ($tampilSemua)
+          <a href="{{ route('mapel.dapodik', ['sekolah_id' => $sekolahId]) }}"
+            class="btn btn-outline-secondary btn-sm">Hanya yang terpakai</a>
+        @endif
+        @if (!$tampilSemua)
+          <a href="{{ route('mapel.dapodik', ['sekolah_id' => $sekolahId, 'semua' => 1]) }}"
+            class="btn btn-outline-secondary btn-sm">Tampilkan seluruh katalog</a>
+        @endif
+      </form>
+      <p class="text-muted">
+        Menampilkan {{ $refs->count() }} mapel
+        {{ $tampilSemua ? '(seluruh katalog Dapodik)' : '(yang terpakai di pembelajaran semester berjalan)' }}.
+      </p>
 
       <div class="table-responsive text-nowrap">
         <table class="table table-sm table-hover mb-0">

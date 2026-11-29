@@ -17,9 +17,11 @@ class MapelDapodikRef extends Model
     'sekolah_id',
     'kode_dapodik',
     'nama',
+    'dipakai',
   ];
 
   protected $casts = [
     'kode_dapodik' => 'integer',
+    'dipakai'      => 'boolean',
   ];
 }

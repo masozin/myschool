@@ -81,6 +81,7 @@ class DapodikSinkronController extends Controller
     // pemetaan), bukan data sinkron - disimpan dalam transaksinya
     // sendiri dan TETAP tersimpan walau mode pratinjau.
     $jmlRefMapel = $this->simpanRefMapel($data['mapel'] ?? [], $sekolahId);
+    $this->tandaiMapelTerpakai($data['rombel'] ?? [], $sekolahId);
 
     // Mode pratinjau: proses yang sama persis, tetapi transaksi di-rollback
     // sehingga TIDAK ADA data yang tersimpan - agen hanya menerima rekap
@@ -180,6 +181,8 @@ class DapodikSinkronController extends Controller
         $rekap['ptk_diadopsi']++;
       } elseif (!$ptk) {
         $rekap['ptk_tak_cocok']++;
+        $rekap['catatan'][] = 'PTK ' . ($this->ambil($g, ['nama', 'nama_ptk']) ?? $ptkIdDapodik)
+          . ' belum cocok dengan PTK mana pun di MySchool (NIK/NIP/nama+tanggal lahir).';
       }
     }
   }
@@ -464,6 +467,36 @@ class DapodikSinkronController extends Controller
   }
 
   /**
+   * Tandai referensi mapel yang benar-benar muncul di pembelajaran
+   * kiriman ini (katalog Dapodik ribuan baris; halaman pemetaan
+   * menampilkan yang terpakai lebih dulu).
+   */
+  private function tandaiMapelTerpakai(array $rombelList, int $sekolahId): void
+  {
+    $kodeTerpakai = [];
+    foreach ($rombelList as $rb) {
+      if (!is_array($rb)) {
+        continue;
+      }
+      foreach (($rb['pembelajaran'] ?? []) as $pb) {
+        if (!is_array($pb)) {
+          continue;
+        }
+        $kode = $this->ambil($pb, ['mata_pelajaran_id']);
+        if ($kode !== null && ctype_digit((string) $kode)) {
+          $kodeTerpakai[] = (int) $kode;
+        }
+      }
+    }
+    if (!$kodeTerpakai) {
+      return;
+    }
+    MapelDapodikRef::where('sekolah_id', $sekolahId)
+      ->whereIn('kode_dapodik', array_unique($kodeTerpakai))
+      ->update(['dipakai' => true]);
+  }
+
+  /**
    * Adopsi satu pembelajaran Dapodik ke pengampu MySchool: pengampu
    * dicocokkan berdasar rombel + guru (GUID PTK teradopsi) + mapel
    * (kode Dapodik mata_pelajaran_id; cadangan nama mapel, sekalian
@@ -589,10 +622,12 @@ class DapodikSinkronController extends Controller
     ];
   }
 
-  /** Nama mapel dinormalkan: huruf kecil + buang akhiran "dan Budi Pekerti". */
+  /** Nama mapel dinormalkan: huruf kecil, tanpa tanda baca, buang akhiran "dan Budi Pekerti". */
   private function normalNamaMapel(?string $nama): string
   {
     $n = mb_strtolower(trim((string) $nama));
+    $n = str_replace([',', '.'], '', $n);
+    $n = preg_replace('/\s+/', ' ', $n) ?? $n;
 
     return trim(preg_replace('/\s+dan budi pekerti$/', '', $n) ?? $n);
   }
