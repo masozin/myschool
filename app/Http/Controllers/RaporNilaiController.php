@@ -471,6 +471,163 @@ class RaporNilaiController extends Controller
     return implode(', ', $items) . ', dan ' . $terakhir;
   }
 
+  /** Ambang "sangat baik" + KKTP mapel dari pengaturan. */
+  private function ambangDanKktp(Pengampu $pengampu, $mapelMasterId, string $fase, int $semesterKe): array
+  {
+    $pengaturan = RaporPengaturan::where('sekolah_id', $pengampu->sekolah_id)
+      ->where('semester_id', $pengampu->semester_id)->first();
+    $ambang = (float) ($pengaturan?->ambang_sangat_baik ?? 90);
+    $kktpRow = RaporKktp::where('sekolah_id', $pengampu->sekolah_id)
+      ->where('mapel_master_id', $mapelMasterId)
+      ->where('fase', $fase)
+      ->where('semester_ke', $semesterKe)
+      ->first();
+
+    return [$ambang, $kktpRow ? (float) $kktpRow->kktp : null];
+  }
+
+  /**
+   * Daftar capaian ternilai satu siswa sebagai item deskripsi:
+   * [peta skor, daftar item {id, ringkasan, batas}] dari penilaian
+   * (kunci p*) dan komponen lama per target (kunci t*).
+   */
+  private function itemCapaian(array $n, $penilaians, $targets): array
+  {
+    $skorItem = [];
+    $items = [];
+    foreach (($n['P'] ?? []) as $penilaianId => $v) {
+      $pn = $penilaians->firstWhere('id', (int) $penilaianId);
+      if (!$pn) {
+        continue;
+      }
+      $kunci = 'p' . $penilaianId;
+      $skorItem[$kunci] = (float) $v;
+      $items[] = (object) ['id' => $kunci, 'ringkasan' => $pn->ringkasan, 'batas' => $pn->batas];
+    }
+    foreach (($n['LEG'] ?? []) as $targetId => $v) {
+      $t = $targets->firstWhere('id', (int) $targetId);
+      if (!$t) {
+        continue;
+      }
+      $kunci = 't' . $targetId;
+      $skorItem[$kunci] = (float) $v;
+      $items[] = (object) ['id' => $kunci, 'ringkasan' => $t->ringkasan, 'batas' => $t->batas];
+    }
+
+    return [$skorItem, $items];
+  }
+
+  /**
+   * Tingkat deskripsi OTOMATIS dari ketercapaian nilai batas:
+   * semua capaian mencapai batasnya (dan nilai akhir mencapai
+   * ambang) → sangat baik; semua mencapai batas → baik; separuh
+   * atau lebih mencapai → cukup; selain itu kurang. Tanpa capaian
+   * ternilai, tingkat mengikuti nilai akhir terhadap ambang/KKTP.
+   */
+  private function tingkatOtomatis(array $n, $penilaians, $targets, ?float $kktp, float $ambang, ?float $na): string
+  {
+    [$skorItem, $items] = $this->itemCapaian($n, $penilaians, $targets);
+    if ($items !== []) {
+      $mencapai = 0;
+      foreach ($items as $item) {
+        $batas = $item->batas !== null ? (float) $item->batas : $kktp;
+        if ($batas === null || $skorItem[$item->id] >= $batas) {
+          $mencapai++;
+        }
+      }
+      $total = count($items);
+      if ($mencapai === $total) {
+        return ($na !== null && $na >= $ambang) ? 'sangat_baik' : 'baik';
+      }
+
+      return ($mencapai * 2 >= $total) ? 'cukup' : 'kurang';
+    }
+    if ($na === null) {
+      return 'baik';
+    }
+    if ($na >= $ambang) {
+      return 'sangat_baik';
+    }
+    if ($kktp === null || $na >= $kktp) {
+      return 'baik';
+    }
+
+    return $na >= 50 ? 'cukup' : 'kurang';
+  }
+
+  /**
+   * Susun teks deskripsi mengikuti TINGKAT capaian terpilih:
+   * sangat baik/baik/cukup memakai kalimat penguasaan atas capaian
+   * terkuat; kurang menekankan penguatan atas capaian terlemah.
+   * Kalimat "perlu penguatan" ditambah bila ada capaian di bawah
+   * batasnya (atau terlemah) yang belum disebut.
+   */
+  private function susunDeskripsiTingkat(string $tingkat, array $skorItem, $items, ?float $kktp): ?string
+  {
+    $berisi = [];
+    foreach ($items as $item) {
+      if (isset($skorItem[$item->id])) {
+        $berisi[] = ['tp' => $item, 'nilai' => $skorItem[$item->id]];
+      }
+    }
+    if ($berisi === []) {
+      return null;
+    }
+    usort($berisi, fn ($a, $b) => $b['nilai'] <=> $a['nilai']);
+    $maks = $berisi[0]['nilai'];
+    $min = $berisi[count($berisi) - 1]['nilai'];
+    $terkuat = array_values(array_filter($berisi, fn ($b) => $b['nilai'] === $maks));
+    $terlemah = array_values(array_filter($berisi, fn ($b) => $b['nilai'] === $min));
+    $namaKuat = array_map(fn ($b) => $b['tp']->ringkasan, array_slice($terkuat, 0, 2));
+
+    // Calon "perlu penguatan": capaian di bawah batas efektifnya;
+    // bila tidak ada, capaian terlemah — selain yang sudah dipuji.
+    $idKuat = array_map(fn ($b) => $b['tp']->id, $terkuat);
+    $calon = [];
+    foreach ($berisi as $b) {
+      if (in_array($b['tp']->id, $idKuat, true)) {
+        continue;
+      }
+      $batas = $b['tp']->batas ?? $kktp;
+      if ($batas !== null && $b['nilai'] < (float) $batas) {
+        $calon[] = $b;
+      }
+    }
+    if ($calon === []) {
+      foreach ($terlemah as $b) {
+        if (!in_array($b['tp']->id, $idKuat, true)) {
+          $calon[] = $b;
+        }
+      }
+    }
+    usort($calon, fn ($a, $b) => $a['nilai'] <=> $b['nilai']);
+    $namaLemah = array_map(fn ($b) => $b['tp']->ringkasan, array_slice($calon, 0, 2));
+    $kalimatKuatkan = $namaLemah !== []
+      ? 'Perlu penguatan dalam ' . $this->gabungDaftar($namaLemah) . '.'
+      : null;
+
+    if ($tingkat === 'kurang') {
+      $kalimat = ['Perlu penguatan dalam ' . $this->gabungDaftar(array_map(fn ($b) => $b['tp']->ringkasan, array_slice($terlemah, 0, 2))) . '.'];
+      if (!in_array($terkuat[0]['tp']->id, array_map(fn ($b) => $b['tp']->id, $terlemah), true)) {
+        $kalimat[] = 'Mulai menunjukkan perkembangan dalam ' . $terkuat[0]['tp']->ringkasan . '.';
+      }
+
+      return implode(' ', $kalimat);
+    }
+
+    $kata = match ($tingkat) {
+      'sangat_baik' => 'sangat baik',
+      'cukup' => 'cukup',
+      default => 'baik',
+    };
+    $kalimat = ["Menunjukkan penguasaan yang {$kata} dalam " . $this->gabungDaftar($namaKuat) . '.'];
+    if ($kalimatKuatkan !== null) {
+      $kalimat[] = $kalimatKuatkan;
+    }
+
+    return implode(' ', $kalimat);
+  }
+
   /**
    * Susun deskripsi capaian (pola printout): capaian terkuat →
    * "Menunjukkan penguasaan yang (sangat) baik dalam …", capaian
@@ -547,8 +704,18 @@ class RaporNilaiController extends Controller
     [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians, $bobotSet] =
       $this->konteksKisi($pengampu);
 
+    [$ambang, $kktp] = $this->ambangDanKktp($pengampu, $mapelMasterId, $fase, $semesterKe);
+    $tingkatAuto = [];
+    foreach ($anggota as $a) {
+      $komp = $this->komponenSiswa($nilai[$a->id] ?? [], $penilaians, $bobotSet['sumatif'], $bobotSet['sumatif_akhir']);
+      $tingkatAuto[$a->id] = $this->tingkatOtomatis(
+        $nilai[$a->id] ?? [], $penilaians, $targets, $kktp, $ambang,
+        $komp['na'] !== null ? (float) round($komp['na']) : null
+      );
+    }
+
     return view('content.rapor.nilai-deskripsi', compact(
-      'pengampu', 'semester', 'semesterKe', 'fase', 'anggota', 'akhir', 'bobotSet'
+      'pengampu', 'semester', 'semesterKe', 'fase', 'anggota', 'akhir', 'bobotSet', 'tingkatAuto'
     ));
   }
 
@@ -582,15 +749,7 @@ class RaporNilaiController extends Controller
     [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians, $bobotSet] =
       $this->konteksKisi($pengampu);
 
-    $pengaturan = RaporPengaturan::where('sekolah_id', $pengampu->sekolah_id)
-      ->where('semester_id', $pengampu->semester_id)->first();
-    $ambang = (float) ($pengaturan?->ambang_sangat_baik ?? 90);
-    $kktpRow = RaporKktp::where('sekolah_id', $pengampu->sekolah_id)
-      ->where('mapel_master_id', $mapelMasterId)
-      ->where('fase', $fase)
-      ->where('semester_ke', $semesterKe)
-      ->first();
-    $kktp = $kktpRow ? (float) $kktpRow->kktp : null;
+    [$ambang, $kktp] = $this->ambangDanKktp($pengampu, $mapelMasterId, $fase, $semesterKe);
     $susunUlang = $request->boolean('susun_ulang');
 
     $terhitung = 0;
@@ -619,31 +778,20 @@ class RaporNilaiController extends Controller
         $baris->siswa_id = $a->siswa_id;
         $baris->pengampu_id = $pengampu->id;
         $baris->nilai_akhir = $na;
-        if ($susunUlang || empty($baris->deskripsi)) {
-          // Deskripsi dari capaian per PENILAIAN (batasnya sendiri);
-          // komponen lama per target menyusul; terakhir TP.
-          $skorItem = [];
-          $items = [];
-          foreach (($nilai[$a->id]['P'] ?? []) as $penilaianId => $v) {
-            $p = $penilaians->firstWhere('id', (int) $penilaianId);
-            if (!$p) {
-              continue;
-            }
-            $kunci = 'p' . $penilaianId;
-            $skorItem[$kunci] = (float) $v;
-            $items[] = (object) ['id' => $kunci, 'ringkasan' => $p->ringkasan, 'batas' => $p->batas];
-          }
-          foreach (($nilai[$a->id]['LEG'] ?? []) as $targetId => $v) {
-            $t = $targets->firstWhere('id', (int) $targetId);
-            if (!$t) {
-              continue;
-            }
-            $kunci = 't' . $targetId;
-            $skorItem[$kunci] = (float) $v;
-            $items[] = (object) ['id' => $kunci, 'ringkasan' => $t->ringkasan, 'batas' => $t->batas];
-          }
+        // Tingkat deskripsi: pilihan manual guru dipertahankan;
+        // selain itu dihitung otomatis dari ketercapaian batas.
+        $tingkatLama = $baris->tingkat_deskripsi;
+        if ($baris->deskripsi_manual && $tingkatLama) {
+          $tingkat = $tingkatLama;
+        } else {
+          $tingkat = $this->tingkatOtomatis($nilai[$a->id] ?? [], $penilaians, $targets, $kktp, $ambang, $na);
+          $baris->deskripsi_manual = false;
+        }
+        $baris->tingkat_deskripsi = $tingkat;
+        if ($susunUlang || empty($baris->deskripsi) || $tingkat !== $tingkatLama) {
+          [$skorItem, $items] = $this->itemCapaian($nilai[$a->id] ?? [], $penilaians, $targets);
           if ($skorItem !== []) {
-            $baris->deskripsi = $this->susunDeskripsi($skorItem, $items, $kktp, $ambang);
+            $baris->deskripsi = $this->susunDeskripsiTingkat($tingkat, $skorItem, $items, $kktp);
           } else {
             $perTp = [];
             foreach (($nilai[$a->id]['F'] ?? []) as $tpId => $v) {
@@ -657,30 +805,90 @@ class RaporNilaiController extends Controller
       }
     });
 
-    return back()->with('success', "Nilai akhir dihitung untuk {$terhitung} siswa, murni dari nilai sumatif (tertimbang bobot penilaian) + sumatif akhir. Periksa & sunting deskripsinya di tabel Nilai Akhir di bawah.");
+    return back()->with('success', "Nilai akhir dihitung untuk {$terhitung} siswa, murni dari nilai sumatif (tertimbang bobot penilaian) + sumatif akhir. Tingkat & deskripsinya dapat diatur di halaman Deskripsi & Nilai Akhir.");
   }
 
-  /** Simpan suntingan nilai akhir & deskripsi (hanya baris berstatus draf). */
+  /**
+   * Simpan pengaturan deskripsi (halaman Deskripsi & Nilai Akhir):
+   * pilihan tingkat radio + teks deskripsi. Nilai akhir TIDAK
+   * diubah di sini. Mengubah tingkat menyusun ulang teks dari
+   * tingkat baru; tingkat yang berbeda dari otomatis ditandai
+   * manual agar tidak ditimpa hitung ulang.
+   */
   public function simpanAkhir(Request $request, int $pengampuId)
   {
     $pengampu = $this->muatPengampu($pengampuId);
-    $mapelMasterId = $pengampu->mapping?->mapel_master_id;
+    [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians, $bobotSet] =
+      $this->konteksKisi($pengampu);
+    [$ambang, $kktp] = $this->ambangDanKktp($pengampu, $mapelMasterId, $fase, $semesterKe);
+    $tingkatSah = ['sangat_baik', 'baik', 'cukup', 'kurang'];
 
     $tersimpan = 0;
     foreach ((array) $request->input('akhir', []) as $anggotaId => $isi) {
-      $baris = RaporNilaiAkhir::where('anggota_rombel_id', (int) $anggotaId)
-        ->where('mapel_master_id', $mapelMasterId)
-        ->where('status', 'draf')
-        ->first();
-      if (!$baris) {
+      $baris = $akhir[(int) $anggotaId] ?? null;
+      if (!$baris || $baris->status !== 'draf') {
         continue;
       }
-      $baris->nilai_akhir = ($isi['nilai'] ?? '') === '' ? null : max(0, min(100, (float) $isi['nilai']));
-      $baris->deskripsi = ($isi['deskripsi'] ?? '') === '' ? null : $isi['deskripsi'];
+      $komp = $this->komponenSiswa($nilai[(int) $anggotaId] ?? [], $penilaians, $bobotSet['sumatif'], $bobotSet['sumatif_akhir']);
+      $auto = $this->tingkatOtomatis(
+        $nilai[(int) $anggotaId] ?? [], $penilaians, $targets, $kktp, $ambang,
+        $komp['na'] !== null ? (float) round($komp['na']) : null
+      );
+      $pilihan = $request->input("tingkat.{$anggotaId}");
+      if (!in_array($pilihan, $tingkatSah, true)) {
+        $pilihan = $baris->tingkat_deskripsi ?? $auto;
+      }
+      if ($pilihan !== $baris->tingkat_deskripsi) {
+        // Tingkat berubah: susun ulang teks mengikuti tingkat baru
+        // (bila penyusunan menghasilkan teks; selain itu pakai
+        // teks kiriman apa adanya).
+        [$skorItem, $items] = $this->itemCapaian($nilai[(int) $anggotaId] ?? [], $penilaians, $targets);
+        $teksBaru = $skorItem !== []
+          ? $this->susunDeskripsiTingkat($pilihan, $skorItem, $items, $kktp)
+          : null;
+        $baris->deskripsi = $teksBaru ?? (($isi['deskripsi'] ?? '') === '' ? null : $isi['deskripsi']);
+      } else {
+        $baris->deskripsi = ($isi['deskripsi'] ?? '') === '' ? null : $isi['deskripsi'];
+      }
+      $baris->tingkat_deskripsi = $pilihan;
+      $baris->deskripsi_manual = $pilihan !== $auto;
       $baris->save();
       $tersimpan++;
     }
 
-    return back()->with('success', "Nilai akhir & deskripsi tersimpan untuk {$tersimpan} siswa.");
+    return back()->with('success', "Pengaturan deskripsi tersimpan untuk {$tersimpan} siswa.");
   }
+
+  /** Reset tingkat & deskripsi satu siswa kembali ke otomatis. */
+  public function resetDeskripsi(Request $request, int $pengampuId)
+  {
+    $pengampu = $this->muatPengampu($pengampuId);
+    [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians, $bobotSet] =
+      $this->konteksKisi($pengampu);
+    [$ambang, $kktp] = $this->ambangDanKktp($pengampu, $mapelMasterId, $fase, $semesterKe);
+
+    $anggotaId = (int) $request->input('anggota_id');
+    $baris = $akhir[$anggotaId] ?? null;
+    if (!$baris) {
+      return back()->with('error', 'Nilai akhir siswa ini belum ada. Tekan Hitung dulu.');
+    }
+    if ($baris->status !== 'draf') {
+      return back()->with('error', 'Nilai siswa ini sudah FINAL dan tidak dapat direset.');
+    }
+    $komp = $this->komponenSiswa($nilai[$anggotaId] ?? [], $penilaians, $bobotSet['sumatif'], $bobotSet['sumatif_akhir']);
+    $auto = $this->tingkatOtomatis(
+      $nilai[$anggotaId] ?? [], $penilaians, $targets, $kktp, $ambang,
+      $komp['na'] !== null ? (float) round($komp['na']) : null
+    );
+    [$skorItem, $items] = $this->itemCapaian($nilai[$anggotaId] ?? [], $penilaians, $targets);
+    $baris->tingkat_deskripsi = $auto;
+    $baris->deskripsi_manual = false;
+    if ($skorItem !== []) {
+      $baris->deskripsi = $this->susunDeskripsiTingkat($auto, $skorItem, $items, $kktp);
+    }
+    $baris->save();
+
+    return back()->with('success', 'Tingkat & deskripsi siswa direset ke otomatis.');
+  }
+
 }

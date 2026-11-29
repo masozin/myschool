@@ -9,7 +9,7 @@ class RaporNilaiAkhir extends Model
 {
   protected $table = 'rapor_nilai_akhir';
 
-  protected $fillable = ['sekolah_id','semester_id','anggota_rombel_id','siswa_id','mapel_master_id','pengampu_id','nilai_akhir','deskripsi','status','difinalkan_oleh','difinalkan_pada'];
+  protected $fillable = ['sekolah_id','semester_id','anggota_rombel_id','siswa_id','mapel_master_id','pengampu_id','nilai_akhir','deskripsi','tingkat_deskripsi','deskripsi_manual','status','difinalkan_oleh','difinalkan_pada'];
   protected $casts = ['difinalkan_pada' => 'datetime'];
 
   public function mapelMaster(): BelongsTo

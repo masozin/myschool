@@ -56,6 +56,7 @@
               <th class="text-end" style="width:10rem">Nilai Sumatif</th>
               <th class="text-end" style="width:11rem">Nilai Sumatif Akhir</th>
               <th class="text-end" style="width:10rem">Nilai Rapor</th>
+              <th>Deskripsi</th>
             </tr>
           </thead>
           <tbody>
@@ -79,6 +80,14 @@
                     @if (!isset($ringkasan[$a->id]) || $ringkasan[$a->id]['na'] === null)
                       -
                     @endif
+                  @endif
+                </td>
+                <td>
+                  @if (isset($akhir[$a->id]) && $akhir[$a->id]->deskripsi)
+                    <span class="text-muted" title="{{ $akhir[$a->id]->deskripsi }}">{{ \Illuminate\Support\Str::limit($akhir[$a->id]->deskripsi, 110) }}</span>
+                  @endif
+                  @if (!isset($akhir[$a->id]) || !$akhir[$a->id]->deskripsi)
+                    <span class="text-muted">-</span>
                   @endif
                 </td>
               </tr>
