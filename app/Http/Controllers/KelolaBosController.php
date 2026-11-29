@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\BosAnggaran;
+use App\Models\BosDokumenBarangNomor;
 use App\Models\BosKasNota;
 use App\Models\BosKasUmum;
 use App\Models\BosNamaAlias;
@@ -2692,22 +2693,20 @@ class KelolaBosController extends Controller
   }
 
   /**
-   * Cetak Dokumen Pembelian Barang untuk satu grup BKU
-   * berkategori barang: jenis pesanan | negosiasi | bast
-   * | paket (ketiganya dalam satu PDF).
-   * Nomor Pesanan & nomor BAST diisi manual lewat
-   * parameter nomor_pesanan & nomor_bast (kosong =
-   * bertitik di dokumen). Grup non-barang ditolak 404.
+   * Konteks grup untuk Dokumen Pembelian Barang dari
+   * satu baris BKU perwakilan: sekolah, kunci grup, dan
+   * baris-baris grupnya. Null bila barisnya bukan belanja
+   * sekolah aktif atau grupnya berkategori non-barang
+   * (dokumen barang hanya untuk grup barang).
+   *
+   * @return array{sekolahId: int, kunci: string, grup: array}|null
    */
-  public function cetakDokumenBarang(Request $request, int $id, string $jenis)
+  private function konteksDokumenBarang(Request $request, int $id): ?array
   {
-    if (!in_array($jenis, ['pesanan', 'negosiasi', 'bast', 'paket'], true)) {
-      abort(404);
-    }
     $konteks = $this->konteksUmum($request);
     $sekolahId = $konteks['sekolahId'];
     if (!$sekolahId) {
-      abort(404);
+      return null;
     }
 
     $baris = BosKasUmum::where('id', $id)
@@ -2716,7 +2715,7 @@ class KelolaBosController extends Controller
       ->whereIn('id_ref_bku', self::JENIS_BELANJA)
       ->first();
     if (!$baris) {
-      abort(404);
+      return null;
     }
 
     $kunci = $this->kunciGrupEfektif($sekolahId, $baris);
@@ -2726,15 +2725,73 @@ class KelolaBosController extends Controller
       ->where('grup_kunci', $kunci)
       ->first();
     if ($this->kategoriGrup($grup, $meta)['efektif'] === 'non_barang') {
+      return null;
+    }
+
+    return ['sekolahId' => $sekolahId, 'kunci' => $kunci, 'grup' => $grup];
+  }
+
+  /**
+   * Nomor dokumen barang yang sudah diterbitkan resmi
+   * untuk grup ini (jenis => nomor). Pemetaan yang
+   * suratnya sudah dibatalkan dari agenda Surat Keluar
+   * tidak lagi dihormati, agar dokumennya bisa
+   * diterbitkan ulang.
+   *
+   * @return array<string, string>
+   */
+  private function petaNomorDokumenBarang(int $sekolahId, string $kunci): array
+  {
+    return BosDokumenBarangNomor::where('sekolah_id', $sekolahId)
+      ->where('grup_kunci', $kunci)
+      ->whereHas('suratKeluar', fn($q) => $q->where('status', 'terbit'))
+      ->pluck('nomor_surat', 'jenis')
+      ->all();
+  }
+
+  /**
+   * Tanggal surat penerbitan satu jenis dokumen barang:
+   * Pesanan mengikuti tanggal transaksi pertama grup,
+   * BAST tanggal transaksi terakhir grup — sama dengan
+   * tanggal yang tercetak di dokumennya, agar pola
+   * bulan romawi pratinjau Generate sama persis dengan
+   * nomor terbitnya.
+   */
+  private function tanggalSuratDokumenBarang(array $grup, string $jenis): \Carbon\Carbon
+  {
+    $tanggal = $jenis === 'pesanan'
+      ? collect($grup)->min('tanggal_transaksi')
+      : collect($grup)->max('tanggal_transaksi');
+
+    return $tanggal ? \Carbon\Carbon::parse($tanggal) : now();
+  }
+
+  /**
+   * Cetak Dokumen Pembelian Barang untuk satu grup BKU
+   * berkategori barang: jenis pesanan | negosiasi | bast
+   * | paket (ketiganya dalam satu PDF).
+   * Nomor Pesanan & nomor BAST dari parameter
+   * nomor_pesanan & nomor_bast (kosong = bertitik di
+   * dokumen); nomor yang sudah diterbitkan resmi lewat
+   * Terapkan selalu menang atas parameter.
+   */
+  public function cetakDokumenBarang(Request $request, int $id, string $jenis)
+  {
+    if (!in_array($jenis, ['pesanan', 'negosiasi', 'bast', 'paket'], true)) {
+      abort(404);
+    }
+    $k = $this->konteksDokumenBarang($request, $id);
+    if (!$k) {
       abort(404);
     }
 
+    $tersimpan = $this->petaNomorDokumenBarang($k['sekolahId'], $k['kunci']);
     $data = $this->dataDokumenBarang(
-      $sekolahId,
-      $kunci,
-      $grup,
-      trim((string) $request->query('nomor_pesanan', '')) ?: null,
-      trim((string) $request->query('nomor_bast', '')) ?: null
+      $k['sekolahId'],
+      $k['kunci'],
+      $k['grup'],
+      $tersimpan['pesanan'] ?? (trim((string) $request->query('nomor_pesanan', '')) ?: null),
+      $tersimpan['bast'] ?? (trim((string) $request->query('nomor_bast', '')) ?: null)
     );
 
     return Pdf::loadView('content.kelola-bos.dokumen-barang-pdf', [
@@ -2742,6 +2799,179 @@ class KelolaBosController extends Controller
       'jenis' => $jenis,
     ])->setPaper('a4', 'portrait')
       ->stream('dokumen-barang-' . $jenis . '-' . ($data['no_bukti'] ?? $id) . '.pdf');
+  }
+
+  /**
+   * Keadaan nomor resmi kedua dokumen barang untuk
+   * modal di BKU: apakah fitur surat keluar aktif, dan
+   * nomor mana yang sudah terbit & terkunci.
+   */
+  public function dokumenBarangNomorStatus(Request $request, int $id)
+  {
+    $k = $this->konteksDokumenBarang($request, $id);
+    if (!$k) {
+      abort(404);
+    }
+    $sekolah = Sekolah::find($k['sekolahId']);
+    $tersimpan = $this->petaNomorDokumenBarang($k['sekolahId'], $k['kunci']);
+
+    $perJenis = fn(string $jenis) => [
+      'nomor' => $tersimpan[$jenis] ?? null,
+      'terkunci' => isset($tersimpan[$jenis]),
+    ];
+
+    return response()->json([
+      'nomor_aktif' => (bool) ($sekolah?->hasFitur('surat-keluar')),
+      'pesanan' => $perJenis('pesanan'),
+      'bast' => $perJenis('bast'),
+    ]);
+  }
+
+  /**
+   * Pratinjau nomor surat berikutnya (kategori 900
+   * Keuangan) untuk satu dokumen barang grup ini —
+   * tombol Generate di modal. Hanya pratinjau: nomor
+   * resmi tidak terpakai sampai Terapkan. Dokumen yang
+   * sudah terbit mengembalikan nomor terkuncinya.
+   */
+  public function dokumenBarangNomorBerikutnya(Request $request, int $id)
+  {
+    $jenis = (string) $request->query('jenis', '');
+    if (!in_array($jenis, ['pesanan', 'bast'], true)) {
+      abort(422);
+    }
+    $k = $this->konteksDokumenBarang($request, $id);
+    if (!$k) {
+      abort(404);
+    }
+    $sekolah = Sekolah::find($k['sekolahId']);
+    if (!$sekolah || !$sekolah->hasFitur('surat-keluar')) {
+      abort(404);
+    }
+
+    $tersimpan = $this->petaNomorDokumenBarang($k['sekolahId'], $k['kunci']);
+    if (isset($tersimpan[$jenis])) {
+      return response()->json(['nomor' => $tersimpan[$jenis], 'terkunci' => true]);
+    }
+
+    \App\Support\NomorSurat::pastikanKategoriBawaan($k['sekolahId']);
+    $kategori = \App\Models\SuratKategori::where('sekolah_id', $k['sekolahId'])
+      ->where('kode', '900')
+      ->first();
+    $tanggalSurat = $this->tanggalSuratDokumenBarang($k['grup'], $jenis);
+
+    return response()->json([
+      'nomor' => \App\Support\NomorSurat::contohBerikutnya($k['sekolahId'], $kategori, $tanggalSurat),
+    ]);
+  }
+
+  /**
+   * Terapkan nomor dokumen barang: pola yang sama
+   * dengan Terapkan SPJ BOS. Nomor hasil Generate
+   * dikirim ke sini dan diperiksa di dalam transaksi
+   * dengan baris pengaturan terkunci terhadap nomor
+   * resmi berikutnya saat ini: sama → diterbitkan
+   * sebagai SuratKeluar bersumber 'dokumen-barang'
+   * (kategori 900) beserta pemetaannya dan terkunci;
+   * berubah → ditolak dengan nomor terbaru. Memanggil
+   * ulang untuk dokumen yang sudah terbit
+   * mengembalikan nomor yang sama.
+   */
+  public function dokumenBarangNomorTerapkan(Request $request, int $id)
+  {
+    $jenis = (string) $request->input('jenis', '');
+    $nomorKirim = trim((string) $request->input('nomor', ''));
+    if (!in_array($jenis, ['pesanan', 'bast'], true)) {
+      abort(422);
+    }
+    $k = $this->konteksDokumenBarang($request, $id);
+    if (!$k) {
+      abort(404);
+    }
+    $sekolah = Sekolah::find($k['sekolahId']);
+    if (!$sekolah || !$sekolah->hasFitur('surat-keluar')) {
+      abort(404);
+    }
+
+    $tersimpan = $this->petaNomorDokumenBarang($k['sekolahId'], $k['kunci']);
+    if (isset($tersimpan[$jenis])) {
+      return response()->json(['nomor' => $tersimpan[$jenis], 'terkunci' => true]);
+    }
+    if ($nomorKirim === '') {
+      return response()->json(['message' => 'Generate dulu sebelum menerapkan nomor.'], 422);
+    }
+
+    $sekolahId = $k['sekolahId'];
+    $dasar = $this->dataKwitansi($sekolahId, $k['grup'], 0);
+    $labelToko = $dasar['penerima'] ?? ($dasar['no_bukti'] ?? 'Penyedia barang');
+    [$perihal, $tujuan] = $jenis === 'pesanan'
+      ? ['Pemesanan Barang — ' . $labelToko, $labelToko]
+      : ['Berita Acara Serah Terima Barang — ' . $labelToko, $labelToko];
+    $tanggalSurat = $this->tanggalSuratDokumenBarang($k['grup'], $jenis);
+
+    $hasil = \Illuminate\Support\Facades\DB::transaction(
+      function () use ($k, $jenis, $sekolahId, $perihal, $tujuan, $tanggalSurat, $nomorKirim) {
+        // Kunci baris pengaturan sekolah: penghitung tidak
+        // boleh bergerak di antara pemeriksaan & penerbitan.
+        \App\Models\SuratPengaturan::untukSekolah($sekolahId);
+        \App\Models\SuratPengaturan::where('sekolah_id', $sekolahId)
+          ->lockForUpdate()
+          ->first();
+        \App\Support\NomorSurat::pastikanKategoriBawaan($sekolahId);
+        $kategori = \App\Models\SuratKategori::where('sekolah_id', $sekolahId)
+          ->where('kode', '900')
+          ->first();
+
+        $diharapkan = \App\Support\NomorSurat::contohBerikutnya($sekolahId, $kategori, $tanggalSurat);
+        if ($nomorKirim !== $diharapkan) {
+          return ['sesuai' => false, 'nomor_baru' => $diharapkan];
+        }
+
+        // Pemetaan lama yang suratnya sudah dibatalkan
+        // dibuang agar grup ini bebas diterbitkan ulang.
+        BosDokumenBarangNomor::where('sekolah_id', $sekolahId)
+          ->where('grup_kunci', $k['kunci'])
+          ->where('jenis', $jenis)
+          ->delete();
+
+        $pemetaan = BosDokumenBarangNomor::create([
+          'sekolah_id' => $sekolahId,
+          'grup_kunci' => $k['kunci'],
+          'jenis' => $jenis,
+        ]);
+
+        $surat = \App\Models\SuratKeluar::create([
+          'sekolah_id' => $sekolahId,
+          'kategori_id' => $kategori?->id,
+          'tanggal_surat' => $tanggalSurat,
+          'tujuan' => $tujuan,
+          'perihal' => $perihal,
+          'isi_ringkas' => 'Diterbitkan dari Dokumen Pembelian Barang (Kelola BOS).',
+          'sifat' => 'Biasa',
+          'status' => 'draft',
+          'dibuat_oleh' => Auth::id(),
+          'sumber' => 'dokumen-barang',
+          'sumber_id' => $pemetaan->id,
+        ]);
+        $surat = \App\Support\NomorSurat::terbitkan($surat);
+
+        $pemetaan->update([
+          'surat_keluar_id' => $surat->id,
+          'nomor_surat' => $surat->nomor_surat,
+        ]);
+
+        return ['sesuai' => true, 'nomor' => $surat->nomor_surat];
+      }
+    );
+
+    if (!$hasil['sesuai']) {
+      return response()->json([
+        'message' => 'Nomor sudah berubah — ada surat lain yang terbit lebih dulu.',
+        'nomor_baru' => $hasil['nomor_baru'],
+      ], 422);
+    }
+
+    return response()->json(['nomor' => $hasil['nomor'], 'terkunci' => true]);
   }
 
   /** Cetak kwitansi semua transaksi belanja sesuai saringan halaman BKU. */

@@ -1,10 +1,15 @@
 {{--
   Modal Dokumen Pembelian Barang — dibuka dari tombol
-  dokumen di baris grup BKU berkategori barang. Nomor
-  Pesanan & nomor BA Serah Terima diisi manual di sini
-  (boleh kosong = bertitik di dokumen), lalu dokumen
-  dicetak per jenis atau sebagai paket lewat rute
-  kelola-bos.bku.dokumen-barang.
+  dokumen di baris grup BKU berkategori barang.
+  Nomor Pesanan & nomor BA Serah Terima bisa:
+  - diisi manual (boleh kosong = bertitik di dokumen), atau
+  - diterbitkan resmi bila fitur Surat Keluar aktif:
+    Generate (pratinjau) lalu Terapkan (terbit ke daftar
+    Surat Keluar, kategori 900, lalu terkunci) — pola
+    yang sama dengan nomor SPJ BOS. Nomor terkunci
+    selalu menang saat cetak.
+  Dokumen dicetak per jenis atau sebagai paket lewat
+  rute kelola-bos.bku.dokumen-barang.
 --}}
 <div class="modal fade" id="modal-dokumen-barang" tabindex="-1">
   <div class="modal-dialog">
@@ -15,21 +20,10 @@
       </div>
       <div class="modal-body">
         <p class="small text-muted">Nomor boleh dikosongkan — di dokumen tampil sebagai titik-titik untuk
-          ditulis tangan.</p>
-        <div class="mb-3">
-          <div class="form-floating form-floating-outline">
-            <input type="text" class="form-control" id="dokumen-nomor-pesanan" maxlength="80"
-              placeholder="cth. 420/099/SDN01.TTR/2025">
-            <label for="dokumen-nomor-pesanan">Nomor Surat Pesanan</label>
-          </div>
-        </div>
-        <div class="mb-3">
-          <div class="form-floating form-floating-outline">
-            <input type="text" class="form-control" id="dokumen-nomor-bast" maxlength="80"
-              placeholder="cth. 420/108/SDN01.TTR/2025">
-            <label for="dokumen-nomor-bast">Nomor BA Serah Terima</label>
-          </div>
-        </div>
+          ditulis tangan. Bila fitur Surat Keluar aktif, nomor juga bisa diterbitkan resmi dengan
+          Generate lalu Terapkan; sesudah terbit nomor terkunci.</p>
+        <div class="mb-3" data-wadah-dokumen="pesanan"></div>
+        <div class="mb-3" data-wadah-dokumen="bast"></div>
         <div class="d-grid gap-2">
           <a href="#" target="_blank" class="btn btn-outline-primary" data-tautan-dokumen="pesanan">
             <i class="ri ri-mail-line me-1"></i>Surat Pesanan</a>
@@ -50,14 +44,54 @@
     'use strict';
 
     var idGrup = null;
+    var nomorAktif = false;
     var urlDasar = @json(url('/kelola-bos/bku/dokumen-barang'));
-    var inpPesanan = document.getElementById('dokumen-nomor-pesanan');
-    var inpBast = document.getElementById('dokumen-nomor-bast');
+    var labelJenis = {
+      pesanan: 'Nomor Surat Pesanan',
+      bast: 'Nomor BA Serah Terima'
+    };
+
+    function csrfToken() {
+      return document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+    }
+
+    function wadah(jenis) {
+      return document.querySelector('[data-wadah-dokumen="' + jenis + '"]');
+    }
+
+    function tampilIsian(jenis) {
+      var w = wadah(jenis);
+      if (!w) return;
+      var tombol = '';
+      if (nomorAktif) {
+        tombol = '<button type="button" class="btn btn-outline-secondary" data-generate-dokumen="' + jenis + '">Generate</button>' +
+          '<button type="button" class="btn btn-primary" data-terapkan-dokumen="' + jenis + '" disabled>Terapkan</button>';
+      }
+      w.innerHTML = '<label class="form-label small mb-1">' + labelJenis[jenis] + '</label>' +
+        '<div class="input-group">' +
+        '<input type="text" class="form-control" maxlength="80" data-nomor-dokumen="' + jenis +
+        '" placeholder="Boleh kosong = bertitik di dokumen">' + tombol + '</div>';
+    }
+
+    function tampilTerkunci(jenis, nomor) {
+      var w = wadah(jenis);
+      if (!w) return;
+      w.innerHTML = '<label class="form-label small mb-1">' + labelJenis[jenis] + '</label>' +
+        '<div class="input-group">' +
+        '<input type="text" class="form-control" readonly data-nomor-dokumen="' + jenis + '">' +
+        '<span class="input-group-text bg-label-success text-success">' +
+        '<i class="icon-base ri ri-lock-line me-1"></i>Terbit</span></div>';
+      w.querySelector('input').value = nomor;
+    }
 
     function segarkanTautan() {
       var params = new URLSearchParams();
-      if (inpPesanan.value.trim() !== '') params.set('nomor_pesanan', inpPesanan.value.trim());
-      if (inpBast.value.trim() !== '') params.set('nomor_bast', inpBast.value.trim());
+      ['pesanan', 'bast'].forEach(function(jenis) {
+        var inp = document.querySelector('[data-nomor-dokumen="' + jenis + '"]');
+        if (inp && !inp.readOnly && inp.value.trim() !== '') {
+          params.set(jenis === 'pesanan' ? 'nomor_pesanan' : 'nomor_bast', inp.value.trim());
+        }
+      });
       var query = params.toString();
       document.querySelectorAll('[data-tautan-dokumen]').forEach(function(a) {
         a.href = urlDasar + '/' + idGrup + '/' + a.getAttribute('data-tautan-dokumen') +
@@ -65,17 +99,140 @@
       });
     }
 
+    function muatStatus() {
+      fetch(urlDasar + '/' + idGrup + '/nomor-status', {
+          headers: {
+            'Accept': 'application/json'
+          }
+        })
+        .then(function(r) {
+          return r.json();
+        })
+        .then(function(d) {
+          nomorAktif = !!(d && d.nomor_aktif);
+          ['pesanan', 'bast'].forEach(function(jenis) {
+            if (d && d[jenis] && d[jenis].terkunci) tampilTerkunci(jenis, d[jenis].nomor);
+            else tampilIsian(jenis);
+          });
+          segarkanTautan();
+        })
+        .catch(function() {
+          nomorAktif = false;
+          tampilIsian('pesanan');
+          tampilIsian('bast');
+          segarkanTautan();
+        });
+    }
+
     document.addEventListener('click', function(e) {
       var tombol = e.target.closest('[data-dokumen-barang]');
-      if (!tombol) return;
-      idGrup = tombol.getAttribute('data-id');
-      inpPesanan.value = '';
-      inpBast.value = '';
-      segarkanTautan();
-      bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-dokumen-barang')).show();
+      if (tombol) {
+        idGrup = tombol.getAttribute('data-id');
+        nomorAktif = false;
+        tampilIsian('pesanan');
+        tampilIsian('bast');
+        segarkanTautan();
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-dokumen-barang')).show();
+        muatStatus();
+        return;
+      }
+
+      var gen = e.target.closest('[data-generate-dokumen]');
+      if (gen) {
+        var jenisG = gen.getAttribute('data-generate-dokumen');
+        var inpG = document.querySelector('[data-nomor-dokumen="' + jenisG + '"]');
+        if (!inpG) return;
+        gen.disabled = true;
+        fetch(urlDasar + '/' + idGrup + '/nomor-berikutnya?jenis=' + jenisG, {
+            headers: {
+              'Accept': 'application/json'
+            }
+          })
+          .then(function(r) {
+            return r.json();
+          })
+          .then(function(d) {
+            if (d && d.terkunci && d.nomor) {
+              tampilTerkunci(jenisG, d.nomor);
+              segarkanTautan();
+              return;
+            }
+            if (d && d.nomor) {
+              inpG.value = d.nomor;
+              inpG.setAttribute('data-digenerate', d.nomor);
+              var tb = document.querySelector('[data-terapkan-dokumen="' + jenisG + '"]');
+              if (tb) tb.disabled = false;
+              segarkanTautan();
+            }
+          })
+          .catch(function() {})
+          .finally(function() {
+            gen.disabled = false;
+          });
+        return;
+      }
+
+      var terp = e.target.closest('[data-terapkan-dokumen]');
+      if (terp) {
+        var jenisT = terp.getAttribute('data-terapkan-dokumen');
+        var inpT = document.querySelector('[data-nomor-dokumen="' + jenisT + '"]');
+        if (!inpT || !inpT.value) return;
+        if (!window.confirm('Terbitkan nomor resmi untuk dokumen ini? Nomor tersimpan di daftar Surat Keluar dan tidak bisa diganti lagi.')) return;
+        terp.disabled = true;
+        fetch(urlDasar + '/' + idGrup + '/nomor-terapkan', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+              'X-CSRF-TOKEN': csrfToken()
+            },
+            body: JSON.stringify({
+              jenis: jenisT,
+              nomor: inpT.value
+            })
+          })
+          .then(function(r) {
+            return r.json().then(function(d) {
+              return {
+                ok: r.ok,
+                d: d
+              };
+            });
+          })
+          .then(function(h) {
+            var d = h.d;
+            if (!h.ok) {
+              if (d && d.nomor_baru) {
+                inpT.value = d.nomor_baru;
+                inpT.setAttribute('data-digenerate', d.nomor_baru);
+                terp.disabled = false;
+                segarkanTautan();
+                window.alert('Nomor berubah karena ada surat lain yang terbit lebih dulu. Nomor terbaru: ' +
+                  d.nomor_baru + ' — silakan periksa, lalu tekan Terapkan lagi.');
+              } else {
+                window.alert('Nomor belum bisa diterapkan. Coba Generate lagi.');
+              }
+              return;
+            }
+            if (d && d.nomor) {
+              tampilTerkunci(jenisT, d.nomor);
+              segarkanTautan();
+            }
+          })
+          .catch(function() {})
+          .finally(function() {
+            terp.disabled = false;
+          });
+      }
     });
 
-    inpPesanan.addEventListener('input', segarkanTautan);
-    inpBast.addEventListener('input', segarkanTautan);
+    document.addEventListener('input', function(e) {
+      var inp = e.target.closest('[data-nomor-dokumen]');
+      if (!inp) return;
+      var jenis = inp.getAttribute('data-nomor-dokumen');
+      var tb = document.querySelector('[data-terapkan-dokumen="' + jenis + '"]');
+      if (tb) tb.disabled = inp.value !== inp.getAttribute('data-digenerate');
+      segarkanTautan();
+    });
   })();
 </script>

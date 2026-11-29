@@ -875,6 +875,19 @@ Route::controller(KelolaBosController::class)
     // mengikuti akses baca BKU.
     Route::get('/bku/tanda-terima/{id}', 'cetakTandaTerima')->name('bku.tanda-terima')
       ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
+    // Nomor resmi Dokumen Pembelian Barang (kategori
+    // 900): keadaan terkunci untuk modal, pratinjau
+    // Generate, dan penerbitan Terapkan — pola yang
+    // sama dengan nomor SPJ BOS. Wajib didaftarkan
+    // SEBELUM rute cetak di bawah, karena segmen
+    // {jenis} rute cetak akan menelan 'nomor-status'
+    // dan 'nomor-berikutnya' lebih dulu.
+    Route::get('/bku/dokumen-barang/{id}/nomor-status', 'dokumenBarangNomorStatus')->name('bku.dokumen-barang.nomor-status')
+      ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
+    Route::get('/bku/dokumen-barang/{id}/nomor-berikutnya', 'dokumenBarangNomorBerikutnya')->name('bku.dokumen-barang.nomor-berikutnya')
+      ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
+    Route::post('/bku/dokumen-barang/{id}/nomor-terapkan', 'dokumenBarangNomorTerapkan')->name('bku.dokumen-barang.nomor-terapkan')
+      ->middleware('role:Admin|Operator Sekolah|Bendahara');
     // Dokumen Pembelian Barang — cetak PDF per grup
     // barang: Surat Pesanan, BA Negosiasi, BA Serah
     // Terima, atau paket ketiganya; mengikuti akses
