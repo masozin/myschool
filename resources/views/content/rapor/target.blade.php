@@ -37,7 +37,7 @@
           <div class="table-responsive">
             <table class="table table-sm align-middle">
               <thead>
-                <tr><th style="width:3rem">No</th><th style="width:14%">Mapel</th><th style="width:7rem">Tingkat</th><th style="width:6rem">Kode</th><th>Target Capaian</th><th style="width:6rem">Batas</th><th style="width:6rem">Aksi</th></tr>
+                <tr><th style="width:3rem">No</th><th style="width:14%">Mapel</th><th style="width:7rem">Tingkat</th><th style="width:6rem">Kode</th><th>Target Capaian</th><th style="width:6rem">Aksi</th></tr>
               </thead>
               <tbody>
                 @foreach ($targets as $t)
@@ -47,11 +47,9 @@
                     <td>Kelas {{ $t->tingkat }}</td>
                     <td>{{ $t->kode ?? '-' }}</td>
                     <td>{{ $t->teks }}</td>
-                    <td>{{ $t->batas !== null ? rtrim(rtrim(number_format((float) $t->batas, 2, '.', ''), '0'), '.') : '-' }}</td>
                     <td>
                       <button type="button" class="btn btn-icon btn-outline-primary btn-sm btn-ubah-target" title="Ubah"
                         data-id="{{ $t->id }}" data-urutan="{{ $t->urutan }}" data-kode="{{ $t->kode ?? '' }}"
-                        data-batas="{{ $t->batas ?? '' }}"
                         data-teks="{{ $t->teks }}"><i class="ri ri-pencil-line"></i></button>
                       <form method="POST" action="{{ route('rapor.target.destroy', $t->id) }}" class="d-inline" onsubmit="return confirm('Hapus target capaian ini?')">
                         @csrf
@@ -119,10 +117,6 @@
                 <label class="form-label">Teks Target Capaian</label>
                 <textarea name="teks" id="target-teks" class="form-control" rows="3" required placeholder="memahami pesan dalam teks narasi"></textarea>
               </div>
-              <div class="mb-3">
-                <label class="form-label">Batas Ketercapaian (boleh kosong)</label>
-                <input type="number" name="batas" id="target-batas" class="form-control" min="0" max="100" step="0.01" placeholder="mis. 70">
-                <div class="form-text">Nilai siswa di bawah batas ini pada target tersebut akan ditulis "perlu penguatan" di deskripsi rapor. Kosongkan untuk memakai KKTP mapel dari Pengaturan Rapor.</div>
               </div>
               <div class="mb-0" id="target-urutan-wrap" style="display:none">
                 <label class="form-label">Urutan</label>
@@ -211,7 +205,6 @@
           var judul = document.getElementById('modal-target-judul');
           var kode = document.getElementById('target-kode');
           var teks = document.getElementById('target-teks');
-          var batas = document.getElementById('target-batas');
           var konteksWrap = document.getElementById('target-konteks-wrap');
           var urutanWrap = document.getElementById('target-urutan-wrap');
           var urutan = document.getElementById('target-urutan');
@@ -224,7 +217,6 @@
             judul.textContent = 'Tambah Target Capaian';
             kode.value = '';
             teks.value = '';
-            batas.value = '';
             konteksWrap.style.display = '';
             urutanWrap.style.display = 'none';
             bootstrap.Modal.getOrCreateInstance(modalEl).show();
@@ -237,7 +229,6 @@
               judul.textContent = 'Ubah Target Capaian';
               kode.value = btn.dataset.kode;
               teks.value = btn.dataset.teks;
-              batas.value = btn.dataset.batas;
               urutan.value = btn.dataset.urutan;
               konteksWrap.style.display = 'none';
               urutanWrap.style.display = '';
@@ -297,7 +288,7 @@
           <div class="table-responsive">
             <table class="table table-sm align-middle">
               <thead>
-                <tr><th style="width:3rem">No</th><th style="width:6rem">Kode</th><th>Target Capaian</th><th style="width:6rem">Batas</th></tr>
+                <tr><th style="width:3rem">No</th><th style="width:6rem">Kode</th><th>Target Capaian</th></tr>
               </thead>
               <tbody>
                 @foreach ($targets as $t)
@@ -305,7 +296,6 @@
                     <td>{{ $loop->iteration }}</td>
                     <td>{{ $t->kode ?? '-' }}</td>
                     <td>{{ $t->teks }}</td>
-                    <td>{{ $t->batas !== null ? rtrim(rtrim(number_format((float) $t->batas, 2, '.', ''), '0'), '.') : '-' }}</td>
                   </tr>
                 @endforeach
               </tbody>

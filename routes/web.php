@@ -398,7 +398,15 @@ Route::controller(RaporNilaiController::class)
   ->group(function () {
     Route::get('/nilai', 'index')->name('rapor.nilai');
     Route::get('/nilai/{pengampuId}', 'grid')->name('rapor.nilai.grid');
-    Route::post('/nilai/{pengampuId}', 'simpan')->name('rapor.nilai.simpan');
+    Route::get('/nilai/{pengampuId}/formatif', 'gridFormatif')->name('rapor.nilai.formatif');
+    Route::post('/nilai/{pengampuId}/formatif', 'simpanFormatif')->name('rapor.nilai.formatif.simpan');
+    Route::get('/nilai/{pengampuId}/sumatif', 'gridSumatif')->name('rapor.nilai.sumatif');
+    Route::post('/nilai/{pengampuId}/sumatif', 'simpanSumatif')->name('rapor.nilai.sumatif.simpan');
+    Route::post('/nilai/{pengampuId}/penilaian', 'storePenilaian')->name('rapor.nilai.penilaian.store');
+    Route::put('/nilai/{pengampuId}/penilaian/{penilaianId}', 'updatePenilaian')->name('rapor.nilai.penilaian.update');
+    Route::delete('/nilai/{pengampuId}/penilaian/{penilaianId}', 'destroyPenilaian')->name('rapor.nilai.penilaian.destroy');
+    Route::get('/nilai/{pengampuId}/sumatif-akhir', 'gridSumatifAkhir')->name('rapor.nilai.sumatif_akhir');
+    Route::post('/nilai/{pengampuId}/sumatif-akhir', 'simpanSumatifAkhir')->name('rapor.nilai.sumatif_akhir.simpan');
     Route::post('/nilai/{pengampuId}/hitung', 'hitung')->name('rapor.nilai.hitung');
     Route::post('/nilai/{pengampuId}/akhir', 'simpanAkhir')->name('rapor.nilai.akhir');
   });

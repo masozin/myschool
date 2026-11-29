@@ -1,6 +1,6 @@
 @extends('layouts/layoutMaster')
 
-@section('title', 'Kisi Nilai Rapor')
+@section('title', 'Pratinjau Nilai Rapor')
 
 @section('content')
 
@@ -23,87 +23,80 @@
       <a href="{{ route('rapor.nilai') }}" class="btn btn-outline-secondary btn-sm">Daftar Pengampu</a>
     </div>
     <div class="card-body">
-      <p class="text-muted mb-0">
-        Guru: {{ $pengampu->ptk?->nama_ptk ?? '-' }}. Kolom TP adalah nilai <strong>formatif</strong> per
-        Tujuan Pembelajaran (arahkan kursor ke judul kolom untuk membaca ringkasannya). Kolom
-        <strong>Sumatif</strong> diisi per <strong>Target Capaian</strong> (arahkan kursor ke judul kolom
-        untuk membaca teks targetnya), ditambah satu <strong>Sumatif Akhir</strong> (SAS).
-        Nilai akhir rapor dihitung <strong>murni dari nilai sumatif</strong> — nilai formatif hanya
-        catatan pemantauan dan tidak masuk nilai rapor. Kosongkan sel untuk menghapus nilainya.
+      <p class="text-muted">
+        Guru: {{ $pengampu->ptk?->nama_ptk ?? '-' }}. Halaman ini adalah <strong>pratinjau</strong> nilai.
+        Pengisian dilakukan lewat tombol di bawah: nilai sumatif diisi per penilaian (target capaian,
+        batas, dan bobot diatur di sana), formatif hanya catatan pemantauan dan tidak masuk nilai rapor.
       </p>
-      @if ($tps->isEmpty())
+      <div class="d-flex flex-wrap gap-2">
+        <a href="{{ route('rapor.nilai.sumatif', $pengampu->id) }}" class="btn btn-primary">Input Nilai Sumatif</a>
+        <a href="{{ route('rapor.nilai.sumatif_akhir', $pengampu->id) }}" class="btn btn-primary">Input Nilai Sumatif Akhir</a>
+        <a href="{{ route('rapor.nilai.formatif', $pengampu->id) }}" class="btn btn-outline-primary">Input Nilai Formatif</a>
+      </div>
+      @if ($penilaians->isEmpty())
         <div class="alert alert-warning mt-3 mb-0">
-          Belum ada TP untuk mapel ini pada Kelas {{ $pengampu->rombel?->tingkat }} (Fase {{ $fase }}) semester ini — nilai formatif belum bisa diisi.
-          Tambahkan dulu di menu <strong>Tujuan Pembelajaran</strong>. Nilai sumatif tetap dapat diisi.
+          Belum ada penilaian sumatif untuk pengampu ini. Tekan <strong>Input Nilai Sumatif</strong> lalu
+          <strong>Tambah Penilaian</strong> untuk membuat penilaian pertama (pilih target capaiannya di sana).
         </div>
       @endif
-      @if ($targets->isEmpty())
+      @if ($tps->isEmpty())
         <div class="alert alert-warning mt-3 mb-0">
-          Belum ada Target Capaian untuk mapel ini pada Kelas {{ $pengampu->rombel?->tingkat }} semester ini — nilai sumatif per target belum bisa diisi.
-          Susun dulu di menu <strong>Target Capaian</strong>. Nilai Sumatif Akhir tetap dapat diisi.
+          Belum ada TP untuk mapel ini pada Kelas {{ $pengampu->rombel?->tingkat }} (Fase {{ $fase }}) semester ini —
+          nilai formatif belum bisa diisi. Tambahkan dulu di menu <strong>Tujuan Pembelajaran</strong>.
         </div>
       @endif
     </div>
   </div>
 
-  <form method="POST" action="{{ route('rapor.nilai.simpan', $pengampu->id) }}">
-    @csrf
-    <div class="card mb-4">
-      <div class="card-body">
-        <div class="table-responsive">
-          <table class="table table-sm table-bordered align-middle">
-            <thead>
+  <div class="card mb-4">
+    <div class="card-header"><h5 class="card-title mb-0">Pratinjau Nilai</h5></div>
+    <div class="card-body">
+      <div class="table-responsive">
+        <table class="table table-sm align-middle">
+          <thead>
+            <tr>
+              <th style="width:3rem">No</th>
+              <th>Nama</th>
+              <th style="width:10rem">Nilai Sumatif</th>
+              <th style="width:11rem">Nilai Sumatif Akhir</th>
+              <th style="width:10rem">Nilai Rapor</th>
+            </tr>
+          </thead>
+          <tbody>
+            @foreach ($anggota as $a)
               <tr>
-                <th style="min-width:13rem">Siswa</th>
-                @foreach ($tps as $tp)
-                  <th style="min-width:6.5rem" title="{{ $tp->ringkasan }}">TP {{ $tp->urutan + 1 }}</th>
-                @endforeach
-                @foreach ($targets as $t)
-                  <th style="min-width:6.5rem" title="{{ $t->teks }}{{ $t->batas !== null ? ' (batas ketercapaian: ' . rtrim(rtrim(number_format((float) $t->batas, 2, '.', ''), '0'), '.') . ')' : '' }}">Sumatif {{ $t->kode ?: $loop->iteration }}</th>
-                @endforeach
-                @if ($adaSumatifUmum)
-                  <th style="min-width:6.5rem" title="Nilai sumatif lama sebelum model target capaian">Sumatif (lama)</th>
-                @endif
-                <th style="min-width:6.5rem">Sumatif Akhir</th>
-              </tr>
-            </thead>
-            <tbody>
-              @foreach ($anggota as $a)
-                <tr>
-                  <td>{{ $a->siswa?->nama_siswa ?? '-' }}</td>
-                  @foreach ($tps as $tp)
-                    <td>
-                      <input type="number" step="0.01" min="0" max="100" class="form-control form-control-sm"
-                        name="formatif[{{ $a->id }}][{{ $tp->id }}]"
-                        value="{{ $nilai[$a->id]['F'][$tp->id] ?? '' }}">
-                    </td>
-                  @endforeach
-                  @foreach ($targets as $t)
-                    <td>
-                      <input type="number" step="0.01" min="0" max="100" class="form-control form-control-sm"
-                        name="sumatif_target[{{ $a->id }}][{{ $t->id }}]"
-                        value="{{ $nilai[$a->id]['S'][$t->id] ?? '' }}">
-                    </td>
-                  @endforeach
-                  @if ($adaSumatifUmum)
-                    <td>
-                      <input type="number" step="0.01" min="0" max="100" class="form-control form-control-sm"
-                        name="sumatif[{{ $a->id }}]" value="{{ $nilai[$a->id]['S0'] ?? '' }}">
-                    </td>
+                <td>{{ $loop->iteration }}</td>
+                <td>{{ $a->siswa?->nama_siswa ?? '-' }}</td>
+                <td>{{ isset($ringkasan[$a->id]) && $ringkasan[$a->id]['sumatif'] !== null ? rtrim(rtrim(number_format($ringkasan[$a->id]['sumatif'], 2, '.', ''), '0'), '.') : '-' }}</td>
+                <td>{{ isset($ringkasan[$a->id]) && $ringkasan[$a->id]['sa'] !== null ? rtrim(rtrim(number_format($ringkasan[$a->id]['sa'], 2, '.', ''), '0'), '.') : '-' }}</td>
+                <td>
+                  @if (isset($akhir[$a->id]) && $akhir[$a->id]->nilai_akhir !== null)
+                    <strong>{{ rtrim(rtrim(number_format((float) $akhir[$a->id]->nilai_akhir, 2, '.', ''), '0'), '.') }}</strong>
+                    @if ($akhir[$a->id]->status === 'final')
+                      <span class="badge bg-success">FINAL</span>
+                    @endif
                   @endif
-                  <td>
-                    <input type="number" step="0.01" min="0" max="100" class="form-control form-control-sm"
-                      name="sumatif_akhir[{{ $a->id }}]" value="{{ $nilai[$a->id]['SA'] ?? '' }}">
-                  </td>
-                </tr>
-              @endforeach
-            </tbody>
-          </table>
-        </div>
-        <button type="submit" class="btn btn-primary">Simpan Nilai</button>
+                  @if (!isset($akhir[$a->id]) || $akhir[$a->id]->nilai_akhir === null)
+                    @if (isset($ringkasan[$a->id]) && $ringkasan[$a->id]['na'] !== null)
+                      <span class="text-muted">{{ round($ringkasan[$a->id]['na']) }} (pratinjau)</span>
+                    @endif
+                    @if (!isset($ringkasan[$a->id]) || $ringkasan[$a->id]['na'] === null)
+                      -
+                    @endif
+                  @endif
+                </td>
+              </tr>
+            @endforeach
+          </tbody>
+        </table>
       </div>
+      <p class="text-muted mb-0">
+        Nilai Sumatif adalah rata-rata tertimbang bobot dari semua penilaian sumatif siswa.
+        Nilai Rapor pratinjau adalah gabungan rata Nilai Sumatif dan Nilai Sumatif Akhir —
+        tekan tombol Hitung di bawah untuk menyimpannya sebagai nilai akhir beserta deskripsinya.
+      </p>
     </div>
-  </form>
+  </div>
 
   <div class="card mb-4">
     <div class="card-header"><h5 class="card-title mb-0">Nilai Akhir &amp; Deskripsi Capaian</h5></div>
@@ -118,7 +111,7 @@
       </form>
 
       @if ($akhir === [])
-        <p class="text-muted mb-0">Belum ada nilai akhir. Isi nilai di kisi, simpan, lalu tekan tombol hitung di atas.</p>
+        <p class="text-muted mb-0">Belum ada nilai akhir. Isi nilai sumatif lewat tombol di atas, lalu tekan tombol hitung.</p>
       @endif
       @if ($akhir !== [])
         <form method="POST" action="{{ route('rapor.nilai.akhir', $pengampu->id) }}">
@@ -148,7 +141,7 @@
                           <span class="badge bg-success">FINAL</span>
                         @endif
                         @if ($akhir[$a->id]->status !== 'final')
-                          <span class="badge bg-label-warning">Draf</span>
+                          <span class="badge bg-secondary">Draf</span>
                         @endif
                       </td>
                     </tr>
