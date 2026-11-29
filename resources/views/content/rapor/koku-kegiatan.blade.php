@@ -14,6 +14,10 @@
     <div class="alert alert-danger">{{ $errors->first() }}</div>
   @endif
 
+  <div class="mb-3">
+    <a href="{{ route('rapor.koku.nilai') }}" class="btn btn-outline-secondary btn-sm"><i class="ri ri-arrow-left-line me-1"></i>Kembali ke Daftar Kelompok Saya</a>
+  </div>
+
   <div class="alert alert-info">
     Anda sedang mengelola kokurikuler kelompok <strong>{{ $kelompok->nama }}</strong>.
     Alurnya: susun <strong>Tema &amp; Kegiatan</strong> di halaman ini, tetapkan <strong>Target Dimensi</strong>

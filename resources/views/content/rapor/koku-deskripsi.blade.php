@@ -11,6 +11,10 @@
     <div class="alert alert-danger">{{ session('error') }}</div>
   @endif
 
+  <div class="mb-3">
+    <a href="{{ route('rapor.koku.nilai.kegiatan', $kelompok->id) }}" class="btn btn-outline-secondary btn-sm"><i class="ri ri-arrow-left-line me-1"></i>Kembali ke Tema &amp; Kegiatan</a>
+  </div>
+
   <div class="alert alert-info">
     Deskripsi kokurikuler kelompok <strong>{{ $kelompok->nama }}</strong>. Deskripsi disusun dari
     <strong>semua</strong> nilai kokurikuler siswa semester ini (lintas kelompok &amp; kegiatan) dan

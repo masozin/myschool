@@ -11,11 +11,15 @@
     <div class="alert alert-danger">{{ session('error') }}</div>
   @endif
 
+  <div class="mb-3">
+    <a href="{{ route('rapor.koku.nilai.kegiatan', $kelompok->id) }}" class="btn btn-outline-secondary btn-sm"><i class="ri ri-arrow-left-line me-1"></i>Kembali ke Tema &amp; Kegiatan</a>
+  </div>
+
   <div class="alert alert-info">
     Anda sedang menginput <strong>Nilai Kokurikuler</strong> untuk kegiatan
     <strong>{{ $kegiatan->nama }}</strong>, kelompok <strong>{{ $kelompok->nama }}</strong>.
     Predikat per subdimensi: <strong>Berkembang</strong>, <strong>Cakap</strong>, <strong>Mahir</strong>;
-    kosongkan yang tidak dinilai.
+    kosongkan yang tidak dinilai. Dropdown <strong>Terapkan</strong> di kepala kolom mengisi satu kolom sekaligus untuk semua siswa.
     <a href="{{ route('rapor.koku.nilai.kegiatan', $kelompok->id) }}" class="alert-link">Kembali ke Tema &amp; Kegiatan</a>
   </div>
 
@@ -38,7 +42,16 @@
                   <th style="width:3rem">No</th>
                   <th style="min-width:12rem">Siswa</th>
                   @foreach ($targets as $t)
-                    <th style="min-width:9rem" title="{{ $t->subdimensi?->dimensi?->nama }}">{{ $t->subdimensi?->nama }}</th>
+                    <th style="min-width:10rem" title="{{ $t->subdimensi?->dimensi?->nama }}">
+                      <div>{{ $t->subdimensi?->nama }}</div>
+                      <select class="form-select form-select-sm mt-1 terapkan-kolom" data-kolom="{{ $t->subdimensi_id }}" title="Terapkan predikat ke semua baris kolom ini">
+                        <option value="">Terapkan ▾</option>
+                        @foreach ($predikatList as $p)
+                          <option value="{{ $p }}">{{ $p }} semua</option>
+                        @endforeach
+                        <option value="__kosong">Kosongkan semua</option>
+                      </select>
+                    </th>
                   @endforeach
                 </tr>
               </thead>
@@ -68,5 +81,18 @@
       @endif
     </div>
   </div>
+
+  <script>
+    document.querySelectorAll('.terapkan-kolom').forEach(function (pemilih) {
+      pemilih.addEventListener('change', function () {
+        if (pemilih.value === '') return;
+        var isi = pemilih.value === '__kosong' ? '' : pemilih.value;
+        document.querySelectorAll('select[name$="[' + pemilih.dataset.kolom + ']"]').forEach(function (sel) {
+          sel.value = isi;
+        });
+        pemilih.value = '';
+      });
+    });
+  </script>
 
 @endsection

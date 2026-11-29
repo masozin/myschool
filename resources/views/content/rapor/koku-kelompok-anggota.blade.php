@@ -43,7 +43,12 @@
             <table class="table table-sm table-hover align-middle">
               <thead>
                 <tr>
-                  <th style="width:3rem"></th>
+                  <th style="width:10rem">
+                    <label class="form-check d-inline-flex align-items-center gap-1 mb-0">
+                      <input type="checkbox" class="form-check-input mt-0" id="centang-semua">
+                      <span style="font-size:.8rem">Centang semua</span>
+                    </label>
+                  </th>
                   <th>Nama Siswa</th>
                   <th style="width:12rem">NISN</th>
                 </tr>
@@ -51,7 +56,7 @@
               <tbody>
                 @foreach ($anggotaRombel as $a)
                   <tr>
-                    <td><input type="checkbox" class="form-check-input" name="anggota_ids[]" value="{{ $a->id }}" @if (in_array($a->id, $terpilih, true)) checked @endif></td>
+                    <td><input type="checkbox" class="form-check-input centang-anggota" name="anggota_ids[]" value="{{ $a->id }}" @if (in_array($a->id, $terpilih, true)) checked @endif></td>
                     <td>{{ $a->siswa?->nama_siswa ?? '-' }}</td>
                     <td>{{ $a->siswa?->nisn ?? '-' }}</td>
                   </tr>
@@ -60,6 +65,7 @@
             </table>
           </div>
           <button type="submit" class="btn btn-primary">Simpan Anggota ({{ $rombel->nama_rombel }})</button>
+          <span class="ms-2 text-muted" id="info-terpilih"></span>
         </form>
       @endif
       @if (!$rombel)
@@ -91,5 +97,27 @@
       </div>
     </div>
   @endif
+
+  <script>
+    (function () {
+      var semua = document.getElementById('centang-semua');
+      var kotak = document.querySelectorAll('.centang-anggota');
+      var info = document.getElementById('info-terpilih');
+      function segarkan() {
+        var n = 0;
+        kotak.forEach(function (k) { if (k.checked) n++; });
+        if (info) info.textContent = n + ' dari ' + kotak.length + ' siswa rombel ini terpilih';
+        if (semua) semua.checked = kotak.length > 0 && n === kotak.length;
+      }
+      if (semua) {
+        semua.addEventListener('change', function () {
+          kotak.forEach(function (k) { k.checked = semua.checked; });
+          segarkan();
+        });
+      }
+      kotak.forEach(function (k) { k.addEventListener('change', segarkan); });
+      segarkan();
+    })();
+  </script>
 
 @endsection
