@@ -15,34 +15,30 @@
   @endif
 
   <div class="card mb-4">
-    <div class="card-header d-flex justify-content-between align-items-center">
+    <div class="card-header">
       <h5 class="card-title mb-0">
         {{ $pengampu->mapping?->masterMapel?->nama }} — {{ $pengampu->rombel?->nama_rombel }}
         (Fase {{ $fase }}, {{ $semester?->semester }} {{ $semester?->tahun_pelajaran }})
       </h5>
-      <a href="{{ route('rapor.nilai') }}" class="btn btn-outline-secondary btn-sm">Daftar Pengampu</a>
     </div>
     <div class="card-body">
       <p class="text-muted">
         Guru: {{ $pengampu->ptk?->nama_ptk ?? '-' }}. Halaman ini adalah <strong>pratinjau</strong> nilai.
-        Pengisian dilakukan lewat tombol di bawah: nilai sumatif diisi per penilaian (target capaian,
-        batas, dan bobot diatur di sana), formatif hanya catatan pemantauan dan tidak masuk nilai rapor.
+        Pengisian dilakukan lewat tombol di bawah. Nilai rapor adalah gabungan tertimbang dari nilai
+        sumatif dan nilai sumatif akhir dengan bobot
+        <strong>{{ rtrim(rtrim(number_format($bobotSet['sumatif'], 2, '.', ''), '0'), '.') }} : {{ rtrim(rtrim(number_format($bobotSet['sumatif_akhir'], 2, '.', ''), '0'), '.') }}</strong>
+        — ubah lewat tombol Atur Bobot.
       </p>
       <div class="d-flex flex-wrap gap-2">
-        <a href="{{ route('rapor.nilai.sumatif', $pengampu->id) }}" class="btn btn-primary">Input Nilai Sumatif</a>
-        <a href="{{ route('rapor.nilai.sumatif_akhir', $pengampu->id) }}" class="btn btn-primary">Input Nilai Sumatif Akhir</a>
-        <a href="{{ route('rapor.nilai.formatif', $pengampu->id) }}" class="btn btn-outline-primary">Input Nilai Formatif</a>
+        <a href="{{ route('rapor.nilai.sumatif', $pengampu->id) }}" class="btn btn-primary"><i class="ri ri-edit-line me-1"></i>Input Nilai Sumatif</a>
+        <a href="{{ route('rapor.nilai.sumatif_akhir', $pengampu->id) }}" class="btn btn-primary"><i class="ri ri-edit-line me-1"></i>Input Nilai Sumatif Akhir</a>
+        <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modal-bobot"><i class="ri ri-scales-line me-1"></i>Atur Bobot</button>
+        <a href="{{ route('rapor.nilai.deskripsi', $pengampu->id) }}" class="btn btn-outline-primary"><i class="ri ri-file-text-line me-1"></i>Deskripsi &amp; Nilai Akhir</a>
       </div>
       @if ($penilaians->isEmpty())
         <div class="alert alert-warning mt-3 mb-0">
           Belum ada penilaian sumatif untuk pengampu ini. Tekan <strong>Input Nilai Sumatif</strong> lalu
           <strong>Tambah Penilaian</strong> untuk membuat penilaian pertama (pilih target capaiannya di sana).
-        </div>
-      @endif
-      @if ($tps->isEmpty())
-        <div class="alert alert-warning mt-3 mb-0">
-          Belum ada TP untuk mapel ini pada Kelas {{ $pengampu->rombel?->tingkat }} (Fase {{ $fase }}) semester ini —
-          nilai formatif belum bisa diisi. Tambahkan dulu di menu <strong>Tujuan Pembelajaran</strong>.
         </div>
       @endif
     </div>
@@ -52,14 +48,14 @@
     <div class="card-header"><h5 class="card-title mb-0">Pratinjau Nilai</h5></div>
     <div class="card-body">
       <div class="table-responsive">
-        <table class="table table-sm align-middle">
+        <table class="table table-sm table-hover align-middle">
           <thead>
             <tr>
               <th style="width:3rem">No</th>
               <th>Nama</th>
-              <th style="width:10rem">Nilai Sumatif</th>
-              <th style="width:11rem">Nilai Sumatif Akhir</th>
-              <th style="width:10rem">Nilai Rapor</th>
+              <th class="text-end" style="width:10rem">Nilai Sumatif</th>
+              <th class="text-end" style="width:11rem">Nilai Sumatif Akhir</th>
+              <th class="text-end" style="width:10rem">Nilai Rapor</th>
             </tr>
           </thead>
           <tbody>
@@ -67,9 +63,9 @@
               <tr>
                 <td>{{ $loop->iteration }}</td>
                 <td>{{ $a->siswa?->nama_siswa ?? '-' }}</td>
-                <td>{{ isset($ringkasan[$a->id]) && $ringkasan[$a->id]['sumatif'] !== null ? rtrim(rtrim(number_format($ringkasan[$a->id]['sumatif'], 2, '.', ''), '0'), '.') : '-' }}</td>
-                <td>{{ isset($ringkasan[$a->id]) && $ringkasan[$a->id]['sa'] !== null ? rtrim(rtrim(number_format($ringkasan[$a->id]['sa'], 2, '.', ''), '0'), '.') : '-' }}</td>
-                <td>
+                <td class="text-end">{{ isset($ringkasan[$a->id]) && $ringkasan[$a->id]['sumatif'] !== null ? rtrim(rtrim(number_format($ringkasan[$a->id]['sumatif'], 2, '.', ''), '0'), '.') : '-' }}</td>
+                <td class="text-end">{{ isset($ringkasan[$a->id]) && $ringkasan[$a->id]['sa'] !== null ? rtrim(rtrim(number_format($ringkasan[$a->id]['sa'], 2, '.', ''), '0'), '.') : '-' }}</td>
+                <td class="text-end">
                   @if (isset($akhir[$a->id]) && $akhir[$a->id]->nilai_akhir !== null)
                     <strong>{{ rtrim(rtrim(number_format((float) $akhir[$a->id]->nilai_akhir, 2, '.', ''), '0'), '.') }}</strong>
                     @if ($akhir[$a->id]->status === 'final')
@@ -92,67 +88,42 @@
       </div>
       <p class="text-muted mb-0">
         Nilai Sumatif adalah rata-rata tertimbang bobot dari semua penilaian sumatif siswa.
-        Nilai Rapor pratinjau adalah gabungan rata Nilai Sumatif dan Nilai Sumatif Akhir —
-        tekan tombol Hitung di bawah untuk menyimpannya sebagai nilai akhir beserta deskripsinya.
+        Nilai Rapor yang bertanda "pratinjau" belum tersimpan — simpan lewat halaman
+        <strong>Deskripsi &amp; Nilai Akhir</strong> dengan tombol Hitung, lalu kunci dengan tombol Kirim di sana.
       </p>
     </div>
   </div>
 
-  <div class="card mb-4">
-    <div class="card-header"><h5 class="card-title mb-0">Nilai Akhir &amp; Deskripsi Capaian</h5></div>
-    <div class="card-body">
-      <form method="POST" action="{{ route('rapor.nilai.hitung', $pengampu->id) }}" class="d-flex flex-wrap gap-3 align-items-center mb-4">
+  {{-- Modal atur bobot --}}
+  <div class="modal fade" id="modal-bobot" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+      <form method="POST" action="{{ route('rapor.nilai.bobot', $pengampu->id) }}" class="modal-content">
         @csrf
-        <button type="submit" class="btn btn-success">Hitung Nilai Akhir &amp; Susun Deskripsi</button>
-        <label class="form-check mb-0">
-          <input type="checkbox" name="susun_ulang" value="1" class="form-check-input">
-          <span class="form-check-label">Susun ulang deskripsi yang sudah ada (menimpa suntingan guru)</span>
-        </label>
-      </form>
-
-      @if ($akhir === [])
-        <p class="text-muted mb-0">Belum ada nilai akhir. Isi nilai sumatif lewat tombol di atas, lalu tekan tombol hitung.</p>
-      @endif
-      @if ($akhir !== [])
-        <form method="POST" action="{{ route('rapor.nilai.akhir', $pengampu->id) }}">
-          @csrf
-          <div class="table-responsive">
-            <table class="table table-sm align-middle">
-              <thead>
-                <tr><th>Siswa</th><th style="width:8rem">Nilai Akhir</th><th>Deskripsi Capaian (dapat disunting)</th><th style="width:7rem">Status</th></tr>
-              </thead>
-              <tbody>
-                @foreach ($anggota as $a)
-                  @if (isset($akhir[$a->id]))
-                    <tr>
-                      <td>{{ $a->siswa?->nama_siswa ?? '-' }}</td>
-                      <td>
-                        <input type="number" step="1" min="0" max="100" class="form-control form-control-sm"
-                          name="akhir[{{ $a->id }}][nilai]" value="{{ $akhir[$a->id]->nilai_akhir }}"
-                          @if ($akhir[$a->id]->status === 'final') disabled @endif>
-                      </td>
-                      <td>
-                        <textarea class="form-control form-control-sm" rows="3"
-                          name="akhir[{{ $a->id }}][deskripsi]"
-                          @if ($akhir[$a->id]->status === 'final') disabled @endif>{{ $akhir[$a->id]->deskripsi }}</textarea>
-                      </td>
-                      <td>
-                        @if ($akhir[$a->id]->status === 'final')
-                          <span class="badge bg-success">FINAL</span>
-                        @endif
-                        @if ($akhir[$a->id]->status !== 'final')
-                          <span class="badge bg-secondary">Draf</span>
-                        @endif
-                      </td>
-                    </tr>
-                  @endif
-                @endforeach
-              </tbody>
-            </table>
+        <div class="modal-header">
+          <h5 class="modal-title">Atur Bobot Nilai</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <div class="modal-body">
+          <p class="text-muted">
+            Perbandingan antara nilai sumatif dan nilai sumatif akhir dalam membentuk nilai rapor
+            untuk pengampu ini. Contoh: 60 dan 40 berarti nilai rapor = 60% nilai sumatif + 40% nilai sumatif akhir.
+          </p>
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label">Bobot Nilai Sumatif</label>
+              <input type="number" name="bobot_sumatif" class="form-control" min="0" max="100" step="0.01" value="{{ rtrim(rtrim(number_format($bobotSet['sumatif'], 2, '.', ''), '0'), '.') }}" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Bobot Nilai Sumatif Akhir</label>
+              <input type="number" name="bobot_sumatif_akhir" class="form-control" min="0" max="100" step="0.01" value="{{ rtrim(rtrim(number_format($bobotSet['sumatif_akhir'], 2, '.', ''), '0'), '.') }}" required>
+            </div>
           </div>
-          <button type="submit" class="btn btn-primary">Simpan Nilai Akhir &amp; Deskripsi</button>
-        </form>
-      @endif
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Bobot</button>
+        </div>
+      </form>
     </div>
   </div>
 

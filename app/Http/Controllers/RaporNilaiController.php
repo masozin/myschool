@@ -8,6 +8,7 @@ use App\Models\RaporKktp;
 use App\Models\RaporNilai;
 use App\Models\RaporNilaiAkhir;
 use App\Models\RaporPengaturan;
+use App\Models\RaporPengaturanPengampu;
 use App\Models\RaporPenilaian;
 use App\Models\RaporTargetCapaian;
 use App\Models\RaporTp;
@@ -164,13 +165,19 @@ class RaporNilaiController extends Controller
       }
     }
 
+    $bobotRow = RaporPengaturanPengampu::where('pengampu_id', $pengampu->id)->first();
+    $bobotSet = [
+      'sumatif' => (float) ($bobotRow?->bobot_sumatif ?? 1),
+      'sumatif_akhir' => (float) ($bobotRow?->bobot_sumatif_akhir ?? 1),
+    ];
+
     $akhir = [];
     foreach (RaporNilaiAkhir::where('mapel_master_id', $mapelMasterId)
       ->whereIn('anggota_rombel_id', $anggota->pluck('id'))->get() as $na) {
       $akhir[$na->anggota_rombel_id] = $na;
     }
 
-    return [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians];
+    return [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians, $bobotSet];
   }
 
   /**
@@ -178,7 +185,7 @@ class RaporNilaiController extends Controller
    * penilaian (komponen lama berbobot 1), sumatif akhir, dan
    * pratinjau nilai akhir (gabungan rata keduanya).
    */
-  private function komponenSiswa(array $n, $penilaians): array
+  private function komponenSiswa(array $n, $penilaians, float $bobotSumatif = 1, float $bobotSumatifAkhir = 1): array
   {
     $jumlah = 0.0;
     $bobotTotal = 0.0;
@@ -202,7 +209,8 @@ class RaporNilaiController extends Controller
     $sumatif = $bobotTotal > 0 ? $jumlah / $bobotTotal : null;
     $sa = isset($n['SA']) ? (float) $n['SA'] : null;
     if ($sumatif !== null && $sa !== null) {
-      $na = ($sumatif + $sa) / 2;
+      $totalBobot = max(0.01, $bobotSumatif + $bobotSumatifAkhir);
+      $na = ($bobotSumatif * $sumatif + $bobotSumatifAkhir * $sa) / $totalBobot;
     } elseif ($sumatif !== null) {
       $na = $sumatif;
     } else {
@@ -265,61 +273,24 @@ class RaporNilaiController extends Controller
   public function grid(int $pengampuId)
   {
     $pengampu = $this->muatPengampu($pengampuId);
-    [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians] =
+    [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians, $bobotSet] =
       $this->konteksKisi($pengampu);
 
     $ringkasan = [];
     foreach ($anggota as $a) {
-      $ringkasan[$a->id] = $this->komponenSiswa($nilai[$a->id] ?? [], $penilaians);
+      $ringkasan[$a->id] = $this->komponenSiswa($nilai[$a->id] ?? [], $penilaians, $bobotSet['sumatif'], $bobotSet['sumatif_akhir']);
     }
 
     return view('content.rapor.nilai-grid', compact(
       'pengampu', 'semester', 'semesterKe', 'fase', 'tps', 'anggota', 'nilai',
-      'akhir', 'targets', 'penilaians', 'ringkasan'
+      'akhir', 'targets', 'penilaians', 'ringkasan', 'bobotSet'
     ));
-  }
-
-  public function gridFormatif(int $pengampuId)
-  {
-    $pengampu = $this->muatPengampu($pengampuId);
-    [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians] =
-      $this->konteksKisi($pengampu);
-
-    return view('content.rapor.nilai-formatif', compact(
-      'pengampu', 'semester', 'semesterKe', 'fase', 'tps', 'anggota', 'nilai'
-    ));
-  }
-
-  public function simpanFormatif(Request $request, int $pengampuId)
-  {
-    $pengampu = $this->muatPengampu($pengampuId);
-    $mapelMasterId = $pengampu->mapping?->mapel_master_id;
-    $finalIds = $this->idFinal($mapelMasterId);
-
-    $tersimpan = 0;
-    $terkunci = 0;
-    DB::transaction(function () use ($request, $pengampu, $finalIds, &$tersimpan, &$terkunci) {
-      $anggotaMap = $this->anggotaMap($pengampu);
-      foreach ((array) $request->input('formatif', []) as $anggotaId => $perTp) {
-        foreach ((array) $perTp as $tpId => $mentah) {
-          $this->upsertSel($pengampu, $anggotaMap, $finalIds, (int) $anggotaId,
-            'formatif', (int) $tpId, null, null, $mentah, $tersimpan, $terkunci);
-        }
-      }
-    });
-
-    $pesan = "Nilai formatif tersimpan ({$tersimpan} sel).";
-    if ($terkunci > 0) {
-      $pesan .= " {$terkunci} sel dilewati karena nilai akhirnya sudah FINAL.";
-    }
-
-    return back()->with('success', $pesan);
   }
 
   public function gridSumatif(int $pengampuId)
   {
     $pengampu = $this->muatPengampu($pengampuId);
-    [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians] =
+    [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians, $bobotSet] =
       $this->konteksKisi($pengampu);
 
     return view('content.rapor.nilai-sumatif', compact(
@@ -366,7 +337,7 @@ class RaporNilaiController extends Controller
   public function storePenilaian(Request $request, int $pengampuId)
   {
     $pengampu = $this->muatPengampu($pengampuId);
-    [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians] =
+    [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians, $bobotSet] =
       $this->konteksKisi($pengampu);
 
     $data = $request->validate([
@@ -416,7 +387,7 @@ class RaporNilaiController extends Controller
     $pengampu = $this->muatPengampu($pengampuId);
     $penilaian = RaporPenilaian::where('pengampu_id', $pengampu->id)
       ->findOrFail($penilaianId);
-    [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians] =
+    [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians, $bobotSet] =
       $this->konteksKisi($pengampu);
 
     $data = $request->validate([
@@ -454,7 +425,7 @@ class RaporNilaiController extends Controller
   public function gridSumatifAkhir(int $pengampuId)
   {
     $pengampu = $this->muatPengampu($pengampuId);
-    [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians] =
+    [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians, $bobotSet] =
       $this->konteksKisi($pengampu);
 
     return view('content.rapor.nilai-sumatif-akhir', compact(
@@ -547,10 +518,68 @@ class RaporNilaiController extends Controller
     return implode(' ', $kalimat);
   }
 
+  /** Atur Bobot: perbandingan nilai sumatif vs sumatif akhir. */
+  public function simpanBobot(Request $request, int $pengampuId)
+  {
+    $pengampu = $this->muatPengampu($pengampuId);
+    $data = $request->validate([
+      'bobot_sumatif' => ['required', 'numeric', 'min:0', 'max:100'],
+      'bobot_sumatif_akhir' => ['required', 'numeric', 'min:0', 'max:100'],
+    ]);
+    if ((float) $data['bobot_sumatif'] + (float) $data['bobot_sumatif_akhir'] <= 0) {
+      return back()->with('error', 'Kedua bobot tidak boleh sama-sama nol.');
+    }
+    RaporPengaturanPengampu::updateOrCreate(
+      ['pengampu_id' => $pengampu->id],
+      $data
+    );
+
+    return back()->with('success', 'Bobot nilai disimpan: sumatif '
+      . rtrim(rtrim(number_format((float) $data['bobot_sumatif'], 2, '.', ''), '0'), '.')
+      . ' : sumatif akhir '
+      . rtrim(rtrim(number_format((float) $data['bobot_sumatif_akhir'], 2, '.', ''), '0'), '.') . '.');
+  }
+
+  /** Halaman tersendiri: nilai akhir & deskripsi capaian. */
+  public function gridDeskripsi(int $pengampuId)
+  {
+    $pengampu = $this->muatPengampu($pengampuId);
+    [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians, $bobotSet] =
+      $this->konteksKisi($pengampu);
+
+    return view('content.rapor.nilai-deskripsi', compact(
+      'pengampu', 'semester', 'semesterKe', 'fase', 'anggota', 'akhir', 'bobotSet'
+    ));
+  }
+
+  /**
+   * Tombol Kirim: kunci salinan nilai akhir pengampu ini —
+   * semua baris draf menjadi FINAL (tidak dapat diubah lagi;
+   * pembukaan kunci lewat Rapor Kelas oleh admin/operator).
+   */
+  public function kirim(int $pengampuId)
+  {
+    $pengampu = $this->muatPengampu($pengampuId);
+    $terkirim = RaporNilaiAkhir::where('pengampu_id', $pengampu->id)
+      ->where('status', 'draf')
+      ->whereNotNull('nilai_akhir')
+      ->update([
+        'status' => 'final',
+        'difinalkan_oleh' => Auth::id(),
+        'difinalkan_pada' => now(),
+      ]);
+
+    if ($terkirim === 0) {
+      return back()->with('error', 'Belum ada nilai akhir berstatus draf untuk dikirim. Hitung nilai akhir dulu.');
+    }
+
+    return back()->with('success', "Nilai terkirim & terkunci untuk {$terkirim} siswa. Nilai tidak dapat diubah lagi; pembukaan kunci lewat Rapor Kelas oleh admin/operator.");
+  }
+
   public function hitung(Request $request, int $pengampuId)
   {
     $pengampu = $this->muatPengampu($pengampuId);
-    [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians] =
+    [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians, $bobotSet] =
       $this->konteksKisi($pengampu);
 
     $pengaturan = RaporPengaturan::where('sekolah_id', $pengampu->sekolah_id)
@@ -566,13 +595,13 @@ class RaporNilaiController extends Controller
 
     $terhitung = 0;
     DB::transaction(function () use (
-      $pengampu, $anggota, $nilai, $tps, $targets, $penilaians, $mapelMasterId,
+      $pengampu, $anggota, $nilai, $tps, $targets, $penilaians, $bobotSet, $mapelMasterId,
       $ambang, $kktp, $susunUlang, &$terhitung
     ) {
       foreach ($anggota as $a) {
         // Nilai akhir MURNI dari sumatif: rerata tertimbang bobot
         // penilaian digabung rata dengan sumatif akhir.
-        $komp = $this->komponenSiswa($nilai[$a->id] ?? [], $penilaians);
+        $komp = $this->komponenSiswa($nilai[$a->id] ?? [], $penilaians, $bobotSet['sumatif'], $bobotSet['sumatif_akhir']);
         if ($komp['na'] === null) {
           continue;
         }

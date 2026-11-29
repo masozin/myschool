@@ -398,8 +398,9 @@ Route::controller(RaporNilaiController::class)
   ->group(function () {
     Route::get('/nilai', 'index')->name('rapor.nilai');
     Route::get('/nilai/{pengampuId}', 'grid')->name('rapor.nilai.grid');
-    Route::get('/nilai/{pengampuId}/formatif', 'gridFormatif')->name('rapor.nilai.formatif');
-    Route::post('/nilai/{pengampuId}/formatif', 'simpanFormatif')->name('rapor.nilai.formatif.simpan');
+    Route::post('/nilai/{pengampuId}/bobot', 'simpanBobot')->name('rapor.nilai.bobot');
+    Route::get('/nilai/{pengampuId}/deskripsi', 'gridDeskripsi')->name('rapor.nilai.deskripsi');
+    Route::post('/nilai/{pengampuId}/kirim', 'kirim')->name('rapor.nilai.kirim');
     Route::get('/nilai/{pengampuId}/sumatif', 'gridSumatif')->name('rapor.nilai.sumatif');
     Route::post('/nilai/{pengampuId}/sumatif', 'simpanSumatif')->name('rapor.nilai.sumatif.simpan');
     Route::post('/nilai/{pengampuId}/penilaian', 'storePenilaian')->name('rapor.nilai.penilaian.store');
