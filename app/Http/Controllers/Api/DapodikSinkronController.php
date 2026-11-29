@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\MapelDapodikRef;
 use App\Models\MapelMaster;
 use App\Models\Pengampu;
 use App\Models\Ptk;
@@ -63,6 +64,7 @@ class DapodikSinkronController extends Controller
       'gtk'              => 'array',
       'peserta_didik'    => 'array',
       'rombel'           => 'array',
+      'mapel'            => 'array',
       'pratinjau'        => 'sometimes|boolean',
     ]);
     $pratinjau = (bool) ($data['pratinjau'] ?? false);
@@ -74,6 +76,11 @@ class DapodikSinkronController extends Controller
         'message' => 'Semester MySchool untuk kode Dapodik ' . $data['semester_dapodik'] . ' tidak ditemukan. Buat semester itu dulu di MySchool.',
       ], 422);
     }
+
+    // Daftar mapel Dapodik adalah data referensi (bahan halaman
+    // pemetaan), bukan data sinkron - disimpan dalam transaksinya
+    // sendiri dan TETAP tersimpan walau mode pratinjau.
+    $jmlRefMapel = $this->simpanRefMapel($data['mapel'] ?? [], $sekolahId);
 
     // Mode pratinjau: proses yang sama persis, tetapi transaksi di-rollback
     // sehingga TIDAK ADA data yang tersimpan - agen hanya menerima rekap
@@ -118,6 +125,8 @@ class DapodikSinkronController extends Controller
       DB::rollBack();
       throw $e;
     }
+
+    $rekap['mapel_ref_diperbarui'] = $jmlRefMapel;
 
     return response()->json(['ok' => true, 'pratinjau' => $pratinjau, 'semester_id' => $semester->id, 'rekap' => $rekap]);
   }
@@ -423,6 +432,35 @@ class DapodikSinkronController extends Controller
         }
       }
     }
+  }
+
+  /**
+   * Simpan daftar mata pelajaran Dapodik (getMataPelajaran) sebagai
+   * referensi pemetaan per sekolah. Upsert berdasar kode_dapodik;
+   * mengembalikan jumlah baris yang diterima.
+   */
+  private function simpanRefMapel(array $mapelList, int $sekolahId): int
+  {
+    $jml = 0;
+    DB::transaction(function () use ($mapelList, $sekolahId, &$jml) {
+      foreach ($mapelList as $m) {
+        if (!is_array($m)) {
+          continue;
+        }
+        $kode = $this->ambil($m, ['mata_pelajaran_id']);
+        $nama = $this->ambil($m, ['nama', 'nama_mata_pelajaran', 'mata_pelajaran_id_str']);
+        if ($kode === null || !ctype_digit((string) $kode) || !$nama) {
+          continue;
+        }
+        MapelDapodikRef::updateOrCreate(
+          ['sekolah_id' => $sekolahId, 'kode_dapodik' => (int) $kode],
+          ['nama' => $nama]
+        );
+        $jml++;
+      }
+    });
+
+    return $jml;
   }
 
   /**

@@ -1,0 +1,143 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\MapelDapodikRef;
+use App\Models\MapelMaster;
+use App\Models\Sekolah;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+
+/**
+ * Halaman Pemetaan Mapel Dapodik (Admin).
+ *
+ * Daftar mata pelajaran Dapodik (dari agen sinkron, tabel
+ * tabel_mapel_dapodik_ref) dipasangkan ke master mapel MySchool:
+ * pasangan disimpan sebagai kode_dapodik di master. Sesudah
+ * terpetakan, sinkron pembelajaran mencocokkan lewat kode -
+ * nama mapel MySchool bebas berbeda dari nama nasional Dapodik.
+ */
+class MapelDapodikController extends Controller
+{
+  private function pastikanAdmin(): void
+  {
+    if (!Auth::user()->hasRole('Admin')) {
+      abort(403, 'Anda tidak memiliki akses ke fitur ini.');
+    }
+  }
+
+  /** Master yang terlihat: global (sekolah_id null) + milik sekolah terpilih. */
+  private function masterTerlihat(?int $sekolahId)
+  {
+    return MapelMaster::where(fn ($q) => $q->whereNull('sekolah_id')
+        ->orWhere('sekolah_id', $sekolahId))
+      ->orderBy('nama')
+      ->get(['id', 'nama', 'nama_singkat', 'kode_dapodik', 'sekolah_id']);
+  }
+
+  public function index(Request $request)
+  {
+    $this->pastikanAdmin();
+
+    $sekolahList = Sekolah::orderBy('nama')->get(['id', 'nama']);
+    $sekolahId = $request->integer('sekolah_id')
+      ?: MapelDapodikRef::orderBy('sekolah_id')->value('sekolah_id')
+      ?: $sekolahList->first()?->id;
+
+    $masters = $this->masterTerlihat($sekolahId);
+    $masterByKode = $masters->filter(fn ($m) => $m->kode_dapodik)
+      ->keyBy(fn ($m) => (int) $m->kode_dapodik);
+
+    $refs = MapelDapodikRef::where('sekolah_id', $sekolahId)
+      ->orderBy('nama')
+      ->get()
+      ->map(function ($ref) use ($masterByKode, $masters) {
+        $ref->master_terpetakan = $masterByKode->get((int) $ref->kode_dapodik);
+        $ref->saran_master_id = $ref->master_terpetakan
+          ? null
+          : $this->saranMaster($ref->nama, $masters);
+        return $ref;
+      });
+
+    return view('content.mapel-master.dapodik', compact('refs', 'masters', 'sekolahList', 'sekolahId'));
+  }
+
+  public function petakan(Request $request)
+  {
+    $this->pastikanAdmin();
+
+    $data = $request->validate([
+      'sekolah_id'      => 'required|integer',
+      'kode_dapodik'    => 'required|integer',
+      'mapel_master_id' => 'required|integer',
+    ]);
+
+    $ref = MapelDapodikRef::where('sekolah_id', $data['sekolah_id'])
+      ->where('kode_dapodik', $data['kode_dapodik'])
+      ->firstOrFail();
+    $master = $this->masterTerlihat((int) $data['sekolah_id'])
+      ->firstWhere('id', (int) $data['mapel_master_id']);
+    if (!$master) {
+      return back()->with('error', 'Master mapel tidak ditemukan.');
+    }
+    $bentrok = MapelMaster::where('kode_dapodik', $data['kode_dapodik'])
+      ->where('id', '!=', $master->id)
+      ->first();
+    if ($bentrok) {
+      return back()->with('error', 'Kode Dapodik ' . $data['kode_dapodik']
+        . ' sudah dipakai master "' . $bentrok->nama . '". Lepas dulu dari sana.');
+    }
+
+    $master->update(['kode_dapodik' => (int) $data['kode_dapodik']]);
+
+    return back()->with('success', '"' . $ref->nama . '" terpetakan ke "' . $master->nama . '".');
+  }
+
+  public function lepas(Request $request)
+  {
+    $this->pastikanAdmin();
+
+    $data = $request->validate([
+      'mapel_master_id' => 'required|integer',
+    ]);
+    $master = MapelMaster::findOrFail($data['mapel_master_id']);
+    $master->update(['kode_dapodik' => null]);
+
+    return back()->with('success', 'Pemetaan "' . $master->nama . '" dilepas.');
+  }
+
+  /**
+   * Saran master untuk satu nama Dapodik: kemiripan nama sesudah
+   * dinormalkan (huruf kecil, akhiran "dan Budi Pekerti" dibuang).
+   * Mengembalikan id master terbaik bila cukup mirip, selain itu null.
+   */
+  private function saranMaster(string $namaDapodik, $masters): ?int
+  {
+    $target = $this->normalNama($namaDapodik);
+    $terbaik = null;
+    $skorTerbaik = 0;
+    foreach ($masters as $m) {
+      if ($m->kode_dapodik) {
+        continue; // sudah terpetakan ke kode lain
+      }
+      $kandidat = $this->normalNama($m->nama);
+      similar_text($target, $kandidat, $persen);
+      if (str_contains($target, $kandidat) || str_contains($kandidat, $target)) {
+        $persen = max($persen, 85);
+      }
+      if ($persen > $skorTerbaik) {
+        $skorTerbaik = $persen;
+        $terbaik = $m->id;
+      }
+    }
+
+    return $skorTerbaik >= 55 ? $terbaik : null;
+  }
+
+  private function normalNama(?string $nama): string
+  {
+    $n = mb_strtolower(trim((string) $nama));
+
+    return trim(preg_replace('/\s+dan budi pekerti$/', '', $n) ?? $n);
+  }
+}

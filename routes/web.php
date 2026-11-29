@@ -16,6 +16,7 @@ use App\Http\Controllers\LearningModuleController;
 use App\Http\Controllers\LearningQuizController;
 use App\Http\Controllers\LearningTopicController;
 use App\Http\Controllers\MapelMappingController;
+use App\Http\Controllers\MapelDapodikController;
 use App\Http\Controllers\MapelMasterController;
 use App\Http\Controllers\pages\UserManagement;
 use App\Http\Controllers\PresensiController;
@@ -316,6 +317,20 @@ Route::controller(MapelMappingController::class)
     Route::post('quick-create', 'quickCreateMapel')->name('quick-create');
   });
 
+
+/*
+|--------------------------------------------------------------------------
+| PEMETAAN MAPEL DAPODIK
+|--------------------------------------------------------------------------
+*/
+Route::controller(MapelDapodikController::class)
+  ->prefix('mapel')
+  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah'])
+  ->group(function () {
+    Route::get('/dapodik', 'index')->name('mapel.dapodik');
+    Route::post('/dapodik/petakan', 'petakan')->name('mapel.dapodik.petakan');
+    Route::post('/dapodik/lepas', 'lepas')->name('mapel.dapodik.lepas');
+  });
 
 /*
 |--------------------------------------------------------------------------
