@@ -19,6 +19,7 @@ use App\Http\Controllers\MapelMappingController;
 use App\Http\Controllers\MapelDapodikController;
 use App\Http\Controllers\RaporCetakController;
 use App\Http\Controllers\RaporLegerController;
+use App\Http\Controllers\RaporStatusController;
 use App\Http\Controllers\RaporKelasController;
 use App\Http\Controllers\RaporNilaiController;
 use App\Http\Controllers\RaporPengaturanController;
@@ -343,16 +344,20 @@ Route::controller(MapelDapodikController::class)
 | ERAPOR FASE 1A — Tujuan Pembelajaran & Pengaturan Rapor
 |--------------------------------------------------------------------------
 */
+// TP: dibuka Admin/Operator (pantau) + Guru; mengubah isinya hanya
+// guru pengampu mapelnya (dijaga di RaporTpController).
+Route::controller(RaporTpController::class)
+  ->prefix('rapor')
+  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah|Guru'])
+  ->group(function () {
+    Route::get('/tp', 'index')->name('rapor.tp');
+    Route::post('/tp', 'store')->name('rapor.tp.store');
+    Route::put('/tp/{id}', 'update')->name('rapor.tp.update');
+    Route::delete('/tp/{id}', 'destroy')->name('rapor.tp.destroy');
+    Route::post('/tp/salin', 'salin')->name('rapor.tp.salin');
+  });
+
 Route::middleware(['auth:sanctum', 'role:Admin|Operator Sekolah'])->group(function () {
-  Route::controller(RaporTpController::class)
-    ->prefix('rapor')
-    ->group(function () {
-      Route::get('/tp', 'index')->name('rapor.tp');
-      Route::post('/tp', 'store')->name('rapor.tp.store');
-      Route::put('/tp/{id}', 'update')->name('rapor.tp.update');
-      Route::delete('/tp/{id}', 'destroy')->name('rapor.tp.destroy');
-      Route::post('/tp/salin', 'salin')->name('rapor.tp.salin');
-    });
   Route::controller(RaporPengaturanController::class)
     ->prefix('rapor/pengaturan')
     ->group(function () {
@@ -375,7 +380,7 @@ Route::middleware(['auth:sanctum', 'role:Admin|Operator Sekolah'])->group(functi
 */
 Route::controller(RaporNilaiController::class)
   ->prefix('rapor')
-  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah|Guru'])
+  ->middleware(['auth:sanctum', 'role:Guru'])
   ->group(function () {
     Route::get('/nilai', 'index')->name('rapor.nilai');
     Route::get('/nilai/{pengampuId}', 'grid')->name('rapor.nilai.grid');
@@ -423,6 +428,19 @@ Route::controller(RaporLegerController::class)
     Route::get('/leger', 'index')->name('rapor.leger');
     Route::get('/leger/{rombelId}', 'show')->name('rapor.leger.show');
     Route::get('/leger/{rombelId}/excel', 'excel')->name('rapor.leger.excel');
+  });
+
+/*
+|--------------------------------------------------------------------------
+| ERAPOR PERBAIKAN #1 — Status Nilai (pantau admin & wali kelas)
+|--------------------------------------------------------------------------
+*/
+Route::controller(RaporStatusController::class)
+  ->prefix('rapor')
+  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah|Guru|Kepala Sekolah'])
+  ->group(function () {
+    Route::get('/status', 'index')->name('rapor.status');
+    Route::get('/status/{rombelId}', 'show')->name('rapor.status.show');
   });
 
 /*

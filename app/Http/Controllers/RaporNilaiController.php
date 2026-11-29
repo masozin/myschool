@@ -31,8 +31,10 @@ class RaporNilaiController extends Controller
 {
   private function pastikanAkses(): void
   {
-    if (!Auth::user()->hasAnyRole(['Admin', 'Operator Sekolah', 'Guru'])) {
-      abort(403, 'Anda tidak memiliki akses ke fitur ini.');
+    // Perbaikan Rapor #1: nilai hanya diisi guru pengampunya sendiri.
+    // Admin/operator/wali kelas memantau lewat halaman Status Nilai.
+    if (!Auth::user()->hasRole('Guru')) {
+      abort(403, 'Halaman ini hanya untuk guru pengampu.');
     }
   }
 
@@ -64,11 +66,7 @@ class RaporNilaiController extends Controller
 
   private function bolehLihat(Pengampu $pengampu): bool
   {
-    $user = Auth::user();
-    if ($user->hasAnyRole(['Admin', 'Operator Sekolah'])) {
-      return true;
-    }
-
+    // Selalu hanya pengampu sendiri, apa pun peran lain yang melekat.
     return in_array($pengampu->ptk_id, $this->ptkSaya(), true);
   }
 
@@ -76,29 +74,18 @@ class RaporNilaiController extends Controller
   {
     $this->pastikanAkses();
     $semester = $this->semesterAktif();
-    $user = Auth::user();
-
-    $sekolahList = Sekolah::with('detailTerbaru')->orderBy('id')->get()
-      ->map(fn ($s) => ['id' => $s->id, 'nama' => $s->detailTerbaru?->nama_sekolah ?? ('Sekolah #' . $s->id)])
-      ->all();
-    $sekolahId = (int) $request->query('sekolah', 0);
 
     $pengampu = collect();
     if ($semester) {
-      $q = Pengampu::with(['rombel', 'mapping.masterMapel', 'ptk'])
-        ->where('semester_id', $semester->id);
-      if ($user->hasRole('Guru') && !$user->hasAnyRole(['Admin', 'Operator Sekolah'])) {
-        $q->whereIn('ptk_id', $this->ptkSaya());
-      }
-      if ($sekolahId > 0) {
-        $q->where('sekolah_id', $sekolahId);
-      }
-      $pengampu = $q->get()
+      $pengampu = Pengampu::with(['rombel', 'mapping.masterMapel', 'ptk'])
+        ->where('semester_id', $semester->id)
+        ->whereIn('ptk_id', $this->ptkSaya())
+        ->get()
         ->sortBy(fn ($p) => ($p->rombel?->nama_rombel ?? '') . ($p->mapping?->masterMapel?->nama ?? ''))
         ->values();
     }
 
-    return view('content.rapor.nilai-index', compact('semester', 'pengampu', 'sekolahList', 'sekolahId'));
+    return view('content.rapor.nilai-index', compact('semester', 'pengampu'));
   }
 
   /** Konteks bersama halaman kisi: pengampu + TP + anggota + nilai tersimpan. */
@@ -109,10 +96,14 @@ class RaporNilaiController extends Controller
     $fase = $this->faseDariTingkat((int) ($pengampu->rombel?->tingkat ?? 1));
     $mapelMasterId = $pengampu->mapping?->mapel_master_id;
 
+    $tingkat = (int) ($pengampu->rombel?->tingkat ?? 1);
     $tps = RaporTp::where('sekolah_id', $pengampu->sekolah_id)
       ->where('mapel_master_id', $mapelMasterId)
       ->where('fase', $fase)
       ->where('semester_ke', $semesterKe)
+      // TP per tingkat: ambil TP tingkat rombel ini; TP lama tanpa
+      // tingkat tetap berlaku untuk semua tingkat dalam fase.
+      ->where(fn ($q) => $q->where('tingkat', $tingkat)->orWhereNull('tingkat'))
       ->orderBy('urutan')->orderBy('id')
       ->get();
 

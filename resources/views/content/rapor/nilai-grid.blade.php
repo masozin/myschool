@@ -31,7 +31,7 @@
       </p>
       @if ($tps->isEmpty())
         <div class="alert alert-warning mt-3 mb-0">
-          Belum ada TP untuk mapel ini pada Fase {{ $fase }} semester ini — nilai formatif belum bisa diisi.
+          Belum ada TP untuk mapel ini pada Kelas {{ $pengampu->rombel?->tingkat }} (Fase {{ $fase }}) semester ini — nilai formatif belum bisa diisi.
           Tambahkan dulu di menu <strong>Tujuan Pembelajaran</strong>. Nilai sumatif tetap dapat diisi.
         </div>
       @endif

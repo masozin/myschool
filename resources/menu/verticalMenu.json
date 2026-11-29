@@ -107,7 +107,20 @@
             "Admin",
             "Operator Sekolah"
           ]
-        },
+        }
+      ]
+    },
+    {
+      "name": "eRapor",
+      "icon": "menu-icon icon-base ri ri-file-list-3-line",
+      "slug": "rapor",
+      "roles": [
+        "Admin",
+        "Operator Sekolah",
+        "Guru",
+        "Kepala Sekolah"
+      ],
+      "submenu": [
         {
           "name": "Tujuan Pembelajaran",
           "icon": "menu-icon icon-base ri ri-target-line",
@@ -115,7 +128,8 @@
           "url": "rapor/tp",
           "roles": [
             "Admin",
-            "Operator Sekolah"
+            "Operator Sekolah",
+            "Guru"
           ]
         },
         {
@@ -124,14 +138,24 @@
           "slug": "rapor.nilai",
           "url": "rapor/nilai",
           "roles": [
-            "Admin",
-            "Operator Sekolah",
             "Guru"
           ]
         },
         {
+          "name": "Status Nilai",
+          "icon": "menu-icon icon-base ri ri-pulse-line",
+          "slug": "rapor.status",
+          "url": "rapor/status",
+          "roles": [
+            "Admin",
+            "Operator Sekolah",
+            "Guru",
+            "Kepala Sekolah"
+          ]
+        },
+        {
           "name": "Rapor Kelas",
-          "icon": "menu-icon icon-base ri ri-book-marked-line",
+          "icon": "menu-icon icon-base ri ri-book-open-line",
           "slug": "rapor.kelas",
           "url": "rapor/kelas",
           "roles": [
@@ -155,13 +179,21 @@
         },
         {
           "name": "Pengaturan Rapor",
-          "icon": "menu-icon icon-base ri ri-book-open-line",
+          "icon": "menu-icon icon-base ri ri-settings-3-line",
           "slug": "rapor.pengaturan",
           "url": "rapor/pengaturan",
           "roles": [
             "Admin",
             "Operator Sekolah"
           ]
+        },
+        {
+          "url": "https://sdn01ttr.ozinsq.my.id/erapor/",
+          "icon": "menu-icon icon-base ri ri-external-link-line",
+          "name": "eRapor Lama",
+          "slug": "erapor",
+          "target": "_blank",
+          "fitur": "erapor"
         }
       ]
     },
@@ -274,14 +306,6 @@
       "icon": "menu-icon icon-base ri ri-calendar-2-line",
       "name": "Kalender Pendidikan",
       "slug": "Kalender-pendidikan"
-    },
-    {
-      "url": "https://sdn01ttr.ozinsq.my.id/erapor/",
-      "icon": "menu-icon icon-base ri ri-external-link-line",
-      "name": "E-Rapor",
-      "slug": "erapor",
-      "target": "_blank",
-      "fitur": "erapor"
     },
     {
       "menuHeader": "Tools"

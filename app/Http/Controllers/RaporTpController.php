@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\MapelMaster;
+use App\Models\Pengampu;
+use App\Models\Ptk;
 use App\Models\RaporTp;
 use App\Models\Sekolah;
 use App\Models\Semester;
@@ -10,27 +12,92 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 /**
- * Bank Tujuan Pembelajaran (eRapor Fase 1A).
+ * Bank Tujuan Pembelajaran (eRapor Fase 1A, diperbarui Perbaikan #1).
  *
- * TP dikelola per sekolah + mapel master + fase + semester_ke
- * (1 Ganjil / 2 Genap) dan dipakai bersama oleh semua rombel
- * se-fase — guru tidak menginput TP yang sama berulang kali.
+ * TP kini PER TINGKAT: bank dikelompokkan mapel master + tingkat +
+ * semester_ke (1 Ganjil / 2 Genap); fase diturunkan dari tingkat.
+ * TP lama tanpa tingkat tetap tampil dan berlaku untuk semua
+ * tingkat dalam fasenya (keserasian mundur).
+ *
+ * Yang MENGELOLA TP hanyalah guru pengampu mapel itu sendiri.
+ * Admin/operator dapat membuka halaman ini untuk MELIHAT (dengan
+ * saringan tingkat dsb.) tetapi tidak dapat mengubah isinya.
  * Setiap TP punya TEKS lengkap dan RINGKASAN: ringkasan inilah
  * bahan kalimat deskripsi capaian di rapor.
  */
 class RaporTpController extends Controller
 {
-  private function pastikanAkses(): void
+  private function pastikanLihat(): void
   {
-    if (!Auth::user()->hasAnyRole(['Admin', 'Operator Sekolah'])) {
+    if (!Auth::user()->hasAnyRole(['Admin', 'Operator Sekolah', 'Guru'])) {
       abort(403, 'Anda tidak memiliki akses ke fitur ini.');
     }
   }
 
-  /** Sekolah yang dikelola: sekolah pertama (halaman ini tanpa pemilih sekolah). */
-  private function sekolahTerpilih(Request $request)
+  /** Kelola (tambah/ubah/hapus/salin) hanya oleh guru pengampu mapelnya. */
+  private function pastikanKelola(int $mapelMasterId): void
+  {
+    if (!Auth::user()->hasRole('Guru')
+      || !in_array($mapelMasterId, $this->masterSaya(), true)) {
+      abort(403, 'TP hanya dapat dikelola oleh guru pengampu mapel ini.');
+    }
+  }
+
+  private function sekolahUtama(): ?Sekolah
   {
     return Sekolah::orderBy('id')->first();
+  }
+
+  private function semesterAktif(): ?Semester
+  {
+    return Semester::where('is_active', true)->first()
+      ?? Semester::orderByDesc('id')->first();
+  }
+
+  /** Master mapel yang diampu akun ini pada semester aktif. */
+  private function masterSaya(): array
+  {
+    $semester = $this->semesterAktif();
+    if (!$semester) {
+      return [];
+    }
+    $ptkIds = Ptk::where('user_id', Auth::id())->pluck('id')->all();
+    if ($ptkIds === []) {
+      return [];
+    }
+
+    return Pengampu::with('mapping')
+      ->where('semester_id', $semester->id)
+      ->whereIn('ptk_id', $ptkIds)
+      ->get()
+      ->map(fn ($p) => $p->mapping?->mapel_master_id)
+      ->filter()
+      ->unique()
+      ->values()
+      ->all();
+  }
+
+  /** Tingkat rombel yang diampu akun ini pada semester aktif. */
+  private function tingkatSaya(): array
+  {
+    $semester = $this->semesterAktif();
+    if (!$semester) {
+      return [];
+    }
+    $ptkIds = Ptk::where('user_id', Auth::id())->pluck('id')->all();
+    if ($ptkIds === []) {
+      return [];
+    }
+
+    return Pengampu::with('rombel')
+      ->where('semester_id', $semester->id)
+      ->whereIn('ptk_id', $ptkIds)
+      ->get()
+      ->map(fn ($p) => $p->rombel?->tingkat)
+      ->filter()
+      ->unique()
+      ->values()
+      ->all();
   }
 
   private function masterTerlihat(?int $sekolahId)
@@ -42,17 +109,14 @@ class RaporTpController extends Controller
   }
 
   /**
-   * Master untuk dropdown: hanya mapel yang benar-benar diampu di
-   * sekolah ini pada semester aktif (lewat pengampu -> mapping),
-   * supaya daftarnya pendek dan tidak ada nama kembar yang membingungkan.
-   * Bila belum ada pengampu, tampilkan semua master terlihat.
+   * Master yang diampu di sekolah ini pada semester aktif (untuk
+   * tampilan admin/operator) — daftar pendek, bebas nama kembar.
    */
   private function masterDipakai(?int $sekolahId)
   {
-    $semester = Semester::where('is_active', true)->first()
-      ?? Semester::orderByDesc('id')->first();
+    $semester = $this->semesterAktif();
     if ($sekolahId && $semester) {
-      $ids = \App\Models\Pengampu::where('sekolah_id', $sekolahId)
+      $ids = Pengampu::where('sekolah_id', $sekolahId)
         ->where('semester_id', $semester->id)
         ->with('mapping')
         ->get()
@@ -70,7 +134,15 @@ class RaporTpController extends Controller
     return $this->masterTerlihat($sekolahId);
   }
 
-  /** Semester ke (1/2) bawaan dari semester aktif MySchool. */
+  private function faseDariTingkat(int $tingkat): string
+  {
+    return match (true) {
+      $tingkat <= 2 => 'A',
+      $tingkat <= 4 => 'B',
+      default => 'C',
+    };
+  }
+
   private function semesterKeAktif(): int
   {
     $aktif = Semester::where('is_active', true)->first();
@@ -80,47 +152,61 @@ class RaporTpController extends Controller
 
   public function index(Request $request)
   {
-    $this->pastikanAkses();
-    $sekolah = $this->sekolahTerpilih($request);
-    $sekolahList = [];
-    $masters = $this->masterDipakai($sekolah?->id);
+    $this->pastikanLihat();
+    $user = Auth::user();
+    $sekolah = $this->sekolahUtama();
+    $adalahGuru = $user->hasRole('Guru');
+
+    if ($adalahGuru) {
+      $masterIds = $this->masterSaya();
+      $masters = MapelMaster::whereIn('id', $masterIds)
+        ->orderBy('nama')
+        ->get(['id', 'nama', 'nama_singkat', 'sekolah_id']);
+    } else {
+      $masters = $this->masterDipakai($sekolah?->id);
+    }
 
     $mapelId = (int) $request->query('mapel', $masters->first()?->id ?? 0);
-    $fase = strtoupper((string) $request->query('fase', 'A'));
-    if (!in_array($fase, ['A', 'B', 'C'], true)) {
-      $fase = 'A';
+    $tingkatSaya = $adalahGuru ? $this->tingkatSaya() : [];
+    $tingkat = (int) $request->query('tingkat', $tingkatSaya[0] ?? 1);
+    if ($tingkat < 1 || $tingkat > 6) {
+      $tingkat = 1;
     }
     $semesterKe = (int) $request->query('semester_ke', $this->semesterKeAktif());
     if (!in_array($semesterKe, [1, 2], true)) {
       $semesterKe = 1;
     }
+    $fase = $this->faseDariTingkat($tingkat);
 
     $tps = RaporTp::where('sekolah_id', $sekolah?->id)
       ->where('mapel_master_id', $mapelId)
-      ->where('fase', $fase)
       ->where('semester_ke', $semesterKe)
+      ->where(fn ($q) => $q->where('tingkat', $tingkat)->orWhereNull('tingkat'))
       ->orderBy('urutan')->orderBy('id')
       ->get();
 
+    $bisaKelola = $adalahGuru && in_array($mapelId, $this->masterSaya(), true);
+
     return view('content.rapor.tp', compact(
-      'sekolah', 'sekolahList', 'masters', 'mapelId', 'fase', 'semesterKe', 'tps'
+      'sekolah', 'masters', 'mapelId', 'tingkat', 'fase', 'semesterKe', 'tps', 'bisaKelola'
     ));
   }
 
   public function store(Request $request)
   {
-    $this->pastikanAkses();
     $data = $request->validate([
       'sekolah_id' => ['required', 'integer'],
       'mapel_master_id' => ['required', 'integer'],
-      'fase' => ['required', 'in:A,B,C'],
+      'tingkat' => ['required', 'integer', 'min:1', 'max:6'],
       'semester_ke' => ['required', 'in:1,2'],
       'teks' => ['required', 'string'],
       'ringkasan' => ['required', 'string', 'max:500'],
     ]);
+    $this->pastikanKelola((int) $data['mapel_master_id']);
+    $data['fase'] = $this->faseDariTingkat((int) $data['tingkat']);
     $data['urutan'] = RaporTp::where('sekolah_id', $data['sekolah_id'])
       ->where('mapel_master_id', $data['mapel_master_id'])
-      ->where('fase', $data['fase'])
+      ->where('tingkat', $data['tingkat'])
       ->where('semester_ke', $data['semester_ke'])
       ->count();
     RaporTp::create($data);
@@ -130,48 +216,50 @@ class RaporTpController extends Controller
 
   public function update(Request $request, int $id)
   {
-    $this->pastikanAkses();
+    $tp = RaporTp::findOrFail($id);
+    $this->pastikanKelola((int) $tp->mapel_master_id);
     $data = $request->validate([
       'teks' => ['required', 'string'],
       'ringkasan' => ['required', 'string', 'max:500'],
       'urutan' => ['required', 'integer', 'min:0'],
     ]);
-    RaporTp::findOrFail($id)->update($data);
+    $tp->update($data);
 
     return back()->with('success', 'Tujuan Pembelajaran diperbarui.');
   }
 
   public function destroy(int $id)
   {
-    $this->pastikanAkses();
-    RaporTp::findOrFail($id)->delete();
+    $tp = RaporTp::findOrFail($id);
+    $this->pastikanKelola((int) $tp->mapel_master_id);
+    $tp->delete();
 
     return back()->with('success', 'Tujuan Pembelajaran dihapus. Nilai formatif yang sudah menunjuk TP ini tidak ikut terhapus (tautannya dilepas).');
   }
 
-  /** Salin bank TP dari satu fase/semester_ke ke tampilan yang sedang dibuka. */
+  /** Salin bank TP antar tingkat/semester untuk mapel yang sama. */
   public function salin(Request $request)
   {
-    $this->pastikanAkses();
     $data = $request->validate([
       'sekolah_id' => ['required', 'integer'],
       'mapel_master_id' => ['required', 'integer'],
-      'fase_tujuan' => ['required', 'in:A,B,C'],
-      'semester_tujuan' => ['required', 'in:1,2'],
-      'fase_sumber' => ['required', 'in:A,B,C'],
+      'tingkat_sumber' => ['required', 'integer', 'min:1', 'max:6'],
       'semester_sumber' => ['required', 'in:1,2'],
+      'tingkat_tujuan' => ['required', 'integer', 'min:1', 'max:6'],
+      'semester_tujuan' => ['required', 'in:1,2'],
     ]);
+    $this->pastikanKelola((int) $data['mapel_master_id']);
 
     $sumber = RaporTp::where('sekolah_id', $data['sekolah_id'])
       ->where('mapel_master_id', $data['mapel_master_id'])
-      ->where('fase', $data['fase_sumber'])
       ->where('semester_ke', $data['semester_sumber'])
+      ->where(fn ($q) => $q->where('tingkat', (int) $data['tingkat_sumber'])->orWhereNull('tingkat'))
       ->orderBy('urutan')->orderBy('id')
       ->get();
     $teksAda = RaporTp::where('sekolah_id', $data['sekolah_id'])
       ->where('mapel_master_id', $data['mapel_master_id'])
-      ->where('fase', $data['fase_tujuan'])
-      ->where('semester_ke', $data['semester_tujuan'])
+      ->where('tingkat', (int) $data['tingkat_tujuan'])
+      ->where('semester_ke', (int) $data['semester_tujuan'])
       ->pluck('teks')->all();
 
     $tersalin = 0;
@@ -182,7 +270,8 @@ class RaporTpController extends Controller
       RaporTp::create([
         'sekolah_id' => $data['sekolah_id'],
         'mapel_master_id' => $data['mapel_master_id'],
-        'fase' => $data['fase_tujuan'],
+        'fase' => $this->faseDariTingkat((int) $data['tingkat_tujuan']),
+        'tingkat' => (int) $data['tingkat_tujuan'],
         'semester_ke' => (int) $data['semester_tujuan'],
         'urutan' => $tp->urutan,
         'teks' => $tp->teks,

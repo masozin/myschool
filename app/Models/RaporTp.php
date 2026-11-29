@@ -9,7 +9,7 @@ class RaporTp extends Model
 {
   protected $table = 'rapor_tp';
 
-  protected $fillable = ['sekolah_id','mapel_master_id','fase','semester_ke','urutan','teks','ringkasan'];
+  protected $fillable = ['sekolah_id','mapel_master_id','fase','tingkat','semester_ke','urutan','teks','ringkasan'];
 
   public function mapelMaster(): BelongsTo
   {

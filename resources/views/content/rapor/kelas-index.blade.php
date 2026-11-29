@@ -34,12 +34,19 @@
                   <td>{{ $ringkasan[$r->id]['siswa'] ?? 0 }}</td>
                   <td>{{ $ringkasan[$r->id]['draf'] ?? 0 }} / {{ $ringkasan[$r->id]['final'] ?? 0 }}</td>
                   <td>
-                    <a href="{{ route('rapor.kelas.lengkapi', $r->id) }}" class="btn btn-primary btn-sm">Lengkapi</a>
+                    @if ($ringkasan[$r->id]['bisa_isi'] ?? false)
+                      <a href="{{ route('rapor.kelas.lengkapi', $r->id) }}" class="btn btn-primary btn-sm">Lengkapi</a>
+                    @endif
+                    @if (!($ringkasan[$r->id]['bisa_isi'] ?? false))
+                      <a href="{{ route('rapor.kelas.lengkapi', $r->id) }}" class="btn btn-outline-primary btn-sm">Lihat</a>
+                    @endif
                     <a href="{{ route('rapor.kelas.cetak', $r->id) }}" target="_blank" class="btn btn-outline-secondary btn-sm">Cetak Massal</a>
-                    <form method="POST" action="{{ route('rapor.kelas.finalisasi', $r->id) }}" class="d-inline" onsubmit="return confirm('Kunci semua nilai akhir draf rombel ini? Sesudah final, guru tidak bisa mengubahnya lagi.')">
-                      @csrf
-                      <button type="submit" class="btn btn-success btn-sm">Finalisasi</button>
-                    </form>
+                    @if ($ringkasan[$r->id]['bisa_isi'] ?? false)
+                      <form method="POST" action="{{ route('rapor.kelas.finalisasi', $r->id) }}" class="d-inline" onsubmit="return confirm('Kunci semua nilai akhir draf rombel ini? Sesudah final, guru tidak bisa mengubahnya lagi.')">
+                        @csrf
+                        <button type="submit" class="btn btn-success btn-sm">Finalisasi</button>
+                      </form>
+                    @endif
                     @if (auth()->user()->hasAnyRole(['Admin', 'Operator Sekolah']))
                       <form method="POST" action="{{ route('rapor.kelas.buka-kunci', $r->id) }}" class="d-inline" onsubmit="return confirm('Buka kunci finalisasi rombel ini?')">
                         @csrf

@@ -39,9 +39,22 @@ class RaporKelasController extends Controller
     }
   }
 
-  private function bolehUbah(): bool
+  /**
+   * Perbaikan Rapor #1: yang MENGISI rapor kelas (kokurikuler, ekskul,
+   * catatan, finalisasi) hanyalah wali kelasnya sendiri. Admin,
+   * operator, dan kepala sekolah hanya memantau.
+   */
+  private function adalahWali(Rombel $rombel): bool
   {
-    return Auth::user()->hasAnyRole(['Admin', 'Operator Sekolah', 'Guru']);
+    return Auth::user()->hasRole('Guru')
+      && in_array($rombel->ptk_id, $this->ptkSaya(), true);
+  }
+
+  private function pastikanWali(Rombel $rombel): void
+  {
+    if (!$this->adalahWali($rombel)) {
+      abort(403, 'Hanya wali kelas rombel ini yang dapat mengisi dan mengubah datanya.');
+    }
   }
 
   private function semesterAktif(): ?Semester
@@ -105,6 +118,7 @@ class RaporKelasController extends Controller
         'siswa' => $anggotaIds->count(),
         'draf' => (int) ($na['draf'] ?? 0),
         'final' => (int) ($na['final'] ?? 0),
+        'bisa_isi' => $this->adalahWali($r),
       ];
     }
 
@@ -170,7 +184,7 @@ class RaporKelasController extends Controller
     $rombel = $this->ambilRombel($rombelId, $semester);
     $data = $this->konteksLengkapi($rombel);
     $predikatKoku = self::PREDIKAT_KOKU;
-    $bolehUbah = $this->bolehUbah();
+    $bolehUbah = $this->adalahWali($rombel);
 
     return view('content.rapor.kelas-lengkapi', array_merge(
       compact('semester', 'rombel', 'predikatKoku', 'bolehUbah'),
@@ -181,11 +195,9 @@ class RaporKelasController extends Controller
   public function simpanKegiatan(Request $request, int $rombelId)
   {
     $this->pastikanAkses();
-    if (!$this->bolehUbah()) {
-      abort(403);
-    }
     $semester = $this->semesterAktif();
     $rombel = $this->ambilRombel($rombelId, $semester);
+    $this->pastikanWali($rombel);
     $data = $request->validate([
       'nama_kegiatan' => ['required', 'string', 'max:250'],
       'deskripsi' => ['nullable', 'string'],
@@ -228,11 +240,9 @@ class RaporKelasController extends Controller
   public function simpanKokurikuler(Request $request, int $rombelId)
   {
     $this->pastikanAkses();
-    if (!$this->bolehUbah()) {
-      abort(403);
-    }
     $semester = $this->semesterAktif();
     $rombel = $this->ambilRombel($rombelId, $semester);
+    $this->pastikanWali($rombel);
     $anggota = $this->anggota($rombel)->keyBy('id');
     $dimensi = RaporProfilDimensi::with('subdimensi')->orderBy('urutan')->get();
     $susunNarasi = $request->boolean('susun_narasi');
@@ -296,11 +306,9 @@ class RaporKelasController extends Controller
   public function simpanEkskul(Request $request, int $rombelId)
   {
     $this->pastikanAkses();
-    if (!$this->bolehUbah()) {
-      abort(403);
-    }
     $semester = $this->semesterAktif();
     $rombel = $this->ambilRombel($rombelId, $semester);
+    $this->pastikanWali($rombel);
     $anggota = $this->anggota($rombel)->keyBy('id');
 
     DB::transaction(function () use ($request, $rombel, $anggota) {
@@ -337,11 +345,9 @@ class RaporKelasController extends Controller
   public function simpanPelengkap(Request $request, int $rombelId)
   {
     $this->pastikanAkses();
-    if (!$this->bolehUbah()) {
-      abort(403);
-    }
     $semester = $this->semesterAktif();
     $rombel = $this->ambilRombel($rombelId, $semester);
+    $this->pastikanWali($rombel);
     $anggota = $this->anggota($rombel)->keyBy('id');
 
     DB::transaction(function () use ($request, $rombel, $anggota) {
@@ -374,11 +380,9 @@ class RaporKelasController extends Controller
   public function finalisasi(int $rombelId)
   {
     $this->pastikanAkses();
-    if (!$this->bolehUbah()) {
-      abort(403);
-    }
     $semester = $this->semesterAktif();
     $rombel = $this->ambilRombel($rombelId, $semester);
+    $this->pastikanWali($rombel);
     $anggotaIds = RombelAnggota::where('rombel_id', $rombel->id)
       ->where('semester_id', $rombel->semester_id)->pluck('id');
 

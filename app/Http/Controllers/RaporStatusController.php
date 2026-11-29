@@ -1,0 +1,109 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Pengampu;
+use App\Models\Ptk;
+use App\Models\RaporNilai;
+use App\Models\RaporNilaiAkhir;
+use App\Models\Rombel;
+use App\Models\RombelAnggota;
+use App\Models\Semester;
+use Illuminate\Support\Facades\Auth;
+
+/**
+ * Status Nilai Rapor (Perbaikan Rapor #1) — halaman PANTAU untuk
+ * admin/operator/kepala sekolah (semua rombel) dan wali kelas
+ * (rombel bimbingannya): per rombel terlihat mapel mana yang
+ * gurunya sudah mengisi nilai, sudah menghitung nilai akhir,
+ * dan sudah final — tanpa bisa mengubah apa pun di sini.
+ */
+class RaporStatusController extends Controller
+{
+  private function pastikanAkses(): void
+  {
+    if (!Auth::user()->hasAnyRole(['Admin', 'Operator Sekolah', 'Guru', 'Kepala Sekolah'])) {
+      abort(403, 'Anda tidak memiliki akses ke fitur ini.');
+    }
+  }
+
+  private function semesterAktif(): ?Semester
+  {
+    return Semester::where('is_active', true)->first()
+      ?? Semester::orderByDesc('id')->first();
+  }
+
+  private function rombelTerlihat(?Semester $semester)
+  {
+    if (!$semester) {
+      return collect();
+    }
+    $q = Rombel::with('ptk')->where('semester_id', $semester->id);
+    $user = Auth::user();
+    if ($user->hasRole('Guru') && !$user->hasAnyRole(['Admin', 'Operator Sekolah', 'Kepala Sekolah'])) {
+      $ptkSaya = Ptk::where('user_id', $user->id)->pluck('id')->all();
+      $q->whereIn('ptk_id', $ptkSaya);
+    }
+
+    return $q->orderBy('tingkat')->orderBy('nama_rombel')->get();
+  }
+
+  public function index()
+  {
+    $this->pastikanAkses();
+    $semester = $this->semesterAktif();
+    $rombels = $this->rombelTerlihat($semester);
+
+    return view('content.rapor.status-index', compact('semester', 'rombels'));
+  }
+
+  public function show(int $rombelId)
+  {
+    $this->pastikanAkses();
+    $semester = $this->semesterAktif();
+    $rombel = $this->rombelTerlihat($semester)->firstWhere('id', $rombelId);
+    if (!$rombel) {
+      abort(404, 'Rombel tidak ditemukan atau bukan bimbingan Anda.');
+    }
+
+    $anggotaIds = RombelAnggota::where('rombel_id', $rombel->id)
+      ->where('semester_id', $rombel->semester_id)->pluck('id');
+    $jumlahSiswa = $anggotaIds->count();
+
+    $pengampu = Pengampu::with(['ptk', 'mapping.masterMapel'])
+      ->where('rombel_id', $rombel->id)
+      ->where('semester_id', $rombel->semester_id)
+      ->get()
+      ->sortBy(fn ($p) => $p->mapping?->masterMapel?->nama ?? '')
+      ->values();
+
+    $baris = [];
+    foreach ($pengampu as $p) {
+      $na = RaporNilaiAkhir::where('pengampu_id', $p->id)
+        ->selectRaw('status, count(*) as jml')->groupBy('status')->pluck('jml', 'status');
+      $draf = (int) ($na['draf'] ?? 0);
+      $final = (int) ($na['final'] ?? 0);
+      $sudahIsi = RaporNilai::where('pengampu_id', $p->id)
+        ->distinct()->count('anggota_rombel_id');
+
+      $status = 'Belum diisi';
+      if ($jumlahSiswa > 0 && $final >= $jumlahSiswa) {
+        $status = 'Final';
+      } elseif (($draf + $final) >= $jumlahSiswa && $jumlahSiswa > 0) {
+        $status = 'Lengkap, belum final';
+      } elseif (($draf + $final) > 0 || $sudahIsi > 0) {
+        $status = 'Sedang diisi';
+      }
+
+      $baris[] = [
+        'pengampu' => $p,
+        'sudah_isi' => $sudahIsi,
+        'draf' => $draf,
+        'final' => $final,
+        'status' => $status,
+      ];
+    }
+
+    return view('content.rapor.status', compact('semester', 'rombel', 'jumlahSiswa', 'baris'));
+  }
+}
