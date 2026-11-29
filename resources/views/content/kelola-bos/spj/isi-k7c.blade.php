@@ -88,14 +88,17 @@
 
     <table class="ttd">
       <tr>
-        <td style="width: 50%;">
+        <td style="width: 50%;"></td>
+        <td class="tengah">{{ $d['tempat'] }}, {{ $tutup->locale('id')->translatedFormat('j F Y') }}</td>
+      </tr>
+      <tr>
+        <td class="tengah">
           Yang Diperiksa,<br>
           Bendahara / Pemegang Kas
           <div class="nama-ttd">{{ $d['ttd']['bendahara']['nama'] ?? '' }}</div>
           NIP. {{ $d['ttd']['bendahara']['nip'] ?? '-' }}
         </td>
-        <td>
-          {{ $d['tempat'] }}, {{ $tutup->locale('id')->translatedFormat('j F Y') }}<br>
+        <td class="tengah">
           Yang Memeriksa,<br>
           Kepala Sekolah
           <div class="nama-ttd">{{ $d['ttd']['kepala']['nama'] ?? '' }}</div>

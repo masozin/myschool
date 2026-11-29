@@ -123,9 +123,12 @@
 
 <table class="ttd">
   <tr>
-    <td style="width: 55%;"></td>
-    <td>
-      {{ $d['tempat'] }}, {{ $d['tanggal_laporan'] }}<br>
+    <td style="width: 50%;"></td>
+    <td class="tengah">{{ $d['tempat'] }}, {{ $d['tanggal_laporan'] }}</td>
+  </tr>
+  <tr>
+    <td></td>
+    <td class="tengah">
       Kepala Sekolah,
       <div class="nama-ttd">{{ $d['ttd']['kepala']['nama'] ?? '' }}</div>
       NIP. {{ $d['ttd']['kepala']['nip'] ?? '-' }}

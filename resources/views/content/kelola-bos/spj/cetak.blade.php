@@ -138,9 +138,10 @@
       page-break-after: auto;
     }
   </style>
-  @if (in_array('k7b', $dokumen))
-    {{-- K7B padat: margin atas-bawah lebih sempit agar
-         satu register muat satu halaman penuh. --}}
+  @if (!array_intersect($dokumen, ['kib-b', 'kib-e', 'bpk-2022', 'bpk-2024', 'data-kas']))
+    {{-- Margin dokumen potret (disamakan dengan K7B):
+         atas & bawah 15mm, kiri 23mm, kanan 15mm.
+         Dokumen mendatar memakai margin bawaan. --}}
     <style>
       @page {
         margin: 15mm 0;

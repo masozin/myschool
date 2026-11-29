@@ -45,14 +45,17 @@
 
 <table class="ttd">
   <tr>
-    <td style="width: 50%;">
+    <td style="width: 50%;"></td>
+    <td class="tengah">{{ $d['tempat'] }}, {{ $d['tanggal_laporan'] }}</td>
+  </tr>
+  <tr>
+    <td class="tengah">
       Mengetahui,<br>
       Kepala Sekolah
       <div class="nama-ttd">{{ $d['ttd']['kepala']['nama'] ?? '' }}</div>
       NIP. {{ $d['ttd']['kepala']['nip'] ?? '-' }}
     </td>
-    <td>
-      {{ $d['tempat'] }}, {{ $d['tanggal_laporan'] }}<br>
+    <td class="tengah">
       Pengurus Barang
       <div class="nama-ttd">{{ $d['pengurus_barang']['nama'] ?? '' }}</div>
       NIP. {{ $d['pengurus_barang']['nip'] ?? '-' }}
