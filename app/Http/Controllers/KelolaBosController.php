@@ -18,6 +18,7 @@ use App\Models\BosSpjGrup;
 use App\Models\BosSpjGrupAnggota;
 use App\Models\BosSpjGrupManual;
 use App\Models\BosSpjNamaBaris;
+use App\Models\BosSpjNomor;
 use App\Models\BosSpjPenerima;
 use App\Models\Penerima;
 use App\Models\Ptk;
@@ -3388,6 +3389,7 @@ class KelolaBosController extends Controller
       return view('content.kelola-bos.spj-bos', $konteks + [
         'dataSpj' => null,
         'nomorAktif' => $konteks['sekolah'] && $konteks['sekolah']->hasFitur('surat-keluar'),
+        'nomorTersimpan' => [],
         'daftarTahun' => [],
         'daftarSumber' => collect(),
         'tahunTerpilih' => null,
@@ -3400,6 +3402,7 @@ class KelolaBosController extends Controller
       return view('content.kelola-bos.spj-bos', $konteks + [
         'dataSpj' => null,
         'nomorAktif' => $konteks['sekolah'] && $konteks['sekolah']->hasFitur('surat-keluar'),
+        'nomorTersimpan' => [],
         'daftarTahun' => $k['daftarTahun'],
         'daftarSumber' => $k['daftarSumber'],
         'tahunTerpilih' => null,
@@ -3411,6 +3414,7 @@ class KelolaBosController extends Controller
     return view('content.kelola-bos.spj-bos', $konteks + [
       'dataSpj' => $this->dataSpjBos($k),
       'nomorAktif' => $konteks['sekolah'] && $konteks['sekolah']->hasFitur('surat-keluar'),
+      'nomorTersimpan' => $this->petaNomorSpjTersimpan($k),
       'daftarTahun' => $k['daftarTahun'],
       'daftarSumber' => $k['daftarSumber'],
       'tahunTerpilih' => $k['tahun'],
@@ -3444,6 +3448,126 @@ class KelolaBosController extends Controller
     ]);
   }
 
+  /**
+   * Nomor SPJ yang sudah diterbitkan resmi untuk cakupan
+   * konteks ini (jenis => nomor). Pemetaan yang suratnya
+   * sudah dibatalkan dari agenda Surat Keluar tidak lagi
+   * dihormati, agar dokumennya bisa diterbitkan ulang.
+   *
+   * @return array<string, string>
+   */
+  private function petaNomorSpjTersimpan(array $k): array
+  {
+    if (($k['tahun'] ?? null) === null) {
+      return [];
+    }
+
+    return BosSpjNomor::where('sekolah_id', $k['sekolahId'])
+      ->where('tahun', $k['tahun'])
+      ->where('tahap', $k['tahap'])
+      ->where('sumber_dana_id', $k['sumberId'])
+      ->whereHas('suratKeluar', fn($q) => $q->where('status', 'terbit'))
+      ->pluck('nomor_surat', 'jenis')
+      ->all();
+  }
+
+  /**
+   * Terapkan nomor surat dokumen SPJ: terbitkan nomor
+   * resmi dari penomoran surat keluar (kategori 900) dan
+   * simpan sebagai SuratKeluar bersumber 'spj-bos' beserta
+   * pemetaannya. Sesudah terbit nomor terkunci — cetakan
+   * selalu memakai nomor tersimpan. Memanggil ulang untuk
+   * dokumen yang sudah terbit mengembalikan nomor yang
+   * sama, tidak menerbitkan nomor baru.
+   */
+  public function spjNomorTerapkan(Request $request)
+  {
+    $jenis = (string) $request->input('jenis', '');
+    if (!in_array($jenis, ['pengantar', 'pernyataan', 'sp3b'], true)) {
+      abort(422);
+    }
+    $k = $this->konteksSpjBos($request);
+    if (!$k || $k['tahun'] === null || !$k['sekolah'] || !$k['sekolah']->hasFitur('surat-keluar')) {
+      abort(404);
+    }
+
+    $tersimpan = $this->petaNomorSpjTersimpan($k);
+    if (isset($tersimpan[$jenis])) {
+      return response()->json(['nomor' => $tersimpan[$jenis], 'terkunci' => true]);
+    }
+
+    $sekolahId = $k['sekolahId'];
+    $data = $this->dataSpjBos($k);
+    $romawi = $k['tahap'] === 1 ? 'I' : 'II';
+    $kabupaten = $data['nama_kabupaten'];
+    [$perihal, $tujuan] = match ($jenis) {
+      'pengantar' => [
+        'Penyampaian Laporan Penggunaan Dana BOS Tahap ' . $romawi . ' Tahun ' . $k['tahun'],
+        'Kepala Dinas Pendidikan Kab. ' . $kabupaten . ' c.q. Tim BOS Kabupaten',
+      ],
+      'pernyataan' => [
+        'Surat Pernyataan Tanggung Jawab Penggunaan Dana BOS Tahap ' . $romawi . ' Tahun ' . $k['tahun'],
+        'Kepala Dinas Pendidikan Kab. ' . $kabupaten,
+      ],
+      default => [
+        'Permohonan Pengesahan Pendapatan dan Belanja (SP3B) Dana BOS Tahap ' . $romawi . ' Tahun ' . $k['tahun'],
+        'Kepala Dinas Pendidikan Kab. ' . $kabupaten . ' dan Bendahara Umum Daerah selaku PPKD',
+      ],
+    };
+    $tanggalSurat = \Carbon\Carbon::create($k['tahun'], $k['tahap'] === 1 ? 6 : 12)->endOfMonth();
+
+    $nomor = \Illuminate\Support\Facades\DB::transaction(
+      function () use ($k, $jenis, $sekolahId, $perihal, $tujuan, $tanggalSurat, $romawi) {
+        // Pemetaan lama yang suratnya sudah dibatalkan
+        // dibuang agar cakupan ini bebas diterbitkan ulang.
+        BosSpjNomor::where('sekolah_id', $sekolahId)
+          ->where('tahun', $k['tahun'])
+          ->where('tahap', $k['tahap'])
+          ->where('sumber_dana_id', $k['sumberId'])
+          ->where('jenis', $jenis)
+          ->delete();
+
+        $pemetaan = BosSpjNomor::create([
+          'sekolah_id' => $sekolahId,
+          'tahun' => $k['tahun'],
+          'tahap' => $k['tahap'],
+          'sumber_dana_id' => $k['sumberId'],
+          'jenis' => $jenis,
+        ]);
+
+        \App\Support\NomorSurat::pastikanKategoriBawaan($sekolahId);
+        $kategori = \App\Models\SuratKategori::where('sekolah_id', $sekolahId)
+          ->where('kode', '900')
+          ->first();
+
+        $surat = \App\Models\SuratKeluar::create([
+          'sekolah_id' => $sekolahId,
+          'kategori_id' => $kategori?->id,
+          'tanggal_surat' => $tanggalSurat,
+          'tujuan' => $tujuan,
+          'perihal' => $perihal,
+          'isi_ringkas' => 'Diterbitkan dari menu SPJ BOS (Kelola BOS) untuk laporan Tahap '
+            . $romawi . ' Tahun ' . $k['tahun'] . '.',
+          'sifat' => 'Biasa',
+          'status' => 'draft',
+          'dibuat_oleh' => Auth::id(),
+          'sumber' => 'spj-bos',
+          'sumber_id' => $pemetaan->id,
+        ]);
+        $surat = \App\Support\NomorSurat::terbitkan($surat);
+
+        $pemetaan->update([
+          'surat_keluar_id' => $surat->id,
+          'nomor_surat' => $surat->nomor_surat,
+        ]);
+
+        return $surat->nomor_surat;
+      }
+    );
+
+    return response()->json(['nomor' => $nomor, 'terkunci' => true]);
+  }
+
   /** Cetak satu dokumen SPJ BOS atau paket gabungannya. */
   public function cetakSpjDokumen(Request $request, string $jenis)
   {
@@ -3469,6 +3593,11 @@ class KelolaBosController extends Controller
     $data['nomor_surat'] = [];
     foreach (['pengantar', 'pernyataan', 'sp3b'] as $jns) {
       $data['nomor_surat'][$jns] = trim((string) $request->query('nomor_' . $jns, '')) ?: $nomorUmum;
+    }
+    // Nomor yang sudah diterbitkan resmi selalu menang
+    // atas isian/parameter apa pun.
+    foreach ($this->petaNomorSpjTersimpan($k) as $jns => $nmr) {
+      $data['nomor_surat'][$jns] = $nmr;
     }
     // Dokumen kas (Fase 3) memakai arus kas per bulan.
     if (in_array($jenis, ['data-kas', 'k7b', 'k7c'], true)) {

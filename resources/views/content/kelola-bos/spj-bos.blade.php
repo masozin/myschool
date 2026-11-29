@@ -194,13 +194,27 @@
                 <div class="fw-semibold">{{ $info[0] }}</div>
                 <div class="text-muted small">{{ $info[1] }}</div>
                 @if (in_array($jenis, ['pengantar', 'pernyataan', 'sp3b'], true))
-                  <div class="input-group input-group-sm mt-2" style="max-width: 360px;">
-                    <input type="text" class="form-control" data-nomor-untuk="{{ $jenis }}"
-                      placeholder="Nomor surat (kosong = pola titik)">
-                    @if ($nomorAktif)
-                      <button type="button" class="btn btn-outline-secondary" data-generate-nomor="{{ $jenis }}"
-                        title="Isi nomor berikutnya dari penomoran surat sekolah">
-                        <i class="icon-base ri ri-refresh-line me-1"></i>Generate</button>
+                  @php($nomorTersimpanIni = $nomorTersimpan[$jenis] ?? null)
+                  <div data-wadah-nomor="{{ $jenis }}">
+                    @if ($nomorTersimpanIni)
+                      <div class="input-group input-group-sm mt-2" style="max-width: 360px;">
+                        <input type="text" class="form-control" value="{{ $nomorTersimpanIni }}" readonly>
+                        <span class="input-group-text bg-label-success text-success">
+                          <i class="icon-base ri ri-lock-line me-1"></i>Terbit</span>
+                      </div>
+                    @else
+                      <div class="input-group input-group-sm mt-2" style="max-width: 440px;">
+                        <input type="text" class="form-control" data-nomor-untuk="{{ $jenis }}"
+                          placeholder="Nomor surat (kosong = pola titik)">
+                        @if ($nomorAktif)
+                          <button type="button" class="btn btn-outline-secondary" data-generate-nomor="{{ $jenis }}"
+                            title="Isi nomor berikutnya dari penomoran surat sekolah (pratinjau, belum tersimpan)">
+                            <i class="icon-base ri ri-refresh-line me-1"></i>Generate</button>
+                          <button type="button" class="btn btn-primary" data-terapkan-nomor="{{ $jenis }}"
+                            title="Terbitkan nomor resmi, simpan ke daftar Surat Keluar, dan kunci nomornya">
+                            Terapkan</button>
+                        @endif
+                      </div>
                     @endif
                   </div>
                 @endif
@@ -360,6 +374,45 @@
           fetch(@json(url('/kelola-bos/spj-bos/nomor-berikutnya')), { headers: { 'Accept': 'application/json' } })
             .then(function (r) { return r.json(); })
             .then(function (d) { if (d && d.nomor) inp.value = d.nomor; })
+            .catch(function () {})
+            .finally(function () { tombol.disabled = false; });
+        });
+      });
+      // Tombol Terapkan: terbitkan nomor resmi ke daftar
+      // Surat Keluar; sesudahnya isian terkunci.
+      function csrfToken() {
+        return document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+      }
+      document.querySelectorAll('[data-terapkan-nomor]').forEach(function (tombol) {
+        tombol.addEventListener('click', function () {
+          var jenis = tombol.getAttribute('data-terapkan-nomor');
+          if (!window.confirm('Terbitkan nomor resmi untuk dokumen ini? Nomor tersimpan di daftar Surat Keluar dan tidak bisa diganti lagi.')) return;
+          tombol.disabled = true;
+          fetch(@json(url('/kelola-bos/spj-bos/nomor-terapkan')), {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+              'X-CSRF-TOKEN': csrfToken()
+            },
+            body: JSON.stringify({
+              jenis: jenis,
+              tahun: @json($tahunTerpilih),
+              tahap: @json($tahapTerpilih),
+              sumber_dana: @json($sumberTerpilih)
+            })
+          })
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+              if (!d || !d.nomor) return;
+              var wadah = document.querySelector('[data-wadah-nomor="' + jenis + '"]');
+              if (!wadah) return;
+              wadah.innerHTML = '<div class="input-group input-group-sm mt-2" style="max-width: 360px;">'
+                + '<input type="text" class="form-control" readonly value="">'
+                + '<span class="input-group-text bg-label-success text-success">'
+                + '<i class="icon-base ri ri-lock-line me-1"></i>Terbit</span></div>';
+              wadah.querySelector('input').value = d.nomor;
+            })
             .catch(function () {})
             .finally(function () { tombol.disabled = false; });
         });

@@ -887,6 +887,11 @@ Route::controller(KelolaBosController::class)
     // keluar sekolah) untuk isian nomor dokumen SPJ.
     Route::get('/spj-bos/nomor-berikutnya', 'spjNomorBerikutnya')->name('spj-bos.nomor')
       ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
+    // Terapkan nomor SPJ: terbitkan resmi ke daftar Surat
+    // Keluar dan kunci nomornya (tulis — tanpa Kepala
+    // Sekolah yang hanya membaca).
+    Route::post('/spj-bos/nomor-terapkan', 'spjNomorTerapkan')->name('spj-bos.nomor.terapkan')
+      ->middleware('role:Admin|Operator Sekolah|Bendahara');
     // SPJ Penerima (Fase 2) — editor daftar penerima per
     // grup transaksi BKU (modal di halaman BKU, semua
     // JSON). Baca mengikuti akses BKU; tulis hanya Admin
