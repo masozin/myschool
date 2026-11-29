@@ -38,12 +38,16 @@
       </form>
 
       <p class="text-muted">
-        <strong>Tingkat capaian</strong> setiap siswa terpilih <strong>otomatis</strong> mengikuti ketercapaian
-        nilai batas penilaiannya: semua mencapai batas → Baik (atau Sangat Baik bila nilai akhirnya mencapai
-        ambang), separuh atau lebih mencapai → Cukup, selain itu Kurang. Kamu dapat memilih tingkat lain
-        secara manual lewat radio — pilihan manual tidak ditimpa hitung ulang — atau mengembalikannya ke
-        otomatis dengan tombol <strong>Reset</strong>. Mengubah pilihan tingkat akan menyusun ulang teks
-        deskripsi saat disimpan; teks juga tetap dapat disunting langsung.
+        Seperti di eRapor, deskripsi setiap siswa terdiri dari dua bagian:
+        <strong>Deskripsi Capaian Tertinggi</strong> dan <strong>Deskripsi Capaian Terendah</strong>.
+        Keduanya disusun otomatis dengan menilai setiap capaian terhadap
+        <strong>batas ketercapaian penilaiannya sendiri</strong>: nilai 60 pada penilaian berbatas 55
+        adalah capaian yang berhasil, sedangkan nilai 85 pada penilaian berbatas 90 justru perlu
+        penguatan. Capaian dengan selisih terhadap batasnya paling besar menjadi tertinggi; capaian
+        yang berada di bawah batasnya menjadi terendah — dan bila semua capaian mencapai batas,
+        deskripsi terendah kosong. Kedua teks dapat disunting langsung, dan tombol ikon
+        <strong>Reset</strong> mengembalikannya ke susunan otomatis. Di rapor cetak, kedua bagian
+        digabung menjadi satu paragraf.
       </p>
 
       @if ($akhir === [])
@@ -57,51 +61,47 @@
               <thead>
                 <tr>
                   <th>Siswa</th>
-                  <th style="width:6rem">Nilai Akhir</th>
-                  <th style="width:15rem">Tingkat Capaian</th>
-                  <th>Deskripsi Capaian (dapat disunting)</th>
-                  <th style="width:7rem">Status</th>
-                  <th style="width:5rem">Reset</th>
+                  <th style="width:5.5rem">Nilai Akhir</th>
+                  <th style="min-width:19rem">Deskripsi Capaian Tertinggi</th>
+                  <th style="min-width:19rem">Deskripsi Capaian Terendah</th>
+                  <th style="width:3.5rem">Reset</th>
                 </tr>
               </thead>
               <tbody>
                 @foreach ($anggota as $a)
                   @if (isset($akhir[$a->id]))
                     <tr>
-                      <td>{{ $a->siswa?->nama_siswa ?? '-' }}</td>
-                      <td><strong>{{ $akhir[$a->id]->nilai_akhir !== null ? rtrim(rtrim(number_format((float) $akhir[$a->id]->nilai_akhir, 2, '.', ''), '0'), '.') : '-' }}</strong></td>
                       <td>
-                        @foreach (['sangat_baik' => 'Sangat Baik', 'baik' => 'Baik', 'cukup' => 'Cukup', 'kurang' => 'Kurang'] as $val => $label)
-                          <label class="form-check form-check-inline me-2">
-                            <input type="radio" class="form-check-input" name="tingkat[{{ $a->id }}]" value="{{ $val }}"
-                              @if (($akhir[$a->id]->tingkat_deskripsi ?? $tingkatAuto[$a->id]) === $val) checked @endif
-                              @if ($akhir[$a->id]->status === 'final') disabled @endif>
-                            <span class="form-check-label">{{ $label }}</span>
-                          </label>
-                        @endforeach
-                        <div class="text-muted" style="font-size:.75rem">
-                          Otomatis: {{ ['sangat_baik' => 'Sangat Baik', 'baik' => 'Baik', 'cukup' => 'Cukup', 'kurang' => 'Kurang'][$tingkatAuto[$a->id]] ?? '-' }}
-                          @if ($akhir[$a->id]->deskripsi_manual)
-                            · <span class="badge bg-warning text-dark">Manual</span>
+                        {{ $a->siswa?->nama_siswa ?? '-' }}
+                        <div class="mt-1">
+                          @if ($akhir[$a->id]->status === 'final')
+                            <span class="badge bg-success">FINAL</span>
+                          @endif
+                          @if ($akhir[$a->id]->status !== 'final')
+                            <span class="badge bg-secondary">Draf</span>
                           @endif
                         </div>
                       </td>
+                      <td><strong>{{ $akhir[$a->id]->nilai_akhir !== null ? rtrim(rtrim(number_format((float) $akhir[$a->id]->nilai_akhir, 2, '.', ''), '0'), '.') : '-' }}</strong></td>
                       <td>
-                        <textarea class="form-control form-control-sm" rows="3"
-                          name="akhir[{{ $a->id }}][deskripsi]"
-                          @if ($akhir[$a->id]->status === 'final') disabled @endif>{{ $akhir[$a->id]->deskripsi }}</textarea>
-                      </td>
-                      <td>
+                        @if ($akhir[$a->id]->status !== 'final')
+                          <textarea class="form-control form-control-sm" rows="3" name="akhir[{{ $a->id }}][tertinggi]">{{ $deskripsiTampil[$a->id]['tertinggi'] }}</textarea>
+                        @endif
                         @if ($akhir[$a->id]->status === 'final')
-                          <span class="badge bg-success">FINAL</span>
-                        @endif
-                        @if ($akhir[$a->id]->status !== 'final')
-                          <span class="badge bg-secondary">Draf</span>
+                          <div style="font-size:.85rem">{{ $deskripsiTampil[$a->id]['tertinggi'] ?? '-' }}</div>
                         @endif
                       </td>
                       <td>
                         @if ($akhir[$a->id]->status !== 'final')
-                          <button type="submit" class="btn btn-outline-secondary btn-sm" form="form-reset-{{ $a->id }}" title="Kembalikan tingkat & deskripsi ke otomatis">Reset</button>
+                          <textarea class="form-control form-control-sm" rows="4" name="akhir[{{ $a->id }}][terendah]">{{ $deskripsiTampil[$a->id]['terendah'] }}</textarea>
+                        @endif
+                        @if ($akhir[$a->id]->status === 'final')
+                          <div style="font-size:.85rem">{{ $deskripsiTampil[$a->id]['terendah'] ?? '-' }}</div>
+                        @endif
+                      </td>
+                      <td>
+                        @if ($akhir[$a->id]->status !== 'final')
+                          <button type="submit" class="btn btn-outline-secondary btn-sm" form="form-reset-{{ $a->id }}" title="Kembalikan deskripsi ke susunan otomatis"><i class="ri ri-refresh-line"></i></button>
                         @endif
                       </td>
                     </tr>
@@ -116,7 +116,7 @@
         @foreach ($anggota as $a)
           @if (isset($akhir[$a->id]) && $akhir[$a->id]->status !== 'final')
             <form method="POST" id="form-reset-{{ $a->id }}" action="{{ route('rapor.nilai.deskripsi.reset', $pengampu->id) }}"
-              onsubmit="return confirm('Reset tingkat & deskripsi siswa ini ke otomatis?')">
+              onsubmit="return confirm('Reset deskripsi siswa ini ke susunan otomatis?')">
               @csrf
               <input type="hidden" name="anggota_id" value="{{ $a->id }}">
             </form>
