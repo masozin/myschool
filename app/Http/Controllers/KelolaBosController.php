@@ -2932,7 +2932,10 @@ class KelolaBosController extends Controller
       // tahun tidak selalu lengkap (pola yang sama
       // dengan halaman BKU).
       $namaPerKode = [];
-      $varian = BosRefRekening::where('sekolah_id', $sekolahId)
+      // bos_ref_rekening adalah cermin GLOBAL (tanpa
+      // sekolah_id) — sama seperti pemakaian lain di
+      // controller ini.
+      $varian = BosRefRekening::query()
         ->whereIn('kode_rekening', $perRekening->pluck('kode_rekening')->all())
         ->orderByRaw('CASE WHEN tahun = ? THEN 0 ELSE 1 END', [$tahun])
         ->orderByDesc('tahun')
@@ -2992,12 +2995,15 @@ class KelolaBosController extends Controller
         ? 1
         : (int) ($daftarSumber->first()->id_ref_sumber_dana ?? 0);
     }
+    // id_arkas anggaran adalah token string ARKAS (bukan
+    // angka) — jangan di-cast, dan ambil SEMUA versi
+    // anggaran tahun + sumber ini karena baris BKU bisa
+    // menunjuk versi mana pun.
     $anggaranIds = $tahun === null ? [] : BosAnggaran::where('sekolah_id', $sekolahId)
       ->where('soft_delete', false)
       ->where('tahun_anggaran', $tahun)
       ->where('id_ref_sumber_dana', $sumberId)
       ->pluck('id_arkas')
-      ->map(fn($i) => (int) $i)
       ->all();
 
     return $konteks + [
