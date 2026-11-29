@@ -98,6 +98,15 @@
             "Admin",
             "Operator Sekolah"
           ]
+        },
+        {
+          "url": "/mapel/dapodik",
+          "name": "Pemetaan Mapel Dapodik",
+          "slug": "mapel.dapodik",
+          "roles": [
+            "Admin",
+            "Operator Sekolah"
+          ]
         }
       ]
     },
