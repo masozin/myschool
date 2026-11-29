@@ -18,6 +18,7 @@ use App\Http\Controllers\LearningTopicController;
 use App\Http\Controllers\MapelMappingController;
 use App\Http\Controllers\MapelDapodikController;
 use App\Http\Controllers\RaporCetakController;
+use App\Http\Controllers\RaporLegerController;
 use App\Http\Controllers\RaporKelasController;
 use App\Http\Controllers\RaporNilaiController;
 use App\Http\Controllers\RaporPengaturanController;
@@ -408,6 +409,20 @@ Route::controller(RaporCetakController::class)
   ->group(function () {
     Route::get('/kelas/{rombelId}/cetak', 'cetakRombel')->name('rapor.kelas.cetak');
     Route::get('/cetak/{anggotaId}', 'cetakSiswa')->name('rapor.cetak.siswa');
+  });
+
+/*
+|--------------------------------------------------------------------------
+| ERAPOR FASE 1D — Leger Rapor
+|--------------------------------------------------------------------------
+*/
+Route::controller(RaporLegerController::class)
+  ->prefix('rapor')
+  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah|Guru|Kepala Sekolah'])
+  ->group(function () {
+    Route::get('/leger', 'index')->name('rapor.leger');
+    Route::get('/leger/{rombelId}', 'show')->name('rapor.leger.show');
+    Route::get('/leger/{rombelId}/excel', 'excel')->name('rapor.leger.excel');
   });
 
 /*
