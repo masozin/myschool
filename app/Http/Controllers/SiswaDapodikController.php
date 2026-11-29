@@ -539,7 +539,6 @@ class SiswaDapodikController extends Controller
     ];
   }
 
-...[truncated 17919 chars]
   /** Field tabel_siswa dari satu rekaman file (tanpa wilayah). */
   private function fieldDariRekaman(array $r): array
   {
