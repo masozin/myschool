@@ -158,17 +158,38 @@ class RaporTpController extends Controller
     $adalahGuru = $user->hasRole('Guru');
 
     if ($adalahGuru) {
+      // Tampilan GURU (Perbaikan #2): tanpa panel saringan. Tabel
+      // memuat semua TP mapel yang diampunya pada semester aktif,
+      // semua tingkat; pilihan mapel/kelas pindah ke modal Tambah.
       $masterIds = $this->masterSaya();
       $masters = MapelMaster::whereIn('id', $masterIds)
         ->orderBy('nama')
         ->get(['id', 'nama', 'nama_singkat', 'sekolah_id']);
-    } else {
-      $masters = $this->masterDipakai($sekolah?->id);
+      $semesterKe = $this->semesterKeAktif();
+      $tingkatPilihan = $this->tingkatSaya();
+
+      $tps = RaporTp::with('mapelMaster')
+        ->where('sekolah_id', $sekolah?->id)
+        ->whereIn('mapel_master_id', $masterIds)
+        ->where('semester_ke', $semesterKe)
+        ->orderBy('mapel_master_id')->orderBy('tingkat')->orderBy('urutan')->orderBy('id')
+        ->get();
+
+      return view('content.rapor.tp', [
+        'untukGuru' => true,
+        'sekolah' => $sekolah,
+        'masters' => $masters,
+        'tingkatPilihan' => $tingkatPilihan,
+        'semesterKe' => $semesterKe,
+        'tps' => $tps,
+        'bisaKelola' => $masterIds !== [],
+      ]);
     }
 
+    // Tampilan PEMANTAU (admin/operator): dengan panel saringan.
+    $masters = $this->masterDipakai($sekolah?->id);
     $mapelId = (int) $request->query('mapel', $masters->first()?->id ?? 0);
-    $tingkatSaya = $adalahGuru ? $this->tingkatSaya() : [];
-    $tingkat = (int) $request->query('tingkat', $tingkatSaya[0] ?? 1);
+    $tingkat = (int) $request->query('tingkat', 1);
     if ($tingkat < 1 || $tingkat > 6) {
       $tingkat = 1;
     }
@@ -185,11 +206,9 @@ class RaporTpController extends Controller
       ->orderBy('urutan')->orderBy('id')
       ->get();
 
-    $bisaKelola = $adalahGuru && in_array($mapelId, $this->masterSaya(), true);
-
     return view('content.rapor.tp', compact(
-      'sekolah', 'masters', 'mapelId', 'tingkat', 'fase', 'semesterKe', 'tps', 'bisaKelola'
-    ));
+      'sekolah', 'masters', 'mapelId', 'tingkat', 'fase', 'semesterKe', 'tps'
+    ) + ['untukGuru' => false, 'bisaKelola' => false]);
   }
 
   public function store(Request $request)
