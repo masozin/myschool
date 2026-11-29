@@ -29,17 +29,9 @@
       </p>
 
       <form method="GET" action="{{ route('rapor.tp') }}" class="row g-2 align-items-end">
-        <div class="col-md-3">
-          <label class="form-label">Sekolah</label>
-          <select name="sekolah" class="form-select">
-            @foreach ($sekolahList as $s)
-              <option value="{{ $s['id'] }}" @if ($sekolah && $s['id'] === $sekolah->id) selected @endif>{{ $s['nama'] }}</option>
-            @endforeach
-          </select>
-        </div>
-        <div class="col-md-4">
+        <div class="col-md-5">
           <label class="form-label">Mata Pelajaran</label>
-          <select name="mapel" class="form-select">
+          <select name="mapel" class="form-select" onchange="this.form.submit()">
             @foreach ($masters as $m)
               <option value="{{ $m->id }}" @if ($m->id === $mapelId) selected @endif>{{ $m->nama }}</option>
             @endforeach
@@ -47,7 +39,7 @@
         </div>
         <div class="col-md-2">
           <label class="form-label">Fase</label>
-          <select name="fase" class="form-select">
+          <select name="fase" class="form-select" onchange="this.form.submit()">
             <option value="A" @if ($fase === 'A') selected @endif>A (Kelas 1–2)</option>
             <option value="B" @if ($fase === 'B') selected @endif>B (Kelas 3–4)</option>
             <option value="C" @if ($fase === 'C') selected @endif>C (Kelas 5–6)</option>
@@ -55,7 +47,7 @@
         </div>
         <div class="col-md-2">
           <label class="form-label">Semester</label>
-          <select name="semester_ke" class="form-select">
+          <select name="semester_ke" class="form-select" onchange="this.form.submit()">
             <option value="1" @if ($semesterKe === 1) selected @endif>Ganjil</option>
             <option value="2" @if ($semesterKe === 2) selected @endif>Genap</option>
           </select>
@@ -69,7 +61,7 @@
 
   <div class="card mb-4">
     <div class="card-header d-flex justify-content-between align-items-center">
-      <h5 class="card-title mb-0">Daftar TP — Fase {{ $fase }}, Semester {{ $semesterKe === 1 ? 'Ganjil' : 'Genap' }}</h5>
+      <h5 class="card-title mb-0">Daftar TP — {{ $masters->firstWhere('id', $mapelId)?->nama ?? '-' }}, Fase {{ $fase }}, Semester {{ $semesterKe === 1 ? 'Ganjil' : 'Genap' }}</h5>
       <span class="badge bg-label-primary">{{ $tps->count() }} TP</span>
     </div>
     <div class="card-body">

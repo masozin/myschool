@@ -27,18 +27,10 @@ class RaporTpController extends Controller
     }
   }
 
-  /** Sekolah terpilih lewat ?sekolah= (pola halaman Pemetaan Mapel Dapodik). */
-  private function sekolahTerpilih(Request $request): array
+  /** Sekolah yang dikelola: sekolah pertama (halaman ini tanpa pemilih sekolah). */
+  private function sekolahTerpilih(Request $request)
   {
-    $list = Sekolah::with('detailTerbaru')->orderBy('id')->get();
-    $id = (int) $request->query('sekolah', $list->first()?->id ?? 0);
-    $sekolah = $list->firstWhere('id', $id) ?? $list->first();
-    $listData = $list->map(fn ($s) => [
-      'id' => $s->id,
-      'nama' => $s->detailTerbaru?->nama_sekolah ?? ('Sekolah #' . $s->id),
-    ])->all();
-
-    return [$sekolah, $listData];
+    return Sekolah::orderBy('id')->first();
   }
 
   private function masterTerlihat(?int $sekolahId)
@@ -47,6 +39,35 @@ class RaporTpController extends Controller
         ->orWhere('sekolah_id', $sekolahId))
       ->orderBy('nama')
       ->get(['id', 'nama', 'nama_singkat', 'sekolah_id']);
+  }
+
+  /**
+   * Master untuk dropdown: hanya mapel yang benar-benar diampu di
+   * sekolah ini pada semester aktif (lewat pengampu -> mapping),
+   * supaya daftarnya pendek dan tidak ada nama kembar yang membingungkan.
+   * Bila belum ada pengampu, tampilkan semua master terlihat.
+   */
+  private function masterDipakai(?int $sekolahId)
+  {
+    $semester = Semester::where('is_active', true)->first()
+      ?? Semester::orderByDesc('id')->first();
+    if ($sekolahId && $semester) {
+      $ids = \App\Models\Pengampu::where('sekolah_id', $sekolahId)
+        ->where('semester_id', $semester->id)
+        ->with('mapping')
+        ->get()
+        ->map(fn ($p) => $p->mapping?->mapel_master_id)
+        ->filter()
+        ->unique()
+        ->all();
+      if ($ids !== []) {
+        return MapelMaster::whereIn('id', $ids)
+          ->orderBy('nama')
+          ->get(['id', 'nama', 'nama_singkat', 'sekolah_id']);
+      }
+    }
+
+    return $this->masterTerlihat($sekolahId);
   }
 
   /** Semester ke (1/2) bawaan dari semester aktif MySchool. */
@@ -60,8 +81,9 @@ class RaporTpController extends Controller
   public function index(Request $request)
   {
     $this->pastikanAkses();
-    [$sekolah, $sekolahList] = $this->sekolahTerpilih($request);
-    $masters = $this->masterTerlihat($sekolah?->id);
+    $sekolah = $this->sekolahTerpilih($request);
+    $sekolahList = [];
+    $masters = $this->masterDipakai($sekolah?->id);
 
     $mapelId = (int) $request->query('mapel', $masters->first()?->id ?? 0);
     $fase = strtoupper((string) $request->query('fase', 'A'));
