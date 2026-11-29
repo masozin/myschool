@@ -17,6 +17,9 @@ use App\Http\Controllers\LearningQuizController;
 use App\Http\Controllers\LearningTopicController;
 use App\Http\Controllers\MapelMappingController;
 use App\Http\Controllers\MapelDapodikController;
+use App\Http\Controllers\RaporCetakController;
+use App\Http\Controllers\RaporKelasController;
+use App\Http\Controllers\RaporNilaiController;
 use App\Http\Controllers\RaporPengaturanController;
 use App\Http\Controllers\RaporTpController;
 use App\Http\Controllers\MapelMasterController;
@@ -363,6 +366,49 @@ Route::middleware(['auth:sanctum', 'role:Admin|Operator Sekolah'])->group(functi
       Route::delete('/ekskul/{id}', 'destroyEkskul')->name('rapor.pengaturan.ekskul.destroy');
     });
 });
+
+/*
+|--------------------------------------------------------------------------
+| ERAPOR FASE 1B — Input Nilai, Nilai Akhir & Deskripsi
+|--------------------------------------------------------------------------
+*/
+Route::controller(RaporNilaiController::class)
+  ->prefix('rapor')
+  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah|Guru'])
+  ->group(function () {
+    Route::get('/nilai', 'index')->name('rapor.nilai');
+    Route::get('/nilai/{pengampuId}', 'grid')->name('rapor.nilai.grid');
+    Route::post('/nilai/{pengampuId}', 'simpan')->name('rapor.nilai.simpan');
+    Route::post('/nilai/{pengampuId}/hitung', 'hitung')->name('rapor.nilai.hitung');
+    Route::post('/nilai/{pengampuId}/akhir', 'simpanAkhir')->name('rapor.nilai.akhir');
+  });
+
+/*
+|--------------------------------------------------------------------------
+| ERAPOR FASE 1C — Rapor Kelas (wali kelas) & Finalisasi
+|--------------------------------------------------------------------------
+*/
+Route::controller(RaporKelasController::class)
+  ->prefix('rapor')
+  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah|Guru|Kepala Sekolah'])
+  ->group(function () {
+    Route::get('/kelas', 'index')->name('rapor.kelas');
+    Route::get('/kelas/{rombelId}', 'lengkapi')->name('rapor.kelas.lengkapi');
+    Route::post('/kelas/{rombelId}/kegiatan', 'simpanKegiatan')->name('rapor.kelas.kegiatan');
+    Route::post('/kelas/{rombelId}/kokurikuler', 'simpanKokurikuler')->name('rapor.kelas.kokurikuler');
+    Route::post('/kelas/{rombelId}/ekskul', 'simpanEkskul')->name('rapor.kelas.ekskul');
+    Route::post('/kelas/{rombelId}/pelengkap', 'simpanPelengkap')->name('rapor.kelas.pelengkap');
+    Route::post('/kelas/{rombelId}/finalisasi', 'finalisasi')->name('rapor.kelas.finalisasi');
+    Route::post('/kelas/{rombelId}/buka-kunci', 'bukaKunci')->name('rapor.kelas.buka-kunci');
+  });
+
+Route::controller(RaporCetakController::class)
+  ->prefix('rapor')
+  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah|Guru|Kepala Sekolah'])
+  ->group(function () {
+    Route::get('/kelas/{rombelId}/cetak', 'cetakRombel')->name('rapor.kelas.cetak');
+    Route::get('/cetak/{anggotaId}', 'cetakSiswa')->name('rapor.cetak.siswa');
+  });
 
 /*
 |--------------------------------------------------------------------------

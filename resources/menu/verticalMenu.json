@@ -119,6 +119,29 @@
           ]
         },
         {
+          "name": "Input Nilai Rapor",
+          "icon": "menu-icon icon-base ri ri-edit-2-line",
+          "slug": "rapor.nilai",
+          "url": "rapor/nilai",
+          "roles": [
+            "Admin",
+            "Operator Sekolah",
+            "Guru"
+          ]
+        },
+        {
+          "name": "Rapor Kelas",
+          "icon": "menu-icon icon-base ri ri-book-marked-line",
+          "slug": "rapor.kelas",
+          "url": "rapor/kelas",
+          "roles": [
+            "Admin",
+            "Operator Sekolah",
+            "Guru",
+            "Kepala Sekolah"
+          ]
+        },
+        {
           "name": "Pengaturan Rapor",
           "icon": "menu-icon icon-base ri ri-book-open-line",
           "slug": "rapor.pengaturan",

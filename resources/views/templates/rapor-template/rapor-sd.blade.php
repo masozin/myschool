@@ -1,0 +1,196 @@
+{{-- Template Rapor SD Kurikulum Merdeka — meniru printout rapor
+     SDN 01 Toto Rejo (contoh erapor.pdf): halaman 1 nilai akhir +
+     capaian kompetensi, halaman 2 kokurikuler, ekstrakurikuler,
+     ketidakhadiran, catatan wali, kenaikan, tanda tangan. --}}
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+  <title>Rapor</title>
+  <style>
+    * { box-sizing: border-box; }
+    @page { size: A4 portrait; margin: 1.4cm 1.6cm 1.4cm 1.6cm; }
+    body { font-family: 'Times New Roman', Times, serif; font-size: 11pt; color: #000; line-height: 1.25; margin: 0; padding: 0; }
+    .siswa { page-break-after: always; }
+    .siswa-terakhir { page-break-after: auto; }
+    .halaman2 { page-break-before: always; }
+    table { border-collapse: collapse; width: 100%; }
+    .ident td { padding: 1px 4px; vertical-align: top; }
+    .ident .label { width: 21%; }
+    .ident .isi { width: 29%; }
+    .judul { text-align: center; font-weight: bold; font-size: 12.5pt; margin: 14px 0 10px 0; letter-spacing: 0.4px; }
+    .nilai th, .nilai td { border: 0.6pt solid #000; padding: 4px 6px; vertical-align: top; }
+    .nilai th { text-align: center; font-weight: bold; }
+    .nilai .kelompok td { font-weight: bold; border-left: none; border-right: none; }
+    .nilai .angka { text-align: center; width: 11%; }
+    .nilai .no { text-align: center; width: 5%; }
+    .seksi { font-weight: bold; margin: 12px 0 6px 0; }
+    .narasi { text-align: justify; margin: 0 0 6px 0; }
+    .ekskul th, .ekskul td { border: 0.6pt solid #000; padding: 4px 6px; vertical-align: top; }
+    .ekskul th { text-align: center; font-weight: bold; }
+    .dua-kolom { width: 100%; }
+    .dua-kolom > tbody > tr > td { vertical-align: top; padding: 0; }
+    .kotak th, .kotak td { border: 0.6pt solid #000; padding: 4px 6px; vertical-align: top; }
+    .kotak th { text-align: left; font-weight: bold; }
+    .ttd td { vertical-align: top; padding: 2px 6px; }
+    .tengah { text-align: center; }
+    .garis-nama { margin-top: 52px; }
+    .kaki { margin-top: 10px; font-size: 9.5pt; }
+  </style>
+</head>
+
+<body>
+  @foreach ($daftar as $d)
+    <div class="{{ $loop->last ? 'siswa-terakhir' : 'siswa' }}">
+
+      {{-- ══════════ HALAMAN 1 ══════════ --}}
+      <table class="ident">
+        <tr>
+          <td class="label">Nama</td><td class="isi">: {{ $d['nama'] }}</td>
+          <td class="label">Kelas</td><td class="isi">: {{ $d['kelas'] }}</td>
+        </tr>
+        <tr>
+          <td class="label">NIS/NISN</td><td class="isi">: {{ $d['nis'] }} / {{ $d['nisn'] }}</td>
+          <td class="label">Fase</td><td class="isi">: {{ $d['fase'] }}</td>
+        </tr>
+        <tr>
+          <td class="label">Nama Sekolah</td><td class="isi">: {{ $d['namaSekolah'] }}</td>
+          <td class="label">Semester</td><td class="isi">: {{ $d['semesterKe'] }}</td>
+        </tr>
+        <tr>
+          <td class="label">Alamat</td><td class="isi">: {{ $d['alamatSekolah'] }}</td>
+          <td class="label">Tahun Pelajaran</td><td class="isi">: {{ $d['tahunPelajaran'] }}</td>
+        </tr>
+      </table>
+
+      <div class="judul">LAPORAN HASIL BELAJAR (RAPOR)</div>
+
+      <table class="nilai">
+        <thead>
+          <tr>
+            <th class="no">No</th>
+            <th>Mata Pelajaran</th>
+            <th class="angka">Nilai Akhir</th>
+            <th>Capaian Kompetensi</th>
+          </tr>
+        </thead>
+        <tbody>
+          @foreach ($d['nilai'] as $kelompok => $baris)
+            @if ($kelompok !== '')
+              <tr class="kelompok"><td colspan="4">{{ $kelompok }}</td></tr>
+            @endif
+            @foreach ($baris as $n)
+              <tr>
+                <td class="no">{{ $n['nomor'] }}</td>
+                <td>{{ $n['nama'] }}</td>
+                <td class="angka">{{ $n['nilai'] !== null ? (int) round($n['nilai']) : '' }}</td>
+                <td>{{ $n['deskripsi'] ?? '' }}</td>
+              </tr>
+            @endforeach
+          @endforeach
+        </tbody>
+      </table>
+
+      <div class="kaki">{{ $d['kelas'] }} | {{ $d['nama'] }} | {{ $d['nis'] }}</div>
+
+      {{-- ══════════ HALAMAN 2 ══════════ --}}
+      <div class="halaman2">
+        <table class="ident">
+          <tr>
+            <td class="label">Nama</td><td class="isi">: {{ $d['nama'] }}</td>
+            <td class="label">Kelas</td><td class="isi">: {{ $d['kelas'] }}</td>
+          </tr>
+          <tr>
+            <td class="label">NIS/NISN</td><td class="isi">: {{ $d['nis'] }} / {{ $d['nisn'] }}</td>
+            <td class="label">Fase</td><td class="isi">: {{ $d['fase'] }}</td>
+          </tr>
+          <tr>
+            <td class="label">Nama Sekolah</td><td class="isi">: {{ $d['namaSekolah'] }}</td>
+            <td class="label">Semester</td><td class="isi">: {{ $d['semesterKe'] }}</td>
+          </tr>
+          <tr>
+            <td class="label">Alamat</td><td class="isi">: {{ $d['alamatSekolah'] }}</td>
+            <td class="label">Tahun Pelajaran</td><td class="isi">: {{ $d['tahunPelajaran'] }}</td>
+          </tr>
+        </table>
+
+        <div class="seksi" style="text-align:center">Kokurikuler</div>
+        <p class="narasi">{{ $d['narasiKoku'] ?? '' }}</p>
+
+        <table class="ekskul">
+          <thead>
+            <tr><th style="width:6%">No</th><th style="width:30%">Ekstrakurikuler</th><th>Keterangan</th></tr>
+          </thead>
+          <tbody>
+            @foreach ($d['ekskul'] as $e)
+              <tr>
+                <td class="tengah">{{ $loop->iteration }}</td>
+                <td>{{ $e->ekskul?->nama ?? '-' }}</td>
+                <td>{{ $e->keterangan ?? $e->predikat ?? '' }}</td>
+              </tr>
+            @endforeach
+            @if ($d['ekskul']->isEmpty())
+              <tr><td class="tengah">1</td><td></td><td></td></tr>
+            @endif
+          </tbody>
+        </table>
+
+        <table class="dua-kolom" style="margin-top:12px">
+          <tr>
+            <td style="width:48%; padding-right:8px">
+              <table class="kotak">
+                <tr><th colspan="2">Ketidakhadiran</th></tr>
+                <tr><td style="width:55%">Sakit</td><td>: {{ $d['hadir']['sakit'] > 0 ? $d['hadir']['sakit'] . ' hari' : '- hari' }}</td></tr>
+                <tr><td>Izin</td><td>: {{ $d['hadir']['izin'] > 0 ? $d['hadir']['izin'] . ' hari' : '- hari' }}</td></tr>
+                <tr><td>Tanpa Keterangan</td><td>: {{ $d['hadir']['alpa'] > 0 ? $d['hadir']['alpa'] . ' hari' : '- hari' }}</td></tr>
+              </table>
+            </td>
+            <td style="width:52%; padding-left:8px">
+              <table class="kotak">
+                <tr><th>Catatan Wali Kelas</th></tr>
+                <tr><td style="min-height:60px">{{ $d['catatanWali'] ?? '' }}</td></tr>
+              </table>
+            </td>
+          </tr>
+        </table>
+
+        <div class="seksi">Tanggapan Orang Tua/Wali Murid</div>
+        <div style="border:0.6pt solid #000; height:56px"></div>
+
+        @if ($d['kenaikanTeks'])
+          <p style="margin-top:12px"><strong>Keterangan Kenaikan Kelas : {{ $d['kenaikanTeks'] }}</strong></p>
+        @endif
+
+        <table class="ttd" style="margin-top:18px">
+          <tr>
+            <td style="width:34%"></td>
+            <td style="width:32%"></td>
+            <td style="width:34%">{{ $d['tempat'] }}@if ($d['tanggalTeks']), {{ $d['tanggalTeks'] }}@endif</td>
+          </tr>
+          <tr>
+            <td>Orang Tua Murid</td>
+            <td></td>
+            <td>Wali Kelas</td>
+          </tr>
+          <tr>
+            <td class="garis-nama">......................................</td>
+            <td></td>
+            <td class="garis-nama"><strong>{{ $d['waliNama'] }}</strong><br>NIP. {{ $d['waliNip'] ?? '-' }}</td>
+          </tr>
+        </table>
+
+        <table class="ttd" style="margin-top:6px">
+          <tr><td class="tengah">Kepala Sekolah</td></tr>
+          <tr><td class="tengah garis-nama"><strong>{{ $d['kepsekNama'] }}</strong><br>NIP. {{ $d['kepsekNip'] ?? '-' }}</td></tr>
+        </table>
+
+        <div class="kaki">{{ $d['kelas'] }} | {{ $d['nama'] }} | {{ $d['nis'] }}</div>
+      </div>
+
+    </div>
+  @endforeach
+</body>
+
+</html>
