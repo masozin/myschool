@@ -138,6 +138,19 @@
       page-break-after: auto;
     }
   </style>
+  @if (in_array('k7b', $dokumen))
+    {{-- K7B padat: margin atas-bawah lebih sempit agar
+         satu register muat satu halaman penuh. --}}
+    <style>
+      @page {
+        margin: 7mm 0;
+      }
+
+      body {
+        margin: 0 12mm;
+      }
+    </style>
+  @endif
 </head>
 
 <body>

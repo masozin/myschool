@@ -20,7 +20,7 @@
   <div class="halaman">
     <div class="kanan" style="font-size: 10.5pt;">Formulir BOS K7B</div>
 
-    <div class="tengah tebal" style="font-size: 13pt; margin: 10px 0 16px;">REGISTER PENUTUPAN KAS</div>
+    <div class="tengah tebal" style="font-size: 13pt; margin: 4px 0 10px;">REGISTER PENUTUPAN KAS</div>
 
     <table class="plain">
       <tr>
@@ -55,7 +55,7 @@
       </tr>
     </table>
 
-    <p style="text-align: left; margin-top: 14px;">Saldo Kas (B) terdiri dari :</p>
+    <p style="text-align: left; margin-top: 8px;">Saldo Kas (B) terdiri dari :</p>
 
     <table class="plain">
       <tr>
@@ -130,19 +130,19 @@
     </table>
     <p style="text-align: left;">Tidak ada perbedaan antara Saldo BKU dan saldo Kas</p>
 
-    <table class="ttd">
+    <table class="ttd" style="margin-top: 10px;">
       <tr>
         <td style="width: 50%;">
           Yang diperiksa<br>
           Bendahara/Pemegang Kas
-          <div class="nama-ttd">{{ $d['ttd']['bendahara']['nama'] ?? '' }}</div>
+          <div class="nama-ttd" style="margin-top: 40px;">{{ $d['ttd']['bendahara']['nama'] ?? '' }}</div>
           NIP. {{ $d['ttd']['bendahara']['nip'] ?? '-' }}
         </td>
         <td>
           {{ $d['tempat'] }}, {{ $kas['tanggal_tutup']->locale('id')->translatedFormat('j F Y') }}<br>
           Yang Memeriksa<br>
           Kepala Sekolah
-          <div class="nama-ttd">{{ $d['ttd']['kepala']['nama'] ?? '' }}</div>
+          <div class="nama-ttd" style="margin-top: 40px;">{{ $d['ttd']['kepala']['nama'] ?? '' }}</div>
           NIP. {{ $d['ttd']['kepala']['nip'] ?? '-' }}
         </td>
       </tr>
