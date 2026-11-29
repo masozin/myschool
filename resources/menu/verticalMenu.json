@@ -107,6 +107,26 @@
             "Admin",
             "Operator Sekolah"
           ]
+        },
+        {
+          "name": "Tujuan Pembelajaran",
+          "icon": "menu-icon icon-base ri ri-target-line",
+          "slug": "rapor.tp",
+          "url": "rapor/tp",
+          "roles": [
+            "Admin",
+            "Operator Sekolah"
+          ]
+        },
+        {
+          "name": "Pengaturan Rapor",
+          "icon": "menu-icon icon-base ri ri-book-open-line",
+          "slug": "rapor.pengaturan",
+          "url": "rapor/pengaturan",
+          "roles": [
+            "Admin",
+            "Operator Sekolah"
+          ]
         }
       ]
     },

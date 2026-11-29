@@ -17,6 +17,8 @@ use App\Http\Controllers\LearningQuizController;
 use App\Http\Controllers\LearningTopicController;
 use App\Http\Controllers\MapelMappingController;
 use App\Http\Controllers\MapelDapodikController;
+use App\Http\Controllers\RaporPengaturanController;
+use App\Http\Controllers\RaporTpController;
 use App\Http\Controllers\MapelMasterController;
 use App\Http\Controllers\pages\UserManagement;
 use App\Http\Controllers\PresensiController;
@@ -331,6 +333,36 @@ Route::controller(MapelDapodikController::class)
     Route::post('/dapodik/petakan', 'petakan')->name('mapel.dapodik.petakan');
     Route::post('/dapodik/lepas', 'lepas')->name('mapel.dapodik.lepas');
   });
+
+/*
+|--------------------------------------------------------------------------
+| ERAPOR FASE 1A — Tujuan Pembelajaran & Pengaturan Rapor
+|--------------------------------------------------------------------------
+*/
+Route::middleware(['auth:sanctum', 'role:Admin|Operator Sekolah'])->group(function () {
+  Route::controller(RaporTpController::class)
+    ->prefix('rapor')
+    ->group(function () {
+      Route::get('/tp', 'index')->name('rapor.tp');
+      Route::post('/tp', 'store')->name('rapor.tp.store');
+      Route::put('/tp/{id}', 'update')->name('rapor.tp.update');
+      Route::delete('/tp/{id}', 'destroy')->name('rapor.tp.destroy');
+      Route::post('/tp/salin', 'salin')->name('rapor.tp.salin');
+    });
+  Route::controller(RaporPengaturanController::class)
+    ->prefix('rapor/pengaturan')
+    ->group(function () {
+      Route::get('/', 'index')->name('rapor.pengaturan');
+      Route::post('/', 'simpanPengaturan')->name('rapor.pengaturan.simpan');
+      Route::post('/kktp', 'simpanKktp')->name('rapor.pengaturan.kktp');
+      Route::post('/dimensi', 'storeDimensi')->name('rapor.pengaturan.dimensi.store');
+      Route::delete('/dimensi/{id}', 'destroyDimensi')->name('rapor.pengaturan.dimensi.destroy');
+      Route::post('/subdimensi', 'storeSubdimensi')->name('rapor.pengaturan.subdimensi.store');
+      Route::delete('/subdimensi/{id}', 'destroySubdimensi')->name('rapor.pengaturan.subdimensi.destroy');
+      Route::post('/ekskul', 'storeEkskul')->name('rapor.pengaturan.ekskul.store');
+      Route::delete('/ekskul/{id}', 'destroyEkskul')->name('rapor.pengaturan.ekskul.destroy');
+    });
+});
 
 /*
 |--------------------------------------------------------------------------
