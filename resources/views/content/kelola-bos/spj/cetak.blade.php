@@ -143,11 +143,11 @@
          satu register muat satu halaman penuh. --}}
     <style>
       @page {
-        margin: 12mm 0 5mm;
+        margin: 15mm 0;
       }
 
       body {
-        margin: 0 12mm 0 20mm;
+        margin: 0 15mm 0 23mm;
       }
     </style>
   @endif
