@@ -14,9 +14,10 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 /**
- * Pengaturan Rapor (eRapor Fase 1A): bobot nilai akhir, KKTP per
- * mapel per fase, referensi Dimensi Profil Lulusan (kokurikuler),
- * dan master ekstrakurikuler — semuanya per sekolah terpilih.
+ * Pengaturan Rapor (eRapor Fase 1A): ambang deskripsi, tanggal &
+ * tempat tanda tangan rapor, KKTP per mapel per fase, referensi
+ * Dimensi Profil Lulusan (kokurikuler), dan master
+ * ekstrakurikuler — semuanya per sekolah terpilih.
  * Pengaturan nilai berlaku untuk semester aktif MySchool.
  */
 class RaporPengaturanController extends Controller
@@ -89,15 +90,10 @@ class RaporPengaturanController extends Controller
     $data = $request->validate([
       'sekolah_id' => ['required', 'integer'],
       'semester_id' => ['required', 'integer'],
-      'bobot_formatif' => ['required', 'integer', 'min:0', 'max:100'],
-      'bobot_sumatif' => ['required', 'integer', 'min:0', 'max:100'],
       'ambang_sangat_baik' => ['required', 'numeric', 'min:0', 'max:100'],
       'tanggal_rapor' => ['nullable', 'date'],
       'tempat' => ['nullable', 'string', 'max:100'],
     ]);
-    if ((int) $data['bobot_formatif'] + (int) $data['bobot_sumatif'] === 0) {
-      return back()->with('error', 'Bobot formatif dan sumatif tidak boleh sama-sama nol.');
-    }
     RaporPengaturan::updateOrCreate(
       ['sekolah_id' => $data['sekolah_id'], 'semester_id' => $data['semester_id']],
       $data

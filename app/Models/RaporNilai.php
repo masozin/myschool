@@ -9,11 +9,16 @@ class RaporNilai extends Model
 {
   protected $table = 'rapor_nilai';
 
-  protected $fillable = ['sekolah_id','semester_id','pengampu_id','anggota_rombel_id','siswa_id','tp_id','jenis','penilaian_ke','nilai'];
+  protected $fillable = ['sekolah_id','semester_id','pengampu_id','anggota_rombel_id','siswa_id','tp_id','target_id','jenis','penilaian_ke','nilai'];
 
   public function tp(): BelongsTo
   {
     return $this->belongsTo(RaporTp::class, 'tp_id');
+  }
+
+  public function target(): BelongsTo
+  {
+    return $this->belongsTo(RaporTargetCapaian::class, 'target_id');
   }
 
   public function pengampu(): BelongsTo

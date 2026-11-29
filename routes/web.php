@@ -20,6 +20,7 @@ use App\Http\Controllers\MapelDapodikController;
 use App\Http\Controllers\RaporCetakController;
 use App\Http\Controllers\RaporLegerController;
 use App\Http\Controllers\RaporStatusController;
+use App\Http\Controllers\RaporTargetController;
 use App\Http\Controllers\RaporKelasController;
 use App\Http\Controllers\RaporNilaiController;
 use App\Http\Controllers\RaporPengaturanController;
@@ -355,6 +356,19 @@ Route::controller(RaporTpController::class)
     Route::put('/tp/{id}', 'update')->name('rapor.tp.update');
     Route::delete('/tp/{id}', 'destroy')->name('rapor.tp.destroy');
     Route::post('/tp/salin', 'salin')->name('rapor.tp.salin');
+  });
+
+// Target Capaian: pola sama dengan TP — dibuka Admin/Operator
+// (pantau) + Guru; mengubah isinya hanya guru pengampu mapelnya.
+Route::controller(RaporTargetController::class)
+  ->prefix('rapor')
+  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah|Guru'])
+  ->group(function () {
+    Route::get('/target', 'index')->name('rapor.target');
+    Route::post('/target', 'store')->name('rapor.target.store');
+    Route::put('/target/{id}', 'update')->name('rapor.target.update');
+    Route::delete('/target/{id}', 'destroy')->name('rapor.target.destroy');
+    Route::post('/target/salin', 'salin')->name('rapor.target.salin');
   });
 
 Route::middleware(['auth:sanctum', 'role:Admin|Operator Sekolah'])->group(function () {

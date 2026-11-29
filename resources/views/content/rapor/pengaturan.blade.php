@@ -48,18 +48,14 @@
           @csrf
           <input type="hidden" name="sekolah_id" value="{{ $sekolah?->id }}">
           <input type="hidden" name="semester_id" value="{{ $semester->id }}">
-          <div class="col-md-2">
-            <label class="form-label">Bobot Formatif (%)</label>
-            <input type="number" name="bobot_formatif" class="form-control" min="0" max="100" value="{{ $pengaturan?->bobot_formatif ?? 50 }}" required>
-          </div>
-          <div class="col-md-2">
-            <label class="form-label">Bobot Sumatif (%)</label>
-            <input type="number" name="bobot_sumatif" class="form-control" min="0" max="100" value="{{ $pengaturan?->bobot_sumatif ?? 50 }}" required>
+          <div class="col-md-4">
+            <label class="form-label">Perhitungan Nilai Akhir</label>
+            <p class="form-control-plaintext text-muted mb-0">Murni dari nilai sumatif per target capaian + sumatif akhir, sesuai aturan Kurikulum Merdeka. Nilai formatif hanya catatan pemantauan guru dan tidak masuk nilai rapor.</p>
           </div>
           <div class="col-md-2">
             <label class="form-label">Ambang "Sangat Baik"</label>
             <input type="number" name="ambang_sangat_baik" class="form-control" min="0" max="100" step="0.01" value="{{ $pengaturan?->ambang_sangat_baik ?? 90 }}" required>
-            <div class="form-text">Nilai TP ≥ ambang → "penguasaan yang sangat baik".</div>
+            <div class="form-text">Nilai capaian ≥ ambang → "penguasaan yang sangat baik".</div>
           </div>
           <div class="col-md-3">
             <label class="form-label">Tanggal Rapor</label>

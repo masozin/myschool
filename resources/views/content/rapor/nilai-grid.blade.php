@@ -25,14 +25,22 @@
     <div class="card-body">
       <p class="text-muted mb-0">
         Guru: {{ $pengampu->ptk?->nama_ptk ?? '-' }}. Kolom TP adalah nilai <strong>formatif</strong> per
-        Tujuan Pembelajaran (arahkan kursor ke judul kolom untuk membaca ringkasannya), ditambah satu
-        nilai <strong>Sumatif</strong> lingkup materi dan satu <strong>Sumatif Akhir</strong> (STS/SAS).
-        Kosongkan sel untuk menghapus nilainya.
+        Tujuan Pembelajaran (arahkan kursor ke judul kolom untuk membaca ringkasannya). Kolom
+        <strong>Sumatif</strong> diisi per <strong>Target Capaian</strong> (arahkan kursor ke judul kolom
+        untuk membaca teks targetnya), ditambah satu <strong>Sumatif Akhir</strong> (SAS).
+        Nilai akhir rapor dihitung <strong>murni dari nilai sumatif</strong> — nilai formatif hanya
+        catatan pemantauan dan tidak masuk nilai rapor. Kosongkan sel untuk menghapus nilainya.
       </p>
       @if ($tps->isEmpty())
         <div class="alert alert-warning mt-3 mb-0">
           Belum ada TP untuk mapel ini pada Kelas {{ $pengampu->rombel?->tingkat }} (Fase {{ $fase }}) semester ini — nilai formatif belum bisa diisi.
           Tambahkan dulu di menu <strong>Tujuan Pembelajaran</strong>. Nilai sumatif tetap dapat diisi.
+        </div>
+      @endif
+      @if ($targets->isEmpty())
+        <div class="alert alert-warning mt-3 mb-0">
+          Belum ada Target Capaian untuk mapel ini pada Kelas {{ $pengampu->rombel?->tingkat }} semester ini — nilai sumatif per target belum bisa diisi.
+          Susun dulu di menu <strong>Target Capaian</strong>. Nilai Sumatif Akhir tetap dapat diisi.
         </div>
       @endif
     </div>
@@ -50,7 +58,12 @@
                 @foreach ($tps as $tp)
                   <th style="min-width:6.5rem" title="{{ $tp->ringkasan }}">TP {{ $tp->urutan + 1 }}</th>
                 @endforeach
-                <th style="min-width:6.5rem">Sumatif</th>
+                @foreach ($targets as $t)
+                  <th style="min-width:6.5rem" title="{{ $t->teks }}">Sumatif {{ $t->kode ?: $loop->iteration }}</th>
+                @endforeach
+                @if ($adaSumatifUmum)
+                  <th style="min-width:6.5rem" title="Nilai sumatif lama sebelum model target capaian">Sumatif (lama)</th>
+                @endif
                 <th style="min-width:6.5rem">Sumatif Akhir</th>
               </tr>
             </thead>
@@ -65,10 +78,19 @@
                         value="{{ $nilai[$a->id]['F'][$tp->id] ?? '' }}">
                     </td>
                   @endforeach
-                  <td>
-                    <input type="number" step="0.01" min="0" max="100" class="form-control form-control-sm"
-                      name="sumatif[{{ $a->id }}]" value="{{ $nilai[$a->id]['S'] ?? '' }}">
-                  </td>
+                  @foreach ($targets as $t)
+                    <td>
+                      <input type="number" step="0.01" min="0" max="100" class="form-control form-control-sm"
+                        name="sumatif_target[{{ $a->id }}][{{ $t->id }}]"
+                        value="{{ $nilai[$a->id]['S'][$t->id] ?? '' }}">
+                    </td>
+                  @endforeach
+                  @if ($adaSumatifUmum)
+                    <td>
+                      <input type="number" step="0.01" min="0" max="100" class="form-control form-control-sm"
+                        name="sumatif[{{ $a->id }}]" value="{{ $nilai[$a->id]['S0'] ?? '' }}">
+                    </td>
+                  @endif
                   <td>
                     <input type="number" step="0.01" min="0" max="100" class="form-control form-control-sm"
                       name="sumatif_akhir[{{ $a->id }}]" value="{{ $nilai[$a->id]['SA'] ?? '' }}">

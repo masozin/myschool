@@ -24,14 +24,13 @@
         <div class="table-responsive">
           <table class="table table-sm align-middle">
             <thead>
-              <tr><th>Rombel</th><th>Mata Pelajaran</th><th>Guru</th><th style="width:9rem">Aksi</th></tr>
+              <tr><th>Rombel</th><th>Mata Pelajaran</th><th style="width:9rem">Aksi</th></tr>
             </thead>
             <tbody>
               @foreach ($pengampu as $p)
                 <tr>
                   <td>{{ $p->rombel?->nama_rombel ?? '-' }}</td>
                   <td>{{ $p->mapping?->masterMapel?->nama ?? '-' }}</td>
-                  <td>{{ $p->ptk?->nama_ptk ?? '-' }}</td>
                   <td><a href="{{ route('rapor.nilai.grid', $p->id) }}" class="btn btn-primary btn-sm">Isi Nilai</a></td>
                 </tr>
               @endforeach
