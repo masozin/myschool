@@ -19,7 +19,7 @@
   <tr>
     <td>Nomor</td>
     <td>:</td>
-    <td>800/........../{{ $d['tahun'] }}</td>
+    <td>{{ !empty($d['nomor_surat']['sp3b']) ? $d['nomor_surat']['sp3b'] : '800/........../' . $d['tahun'] }}</td>
   </tr>
 </table>
 

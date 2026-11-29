@@ -7,7 +7,8 @@
 @endphp
 
 <div class="judul">SURAT PERNYATAAN TANGGUNG JAWAB</div>
-<div class="nomor">Nomor : 800/........../{{ $d['tahun'] }}</div>
+<div class="nomor">Nomor :
+  {{ !empty($d['nomor_surat']['pernyataan']) ? $d['nomor_surat']['pernyataan'] : '800/........../' . $d['tahun'] }}</div>
 
 <table class="plain">
   <tr>

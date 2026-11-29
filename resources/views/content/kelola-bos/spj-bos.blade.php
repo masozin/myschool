@@ -183,7 +183,7 @@
         <div class="card-header py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
           <h6 class="mb-0">Dokumen Laporan Singkat — Tahap {{ $dataSpj['tahap_romawi'] }} {{ $tahunTerpilih }}
             ({{ $dataSpj['label_periode'] }})</h6>
-          <a href="{{ $urlCetak('paket') }}" target="_blank" class="btn btn-primary btn-sm">
+          <a href="{{ $urlCetak('paket') }}" target="_blank" class="btn btn-primary btn-sm" data-cetak-spj="paket">
             <i class="icon-base ri ri-printer-line me-1"></i>Cetak Semua (1 PDF)</a>
         </div>
         <div class="list-group list-group-flush">
@@ -193,8 +193,20 @@
               <div class="flex-grow-1">
                 <div class="fw-semibold">{{ $info[0] }}</div>
                 <div class="text-muted small">{{ $info[1] }}</div>
+                @if (in_array($jenis, ['pengantar', 'pernyataan', 'sp3b'], true))
+                  <div class="input-group input-group-sm mt-2" style="max-width: 360px;">
+                    <input type="text" class="form-control" data-nomor-untuk="{{ $jenis }}"
+                      placeholder="Nomor surat (kosong = pola titik)">
+                    @if ($nomorAktif)
+                      <button type="button" class="btn btn-outline-secondary" data-generate-nomor="{{ $jenis }}"
+                        title="Isi nomor berikutnya dari penomoran surat sekolah">
+                        <i class="icon-base ri ri-refresh-line me-1"></i>Generate</button>
+                    @endif
+                  </div>
+                @endif
               </div>
-              <a href="{{ $urlCetak($jenis) }}" target="_blank" class="btn btn-outline-primary btn-sm">
+              <a href="{{ $urlCetak($jenis) }}" target="_blank" class="btn btn-outline-primary btn-sm"
+                data-cetak-spj="{{ $jenis }}">
                 <i class="icon-base ri ri-printer-line me-1"></i>Cetak PDF</a>
             </div>
           @endforeach
@@ -310,5 +322,49 @@
       </div>
     @endif
   @endif
+
+  <script>
+    (function () {
+      var JENIS_NOMOR = ['pengantar', 'pernyataan', 'sp3b'];
+      function nilaiNomor(jenis) {
+        var inp = document.querySelector('[data-nomor-untuk="' + jenis + '"]');
+        return inp ? inp.value.trim() : '';
+      }
+      // Sisipkan nomor surat dari isian ke URL cetak saat
+      // tombol cetak dokumen bernomor / paket diklik.
+      document.querySelectorAll('[data-cetak-spj]').forEach(function (tautan) {
+        tautan.addEventListener('click', function (e) {
+          var jenis = tautan.getAttribute('data-cetak-spj');
+          if (JENIS_NOMOR.indexOf(jenis) === -1 && jenis !== 'paket') return;
+          e.preventDefault();
+          var url = tautan.getAttribute('href');
+          if (jenis === 'paket') {
+            JENIS_NOMOR.forEach(function (j) {
+              var v = nilaiNomor(j);
+              if (v) url += '&nomor_' + j + '=' + encodeURIComponent(v);
+            });
+          } else {
+            var v2 = nilaiNomor(jenis);
+            if (v2) url += '&nomor=' + encodeURIComponent(v2);
+          }
+          window.open(url, '_blank');
+        });
+      });
+      // Tombol Generate: isi nomor berikutnya dari
+      // penomoran surat sekolah (pratinjau, tidak terpakai).
+      document.querySelectorAll('[data-generate-nomor]').forEach(function (tombol) {
+        tombol.addEventListener('click', function () {
+          var inp = document.querySelector('[data-nomor-untuk="' + tombol.getAttribute('data-generate-nomor') + '"]');
+          if (!inp) return;
+          tombol.disabled = true;
+          fetch(@json(url('/kelola-bos/spj-bos/nomor-berikutnya')), { headers: { 'Accept': 'application/json' } })
+            .then(function (r) { return r.json(); })
+            .then(function (d) { if (d && d.nomor) inp.value = d.nomor; })
+            .catch(function () {})
+            .finally(function () { tombol.disabled = false; });
+        });
+      });
+    })();
+  </script>
 
 @endsection

@@ -3387,6 +3387,7 @@ class KelolaBosController extends Controller
     if (!$konteks['sekolahId']) {
       return view('content.kelola-bos.spj-bos', $konteks + [
         'dataSpj' => null,
+        'nomorAktif' => $konteks['sekolah'] && $konteks['sekolah']->hasFitur('surat-keluar'),
         'daftarTahun' => [],
         'daftarSumber' => collect(),
         'tahunTerpilih' => null,
@@ -3398,6 +3399,7 @@ class KelolaBosController extends Controller
     if ($k['tahun'] === null) {
       return view('content.kelola-bos.spj-bos', $konteks + [
         'dataSpj' => null,
+        'nomorAktif' => $konteks['sekolah'] && $konteks['sekolah']->hasFitur('surat-keluar'),
         'daftarTahun' => $k['daftarTahun'],
         'daftarSumber' => $k['daftarSumber'],
         'tahunTerpilih' => null,
@@ -3408,11 +3410,36 @@ class KelolaBosController extends Controller
 
     return view('content.kelola-bos.spj-bos', $konteks + [
       'dataSpj' => $this->dataSpjBos($k),
+      'nomorAktif' => $konteks['sekolah'] && $konteks['sekolah']->hasFitur('surat-keluar'),
       'daftarTahun' => $k['daftarTahun'],
       'daftarSumber' => $k['daftarSumber'],
       'tahunTerpilih' => $k['tahun'],
       'tahapTerpilih' => $k['tahap'],
       'sumberTerpilih' => $k['sumberId'],
+    ]);
+  }
+
+  /**
+   * Pratinjau nomor surat berikutnya dari penomoran surat
+   * keluar sekolah (kategori 800, mengikuti pola nomor
+   * dokumen SPJ) untuk tombol Generate di halaman SPJ BOS.
+   * Hanya pratinjau — nomor resmi tidak terpakai sampai
+   * sebuah surat keluar benar-benar diterbitkan.
+   */
+  public function spjNomorBerikutnya(Request $request)
+  {
+    $konteks = $this->konteksUmum($request);
+    $sekolah = $konteks['sekolah'];
+    if (!$sekolah || !$sekolah->hasFitur('surat-keluar')) {
+      abort(404);
+    }
+    \App\Support\NomorSurat::pastikanKategoriBawaan($sekolah->id);
+    $kategori = \App\Models\SuratKategori::where('sekolah_id', $sekolah->id)
+      ->where('kode', '800')
+      ->first();
+
+    return response()->json([
+      'nomor' => \App\Support\NomorSurat::contohBerikutnya($sekolah->id, $kategori),
     ]);
   }
 
@@ -3435,6 +3462,13 @@ class KelolaBosController extends Controller
     // Opsi rincian pecahan uang K7B: 'otomatis' memecah
     // saldo tunai ke pecahan, selain itu kosong (manual).
     $data['pecahan_otomatis'] = $request->query('pecahan') === 'otomatis';
+    // Nomor surat dari isian halaman SPJ BOS, per dokumen;
+    // parameter 'nomor' umum menjadi cadangan cetak tunggal.
+    $nomorUmum = trim((string) $request->query('nomor', ''));
+    $data['nomor_surat'] = [];
+    foreach (['pengantar', 'pernyataan', 'sp3b'] as $jns) {
+      $data['nomor_surat'][$jns] = trim((string) $request->query('nomor_' . $jns, '')) ?: $nomorUmum;
+    }
     // Dokumen kas (Fase 3) memakai arus kas per bulan.
     if (in_array($jenis, ['data-kas', 'k7b', 'k7c'], true)) {
       $data['kas'] = $this->kasBulananSpj($k['sekolahId'], $k['anggaranIds'], $data['tahun']);
