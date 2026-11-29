@@ -299,10 +299,13 @@ class DapodikSinkronController extends Controller
         ->where('semester_id', $semester->id)
         ->where('dapodik_id', $guid)->first();
       if (!$rombel) {
+        // Pencocokan nama berdasar MAKNA (tingkat + huruf cabang), bukan
+        // ejaan: "Kelas 1.A" = "Kelas 1a" = "1A" = "Kelas I-A".
+        $kunciNama = $this->kunciRombel($nama);
         $rombel = Rombel::where('sekolah_id', $sekolahId)
           ->where('semester_id', $semester->id)
-          ->whereRaw('LOWER(nama_rombel) = ?', [mb_strtolower(trim($nama))])
-          ->first();
+          ->get()
+          ->first(fn ($r) => $this->kunciRombel($r->nama_rombel) === $kunciNama);
         if ($rombel && !$rombel->dapodik_id) {
           $rombel->dapodik_id = $guid;
           $rombel->save();
@@ -415,6 +418,55 @@ class DapodikSinkronController extends Controller
   }
 
   /** Ambil nilai pertama yang ada & tidak kosong dari daftar kunci. */
+  /**
+   * Kunci makna nama rombel: tingkat (angka arab/romawi disetarakan) +
+   * sisa huruf cabang. Gaya penulisan bebas - "Kelas 1.A", "kelas 1a",
+   * "1A", "Kelas I - A", "Kelas 1-A" semua berkunci sama; "Kelas 5"
+   * tetap berbeda dari "Kelas 5.B". Nama yang polanya tak terbaca
+   * (tanpa angka tingkat) jatuh ke normalisasi ejaan dasar.
+   */
+  private function kunciRombel(?string $nama): string
+  {
+    $n = mb_strtolower(trim((string) $nama));
+    $n = str_replace(['.', '-', '_', '/'], ' ', $n);
+    $tokens = preg_split('/\s+/', $n, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+    $romawi = [
+      'i' => 1, 'ii' => 2, 'iii' => 3, 'iv' => 4, 'v' => 5, 'vi' => 6,
+      'vii' => 7, 'viii' => 8, 'ix' => 9, 'x' => 10, 'xi' => 11, 'xii' => 12,
+    ];
+    $tingkat = null;
+    $sisa = [];
+    foreach ($tokens as $t) {
+      if ($t === 'kelas' || $t === 'rombel') {
+        continue;
+      }
+      if ($tingkat === null && ctype_digit($t)) {
+        $tingkat = (int) $t;
+        continue;
+      }
+      if ($tingkat === null && isset($romawi[$t])) {
+        $tingkat = $romawi[$t];
+        continue;
+      }
+      if ($tingkat === null && preg_match('/^(\d+)([a-z]+)$/', $t, $m)) {
+        $tingkat = (int) $m[1];
+        $sisa[] = $m[2];
+        continue;
+      }
+      if ($tingkat === null && preg_match('/^(xii|xi|x|ix|viii|vii|vi|iv|v|iii|ii|i)([a-z])$/', $t, $m)) {
+        $tingkat = $romawi[$m[1]];
+        $sisa[] = $m[2];
+        continue;
+      }
+      $sisa[] = $t;
+    }
+    if ($tingkat === null) {
+      return 'nama:' . (preg_replace('/[\s.\-_\/]+/', '', $n) ?? '');
+    }
+
+    return 't' . $tingkat . ':' . implode('', $sisa);
+  }
+
   private function ambil(array $row, array $kunciList): ?string
   {
     foreach ($kunciList as $kunci) {
