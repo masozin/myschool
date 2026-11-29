@@ -9,11 +9,10 @@ use Illuminate\Database\Seeder;
 /**
  * Referensi 8 Dimensi Profil Lulusan (format kokurikuler 2025).
  *
- * Daftar dimensi resmi; subdimensi yang sudah pasti dari contoh
- * rapor SDN 01 Toto Rejo (Keimanan & Kemandirian). Subdimensi
- * dimensi lain ditambahkan Admin lewat halaman Pengaturan Rapor
- * mengikuti panduan sekolah — daftar ini DATA, bukan kode, agar
- * koreksi tidak membutuhkan perubahan program.
+ * Daftar dimensi + 25 subdimensi resmi sesuai referensi aplikasi
+ * eRapor (tabel projec_dpl_subdimensi, diverifikasi dari basis
+ * data sekolah 2026-11-29). Daftar ini DATA, bukan kode: koreksi
+ * tetap dapat dilakukan Admin lewat halaman Pengaturan Rapor.
  *
  * Jalankan: php artisan db:seed --class=RaporProfilSeeder
  */
@@ -25,19 +24,52 @@ class RaporProfilSeeder extends Seeder
       'Keimanan dan Ketakwaan terhadap Tuhan Yang Maha Esa' => [
         'Hubungan dengan Tuhan Yang Maha Esa',
         'Hubungan dengan sesama manusia',
-        'Hubungan dengan lingkungan alam',
+        'Hubungan dengan Lingkungan Alam',
       ],
-      'Kewargaan' => [],
-      'Penalaran Kritis' => [],
-      'Kreativitas' => [],
-      'Kolaborasi' => [],
+      'Kewargaan' => [
+        'Kewargaan Lokal',
+        'Kewargaan Nasional',
+        'Kewargaan Global',
+      ],
+      'Penalaran Kritis' => [
+        'Penyampaian Argumentasi',
+        'Pengambilan Keputusan',
+        'Penyelesaian Masalah',
+      ],
+      'Kreativitas' => [
+        'Gagasan baru',
+        'Fleksibilitas berpikir',
+        'Karya',
+      ],
+      'Kolaborasi' => [
+        'Peduli',
+        'Berbagi',
+        'Kerja sama',
+      ],
       'Kemandirian' => [
-        'Bertanggung jawab',
+        'Bertanggung Jawab',
         'Kepemimpinan',
-        'Pengembangan diri',
+        'Pengembangan Diri',
       ],
-      'Kesehatan' => [],
-      'Komunikasi' => [],
+      'Kesehatan' => [
+        'Hidup bersih dan sehat',
+        'Kebugaran, kesehatan fisik, dan kesehatan mental',
+        'Kesehatan Lingkungan',
+      ],
+      'Komunikasi' => [
+        'Menyimak',
+        'Berbicara',
+        'Membaca',
+        'Menulis',
+      ],
+    ];
+
+    // Ejaan lama (seed Fase 1A dari contoh rapor) → ejaan resmi,
+    // agar menjalankan ulang seeder tidak menggandakan subdimensi.
+    $ejaanLama = [
+      'Bertanggung jawab' => 'Bertanggung Jawab',
+      'Pengembangan diri' => 'Pengembangan Diri',
+      'Hubungan dengan lingkungan alam' => 'Hubungan dengan Lingkungan Alam',
     ];
 
     $urut = 0;
@@ -47,6 +79,10 @@ class RaporProfilSeeder extends Seeder
         ['nama' => $nama],
         ['urutan' => $urut]
       );
+      foreach ($ejaanLama as $lama => $baru) {
+        RaporProfilSubdimensi::where('dimensi_id', $d->id)
+          ->where('nama', $lama)->update(['nama' => $baru]);
+      }
       $u = 0;
       foreach ($subs as $sub) {
         $u++;

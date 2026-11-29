@@ -279,6 +279,25 @@
       ]
     },
     {
+      "name": "Kelompok Kokurikuler",
+      "icon": "menu-icon icon-base ri ri-group-line",
+      "slug": "rapor.koku.kelompok",
+      "url": "rapor/koku/kelompok",
+      "roles": [
+        "Admin",
+        "Operator Sekolah"
+      ]
+    },
+    {
+      "name": "Nilai Kokurikuler",
+      "icon": "menu-icon icon-base ri ri-award-line",
+      "slug": "rapor.koku.nilai",
+      "url": "rapor/koku/nilai",
+      "roles": [
+        "Guru"
+      ]
+    },
+    {
       "name": "Leger Rapor",
       "icon": "menu-icon icon-base ri ri-table-line",
       "slug": "rapor.leger",

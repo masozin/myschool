@@ -22,6 +22,8 @@ use App\Http\Controllers\RaporLegerController;
 use App\Http\Controllers\RaporStatusController;
 use App\Http\Controllers\RaporTargetController;
 use App\Http\Controllers\RaporKelasController;
+use App\Http\Controllers\RaporKokuKelompokController;
+use App\Http\Controllers\RaporKokuNilaiController;
 use App\Http\Controllers\RaporNilaiController;
 use App\Http\Controllers\RaporPengaturanController;
 use App\Http\Controllers\RaporTpController;
@@ -430,6 +432,46 @@ Route::controller(RaporKelasController::class)
     Route::post('/kelas/{rombelId}/pelengkap', 'simpanPelengkap')->name('rapor.kelas.pelengkap');
     Route::post('/kelas/{rombelId}/finalisasi', 'finalisasi')->name('rapor.kelas.finalisasi');
     Route::post('/kelas/{rombelId}/buka-kunci', 'bukaKunci')->name('rapor.kelas.buka-kunci');
+  });
+
+
+/*
+|--------------------------------------------------------------------------
+| ERAPOR — Modul Kokurikuler (Perbaikan #11)
+|--------------------------------------------------------------------------
+| Operator hanya mengatur kelompok + anggota + koordinator;
+| tema, kegiatan, target, nilai & deskripsi diisi koordinator.
+*/
+Route::controller(RaporKokuKelompokController::class)
+  ->prefix('rapor/koku')
+  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah'])
+  ->group(function () {
+    Route::get('/kelompok', 'index')->name('rapor.koku.kelompok');
+    Route::post('/kelompok', 'store')->name('rapor.koku.kelompok.store');
+    Route::put('/kelompok/{id}', 'update')->name('rapor.koku.kelompok.update');
+    Route::delete('/kelompok/{id}', 'destroy')->name('rapor.koku.kelompok.destroy');
+    Route::get('/kelompok/{id}/anggota', 'anggota')->name('rapor.koku.kelompok.anggota');
+    Route::post('/kelompok/{id}/anggota', 'simpanAnggota')->name('rapor.koku.kelompok.anggota.simpan');
+  });
+
+Route::controller(RaporKokuNilaiController::class)
+  ->prefix('rapor/koku')
+  ->middleware(['auth:sanctum', 'role:Guru'])
+  ->group(function () {
+    Route::get('/nilai', 'index')->name('rapor.koku.nilai');
+    Route::get('/nilai/{kelompokId}/kegiatan', 'kegiatan')->name('rapor.koku.nilai.kegiatan');
+    Route::post('/nilai/{kelompokId}/tema', 'storeTema')->name('rapor.koku.nilai.tema.store');
+    Route::delete('/nilai/{kelompokId}/tema/{temaId}', 'destroyTema')->name('rapor.koku.nilai.tema.destroy');
+    Route::post('/nilai/{kelompokId}/kegiatan', 'storeKegiatan')->name('rapor.koku.nilai.kegiatan.store');
+    Route::put('/nilai/kegiatan/{kegiatanId}', 'updateKegiatan')->name('rapor.koku.nilai.kegiatan.update');
+    Route::delete('/nilai/kegiatan/{kegiatanId}', 'destroyKegiatan')->name('rapor.koku.nilai.kegiatan.destroy');
+    Route::get('/nilai/kegiatan/{kegiatanId}/target', 'target')->name('rapor.koku.nilai.target');
+    Route::post('/nilai/kegiatan/{kegiatanId}/target', 'simpanTarget')->name('rapor.koku.nilai.target.simpan');
+    Route::get('/nilai/kegiatan/{kegiatanId}', 'nilai')->name('rapor.koku.nilai.grid');
+    Route::post('/nilai/kegiatan/{kegiatanId}', 'simpanNilai')->name('rapor.koku.nilai.grid.simpan');
+    Route::get('/nilai/{kelompokId}/deskripsi', 'deskripsi')->name('rapor.koku.nilai.deskripsi');
+    Route::post('/nilai/{kelompokId}/deskripsi/generate', 'generateDeskripsi')->name('rapor.koku.nilai.deskripsi.generate');
+    Route::post('/nilai/{kelompokId}/deskripsi', 'simpanDeskripsi')->name('rapor.koku.nilai.deskripsi.simpan');
   });
 
 Route::controller(RaporCetakController::class)

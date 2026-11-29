@@ -42,63 +42,22 @@
     </div>
   </div>
 
-  <form method="POST" action="{{ route('rapor.kelas.kokurikuler', $rombel->id) }}">
-    @csrf
-    <div class="card mb-4">
-      <div class="card-header"><h5 class="card-title mb-0">2. Penilaian Kokurikuler per Subdimensi</h5></div>
-      <div class="card-body">
-        <p class="text-muted">Isi predikat per subdimensi untuk dimensi yang dinilai semester ini; kosongkan yang tidak dinilai. Narasi dapat disusun otomatis dari predikat (centang di bawah) lalu disunting per siswa.</p>
-        <div class="table-responsive">
-          <table class="table table-sm table-bordered align-middle">
-            <thead>
-              <tr>
-                <th style="min-width:12rem">Siswa</th>
-                @foreach ($dimensi as $d)
-                  @foreach ($d->subdimensi as $sub)
-                    <th style="min-width:9rem" title="{{ $d->nama }}">{{ $sub->nama }}</th>
-                  @endforeach
-                @endforeach
-              </tr>
-            </thead>
-            <tbody>
-              @foreach ($anggota as $a)
-                <tr>
-                  <td>{{ $a->siswa?->nama_siswa ?? '-' }}</td>
-                  @foreach ($dimensi as $d)
-                    @foreach ($d->subdimensi as $sub)
-                      <td>
-                        <select class="form-select form-select-sm" name="koku[{{ $a->id }}][{{ $sub->id }}]" @if (!$bolehUbah) disabled @endif>
-                          <option value="">—</option>
-                          @foreach ($predikatKoku as $p)
-                            <option value="{{ $p }}" @if (($nilaiKoku[$a->id][$sub->id] ?? '') === $p) selected @endif>{{ $p }}</option>
-                          @endforeach
-                        </select>
-                      </td>
-                    @endforeach
-                  @endforeach
-                </tr>
-              @endforeach
-            </tbody>
-          </table>
+  <div class="card mb-4">
+    <div class="card-header"><h5 class="card-title mb-0">2. Kokurikuler (diisi Koordinator Projek)</h5></div>
+    <div class="card-body">
+      <p class="text-muted">
+        Kokurikuler kini diisi oleh <strong>koordinator projek</strong> lewat menu
+        <strong>Nilai Kokurikuler</strong> (kelompok diatur operator lewat menu Kelompok Kokurikuler).
+        Bagian ini hanya menampilkan narasi final per siswa — narasi inilah yang tercetak di rapor.
+      </p>
+      @foreach ($anggota as $a)
+        <div class="mb-3">
+          <label class="form-label">{{ $a->siswa?->nama_siswa ?? '-' }}</label>
+          <div class="border rounded p-2 bg-light" style="min-height:3rem">{{ $narasi[$a->id] ?? '— belum ada deskripsi dari koordinator —' }}</div>
         </div>
-
-        <h6 class="mt-4">Narasi Kokurikuler per Siswa</h6>
-        @foreach ($anggota as $a)
-          <div class="mb-3">
-            <label class="form-label">{{ $a->siswa?->nama_siswa ?? '-' }}</label>
-            <textarea class="form-control" rows="3" name="narasi[{{ $a->id }}]" @if (!$bolehUbah) disabled @endif>{{ $narasi[$a->id] ?? '' }}</textarea>
-          </div>
-        @endforeach
-
-        <label class="form-check mb-3">
-          <input type="checkbox" name="susun_narasi" value="1" class="form-check-input">
-          <span class="form-check-label">Susun ulang semua narasi dari predikat saat menyimpan (menimpa isi kotak narasi)</span>
-        </label>
-        <br>
-        <button type="submit" class="btn btn-primary" @if (!$bolehUbah) disabled @endif>Simpan Penilaian Kokurikuler</button>
-      </div>
+      @endforeach
     </div>
-  </form>
+  </div>
 
   <form method="POST" action="{{ route('rapor.kelas.ekskul', $rombel->id) }}">
     @csrf

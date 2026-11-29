@@ -1,0 +1,72 @@
+@extends('layouts/layoutMaster')
+
+@section('title', 'Input Nilai Kokurikuler')
+
+@section('content')
+
+  @if (session('success'))
+    <div class="alert alert-success">{{ session('success') }}</div>
+  @endif
+  @if (session('error'))
+    <div class="alert alert-danger">{{ session('error') }}</div>
+  @endif
+
+  <div class="alert alert-info">
+    Anda sedang menginput <strong>Nilai Kokurikuler</strong> untuk kegiatan
+    <strong>{{ $kegiatan->nama }}</strong>, kelompok <strong>{{ $kelompok->nama }}</strong>.
+    Predikat per subdimensi: <strong>Berkembang</strong>, <strong>Cakap</strong>, <strong>Mahir</strong>;
+    kosongkan yang tidak dinilai.
+    <a href="{{ route('rapor.koku.nilai.kegiatan', $kelompok->id) }}" class="alert-link">Kembali ke Tema &amp; Kegiatan</a>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><h5 class="card-title mb-0">Input Nilai Kokurikuler</h5></div>
+    <div class="card-body">
+      @if ($targets->isEmpty())
+        <p class="text-muted mb-0">Kegiatan ini belum punya target dimensi. <a href="{{ route('rapor.koku.nilai.target', $kegiatan->id) }}">Tetapkan target dulu</a> agar kisi nilai muncul.</p>
+      @endif
+      @if ($anggota->isEmpty())
+        <p class="text-muted mb-0">Kelompok ini belum punya anggota. Anggota diatur operator lewat menu Kelompok Kokurikuler.</p>
+      @endif
+      @if ($targets->isNotEmpty() && $anggota->isNotEmpty())
+        <form method="POST" action="{{ route('rapor.koku.nilai.grid.simpan', $kegiatan->id) }}">
+          @csrf
+          <div class="table-responsive">
+            <table class="table table-sm table-bordered align-middle">
+              <thead>
+                <tr>
+                  <th style="width:3rem">No</th>
+                  <th style="min-width:12rem">Siswa</th>
+                  @foreach ($targets as $t)
+                    <th style="min-width:9rem" title="{{ $t->subdimensi?->dimensi?->nama }}">{{ $t->subdimensi?->nama }}</th>
+                  @endforeach
+                </tr>
+              </thead>
+              <tbody>
+                @foreach ($anggota as $a)
+                  <tr>
+                    <td>{{ $loop->iteration }}</td>
+                    <td>{{ $a->siswa?->nama_siswa ?? '-' }}</td>
+                    @foreach ($targets as $t)
+                      <td>
+                        <select class="form-select form-select-sm" name="nilai[{{ $a->id }}][{{ $t->subdimensi_id }}]">
+                          <option value="">—</option>
+                          @foreach ($predikatList as $p)
+                            <option value="{{ $p }}" @if (($nilai[$a->id][$t->subdimensi_id] ?? '') === $p) selected @endif>{{ $p }}</option>
+                          @endforeach
+                        </select>
+                      </td>
+                    @endforeach
+                  </tr>
+                @endforeach
+              </tbody>
+            </table>
+          </div>
+          <button type="submit" class="btn btn-primary">Simpan Nilai</button>
+          <a href="{{ route('rapor.koku.nilai.deskripsi', $kelompok->id) }}" class="btn btn-outline-primary ms-2">Lanjut ke Deskripsi</a>
+        </form>
+      @endif
+    </div>
+  </div>
+
+@endsection

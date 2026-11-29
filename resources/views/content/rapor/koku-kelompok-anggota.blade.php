@@ -1,0 +1,95 @@
+@extends('layouts/layoutMaster')
+
+@section('title', 'Anggota Kelompok Kokurikuler')
+
+@section('content')
+
+  @if (session('success'))
+    <div class="alert alert-success">{{ session('success') }}</div>
+  @endif
+  @if (session('error'))
+    <div class="alert alert-danger">{{ session('error') }}</div>
+  @endif
+
+  <div class="card mb-4">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <h5 class="card-title mb-0">Anggota — {{ $kelompok->nama }}</h5>
+      <a href="{{ route('rapor.koku.kelompok') }}" class="btn btn-outline-secondary btn-sm">Kembali ke Daftar Kelompok</a>
+    </div>
+    <div class="card-body">
+      <p class="text-muted">
+        Koordinator: <strong>{{ $kelompok->koordinator?->nama_ptk ?? '— belum ditunjuk —' }}</strong>.
+        Pilih rombel, centang siswa yang menjadi anggota kelompok ini, lalu simpan. Siswa boleh
+        diambil dari beberapa rombel — pengisian per rombel tidak menghapus anggota dari rombel lain.
+        Saat ini kelompok berisi <strong>{{ count($terpilih) }} siswa</strong>.
+      </p>
+
+      <form method="GET" class="row g-2 align-items-end mb-3">
+        <div class="col-md-5">
+          <label class="form-label">Rombel</label>
+          <select name="rombel" class="form-select" onchange="this.form.submit()">
+            @foreach ($rombels as $r)
+              <option value="{{ $r->id }}" @if (($rombel?->id ?? 0) === $r->id) selected @endif>{{ $r->nama_rombel }}</option>
+            @endforeach
+          </select>
+        </div>
+      </form>
+
+      @if ($rombel)
+        <form method="POST" action="{{ route('rapor.koku.kelompok.anggota.simpan', $kelompok->id) }}">
+          @csrf
+          <input type="hidden" name="rombel_id" value="{{ $rombel->id }}">
+          <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle">
+              <thead>
+                <tr>
+                  <th style="width:3rem"></th>
+                  <th>Nama Siswa</th>
+                  <th style="width:12rem">NISN</th>
+                </tr>
+              </thead>
+              <tbody>
+                @foreach ($anggotaRombel as $a)
+                  <tr>
+                    <td><input type="checkbox" class="form-check-input" name="anggota_ids[]" value="{{ $a->id }}" @if (in_array($a->id, $terpilih, true)) checked @endif></td>
+                    <td>{{ $a->siswa?->nama_siswa ?? '-' }}</td>
+                    <td>{{ $a->siswa?->nisn ?? '-' }}</td>
+                  </tr>
+                @endforeach
+              </tbody>
+            </table>
+          </div>
+          <button type="submit" class="btn btn-primary">Simpan Anggota ({{ $rombel->nama_rombel }})</button>
+        </form>
+      @endif
+      @if (!$rombel)
+        <p class="text-muted mb-0">Tidak ada rombel pada semester kelompok ini.</p>
+      @endif
+    </div>
+  </div>
+
+  @if ($anggotaSaatIni->isNotEmpty())
+    <div class="card">
+      <div class="card-header"><h5 class="card-title mb-0">Anggota Saat Ini</h5></div>
+      <div class="card-body">
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <thead>
+              <tr><th style="width:3.5rem">No</th><th>Nama Siswa</th><th>Rombel Asal</th></tr>
+            </thead>
+            <tbody>
+              @foreach ($anggotaSaatIni as $ka)
+                <tr>
+                  <td>{{ $loop->iteration }}</td>
+                  <td>{{ $ka->anggotaRombel?->siswa?->nama_siswa ?? '-' }}</td>
+                  <td>{{ $ka->anggotaRombel?->rombel?->nama_rombel ?? '-' }}</td>
+                </tr>
+              @endforeach
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  @endif
+
+@endsection
