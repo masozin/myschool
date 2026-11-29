@@ -47,16 +47,14 @@
                     <td>Kelas {{ $t->tingkat }}</td>
                     <td>{{ $t->kode ?? '-' }}</td>
                     <td>{{ $t->teks }}</td>
-                    <td>
-                      <button type="button" class="btn btn-icon btn-outline-primary btn-sm btn-ubah-target" title="Ubah"
+                    <td><div class="d-flex gap-1"><button type="button" class="btn btn-icon btn-outline-primary btn-sm btn-ubah-target" title="Ubah"
                         data-id="{{ $t->id }}" data-urutan="{{ $t->urutan }}" data-kode="{{ $t->kode ?? '' }}"
                         data-teks="{{ $t->teks }}"><i class="ri ri-pencil-line"></i></button>
                       <form method="POST" action="{{ route('rapor.target.destroy', $t->id) }}" class="d-inline" onsubmit="return confirm('Hapus target capaian ini?')">
                         @csrf
                         @method('DELETE')
                         <button type="submit" class="btn btn-icon btn-outline-danger btn-sm" title="Hapus"><i class="ri ri-delete-bin-line"></i></button>
-                      </form>
-                    </td>
+                      </form></div></td>
                   </tr>
                 @endforeach
               </tbody>

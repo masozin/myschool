@@ -54,16 +54,14 @@
                     </td>
                     <td>{{ $tp->teks }}</td>
                     <td>{{ $tp->ringkasan }}</td>
-                    <td>
-                      <button type="button" class="btn btn-icon btn-outline-primary btn-sm btn-ubah-tp" title="Ubah"
+                    <td><div class="d-flex gap-1"><button type="button" class="btn btn-icon btn-outline-primary btn-sm btn-ubah-tp" title="Ubah"
                         data-id="{{ $tp->id }}" data-urutan="{{ $tp->urutan }}"
                         data-teks="{{ $tp->teks }}" data-ringkasan="{{ $tp->ringkasan }}"><i class="ri ri-pencil-line"></i></button>
                       <form method="POST" action="{{ route('rapor.tp.destroy', $tp->id) }}" class="d-inline" onsubmit="return confirm('Hapus TP ini?')">
                         @csrf
                         @method('DELETE')
                         <button type="submit" class="btn btn-icon btn-outline-danger btn-sm" title="Hapus"><i class="ri ri-delete-bin-line"></i></button>
-                      </form>
-                    </td>
+                      </form></div></td>
                   </tr>
                 @endforeach
               </tbody>

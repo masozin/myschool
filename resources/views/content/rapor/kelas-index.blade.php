@@ -24,7 +24,7 @@
         <div class="table-responsive">
           <table class="table table-sm align-middle">
             <thead>
-              <tr><th>Rombel</th><th>Wali Kelas</th><th>Siswa</th><th>Nilai Akhir (Draf/Final)</th><th style="width:16rem">Aksi</th></tr>
+              <tr><th>Rombel</th><th>Wali Kelas</th><th>Siswa</th><th>Nilai Akhir (Draf/Final)</th><th style="width:19rem">Aksi</th></tr>
             </thead>
             <tbody>
               @foreach ($rombels as $r)
@@ -34,6 +34,7 @@
                   <td>{{ $ringkasan[$r->id]['siswa'] ?? 0 }}</td>
                   <td>{{ $ringkasan[$r->id]['draf'] ?? 0 }} / {{ $ringkasan[$r->id]['final'] ?? 0 }}</td>
                   <td>
+                    <div class="d-flex flex-wrap gap-1">
                     @if ($ringkasan[$r->id]['bisa_isi'] ?? false)
                       <a href="{{ route('rapor.kelas.lengkapi', $r->id) }}" class="btn btn-primary btn-sm">Lengkapi</a>
                     @endif
@@ -53,6 +54,7 @@
                         <button type="submit" class="btn btn-outline-warning btn-sm">Buka Kunci</button>
                       </form>
                     @endif
+                    </div>
                   </td>
                 </tr>
               @endforeach
