@@ -21,6 +21,7 @@ use App\Models\BosSpjNamaBaris;
 use App\Models\BosSpjPenerima;
 use App\Models\Penerima;
 use App\Models\Ptk;
+use App\Models\RombelAnggota;
 use App\Models\Sekolah;
 use App\Models\SekolahLogo;
 use App\Support\Terbilang;
@@ -2965,6 +2966,195 @@ class KelolaBosController extends Controller
     ];
   }
 
+  /**
+   * Daftar barang inventaris (KIB) dari belanja modal
+   * satu tahap: rekening 5.2.02.. menjadi KIB B
+   * (peralatan dan mesin), 5.2.05.. menjadi KIB E (aset
+   * tetap lainnya/buku), modal lain dilaporkan terpisah
+   * sebagai 'lain'. Kode barang berurutan BOS.<thn>.NN
+   * melintasi KIB B lalu KIB E, seperti berkas contoh.
+   * Merk/bahan/nomor register tidak ada di data ARKAS —
+   * kolomnya dikosongkan di cetakan.
+   */
+  private function kibSpj(int $sekolahId, array $anggaranIds, string $dari, string $sampai, int $tahun): array
+  {
+    $baris = BosKasUmum::query()
+      ->where('sekolah_id', $sekolahId)
+      ->where('soft_delete', false)
+      ->whereIn('id_anggaran_arkas', $anggaranIds)
+      ->where('tanggal_transaksi', '>=', $dari)
+      ->where('tanggal_transaksi', '<', $sampai)
+      ->whereIn('id_ref_bku', self::JENIS_BELANJA)
+      ->where('kode_rekening', 'like', '5.2%')
+      ->orderBy('tanggal_transaksi')
+      ->orderBy('id')
+      ->get();
+    $namaBaris = $this->petaNamaBaris($sekolahId, $baris->pluck('id'));
+    $alias = $this->petaAlias($sekolahId, $baris->pluck('uraian'));
+    $namaRekening = [];
+    if ($baris->isNotEmpty()) {
+      $varian = BosRefRekening::query()
+        ->whereIn('kode_rekening', $baris->pluck('kode_rekening')->unique()->all())
+        ->orderByRaw('CASE WHEN tahun = ? THEN 0 ELSE 1 END', [$tahun])
+        ->orderByDesc('tahun')
+        ->get(['kode_rekening', 'nama_rekening']);
+      foreach ($varian as $v) {
+        $namaRekening[$v->kode_rekening] ??= $v->nama_rekening;
+      }
+    }
+    $kelas = ['B' => [], 'E' => [], 'lain' => []];
+    foreach ($baris as $b) {
+      $kode = (string) $b->kode_rekening;
+      $kelasKode = str_starts_with($kode, '5.2.02') ? 'B' : (str_starts_with($kode, '5.2.05') ? 'E' : 'lain');
+      $volume = (float) ($b->volume ?? 0);
+      $kelas[$kelasKode][] = [
+        'nama' => $namaBaris[$b->id] ?? $alias[$b->uraian] ?? $b->uraian,
+        'kode_rekening' => $kode,
+        'nama_rekening' => $namaRekening[$kode] ?? $kode,
+        'tahun' => (int) \Carbon\Carbon::parse($b->tanggal_transaksi)->format('Y'),
+        'volume' => $volume,
+        'harga_satuan' => $volume > 0 ? round((float) $b->saldo / $volume, 2) : 0.0,
+        'total' => (float) $b->saldo,
+        'kode_barang' => '',
+      ];
+    }
+    $no = 0;
+    $awalan = 'BOS.' . substr((string) $tahun, 2) . '.';
+    foreach (['B', 'E'] as $kelasKode) {
+      foreach ($kelas[$kelasKode] as $i => $item) {
+        $kelas[$kelasKode][$i]['kode_barang'] = $awalan . str_pad((string) ++$no, 2, '0', STR_PAD_LEFT);
+      }
+    }
+    $total = fn(array $items) => array_sum(array_column($items, 'total'));
+
+    return [
+      'b' => $kelas['B'],
+      'e' => $kelas['E'],
+      'lain' => $kelas['lain'],
+      'total_b' => $total($kelas['B']),
+      'total_e' => $total($kelas['E']),
+      'total_lain' => $total($kelas['lain']),
+    ];
+  }
+
+  /**
+   * Rekap pajak per grup belanja satu tahap: pajak
+   * belanja terima (jenis pajak) yang notanya termasuk
+   * grup belanja, dipecah ke kolom SSPD / PPh / PPN
+   * menurut tandanya (prioritas SSPD, lalu PPN, lalu
+   * PPh — satu baris pajak ARKAS umumnya satu pajak).
+   * Hanya grup berpajak yang dikembalikan.
+   */
+  private function rekapPajakSpj(int $sekolahId, array $anggaranIds, string $dari, string $sampai): array
+  {
+    $kosong = ['baris' => [], 'total' => ['pengeluaran' => 0.0, 'sspd' => 0.0, 'pph' => 0.0, 'ppn' => 0.0]];
+    $dasar = fn() => BosKasUmum::query()
+      ->where('sekolah_id', $sekolahId)
+      ->where('soft_delete', false)
+      ->whereIn('id_anggaran_arkas', $anggaranIds)
+      ->where('tanggal_transaksi', '>=', $dari)
+      ->where('tanggal_transaksi', '<', $sampai);
+    $belanja = $dasar()
+      ->whereIn('id_ref_bku', self::JENIS_BELANJA)
+      ->orderBy('tanggal_transaksi')
+      ->orderBy('id')
+      ->get();
+    if ($belanja->isEmpty()) {
+      return $kosong;
+    }
+    $petaManual = $this->petaGrupManual($sekolahId, $belanja->pluck('id')->all());
+    $grup = [];
+    $notaKunci = [];
+    foreach ($belanja as $b) {
+      $kunci = $this->kunciGrupKwitansi($b, $petaManual);
+      $grup[$kunci] ??= ['uraian' => $b->uraian, 'pengeluaran' => 0.0, 'sspd' => 0.0, 'pph' => 0.0, 'ppn' => 0.0];
+      $grup[$kunci]['pengeluaran'] += (float) $b->saldo;
+      if (!empty($b->id_kas_nota)) {
+        $notaKunci[$b->id_kas_nota] = $kunci;
+      }
+    }
+    // Uraian tampil grup mengikuti rantai nama SPJ:
+    // nama grup manual / nama tampilan grup / alias.
+    $namaManual = BosSpjGrupManual::where('sekolah_id', $sekolahId)
+      ->whereIn('id', collect(array_keys($grup))
+        ->filter(fn($k) => str_starts_with($k, 'manual:'))
+        ->map(fn($k) => (int) substr($k, 7))
+        ->all())
+      ->pluck('nama', 'id');
+    $namaMeta = BosSpjGrup::where('sekolah_id', $sekolahId)
+      ->whereIn('grup_kunci', array_keys($grup))
+      ->whereNotNull('nama')
+      ->pluck('nama', 'grup_kunci');
+    $alias = $this->petaAlias($sekolahId, collect($grup)->pluck('uraian'));
+    foreach ($grup as $kunci => $g) {
+      $nama = null;
+      if (str_starts_with($kunci, 'manual:')) {
+        $nama = $namaManual[(int) substr($kunci, 7)] ?? null;
+      }
+      $grup[$kunci]['uraian'] = $nama ?? $namaMeta[$kunci] ?? $alias[$g['uraian']] ?? $g['uraian'];
+    }
+    if ($notaKunci) {
+      $pajak = $dasar()
+        ->where('id_ref_bku', self::JENIS_PAJAK)
+        ->whereIn('id_kas_nota', array_keys($notaKunci))
+        ->get();
+      foreach ($pajak as $p) {
+        $kunci = $notaKunci[$p->id_kas_nota] ?? null;
+        if (!$kunci) {
+          continue;
+        }
+        $kolom = $p->is_sspd ? 'sspd' : ($p->is_ppn ? 'ppn' : 'pph');
+        $grup[$kunci][$kolom] += (float) $p->saldo;
+      }
+    }
+    $baris = array_values(array_filter(
+      $grup,
+      fn($g) => $g['sspd'] + $g['pph'] + $g['ppn'] > 0
+    ));
+    $total = ['pengeluaran' => 0.0, 'sspd' => 0.0, 'pph' => 0.0, 'ppn' => 0.0];
+    foreach ($baris as $g) {
+      foreach ($total as $kolom => $v) {
+        $total[$kolom] += $g[$kolom];
+      }
+    }
+
+    return ['baris' => $baris, 'total' => $total];
+  }
+
+  /**
+   * Total pajak belanja terima satu tahap per jenis
+   * (untuk BPK) + total pajak belanja setor.
+   */
+  private function pajakTotalSpj(int $sekolahId, array $anggaranIds, string $dari, string $sampai): array
+  {
+    $dasar = fn() => BosKasUmum::query()
+      ->where('sekolah_id', $sekolahId)
+      ->where('soft_delete', false)
+      ->whereIn('id_anggaran_arkas', $anggaranIds)
+      ->where('tanggal_transaksi', '>=', $dari)
+      ->where('tanggal_transaksi', '<', $sampai);
+    $ppn = 0.0;
+    $pph = 0.0;
+    $sspd = 0.0;
+    foreach ($dasar()->where('id_ref_bku', self::JENIS_PAJAK)->get() as $p) {
+      if ($p->is_sspd) {
+        $sspd += (float) $p->saldo;
+      } elseif ($p->is_ppn) {
+        $ppn += (float) $p->saldo;
+      } else {
+        $pph += (float) $p->saldo;
+      }
+    }
+
+    return [
+      'ppn' => $ppn,
+      'pph' => $pph,
+      'sspd' => $sspd,
+      'semua' => $ppn + $pph + $sspd,
+      'setor' => (float) $dasar()->where('id_ref_bku', 11)->sum('saldo'),
+    ];
+  }
+
   /** Konteks halaman SPJ BOS: tahun, tahap, sumber dana. */
   private function konteksSpjBos(Request $request): ?array
   {
@@ -3063,6 +3253,23 @@ class KelolaBosController extends Controller
     $tahap = $k['tahap'];
     $tanggalLaporan = \Carbon\Carbon::create($tahun, $tahap === 1 ? 6 : 12, 1)->endOfMonth();
 
+    // Data Fase 2 (KIB, rekap pajak, BPK) untuk tahap
+    // terpilih saja — dokumennya memang per tahap.
+    $awalSel = \Carbon\Carbon::create($tahun, $tahap === 1 ? 1 : 7, 1)->startOfDay();
+    $akhirSel = $awalSel->copy()->addMonths(6);
+    $kib = $this->kibSpj($sekolahId, $k['anggaranIds'], $fmt($awalSel), $fmt($akhirSel), $tahun);
+    $pajakRekap = $this->rekapPajakSpj($sekolahId, $k['anggaranIds'], $fmt($awalSel), $fmt($akhirSel));
+    $pajakTotal = $this->pajakTotalSpj($sekolahId, $k['anggaranIds'], $fmt($awalSel), $fmt($akhirSel));
+    $jumlahSiswa = RombelAnggota::where('sekolah_id', $sekolahId)
+      ->whereHas('semester', fn($q) => $q->whereIn('tahun_pelajaran', [($tahun - 1) . '/' . $tahun, $tahun . '/' . ($tahun + 1)]))
+      ->pluck('siswa_id')
+      ->unique()
+      ->count();
+    $ptkPengurus = Ptk::where('sekolah_id', $sekolahId)
+      ->where('status', 'aktif')
+      ->where('jabatan', 'like', '%Pengurus Barang%')
+      ->first();
+
     return [
       'sekolah' => $sekolah,
       'detail' => $detail,
@@ -3091,6 +3298,14 @@ class KelolaBosController extends Controller
       'agregat' => $realisasi[$tahap]['agregat'],
       'realisasi' => $realisasi,
       'rincian_gabungan' => $rincianGabungan,
+      'kib' => $kib,
+      'pajak_rekap' => $pajakRekap,
+      'pajak_total' => $pajakTotal,
+      'jumlah_siswa' => $jumlahSiswa,
+      'pengurus_barang' => [
+        'nama' => $ptkPengurus?->nama_lengkap,
+        'nip' => $ptkPengurus?->nip,
+      ],
     ];
   }
 
@@ -3133,7 +3348,10 @@ class KelolaBosController extends Controller
   /** Cetak satu dokumen SPJ BOS atau paket gabungannya. */
   public function cetakSpjDokumen(Request $request, string $jenis)
   {
-    $jenisValid = ['sampul', 'pengantar', 'pernyataan', 'sp3b', 'realisasi', 'paket'];
+    $jenisValid = [
+      'sampul', 'pengantar', 'pernyataan', 'sp3b', 'realisasi', 'paket',
+      'kib-b', 'kib-e', 'rekap-kib', 'rekap-pajak', 'bpk-2022', 'bpk-2024',
+    ];
     if (!in_array($jenis, $jenisValid, true)) {
       abort(404);
     }
@@ -3145,11 +3363,13 @@ class KelolaBosController extends Controller
     $dokumen = $jenis === 'paket'
       ? ['sampul', 'pengantar', 'pernyataan', 'sp3b', 'realisasi']
       : [$jenis];
+    // Dokumen bertabel lebar dicetak mendatar.
+    $landscape = ['kib-b', 'kib-e', 'bpk-2022', 'bpk-2024'];
 
     return Pdf::loadView('content.kelola-bos.spj.cetak', [
       'd' => $data,
       'dokumen' => $dokumen,
-    ])->setPaper('a4', 'portrait')
+    ])->setPaper('a4', in_array($jenis, $landscape, true) ? 'landscape' : 'portrait')
       ->stream('spj-bos-' . $jenis . '-tahap-' . $data['tahap_romawi'] . '-' . $data['tahun'] . '.pdf');
   }
 

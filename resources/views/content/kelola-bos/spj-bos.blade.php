@@ -201,6 +201,37 @@
         </div>
       </div>
 
+      {{-- Dokumen Fase 2: inventaris, pajak, BPK --}}
+      @php
+        $dokumen2 = [
+            'kib-b' => ['KIB B — Peralatan dan Mesin', 'Kartu Inventaris Barang peralatan dan mesin dari belanja modal tahap ini (mendatar).', 'ri-tools-line'],
+            'kib-e' => ['KIB E — Buku', 'Kartu Inventaris Barang buku dan aset tetap lainnya dari belanja modal tahap ini (mendatar).', 'ri-book-2-line'],
+            'rekap-kib' => ['Rekap KIB B dan KIB E', 'Rekapitulasi nilai KIB B dan KIB E tahap ini.', 'ri-archive-line'],
+            'rekap-pajak' => ['Rekap Pajak', 'Rekap pajak belanja (SSPD, PPh, PPN) per grup belanja pada tahap ini.', 'ri-percent-line'],
+            'bpk-2022' => ['BPK Format v2022', 'Format BPK versi 2022 untuk laporan ke kabupaten (mendatar).', 'ri-government-line'],
+            'bpk-2024' => ['BPK Format v2024', 'Format BPK versi 2024 untuk laporan ke kabupaten (mendatar).', 'ri-government-line'],
+        ];
+      @endphp
+      <div class="card mb-4">
+        <div class="card-header py-3">
+          <h6 class="mb-0">Dokumen Inventaris, Pajak &amp; BPK — Tahap {{ $dataSpj['tahap_romawi'] }}
+            {{ $tahunTerpilih }}</h6>
+        </div>
+        <div class="list-group list-group-flush">
+          @foreach ($dokumen2 as $jenis => $info)
+            <div class="list-group-item d-flex align-items-center gap-3 py-3">
+              <span class="avatar avatar-sm flex-shrink-0"><span class="avatar-initial rounded bg-label-info text-info"><i class="icon-base ri {{ $info[2] }}"></i></span></span>
+              <div class="flex-grow-1">
+                <div class="fw-semibold">{{ $info[0] }}</div>
+                <div class="text-muted small">{{ $info[1] }}</div>
+              </div>
+              <a href="{{ $urlCetak($jenis) }}" target="_blank" class="btn btn-outline-primary btn-sm">
+                <i class="icon-base ri ri-printer-line me-1"></i>Cetak PDF</a>
+            </div>
+          @endforeach
+        </div>
+      </div>
+
       {{-- Rincian belanja tahap terpilih per rekening --}}
       <div class="card">
         <div class="card-header py-3">

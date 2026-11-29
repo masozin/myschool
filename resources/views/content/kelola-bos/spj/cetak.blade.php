@@ -80,6 +80,15 @@
       text-align: center;
     }
 
+    table.rapat {
+      font-size: 8.5pt;
+    }
+
+    table.rapat th,
+    table.rapat td {
+      padding: 2px 3px;
+    }
+
     table.plain {
       width: 100%;
       border-collapse: collapse;
