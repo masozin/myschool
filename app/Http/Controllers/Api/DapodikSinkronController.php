@@ -61,7 +61,9 @@ class DapodikSinkronController extends Controller
       'gtk'              => 'array',
       'peserta_didik'    => 'array',
       'rombel'           => 'array',
+      'pratinjau'        => 'sometimes|boolean',
     ]);
+    $pratinjau = (bool) ($data['pratinjau'] ?? false);
 
     $semester = $this->semesterDariKodeDapodik($data['semester_dapodik']);
     if (!$semester) {
@@ -71,7 +73,11 @@ class DapodikSinkronController extends Controller
       ], 422);
     }
 
-    $rekap = DB::transaction(function () use ($data, $sekolahId, $semester) {
+    // Mode pratinjau: proses yang sama persis, tetapi transaksi di-rollback
+    // sehingga TIDAK ADA data yang tersimpan - agen hanya menerima rekap
+    // hitungan (baru/diadopsi/diperbarui/tetap) untuk diperiksa dulu.
+    DB::beginTransaction();
+    try {
       $rekap = [
         'ptk_diadopsi'     => 0,
         'ptk_tak_cocok'    => 0,
@@ -91,10 +97,17 @@ class DapodikSinkronController extends Controller
       $this->sinkronSiswa($data['peserta_didik'] ?? [], $sekolahId, $semester, $rekap);
       $this->sinkronRombel($data['rombel'] ?? [], $sekolahId, $semester, $rekap);
 
-      return $rekap;
-    });
+      if ($pratinjau) {
+        DB::rollBack();
+      } else {
+        DB::commit();
+      }
+    } catch (\Throwable $e) {
+      DB::rollBack();
+      throw $e;
+    }
 
-    return response()->json(['ok' => true, 'semester_id' => $semester->id, 'rekap' => $rekap]);
+    return response()->json(['ok' => true, 'pratinjau' => $pratinjau, 'semester_id' => $semester->id, 'rekap' => $rekap]);
   }
 
   // ─────────────────────────────────────────────────────────────────
