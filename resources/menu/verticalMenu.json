@@ -323,6 +323,17 @@
           ]
         },
         {
+          "url": "/kelola-bos/spj-bos",
+          "name": "SPJ BOS",
+          "slug": "kelola-bos.spj-bos",
+          "roles": [
+            "Admin",
+            "Operator Sekolah",
+            "Kepala Sekolah",
+            "Bendahara"
+          ]
+        },
+        {
           "url": "/kelola-bos/perbandingan",
           "name": "Perbandingan Versi",
           "slug": "kelola-bos.perbandingan",

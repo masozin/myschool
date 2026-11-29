@@ -2834,6 +2834,319 @@ class KelolaBosController extends Controller
   }
 
   /** Data awal editor penerima untuk satu grup transaksi BKU. */
+  // ── SPJ BOS: Laporan Singkat per tahap ──────────────
+  //
+  // Menu SPJ BOS menyusun dokumen Laporan Singkat
+  // Pertanggungjawaban Dana BOS per tahap (I = Januari–
+  // Juni, II = Juli–Desember) dari cermin BKU, mengikuti
+  // berkas "SPJ Singkat" yang dipakai sekolah: Sampul,
+  // Surat Pengantar, Surat Pernyataan Tanggung Jawab,
+  // SP3B, dan Realisasi (Fase 1). Angka dihitung dari
+  // baris bos_kas_umum milik anggaran (tahun + sumber
+  // dana) terpilih; saldo kas memakai jangkar saldo awal
+  // yang sama dengan kartu dana BKU supaya konsisten.
+
+  /** Kelompok belanja dari kode rekening ARKAS. */
+  private function kelompokRekeningSpj(string $kode): string
+  {
+    if (str_starts_with($kode, '5.1.01')) {
+      return 'pegawai';
+    }
+    if (str_starts_with($kode, '5.2')) {
+      return 'modal';
+    }
+
+    return 'barang_jasa';
+  }
+
+  /**
+   * Saldo kas (tunai & bank) pada suatu batas waktu
+   * (eksklusif) untuk satu sumber dana: jangkar Saldo
+   * Awal terakhir per anggaran + seluruh transaksi
+   * sesudahnya, dipetakan dengan DANA_TUNAI/DANA_BANK
+   * yang sama seperti kartu dana BKU.
+   *
+   * @return array{tunai: float, bank: float}
+   */
+  private function saldoKasSpj(int $sekolahId, array $anggaranIds, string $batas): array
+  {
+    if ($anggaranIds === []) {
+      return ['tunai' => 0.0, 'bank' => 0.0];
+    }
+    $tempat = implode(',', array_fill(0, count($anggaranIds), '?'));
+    $sql = <<<SQL
+      SELECT k.id_ref_bku, COUNT(*) AS jml, SUM(k.saldo) AS total
+      FROM bos_kas_umum k
+      WHERE k.sekolah_id = ?
+        AND k.soft_delete = 0
+        AND k.id_anggaran_arkas IN ({$tempat})
+        AND k.tanggal_transaksi < ?
+        AND k.tanggal_transaksi >= COALESCE((
+          SELECT MAX(s.tanggal_transaksi)
+          FROM bos_kas_umum s
+          WHERE s.sekolah_id = k.sekolah_id
+            AND s.soft_delete = 0
+            AND s.id_ref_bku IN (8, 9)
+            AND s.id_anggaran_arkas = k.id_anggaran_arkas
+            AND s.tanggal_transaksi < ?
+        ), '1900-01-01 00:00:00')
+      GROUP BY k.id_ref_bku
+      SQL;
+    $perJenis = [];
+    $params = array_merge([$sekolahId], $anggaranIds, [$batas, $batas]);
+    foreach (\Illuminate\Support\Facades\DB::select($sql, $params) as $b) {
+      $perJenis[(int) $b->id_ref_bku] = ['jml' => (int) $b->jml, 'total' => (float) $b->total];
+    }
+    $ringkas = $this->ringkasDana($perJenis, 0.0);
+
+    return ['tunai' => $ringkas['tunai'], 'bank' => $ringkas['bank']];
+  }
+
+  /**
+   * Agregat pendapatan & belanja satu rentang tahap
+   * [dari, sampai): penerimaan BOS, bunga & pajak bunga,
+   * pemindahbukuan (pengembalian dana), dan belanja per
+   * kelompok rekening beserta rinciannya per rekening.
+   */
+  private function agregatTahapSpj(int $sekolahId, array $anggaranIds, int $tahun, string $dari, string $sampai): array
+  {
+    $dasar = fn() => BosKasUmum::query()
+      ->where('sekolah_id', $sekolahId)
+      ->where('soft_delete', false)
+      ->whereIn('id_anggaran_arkas', $anggaranIds)
+      ->where('tanggal_transaksi', '>=', $dari)
+      ->where('tanggal_transaksi', '<', $sampai);
+    $sumJenis = fn(array $jenis) => (float) $dasar()->whereIn('id_ref_bku', $jenis)->sum('saldo');
+
+    $belanja = ['pegawai' => 0.0, 'barang_jasa' => 0.0, 'modal' => 0.0];
+    $rincian = ['pegawai' => [], 'barang_jasa' => [], 'modal' => []];
+    $perRekening = $dasar()
+      ->whereIn('id_ref_bku', self::JENIS_BELANJA)
+      ->selectRaw('kode_rekening, SUM(saldo) AS total')
+      ->groupBy('kode_rekening')
+      ->orderBy('kode_rekening')
+      ->get();
+    if ($perRekening->isNotEmpty()) {
+      // Nama rekening: utamakan varian tahun transaksi,
+      // cadangan varian tahun lain — varian ref per
+      // tahun tidak selalu lengkap (pola yang sama
+      // dengan halaman BKU).
+      $namaPerKode = [];
+      $varian = BosRefRekening::where('sekolah_id', $sekolahId)
+        ->whereIn('kode_rekening', $perRekening->pluck('kode_rekening')->all())
+        ->orderByRaw('CASE WHEN tahun = ? THEN 0 ELSE 1 END', [$tahun])
+        ->orderByDesc('tahun')
+        ->get(['kode_rekening', 'nama_rekening']);
+      foreach ($varian as $v) {
+        $namaPerKode[$v->kode_rekening] ??= $v->nama_rekening;
+      }
+      foreach ($perRekening as $r) {
+        $kelompok = $this->kelompokRekeningSpj((string) $r->kode_rekening);
+        $belanja[$kelompok] += (float) $r->total;
+        $rincian[$kelompok][] = [
+          'kode' => (string) $r->kode_rekening,
+          'nama' => $namaPerKode[$r->kode_rekening] ?? (string) $r->kode_rekening,
+          'jumlah' => (float) $r->total,
+        ];
+      }
+    }
+
+    return [
+      'pendapatan_bos' => $sumJenis([2]),
+      'bunga_bank' => $sumJenis([6]),
+      'pajak_bunga' => $sumJenis([7]),
+      'pemindahbukuan' => $sumJenis([14]),
+      'belanja' => $belanja,
+      'belanja_total' => array_sum($belanja),
+      'rincian' => $rincian,
+    ];
+  }
+
+  /** Konteks halaman SPJ BOS: tahun, tahap, sumber dana. */
+  private function konteksSpjBos(Request $request): ?array
+  {
+    $konteks = $this->konteksUmum($request);
+    $sekolahId = $konteks['sekolahId'];
+    if (!$sekolahId) {
+      return null;
+    }
+    $daftarTahun = BosAnggaran::where('sekolah_id', $sekolahId)
+      ->where('soft_delete', false)
+      ->distinct()
+      ->orderByDesc('tahun_anggaran')
+      ->pluck('tahun_anggaran')
+      ->map(fn($t) => (int) $t)
+      ->values()
+      ->all();
+    $tahun = $request->filled('tahun')
+      ? $request->integer('tahun')
+      : $this->tahunBawaan($daftarTahun);
+    $tahapParam = $request->integer('tahap');
+    $tahap = in_array($tahapParam, [1, 2], true)
+      ? $tahapParam
+      : ((int) now()->format('n') <= 6 ? 1 : 2);
+    $daftarSumber = $this->daftarSumberDana($sekolahId);
+    $sumberId = $request->integer('sumber_dana');
+    if (!$daftarSumber->contains('id_ref_sumber_dana', $sumberId)) {
+      $sumberId = $daftarSumber->contains('id_ref_sumber_dana', 1)
+        ? 1
+        : (int) ($daftarSumber->first()->id_ref_sumber_dana ?? 0);
+    }
+    $anggaranIds = $tahun === null ? [] : BosAnggaran::where('sekolah_id', $sekolahId)
+      ->where('soft_delete', false)
+      ->where('tahun_anggaran', $tahun)
+      ->where('id_ref_sumber_dana', $sumberId)
+      ->pluck('id_arkas')
+      ->map(fn($i) => (int) $i)
+      ->all();
+
+    return $konteks + [
+      'daftarTahun' => $daftarTahun,
+      'tahun' => $tahun,
+      'tahap' => $tahap,
+      'daftarSumber' => $daftarSumber,
+      'sumberId' => $sumberId,
+      'namaSumber' => $daftarSumber->firstWhere('id_ref_sumber_dana', $sumberId)->nama_sumber_dana ?? '',
+      'anggaranIds' => $anggaranIds,
+    ];
+  }
+
+  /** Susun seluruh data dokumen SPJ BOS satu tahun. */
+  private function dataSpjBos(array $k): array
+  {
+    $sekolahId = $k['sekolahId'];
+    $tahun = (int) $k['tahun'];
+    $fmt = fn(\Carbon\Carbon $c) => $c->format('Y-m-d H:i:s');
+
+    $memoSaldo = [];
+    $saldoPada = function (string $batas) use (&$memoSaldo, $sekolahId, $k) {
+      return $memoSaldo[$batas] ??= $this->saldoKasSpj($sekolahId, $k['anggaranIds'], $batas);
+    };
+    $realisasi = [];
+    foreach ([1, 2] as $t) {
+      $awal = \Carbon\Carbon::create($tahun, $t === 1 ? 1 : 7, 1)->startOfDay();
+      $akhir = $awal->copy()->addMonths(6);
+      $realisasi[$t] = [
+        'saldo_awal' => $saldoPada($fmt($awal)),
+        'agregat' => $this->agregatTahapSpj($sekolahId, $k['anggaranIds'], $tahun, $fmt($awal), $fmt($akhir)),
+        'saldo_akhir' => $saldoPada($fmt($akhir)),
+      ];
+    }
+    // Rincian gabungan dua tahap per kelompok (untuk
+    // tabel rincian Realisasi): [kode, nama, 1, 2].
+    $rincianGabungan = [];
+    foreach (['pegawai', 'barang_jasa', 'modal'] as $kel) {
+      $gabung = [];
+      foreach ([1, 2] as $t) {
+        foreach ($realisasi[$t]['agregat']['rincian'][$kel] as $r) {
+          $gabung[$r['kode']] ??= ['kode' => $r['kode'], 'nama' => $r['nama'], 1 => 0.0, 2 => 0.0];
+          $gabung[$r['kode']][$t] = $r['jumlah'];
+        }
+      }
+      ksort($gabung);
+      $rincianGabungan[$kel] = array_values($gabung);
+    }
+
+    $sekolah = $k['sekolah'];
+    $detail = $sekolah?->detailTerbaru;
+    $kop = SekolahLogo::where('sekolah_id', $sekolahId)
+      ->where('tipe', 'kop_landscape')
+      ->first();
+    $namaKab = $detail?->regency?->name;
+    $metaDesa = $detail?->village?->meta;
+    $tahap = $k['tahap'];
+    $tanggalLaporan = \Carbon\Carbon::create($tahun, $tahap === 1 ? 6 : 12, 1)->endOfMonth();
+
+    return [
+      'sekolah' => $sekolah,
+      'detail' => $detail,
+      'kop' => $kop?->absolute_path,
+      'nama_kabupaten' => $namaKab,
+      'kop_pemerintah' => $namaKab
+        ? ((stripos($namaKab, 'KOTA') === 0 ? 'PEMERINTAH ' : 'PEMERINTAH KABUPATEN ') . strtoupper($namaKab))
+        : 'PEMERINTAH KABUPATEN',
+      'alamat_kop' => trim(implode(' ', array_filter([
+        $detail?->alamat_sekolah,
+        $detail?->village ? 'Desa ' . $detail->village->name : null,
+        $detail?->district ? 'Kec. ' . $detail->district->name : null,
+        $namaKab ? 'Kab. ' . $namaKab : null,
+        is_array($metaDesa) && !empty($metaDesa['pos']) ? 'Kode Pos ' . $metaDesa['pos'] : null,
+      ]))),
+      'ttd' => $this->penandatangan($sekolahId, $sekolah),
+      'tempat' => \Illuminate\Support\Str::title(strtolower((string) ($detail?->village?->name ?? $detail?->district?->name ?? ''))),
+      'tanggal_laporan' => $tanggalLaporan->translatedFormat('d F Y'),
+      'tahun' => $tahun,
+      'tahap' => $tahap,
+      'tahap_romawi' => $tahap === 1 ? 'I' : 'II',
+      'label_periode' => $tahap === 1 ? 'Januari s.d. Juni' : 'Juli s.d. Desember',
+      'nama_sumber' => $k['namaSumber'],
+      'saldo_awal' => $realisasi[$tahap]['saldo_awal'],
+      'saldo_akhir' => $realisasi[$tahap]['saldo_akhir'],
+      'agregat' => $realisasi[$tahap]['agregat'],
+      'realisasi' => $realisasi,
+      'rincian_gabungan' => $rincianGabungan,
+    ];
+  }
+
+  /** Halaman SPJ BOS: ringkasan tahap + daftar dokumen. */
+  public function spjBos(Request $request)
+  {
+    $konteks = $this->konteksUmum($request);
+    if (!$konteks['sekolahId']) {
+      return view('content.kelola-bos.spj-bos', $konteks + [
+        'dataSpj' => null,
+        'daftarTahun' => [],
+        'daftarSumber' => collect(),
+        'tahunTerpilih' => null,
+        'tahapTerpilih' => 1,
+        'sumberTerpilih' => null,
+      ]);
+    }
+    $k = $this->konteksSpjBos($request);
+    if ($k['tahun'] === null) {
+      return view('content.kelola-bos.spj-bos', $konteks + [
+        'dataSpj' => null,
+        'daftarTahun' => $k['daftarTahun'],
+        'daftarSumber' => $k['daftarSumber'],
+        'tahunTerpilih' => null,
+        'tahapTerpilih' => $k['tahap'],
+        'sumberTerpilih' => $k['sumberId'],
+      ]);
+    }
+
+    return view('content.kelola-bos.spj-bos', $konteks + [
+      'dataSpj' => $this->dataSpjBos($k),
+      'daftarTahun' => $k['daftarTahun'],
+      'daftarSumber' => $k['daftarSumber'],
+      'tahunTerpilih' => $k['tahun'],
+      'tahapTerpilih' => $k['tahap'],
+      'sumberTerpilih' => $k['sumberId'],
+    ]);
+  }
+
+  /** Cetak satu dokumen SPJ BOS atau paket gabungannya. */
+  public function cetakSpjDokumen(Request $request, string $jenis)
+  {
+    $jenisValid = ['sampul', 'pengantar', 'pernyataan', 'sp3b', 'realisasi', 'paket'];
+    if (!in_array($jenis, $jenisValid, true)) {
+      abort(404);
+    }
+    $k = $this->konteksSpjBos($request);
+    if (!$k || $k['tahun'] === null) {
+      abort(404);
+    }
+    $data = $this->dataSpjBos($k);
+    $dokumen = $jenis === 'paket'
+      ? ['sampul', 'pengantar', 'pernyataan', 'sp3b', 'realisasi']
+      : [$jenis];
+
+    return Pdf::loadView('content.kelola-bos.spj.cetak', [
+      'd' => $data,
+      'dokumen' => $dokumen,
+    ])->setPaper('a4', 'portrait')
+      ->stream('spj-bos-' . $jenis . '-tahap-' . $data['tahap_romawi'] . '-' . $data['tahun'] . '.pdf');
+  }
+
   public function penerimaData(Request $request, int $id)
   {
     $konteks = $this->konteksGrupPenerima($request, $id);
