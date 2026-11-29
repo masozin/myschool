@@ -3421,8 +3421,9 @@ class KelolaBosController extends Controller
 
   /**
    * Pratinjau nomor surat berikutnya dari penomoran surat
-   * keluar sekolah (kategori 800, mengikuti pola nomor
-   * dokumen SPJ) untuk tombol Generate di halaman SPJ BOS.
+   * keluar sekolah (kategori 900 Keuangan, sesuai pilihan
+   * pengguna untuk dokumen BOS) untuk tombol Generate
+   * di halaman SPJ BOS.
    * Hanya pratinjau — nomor resmi tidak terpakai sampai
    * sebuah surat keluar benar-benar diterbitkan.
    */
@@ -3435,7 +3436,7 @@ class KelolaBosController extends Controller
     }
     \App\Support\NomorSurat::pastikanKategoriBawaan($sekolah->id);
     $kategori = \App\Models\SuratKategori::where('sekolah_id', $sekolah->id)
-      ->where('kode', '800')
+      ->where('kode', '900')
       ->first();
 
     return response()->json([

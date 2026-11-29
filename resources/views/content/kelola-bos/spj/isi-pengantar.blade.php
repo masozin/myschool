@@ -2,7 +2,7 @@
 
 <div class="judul">SURAT PENGANTAR</div>
 <div class="nomor">Nomor :
-  {{ !empty($d['nomor_surat']['pengantar']) ? $d['nomor_surat']['pengantar'] : '800/........../' . $d['tahun'] }}</div>
+  {{ !empty($d['nomor_surat']['pengantar']) ? $d['nomor_surat']['pengantar'] : '900/........../' . $d['tahun'] }}</div>
 
 <table class="plain" style="width: 60%;">
   <tr>

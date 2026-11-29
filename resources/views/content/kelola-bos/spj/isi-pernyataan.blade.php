@@ -8,7 +8,7 @@
 
 <div class="judul">SURAT PERNYATAAN TANGGUNG JAWAB</div>
 <div class="nomor">Nomor :
-  {{ !empty($d['nomor_surat']['pernyataan']) ? $d['nomor_surat']['pernyataan'] : '800/........../' . $d['tahun'] }}</div>
+  {{ !empty($d['nomor_surat']['pernyataan']) ? $d['nomor_surat']['pernyataan'] : '900/........../' . $d['tahun'] }}</div>
 
 <table class="plain">
   <tr>
