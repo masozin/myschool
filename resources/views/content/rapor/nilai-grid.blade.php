@@ -53,10 +53,10 @@
             <tr>
               <th style="width:3rem">No</th>
               <th>Nama</th>
-              <th class="text-end" style="width:10rem">Nilai Sumatif</th>
-              <th class="text-end" style="width:11rem">Nilai Sumatif Akhir</th>
-              <th class="text-end" style="width:10rem">Nilai Rapor</th>
-              <th>Deskripsi</th>
+              <th class="text-end" style="width:7rem">Sumatif</th>
+              <th class="text-end" style="width:7.5rem">Sumatif Akhir</th>
+              <th class="text-end" style="width:8rem">Nilai Rapor</th>
+              <th style="min-width:24rem">Deskripsi</th>
             </tr>
           </thead>
           <tbody>
@@ -84,7 +84,7 @@
                 </td>
                 <td>
                   @if (isset($akhir[$a->id]) && $akhir[$a->id]->deskripsi)
-                    <span class="text-muted" title="{{ $akhir[$a->id]->deskripsi }}">{{ \Illuminate\Support\Str::limit($akhir[$a->id]->deskripsi, 110) }}</span>
+                    <span class="text-muted" title="{{ $akhir[$a->id]->deskripsi }}">{{ \Illuminate\Support\Str::limit($akhir[$a->id]->deskripsi, 260) }}</span>
                   @endif
                   @if (!isset($akhir[$a->id]) || !$akhir[$a->id]->deskripsi)
                     <span class="text-muted">-</span>

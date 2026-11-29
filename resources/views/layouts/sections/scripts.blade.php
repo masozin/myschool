@@ -43,3 +43,16 @@
 
 @stack('modals')
 @livewireScripts
+
+<script>
+  // Cegah roda tetikus mengubah nilai input angka saat halaman
+  // digulir: bila elemen yang sedang fokus adalah input angka,
+  // fokusnya dilepas begitu roda digerakkan — nilai tidak lagi
+  // berubah tanpa disadari. Berlaku untuk semua halaman.
+  document.addEventListener('wheel', function () {
+    var aktif = document.activeElement;
+    if (aktif && aktif.tagName === 'INPUT' && aktif.type === 'number') {
+      aktif.blur();
+    }
+  }, { passive: true });
+</script>
