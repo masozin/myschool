@@ -39,7 +39,7 @@
               @foreach ($pengampu as $p)
                 <tr>
                   <td>{{ $p->rombel?->nama_rombel ?? '-' }}</td>
-                  <td>{{ $p->mapping?->mapelMaster?->nama ?? '-' }}</td>
+                  <td>{{ $p->mapping?->masterMapel?->nama ?? '-' }}</td>
                   <td>{{ $p->ptk?->nama_ptk ?? '-' }}</td>
                   <td><a href="{{ route('rapor.nilai.grid', $p->id) }}" class="btn btn-primary btn-sm">Isi Nilai</a></td>
                 </tr>

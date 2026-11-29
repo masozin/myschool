@@ -85,7 +85,7 @@ class RaporNilaiController extends Controller
 
     $pengampu = collect();
     if ($semester) {
-      $q = Pengampu::with(['rombel', 'mapping.mapelMaster', 'ptk'])
+      $q = Pengampu::with(['rombel', 'mapping.masterMapel', 'ptk'])
         ->where('semester_id', $semester->id);
       if ($user->hasRole('Guru') && !$user->hasAnyRole(['Admin', 'Operator Sekolah'])) {
         $q->whereIn('ptk_id', $this->ptkSaya());
@@ -94,7 +94,7 @@ class RaporNilaiController extends Controller
         $q->where('sekolah_id', $sekolahId);
       }
       $pengampu = $q->get()
-        ->sortBy(fn ($p) => ($p->rombel?->nama_rombel ?? '') . ($p->mapping?->mapelMaster?->nama ?? ''))
+        ->sortBy(fn ($p) => ($p->rombel?->nama_rombel ?? '') . ($p->mapping?->masterMapel?->nama ?? ''))
         ->values();
     }
 
@@ -147,7 +147,7 @@ class RaporNilaiController extends Controller
   public function grid(int $pengampuId)
   {
     $this->pastikanAkses();
-    $pengampu = Pengampu::with(['rombel', 'mapping.mapelMaster', 'ptk', 'semester'])
+    $pengampu = Pengampu::with(['rombel', 'mapping.masterMapel', 'ptk', 'semester'])
       ->findOrFail($pengampuId);
     if (!$this->bolehLihat($pengampu)) {
       abort(403, 'Pengampu ini bukan milik Anda.');

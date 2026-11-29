@@ -17,7 +17,7 @@
   <div class="card mb-4">
     <div class="card-header d-flex justify-content-between align-items-center">
       <h5 class="card-title mb-0">
-        {{ $pengampu->mapping?->mapelMaster?->nama }} — {{ $pengampu->rombel?->nama_rombel }}
+        {{ $pengampu->mapping?->masterMapel?->nama }} — {{ $pengampu->rombel?->nama_rombel }}
         (Fase {{ $fase }}, {{ $semester?->semester }} {{ $semester?->tahun_pelajaran }})
       </h5>
       <a href="{{ route('rapor.nilai') }}" class="btn btn-outline-secondary btn-sm">Daftar Pengampu</a>
