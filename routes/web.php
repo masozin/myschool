@@ -28,6 +28,7 @@ use App\Http\Controllers\PembaruanController;
 use App\Http\Controllers\SekolahProfilController;
 use App\Http\Controllers\SemesterController;
 use App\Http\Controllers\SiswaController;
+use App\Http\Controllers\SiswaDapodikController;
 use App\Http\Controllers\SkhuController;
 use App\Http\Controllers\SklController;
 use App\Http\Controllers\SklKomponenController;
@@ -233,6 +234,23 @@ Route::controller(SemesterController::class)
     Route::delete('/{id}', 'destroy')->name('destroy');
   });
 
+
+/*
+|--------------------------------------------------------------------------
+| IMPOR SISWA DARI DAPODIK (Sinkronisasi Dapodik)
+|--------------------------------------------------------------------------
+| Unggah unduhan "Daftar Peserta Didik" dari Dapodik -> pratinjau
+| perubahan -> terapkan. Didaftarkan sebelum grup siswa umum.
+*/
+Route::controller(SiswaDapodikController::class)
+  ->prefix('siswa/impor-dapodik')
+  ->name('siswa.impor-dapodik.')
+  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah'])
+  ->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::post('/pratinjau', 'pratinjau')->name('pratinjau');
+    Route::post('/terapkan', 'terapkan')->name('terapkan');
+  });
 
 /*
 |--------------------------------------------------------------------------

@@ -81,6 +81,12 @@
         <span class="d-none d-lg-inline-block">Impor Siswa</span>
       </button>
       @hasanyrole('Admin|Operator Sekolah')
+      <a href="{{ route('siswa.impor-dapodik.index') }}" class="btn btn-warning btn-sm">
+        <i class="ri ri-refresh-line me-1"></i>
+        <span class="d-none d-lg-inline-block">Impor Dapodik</span>
+      </a>
+      @endhasanyrole
+      @hasanyrole('Admin|Operator Sekolah')
       <button class="btn btn-info btn-sm" data-bs-toggle="modal" data-bs-target="#modal-mutasi-masuk">
         <i class="ri ri-user-shared-line me-1"></i>
         <span class="d-none d-lg-inline-block">Mutasi Masuk</span>
@@ -110,6 +116,13 @@
             <i class="ri ri-file-excel-line me-2"></i> Impor Siswa
           </button>
         </li>
+        @hasanyrole('Admin|Operator Sekolah')
+        <li>
+          <a class="dropdown-item text-warning" href="{{ route('siswa.impor-dapodik.index') }}">
+            <i class="ri ri-refresh-line me-2"></i> Impor Dapodik
+          </a>
+        </li>
+        @endhasanyrole
         @hasanyrole('Admin|Operator Sekolah')
         <li>
           <button class="dropdown-item text-info" data-bs-toggle="modal" data-bs-target="#modal-mutasi-masuk">

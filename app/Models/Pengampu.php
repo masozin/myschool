@@ -11,6 +11,7 @@ class Pengampu extends Model
   protected $table = 'tabel_pengampu';
 
   protected $fillable = [
+    'dapodik_id',
     'sekolah_id',
     'semester_id',
     'rombel_id',

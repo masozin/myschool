@@ -18,6 +18,7 @@ class Siswa extends Model
 
   protected $table = 'tabel_siswa';
   protected $fillable = [
+    'dapodik_id',
     'nama_siswa',
     'nisn',
     'jenis_kelamin',
