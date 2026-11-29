@@ -20,8 +20,7 @@
 
     <p>Pada hari {{ $namaHari[$tutup->dayOfWeek] }} Tanggal {{ $eja((int) $tutup->format('j')) }} Bulan
       {{ $namaBulan[$m] }} Tahun {{ $eja($d['tahun']) }}, yang bertanda tangan di bawah ini, Kepala Sekolah
-      {{ $d['detail']->nama_sekolah ?? '' }} yang ditunjuk berdasarkan Surat Keputusan Nomor ………………………
-      tanggal ……………………</p>
+      {{ $d['detail']->nama_sekolah ?? '' }}</p>
 
     <table class="plain" style="margin-left: 24px;">
       <tr>
@@ -45,9 +44,6 @@
         <td>: Bendahara Sekolah</td>
       </tr>
     </table>
-
-    <p>Yang berdasarkan Surat Keputusan Nomor …………………… tanggal …………………… ditugaskan dengan pengurusan uang
-      Bantuan Operasional Sekolah (BOS).</p>
 
     <p>Berdasarkan pemeriksaan kas serta bukti-bukti dalam pengurusan itu, kami menemui kenyataan sebagai
       berikut :</p>
