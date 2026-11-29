@@ -1071,6 +1071,7 @@ class KelolaBosController extends Controller
         'baris' => null,
         'daftarTahun' => [],
         'daftarBlok' => [],
+        'daftarRekening' => [],
         'urut' => 'nama',
         'arah' => 'asc',
         'petaAlias' => [],
@@ -1099,10 +1100,26 @@ class KelolaBosController extends Controller
     $rekeningTerpakai = $this->rekeningTerpakai($sekolahId);
     $terbatasRekening = $rekeningTerpakai !== [] && $request->input('semua') !== '1';
 
-    $baris = BosRefAcuanBarang::query()
+    // Daftar rekening untuk saringan: hanya rekening
+    // yang benar-benar punya barang di katalog pada
+    // cakupan saat ini (dibatasi rekening sekolah &
+    // tahun bila aktif), lengkap dengan nama rekeningnya.
+    $kodeRekeningAda = BosRefAcuanBarang::query()
+      ->when($terbatasRekening, fn($x) => $x->whereIn('kode_rekening', $rekeningTerpakai))
+      ->when($tahunEfektif !== null, fn($x) => $x->where('tahun', $tahunEfektif))
+      ->distinct()->orderBy('kode_rekening')->pluck('kode_rekening')
+      ->filter()->values()->all();
+    $petaNamaRekening = BosRefRekening::whereIn('kode_rekening', $kodeRekeningAda)
+      ->pluck('nama_rekening', 'kode_rekening')->all();
+    $daftarRekening = collect($kodeRekeningAda)
+      ->map(fn($kode) => ['kode' => $kode, 'nama' => $petaNamaRekening[$kode] ?? null])
+      ->all();
+
+    $kueri = BosRefAcuanBarang::query()
       ->when($terbatasRekening, fn($x) => $x->whereIn('kode_rekening', $rekeningTerpakai))
       ->when($tahunEfektif !== null, fn($x) => $x->where('tahun', $tahunEfektif))
       ->when($request->filled('blok'), fn($x) => $x->where('blok_id', 'like', $request->input('blok') . '%'))
+      ->when($request->filled('rekening'), fn($x) => $x->where('kode_rekening', $request->input('rekening')))
       ->when($request->filled('cari'), function ($x) use ($request) {
         $cari = '%' . $request->input('cari') . '%';
         $x->where(function ($y) use ($cari) {
@@ -1110,11 +1127,49 @@ class KelolaBosController extends Controller
             ->orWhere('id_barang', 'like', $cari)
             ->orWhere('kode_rekening', 'like', $cari);
         });
-      })
-      ->orderBy($kolomUrut[$urutKunci], $arah)
-      ->orderBy('nama_barang')
-      ->paginate(25)
-      ->withQueryString();
+      });
+
+    // Urutan Nama menurut NAMA BARANG ASLI (potongan
+    // terakhir nama gabungan ARKAS), bukan menurut
+    // awalan kelompok "Belanja ..." yang sama semua —
+    // SUBSTRING_INDEX hanya ada di MySQL/MariaDB,
+    // mesin lain jatuh ke nama penuh.
+    if ($urutKunci === 'nama'
+      && in_array(\Illuminate\Support\Facades\DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)) {
+      $kueri->orderByRaw("SUBSTRING_INDEX(nama_barang, '-', -1) {$arah}")
+        ->orderBy('nama_barang');
+    } else {
+      $kueri->orderBy($kolomUrut[$urutKunci], $arah)
+        ->orderBy('nama_barang');
+    }
+
+    $baris = $kueri->paginate(25)->withQueryString();
+
+    // Pecah tampilan per baris: nama gabungan ARKAS
+    // "Kelompok-Sub-Nama Barang" ditampilkan sebagai
+    // nama barang (potongan terakhir) + jalur kelompok;
+    // kode barang gabungan dipecah kepala + ekor (ekor
+    // = kode rekening tanpa titik). Kata pencarian
+    // disorot dengan <mark> pada semua potongan itu.
+    $cari = $request->input('cari');
+    foreach ($baris->getCollection() as $b) {
+      $nama = (string) ($b->nama_barang ?? '');
+      $pos = strrpos($nama, '-');
+      $tampil = $pos !== false ? trim(substr($nama, $pos + 1)) : $nama;
+      $jalur = $pos !== false ? trim(substr($nama, 0, $pos)) : null;
+      if ($tampil === '') {
+        $tampil = $nama;
+        $jalur = null;
+      }
+      $b->nama_tampil_html = $this->sorotTeks($tampil !== '' ? $tampil : '-', $cari);
+      $b->jalur_html = $jalur ? $this->sorotTeks($jalur, $cari) : null;
+
+      $bagianKode = explode('-', (string) ($b->id_barang ?? ''), 2);
+      $b->kode_html = $this->sorotTeks($bagianKode[0] !== '' ? $bagianKode[0] : '-', $cari);
+      $b->kode_ekor_html = isset($bagianKode[1]) && $bagianKode[1] !== ''
+        ? $this->sorotTeks($bagianKode[1], $cari) : null;
+      $b->rekening_html = $this->sorotTeks((string) ($b->kode_rekening ?? '-'), $cari);
+    }
 
     return view('content.kelola-bos.referensi-barang', $konteks + [
       'baris' => $baris,
@@ -1122,6 +1177,7 @@ class KelolaBosController extends Controller
       'tahunTerpilih' => $tahunEfektif,
       'daftarBlok' => BosRefAcuanBarang::query()
         ->distinct()->orderBy('blok_id')->pluck('blok_id')->all(),
+      'daftarRekening' => $daftarRekening,
       'urut' => $urutKunci,
       'arah' => $arah,
       'petaAlias' => [],
@@ -1129,6 +1185,35 @@ class KelolaBosController extends Controller
       'terbatasRekening' => $terbatasRekening,
       'bisaDibatasiRekening' => $rekeningTerpakai !== [],
     ]);
+  }
+
+  /**
+   * Bungkus potongan teks yang cocok dengan kata
+   * pencarian memakai <mark>, aman dari suntikan HTML:
+   * teks dipecah lebih dulu pada kecocokannya, lalu
+   * setiap potongan di-escape terpisah. Tanpa kata
+   * pencarian hasilnya teks ter-escape biasa.
+   */
+  private function sorotTeks(string $teks, mixed $cari): string
+  {
+    $cari = trim((string) ($cari ?? ''));
+    if ($cari === '') {
+      return e($teks);
+    }
+    $bagian = preg_split(
+      '/(' . preg_quote($cari, '/') . ')/iu',
+      $teks,
+      -1,
+      PREG_SPLIT_DELIM_CAPTURE
+    );
+    $html = '';
+    foreach ($bagian ?: [] as $i => $potong) {
+      $html .= $i % 2 === 1
+        ? '<mark>' . e($potong) . '</mark>'
+        : e($potong);
+    }
+
+    return $html;
   }
 
   // ── Referensi: Kode Kegiatan ─────────────────────────────

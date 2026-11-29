@@ -83,14 +83,26 @@
               <label for="rb-blok">Blok Rekening</label>
             </div>
           </div>
-          <div class="col-12 col-md-5">
+          <div class="col-6 col-md-3">
+            <div class="form-floating form-floating-outline">
+              <select name="rekening" id="rb-rekening" class="form-select">
+                <option value="">Semua rekening</option>
+                @foreach ($daftarRekening as $rk)
+                  <option value="{{ $rk['kode'] }}" {{ request('rekening') === $rk['kode'] ? 'selected' : '' }}>
+                    {{ $rk['kode'] }}{{ $rk['nama'] ? ' — ' . $rk['nama'] : '' }}</option>
+                @endforeach
+              </select>
+              <label for="rb-rekening">Kode Rekening</label>
+            </div>
+          </div>
+          <div class="col-12 col-md-3">
             <div class="form-floating form-floating-outline">
               <input type="text" name="cari" id="rb-cari" class="form-control" value="{{ request('cari') }}"
                 placeholder="Nama barang, kode barang, kode rekening…">
               <label for="rb-cari">Pencarian</label>
             </div>
           </div>
-          <div class="col-12 col-md-3 d-flex gap-2">
+          <div class="col-12 col-md-2 d-flex gap-2 flex-wrap">
             <button type="submit" class="btn btn-primary"><i class="icon-base ri ri-filter-3-line me-1"></i>Saring</button>
             <a href="{{ url('/kelola-bos/referensi/barang') }}" class="btn btn-outline-secondary">Atur Ulang</a>
           </div>
@@ -139,9 +151,19 @@
           <tbody>
             @forelse ($baris as $b)
               <tr>
-                <td class="small">{{ $b->id_barang ?? '-' }}</td>
-                <td>{{ $b->nama_barang ?? '-' }}</td>
-                <td>{{ $b->kode_rekening ?? '-' }}</td>
+                <td class="small">
+                  <div>{!! $b->kode_html !!}</div>
+                  @if ($b->kode_ekor_html)
+                    <div class="text-muted">-{!! $b->kode_ekor_html !!}</div>
+                  @endif
+                </td>
+                <td>
+                  <div>{!! $b->nama_tampil_html !!}</div>
+                  @if ($b->jalur_html)
+                    <div class="text-muted small">{!! $b->jalur_html !!}</div>
+                  @endif
+                </td>
+                <td>{!! $b->rekening_html !!}</td>
                 <td>{{ $b->satuan ?? '-' }}</td>
                 <td class="text-end fw-semibold">{{ $b->harga_barang !== null ? number_format($b->harga_barang, 0, ',', '.') : '-' }}</td>
                 <td class="text-end text-muted small">
