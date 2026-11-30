@@ -139,9 +139,9 @@
           </div>
           <div class="row g-3">
             <div class="col-md-6">
-              <label class="form-label">Batas Ketercapaian (boleh kosong)</label>
-              <input type="number" name="batas" class="form-control" min="0" max="100" step="0.01" placeholder="mis. 70">
-              <div class="form-text">Nilai di bawah batas ini ditulis "perlu penguatan" di deskripsi.</div>
+              <label class="form-label">Batas Ketercapaian (wajib diisi)</label>
+              <input type="number" name="batas" class="form-control" min="0" max="100" step="0.01" placeholder="mis. 70" required>
+              <div class="form-text">Nilai di bawah batas ini ditulis "perlu penguatan" di deskripsi; nilai jauh di atas batas menjadi capaian terkuat.</div>
             </div>
             <div class="col-md-6">
               <label class="form-label">Bobot</label>
@@ -179,8 +179,8 @@
           </div>
           <div class="row g-3">
             <div class="col-md-6">
-              <label class="form-label">Batas Ketercapaian (boleh kosong)</label>
-              <input type="number" name="batas" id="ubah-batas" class="form-control" min="0" max="100" step="0.01">
+              <label class="form-label">Batas Ketercapaian (wajib diisi)</label>
+              <input type="number" name="batas" id="ubah-batas" class="form-control" min="0" max="100" step="0.01" required>
             </div>
             <div class="col-md-6">
               <label class="form-label">Bobot</label>

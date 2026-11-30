@@ -4,10 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Pengampu;
 use App\Models\Ptk;
-use App\Models\RaporKktp;
 use App\Models\RaporNilai;
 use App\Models\RaporNilaiAkhir;
-use App\Models\RaporPengaturan;
 use App\Models\RaporPengaturanPengampu;
 use App\Models\RaporPenilaian;
 use App\Models\RaporTargetCapaian;
@@ -34,11 +32,19 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
  * Sumatif Akhir. Nilai akhir MURNI dari sumatif sesuai aturan
  * Kurikulum Merdeka: rerata sumatif tertimbang bobot digabung
  * rata dengan sumatif akhir. Deskripsi disusun dari penilaian
- * terkuat/terlemah terhadap batas/KKTP, boleh disunting guru.
+ * terkuat/terlemah terhadap batas ketercapaian penilaiannya
+ * sendiri (wajib diisi), boleh disunting guru.
  * Baris FINAL tidak dapat diubah.
  */
 class RaporNilaiController extends Controller
 {
+  /**
+   * Selisih nilai terhadap batas ketercapaian agar capaian
+   * terkuat disebut "penguasaan yang sangat baik" (selain
+   * itu "baik"). Aturan tetap di kode, bukan pengaturan.
+   */
+  private const SELISIH_SANGAT_BAIK = 10;
+
   private function pastikanAkses(): void
   {
     // Perbaikan Rapor #1: nilai hanya diisi guru pengampunya sendiri.
@@ -347,7 +353,7 @@ class RaporNilaiController extends Controller
       'target_id' => ['nullable', 'integer'],
       'target_baru_kode' => ['nullable', 'string', 'max:20'],
       'target_baru_teks' => ['nullable', 'string'],
-      'batas' => ['nullable', 'numeric', 'min:0', 'max:100'],
+      'batas' => ['required', 'numeric', 'min:0', 'max:100'],
       'bobot' => ['required', 'numeric', 'min:0.01', 'max:100'],
     ]);
 
@@ -377,7 +383,7 @@ class RaporNilaiController extends Controller
       'pengampu_id' => $pengampu->id,
       'target_id' => $target->id,
       'target_teks' => $target->teks,
-      'batas' => $data['batas'] ?? null,
+      'batas' => $data['batas'],
       'bobot' => $data['bobot'],
       'urutan' => $penilaians->count(),
     ]);
@@ -395,7 +401,7 @@ class RaporNilaiController extends Controller
 
     $data = $request->validate([
       'target_id' => ['required', 'integer'],
-      'batas' => ['nullable', 'numeric', 'min:0', 'max:100'],
+      'batas' => ['required', 'numeric', 'min:0', 'max:100'],
       'bobot' => ['required', 'numeric', 'min:0.01', 'max:100'],
     ]);
     $target = $targets->firstWhere('id', (int) $data['target_id']);
@@ -405,7 +411,7 @@ class RaporNilaiController extends Controller
     $penilaian->update([
       'target_id' => $target->id,
       'target_teks' => $target->teks,
-      'batas' => $data['batas'] ?? null,
+      'batas' => $data['batas'],
       'bobot' => $data['bobot'],
     ]);
 
@@ -691,21 +697,6 @@ class RaporNilaiController extends Controller
     return implode(', ', $items) . ', dan ' . $terakhir;
   }
 
-  /** Ambang "sangat baik" + KKTP mapel dari pengaturan. */
-  private function ambangDanKktp(Pengampu $pengampu, $mapelMasterId, string $fase, int $semesterKe): array
-  {
-    $pengaturan = RaporPengaturan::where('sekolah_id', $pengampu->sekolah_id)
-      ->where('semester_id', $pengampu->semester_id)->first();
-    $ambang = (float) ($pengaturan?->ambang_sangat_baik ?? 90);
-    $kktpRow = RaporKktp::where('sekolah_id', $pengampu->sekolah_id)
-      ->where('mapel_master_id', $mapelMasterId)
-      ->where('fase', $fase)
-      ->where('semester_ke', $semesterKe)
-      ->first();
-
-    return [$ambang, $kktpRow ? (float) $kktpRow->kktp : null];
-  }
-
   /**
    * Daftar capaian ternilai satu siswa sebagai item deskripsi:
    * [peta skor, daftar item {id, ringkasan, batas}] dari penilaian
@@ -740,25 +731,29 @@ class RaporNilaiController extends Controller
   /**
    * Susun SEPASANG deskripsi seperti di eRapor: [tertinggi,
    * terendah]. Setiap capaian dinilai terhadap BATAS
-   * KETERCAPAIAN penilaiannya sendiri (jatuh ke KKTP mapel bila
-   * penilaian tanpa batas; ke angka mentah bila keduanya kosong):
-   * selisih nilai - batas menentukan capaian tertinggi (selisih
-   * terbesar) dan capaian yang perlu penguatan (selisih negatif,
-   * terjauh dari batas). Nilai kecil pada penilaian berbatas
-   * rendah dapat menjadi tertinggi; nilai besar pada penilaian
-   * berbatas tinggi dapat perlu penguatan.
+   * KETERCAPAIAN penilaiannya sendiri (kini wajib diisi;
+   * penilaian lama yang terlanjur tanpa batas dinilai dari
+   * angka mentahnya sebagai pengaman): selisih nilai - batas
+   * menentukan capaian tertinggi (selisih terbesar) dan
+   * capaian yang perlu penguatan (selisih negatif, terjauh
+   * dari batas). Nilai kecil pada penilaian berbatas rendah
+   * dapat menjadi tertinggi; nilai besar pada penilaian
+   * berbatas tinggi dapat perlu penguatan. Capaian tertinggi
+   * disebut "sangat baik" bila selisihnya mencapai
+   * SELISIH_SANGAT_BAIK di atas batasnya, selain itu "baik".
    */
-  private function susunPasanganDeskripsi(array $skorItem, $items, ?float $kktp, ?float $na, float $ambang): array
+  private function susunPasanganDeskripsi(array $skorItem, $items): array
   {
     $berisi = [];
     foreach ($items as $item) {
       if (isset($skorItem[$item->id])) {
         $batasItem = $item->batas ?? null;
-        $batas = $batasItem !== null ? (float) $batasItem : $kktp;
+        $batas = $batasItem !== null ? (float) $batasItem : null;
         $nilai = (float) $skorItem[$item->id];
         $berisi[] = [
           'tp' => $item,
           'nilai' => $nilai,
+          'batas' => $batas,
           'selisih' => $batas !== null ? $nilai - $batas : $nilai,
         ];
       }
@@ -800,7 +795,14 @@ class RaporNilaiController extends Controller
       ];
     }
 
-    $kata = ($na !== null && $na >= $ambang) ? 'sangat baik' : 'baik';
+    $puncakBerbatas = false;
+    foreach ($puncak as $p) {
+      if ($p['batas'] !== null) {
+        $puncakBerbatas = true;
+        break;
+      }
+    }
+    $kata = ($puncakBerbatas && $selisihMaks >= self::SELISIH_SANGAT_BAIK) ? 'sangat baik' : 'baik';
     $namaPuncak = array_map(fn ($b) => $b['tp']->ringkasan, array_slice($puncak, 0, 2));
 
     return [
@@ -827,12 +829,17 @@ class RaporNilaiController extends Controller
    * Item dapat berupa TP, target, penilaian, atau objek sederhana
    * ber-atribut id/ringkasan/batas.
    */
-  private function susunDeskripsi(array $skorPerItem, $items, ?float $kktp, float $ambangSangatBaik): ?string
+  private function susunDeskripsi(array $skorPerItem, $items): ?string
   {
     $berisi = [];
     foreach ($items as $item) {
       if (isset($skorPerItem[$item->id])) {
-        $berisi[] = ['tp' => $item, 'nilai' => $skorPerItem[$item->id]];
+        $batasItem = $item->batas ?? null;
+        $berisi[] = [
+          'tp' => $item,
+          'nilai' => $skorPerItem[$item->id],
+          'batas' => $batasItem !== null ? (float) $batasItem : null,
+        ];
       }
     }
     if ($berisi === []) {
@@ -845,18 +852,19 @@ class RaporNilaiController extends Controller
     $kalimat = [];
     $terkuat = array_filter($berisi, fn ($b) => $b['nilai'] === $maks);
     $ringkasanKuat = array_map(fn ($b) => $b['tp']->ringkasan, array_slice(array_values($terkuat), 0, 2));
-    $kata = $maks >= $ambangSangatBaik ? 'sangat baik' : 'baik';
+    // "Sangat baik" dari selisih capaian terkuat terhadap batasnya
+    // sendiri (item tanpa batas tidak bisa dinilai selisihnya).
+    $batasKuat = $berisi[0]['batas'];
+    $kata = ($batasKuat !== null && ($maks - $batasKuat) >= self::SELISIH_SANGAT_BAIK) ? 'sangat baik' : 'baik';
     $kalimat[] = "Menunjukkan penguasaan yang {$kata} dalam " . $this->gabungDaftar($ringkasanKuat) . '.';
 
-    $perlu = array_filter($berisi, function ($b) use ($min, $maks, $kktp) {
+    $perlu = array_filter($berisi, function ($b) use ($min, $maks) {
       if ($b['nilai'] === $maks) {
         return false; // capaian yang sama tidak dipuji sekaligus dikuatkan
       }
-      // Batas per item (batas ketercapaian penilaian) didahulukan;
-      // bila item tidak punya batas sendiri, pakai KKTP mapel.
-      $batasItem = $b['tp']->batas ?? null;
-      $batas = $batasItem !== null ? (float) $batasItem : $kktp;
-      return $b['nilai'] === $min || ($batas !== null && $b['nilai'] < $batas);
+      // Yang terlemah, atau yang berada di bawah batas ketercapaian
+      // penilaiannya sendiri.
+      return $b['nilai'] === $min || ($b['batas'] !== null && $b['nilai'] < $b['batas']);
     });
     if ($perlu !== []) {
       usort($perlu, fn ($a, $b) => $a['nilai'] <=> $b['nilai']);
@@ -946,13 +954,12 @@ class RaporNilaiController extends Controller
     [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians, $bobotSet] =
       $this->konteksKisi($pengampu);
 
-    [$ambang, $kktp] = $this->ambangDanKktp($pengampu, $mapelMasterId, $fase, $semesterKe);
     $susunUlang = $request->boolean('susun_ulang');
 
     $terhitung = 0;
     DB::transaction(function () use (
       $pengampu, $anggota, $nilai, $tps, $targets, $penilaians, $bobotSet, $mapelMasterId,
-      $ambang, $kktp, $susunUlang, &$terhitung
+      $susunUlang, &$terhitung
     ) {
       foreach ($anggota as $a) {
         // Nilai akhir MURNI dari sumatif: rerata tertimbang bobot
@@ -979,13 +986,13 @@ class RaporNilaiController extends Controller
           [$skorItem, $items] = $this->itemCapaian($nilai[$a->id] ?? [], $penilaians, $targets);
           if ($skorItem !== []) {
             [$baris->deskripsi_tertinggi, $baris->deskripsi_terendah] =
-              $this->susunPasanganDeskripsi($skorItem, $items, $kktp, $na, $ambang);
+              $this->susunPasanganDeskripsi($skorItem, $items);
           } else {
             $perTp = [];
             foreach (($nilai[$a->id]['F'] ?? []) as $tpId => $v) {
               $perTp[$tpId] = (float) $v;
             }
-            $baris->deskripsi_tertinggi = $this->susunDeskripsi($perTp, $tps, $kktp, $ambang);
+            $baris->deskripsi_tertinggi = $this->susunDeskripsi($perTp, $tps);
             $baris->deskripsi_terendah = null;
           }
           $baris->deskripsi = $this->gabungPasangan($baris->deskripsi_tertinggi, $baris->deskripsi_terendah);
@@ -1032,8 +1039,6 @@ class RaporNilaiController extends Controller
     $pengampu = $this->muatPengampu($pengampuId);
     [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians, $bobotSet] =
       $this->konteksKisi($pengampu);
-    [$ambang, $kktp] = $this->ambangDanKktp($pengampu, $mapelMasterId, $fase, $semesterKe);
-
     $anggotaId = (int) $request->input('anggota_id');
     $baris = $akhir[$anggotaId] ?? null;
     if (!$baris) {
@@ -1046,7 +1051,7 @@ class RaporNilaiController extends Controller
     [$skorItem, $items] = $this->itemCapaian($nilai[$anggotaId] ?? [], $penilaians, $targets);
     if ($skorItem !== []) {
       [$baris->deskripsi_tertinggi, $baris->deskripsi_terendah] =
-        $this->susunPasanganDeskripsi($skorItem, $items, $kktp, $komp['na'] !== null ? (float) round($komp['na']) : null, $ambang);
+        $this->susunPasanganDeskripsi($skorItem, $items);
       $baris->deskripsi = $this->gabungPasangan($baris->deskripsi_tertinggi, $baris->deskripsi_terendah);
     }
     $baris->save();

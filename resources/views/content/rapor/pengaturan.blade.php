@@ -30,8 +30,7 @@
       @if ($semester)
         <p class="text-muted mb-0">
           Semester aktif: <strong>{{ $semester->semester }} {{ $semester->tahun_pelajaran }}</strong>.
-          Pengaturan nilai di bawah berlaku untuk semester ini; KKTP mengikuti semester ke-{{ $semesterKe }}
-          ({{ $semesterKe === 1 ? 'Ganjil' : 'Genap' }}).
+          Tanggal &amp; tempat tanda tangan di bawah berlaku untuk semester ini.
         </p>
       @endif
       @if (!$semester)
@@ -42,26 +41,17 @@
 
   @if ($semester)
     <div class="card mb-4">
-      <div class="card-header"><h5 class="card-title mb-0">Nilai Akhir, Tanggal &amp; Tanda Tangan</h5></div>
+      <div class="card-header"><h5 class="card-title mb-0">Tanggal &amp; Tempat Tanda Tangan</h5></div>
       <div class="card-body">
         <form method="POST" action="{{ route('rapor.pengaturan.simpan') }}" class="row g-3">
           @csrf
           <input type="hidden" name="sekolah_id" value="{{ $sekolah?->id }}">
           <input type="hidden" name="semester_id" value="{{ $semester->id }}">
           <div class="col-md-4">
-            <label class="form-label">Perhitungan Nilai Akhir</label>
-            <p class="form-control-plaintext text-muted mb-0">Murni dari nilai sumatif per target capaian + sumatif akhir, sesuai aturan Kurikulum Merdeka. Nilai formatif hanya catatan pemantauan guru dan tidak masuk nilai rapor.</p>
-          </div>
-          <div class="col-md-2">
-            <label class="form-label">Ambang "Sangat Baik"</label>
-            <input type="number" name="ambang_sangat_baik" class="form-control" min="0" max="100" step="0.01" value="{{ $pengaturan?->ambang_sangat_baik ?? 90 }}" required>
-            <div class="form-text">Nilai capaian ≥ ambang → "penguasaan yang sangat baik".</div>
-          </div>
-          <div class="col-md-3">
             <label class="form-label">Tanggal Rapor</label>
             <input type="date" name="tanggal_rapor" class="form-control" value="{{ $pengaturan?->tanggal_rapor?->format('Y-m-d') }}">
           </div>
-          <div class="col-md-3">
+          <div class="col-md-8">
             <label class="form-label">Tempat Tanda Tangan</label>
             <input type="text" name="tempat" class="form-control" maxlength="100" value="{{ $pengaturan?->tempat }}" placeholder="mis. Toto Rejo">
           </div>
@@ -72,41 +62,13 @@
       </div>
     </div>
 
-    <div class="card mb-4">
-      <div class="card-header"><h5 class="card-title mb-0">KKTP per Mapel per Fase — Semester {{ $semesterKe === 1 ? 'Ganjil' : 'Genap' }}</h5></div>
-      <div class="card-body">
-        <p class="text-muted">KKTP adalah ambang ketercapaian TP: nilai TP di bawah KKTP-nya menjadi bahan kalimat "Perlu penguatan". Kosongkan untuk menghapus.</p>
-        <form method="POST" action="{{ route('rapor.pengaturan.kktp') }}">
-          @csrf
-          <input type="hidden" name="sekolah_id" value="{{ $sekolah?->id }}">
-          <input type="hidden" name="semester_ke" value="{{ $semesterKe }}">
-          <div class="table-responsive">
-            <table class="table table-sm align-middle">
-              <thead>
-                <tr><th>Mata Pelajaran</th><th style="width:10rem">Fase A</th><th style="width:10rem">Fase B</th><th style="width:10rem">Fase C</th></tr>
-              </thead>
-              <tbody>
-                @foreach ($masters as $m)
-                  <tr>
-                    <td>{{ $m->nama }}</td>
-                    <td><input type="number" step="0.01" min="0" max="100" class="form-control form-control-sm" name="kktp[{{ $m->id }}][A]" value="{{ $kktpMap[$m->id]['A'] ?? '' }}"></td>
-                    <td><input type="number" step="0.01" min="0" max="100" class="form-control form-control-sm" name="kktp[{{ $m->id }}][B]" value="{{ $kktpMap[$m->id]['B'] ?? '' }}"></td>
-                    <td><input type="number" step="0.01" min="0" max="100" class="form-control form-control-sm" name="kktp[{{ $m->id }}][C]" value="{{ $kktpMap[$m->id]['C'] ?? '' }}"></td>
-                  </tr>
-                @endforeach
-              </tbody>
-            </table>
-          </div>
-          <button type="submit" class="btn btn-primary">Simpan KKTP</button>
-        </form>
-      </div>
-    </div>
   @endif
 
+  @if (auth()->user()->hasRole('Admin'))
   <div class="card mb-4">
-    <div class="card-header"><h5 class="card-title mb-0">Dimensi Profil Lulusan (Kokurikuler)</h5></div>
+    <div class="card-header"><h5 class="card-title mb-0">Dimensi Profil Lulusan (Kokurikuler) — Khusus Admin</h5></div>
     <div class="card-body">
-      <p class="text-muted">Daftar referensi nasional — berlaku untuk semua sekolah. Tambah/kurangi subdimensi mengikuti panduan yang dipakai sekolahmu.</p>
+      <p class="text-muted">Referensi baku nasional — berlaku untuk semua sekolah dan hanya diubah bila panduan Profil Lulusan dari pemerintah berubah. Hati-hati: menghapus subdimensi yang sudah dipakai akan menghapus nilai kokurikuler yang terkait dengannya.</p>
       @foreach ($dimensi as $d)
         <div class="border rounded p-3 mb-3">
           <div class="d-flex justify-content-between align-items-center">
@@ -147,6 +109,7 @@
       </form>
     </div>
   </div>
+  @endif
 
   <div class="card mb-4">
     <div class="card-header"><h5 class="card-title mb-0">Master Ekstrakurikuler</h5></div>
