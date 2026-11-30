@@ -129,6 +129,9 @@ class RaporMigrasiController extends Controller
     ];
 
     foreach ($res['semester'] as $kodeSem => $infoSem) {
+      // Kunci array PHP untuk string numerik berubah menjadi int —
+      // samakan tipe dengan kolom 'sem' baris resolusi (string).
+      $kodeSem = (string) $kodeSem;
       $semester = $infoSem['model'];
       if ($semester === null) {
         continue;
@@ -624,6 +627,7 @@ class RaporMigrasiController extends Controller
     };
 
     $nilaiRes = [];
+    $kunciBatch = [];
     foreach ($kerja['nilai'] as $r) {
       $stat('nilai', $r['sem'], 'total');
       $masterId = (int) ($petaMapel[$r['mapel']] ?? 0);
@@ -633,6 +637,17 @@ class RaporMigrasiController extends Controller
         continue;
       }
       $semId = $semester[$r['sem']]['model']->id;
+      // Dua baris sumber dapat mendarat di (anggota, master) yang
+      // sama — mis. dua kode mapel dipetakan ke satu master, atau
+      // siswa tercatat di dua rombel eRapor. Baris kedua dilewati
+      // supaya tidak menabrak indeks unik rapor_na_unik dan
+      // menggagalkan satu semester penuh.
+      $kunciBaris = $semId . '|' . $anggota->id . '|' . $masterId;
+      if (isset($kunciBatch[$kunciBaris])) {
+        $stat('nilai', $r['sem'], 'lewati');
+        continue;
+      }
+      $kunciBatch[$kunciBaris] = true;
       $existing = $existingNilai[$semId][$anggota->id . '|' . $masterId] ?? null;
       $aksi = 'buat';
       if ($existing !== null) {
