@@ -182,8 +182,11 @@ class EraporDump
         continue;
       }
       if ($ch === "'") {
+        // Kutip pembuka: buang sisa isian di luar string (spasi
+        // sesudah koma) supaya nilai string bersih dari awal.
         $dalamString = true;
         $pernahString = true;
+        $cur = '';
         continue;
       }
       if ($ch === ',') {

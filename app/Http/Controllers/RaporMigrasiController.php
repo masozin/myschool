@@ -344,6 +344,16 @@ class RaporMigrasiController extends Controller
   /** Ubah hasil urai dump menjadi struktur kerja yang ringkas. */
   private function bangunKerja(array $tabel): array
   {
+    // Rapikan kolom kunci dari sisa spasi pengurai.
+    foreach ($tabel as $nama => $barisList) {
+      foreach ($barisList as $i => $r) {
+        foreach (['peserta_didik_id', 'anggota_rombel_id', 'semester_id', 'mata_pelajaran_id', 'nisn', 'id_kelas_ekskul', 'id_ekskul_baru', 'id_ekskul'] as $k) {
+          if (isset($r[$k]) && is_string($r[$k])) {
+            $tabel[$nama][$i][$k] = trim($r[$k]);
+          }
+        }
+      }
+    }
     $kerja = [
       'siswa_ref' => [], 'mapel_ref' => [], 'ekskul_ref' => [], 'ekskul_kelas' => [],
       'nilai' => [], 'deskripsi' => [], 'hadir' => [], 'catatan' => [],
