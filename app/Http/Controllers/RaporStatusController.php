@@ -96,6 +96,42 @@ class RaporStatusController extends Controller
       ];
     }
 
+    // Semester lama (mis. hasil Migrasi eRapor) belum tentu punya
+    // baris pengampu — susun daftar mapel dari nilai akhir yang ada
+    // supaya status tetap terbaca.
+    if ($baris === [] && $anggotaIds->isNotEmpty()) {
+      $naRows = RaporNilaiAkhir::with('mapelMaster')
+        ->whereIn('anggota_rombel_id', $anggotaIds)
+        ->where('semester_id', $rombel->semester_id)
+        ->get();
+      foreach ($naRows->groupBy('mapel_master_id') as $grup) {
+        $draf = $grup->where('status', 'draf')->count();
+        $final = $grup->where('status', 'final')->count();
+        $status = 'Belum diisi';
+        if ($jumlahSiswa > 0 && $final >= $jumlahSiswa) {
+          $status = 'Final';
+        } elseif ($jumlahSiswa > 0 && ($draf + $final) >= $jumlahSiswa) {
+          $status = 'Lengkap, belum final';
+        } elseif (($draf + $final) > 0) {
+          $status = 'Sedang diisi';
+        }
+        $baris[] = [
+          'pengampu' => (object) [
+            'mapping' => (object) ['masterMapel' => $grup->first()->mapelMaster],
+            'ptk' => null,
+          ],
+          'sudah_isi' => $draf + $final,
+          'draf' => $draf,
+          'final' => $final,
+          'status' => $status,
+        ];
+      }
+      usort($baris, fn ($a, $b) => strcmp(
+        $a['pengampu']->mapping->masterMapel?->nama ?? '',
+        $b['pengampu']->mapping->masterMapel?->nama ?? ''
+      ));
+    }
+
     return view('content.rapor.status', compact('semester', 'rombel', 'jumlahSiswa', 'baris'));
   }
 }

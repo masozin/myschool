@@ -11,7 +11,7 @@
     </div>
     <div class="card-body">
       @if ($baris === [])
-        <p class="text-muted mb-0">Belum ada pengampu untuk rombel ini pada semester aktif.</p>
+        <p class="text-muted mb-0">Belum ada pengampu maupun nilai akhir untuk rombel ini pada semester ini.</p>
       @endif
       @if ($baris !== [])
         <div class="table-responsive">
