@@ -48,15 +48,6 @@ class RaporStatusController extends Controller
     return $q->orderBy('tingkat')->orderBy('nama_rombel')->get();
   }
 
-  public function index()
-  {
-    $this->pastikanAkses();
-    $semester = $this->semesterAktif();
-    $rombels = $this->rombelTerlihat($semester);
-
-    return view('content.rapor.status-index', compact('semester', 'rombels'));
-  }
-
   public function show(int $rombelId)
   {
     $this->pastikanAkses();

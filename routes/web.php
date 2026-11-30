@@ -529,15 +529,16 @@ Route::controller(RaporLegerController::class)
 
 /*
 |--------------------------------------------------------------------------
-| ERAPOR PERBAIKAN #1 — Status Nilai (pantau admin & wali kelas)
+| STATUS NILAI PER ROMBEL — kini diakses dari tombol Status pada
+| kartu Rapor Kelas; halamannya di bawah /rapor/kelas/{id}/status
+| supaya menu Rapor Kelas tetap tersorot.
 |--------------------------------------------------------------------------
 */
 Route::controller(RaporStatusController::class)
   ->prefix('rapor')
   ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah|Guru|Kepala Sekolah'])
   ->group(function () {
-    Route::get('/status', 'index')->name('rapor.status');
-    Route::get('/status/{rombelId}', 'show')->name('rapor.status.show');
+    Route::get('/kelas/{rombelId}/status', 'show')->name('rapor.kelas.status');
   });
 
 /*

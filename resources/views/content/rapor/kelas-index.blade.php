@@ -43,7 +43,7 @@
           </div>
           <div class="card-footer">
             <div class="d-flex flex-wrap gap-1">
-              <a href="{{ route('rapor.status.show', $r->id) }}" class="btn btn-outline-info btn-sm"><i class="ri ri-pulse-line me-1"></i>Status</a>
+              <a href="{{ route('rapor.kelas.status', $r->id) }}" class="btn btn-outline-info btn-sm"><i class="ri ri-pulse-line me-1"></i>Status</a>
               <a href="{{ route('rapor.kelas.kehadiran', $r->id) }}" class="btn btn-outline-primary btn-sm"><i class="ri ri-calendar-check-line me-1"></i>Kehadiran</a>
               <a href="{{ route('rapor.kelas.catatan', $r->id) }}" class="btn btn-outline-primary btn-sm"><i class="ri ri-sticky-note-line me-1"></i>Catatan Wali Kelas</a>
               @if ($semesterGenap && !($ringkasan[$r->id]['kelas_akhir'] ?? false))

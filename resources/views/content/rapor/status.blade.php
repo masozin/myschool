@@ -7,7 +7,7 @@
   <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
       <h5 class="card-title mb-0">Status Nilai {{ $rombel->nama_rombel }} — {{ $semester?->semester }} {{ $semester?->tahun_pelajaran }} ({{ $jumlahSiswa }} siswa, Wali: {{ $rombel->ptk?->nama_ptk ?? '-' }})</h5>
-      <a href="{{ route('rapor.status') }}" class="btn btn-outline-secondary btn-sm">Daftar Rombel</a>
+      <a href="{{ route('rapor.kelas') }}" class="btn btn-outline-secondary btn-sm">Daftar Rapor Kelas</a>
     </div>
     <div class="card-body">
       @if ($baris === [])
