@@ -95,16 +95,43 @@
               <label for="rb-rekening">Kode Rekening</label>
             </div>
           </div>
-          <div class="col-12 col-md-3">
+          <div class="col-6 col-md-3">
             <div class="form-floating form-floating-outline">
-              <input type="text" name="cari" id="rb-cari" class="form-control" value="{{ request('cari') }}"
-                placeholder="Nama barang, kode barang, kode rekening…">
-              <label for="rb-cari">Pencarian</label>
+              <select name="mode" id="rb-mode" class="form-select">
+                <option value="kata-barang" {{ request('mode', 'kata-barang') === 'kata-barang' ? 'selected' : '' }}>
+                  Berawalan kata — nama barang</option>
+                <option value="substring-barang" {{ request('mode') === 'substring-barang' ? 'selected' : '' }}>
+                  Mengandung — nama barang</option>
+                <option value="kata-lengkap" {{ request('mode') === 'kata-lengkap' ? 'selected' : '' }}>
+                  Berawalan kata — nama lengkap</option>
+                <option value="substring-lengkap" {{ request('mode') === 'substring-lengkap' ? 'selected' : '' }}>
+                  Mengandung — nama lengkap</option>
+              </select>
+              <label for="rb-mode">Cara Cari Nama</label>
             </div>
           </div>
           <div class="col-12 col-md-2 d-flex gap-2 flex-wrap">
             <button type="submit" class="btn btn-primary"><i class="icon-base ri ri-filter-3-line me-1"></i>Saring</button>
             <a href="{{ url('/kelola-bos/referensi/barang') }}" class="btn btn-outline-secondary">Atur Ulang</a>
+          </div>
+          <div class="col-12 col-md-6">
+            <div class="form-floating form-floating-outline">
+              <input type="text" name="cari" id="rb-cari" class="form-control" value="{{ request('cari') }}"
+                placeholder="Nama barang, kode barang, kode rekening…">
+              <label for="rb-cari">Pencarian</label>
+            </div>
+            <div class="form-text">Mengikuti Cara Cari Nama di atas; kode barang &amp; kode rekening selalu
+              dicocokkan apa adanya. Sesudah mencari, daftar Kode Rekening menyempit ke rekening yang ada
+              hasilnya.</div>
+          </div>
+          <div class="col-12 col-md-6">
+            <div class="form-floating form-floating-outline">
+              <input type="text" name="tanpa" id="rb-tanpa" class="form-control" value="{{ request('tanpa') }}"
+                placeholder="Baris yang mengandung kata ini disembunyikan">
+              <label for="rb-tanpa">Kecualikan Kata (opsional)</label>
+            </div>
+            <div class="form-text">Untuk pola "mengandung ini tapi tidak mengandung ini" — pengecualian
+              melihat sasaran yang sama dengan Cara Cari Nama.</div>
           </div>
         </form>
       </div>
