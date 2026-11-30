@@ -427,12 +427,11 @@ Route::controller(RaporKelasController::class)
   ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah|Guru|Kepala Sekolah'])
   ->group(function () {
     Route::get('/kelas', 'index')->name('rapor.kelas');
-    Route::get('/kelas/{rombelId}', 'lengkapi')->name('rapor.kelas.lengkapi');
-    Route::post('/kelas/{rombelId}/kegiatan', 'simpanKegiatan')->name('rapor.kelas.kegiatan');
-    Route::post('/kelas/{rombelId}/kokurikuler', 'simpanKokurikuler')->name('rapor.kelas.kokurikuler');
-    Route::post('/kelas/{rombelId}/ekskul', 'simpanEkskul')->name('rapor.kelas.ekskul');
+    Route::get('/kelas/{rombelId}/kehadiran', 'kehadiran')->name('rapor.kelas.kehadiran');
+    Route::get('/kelas/{rombelId}/catatan', 'catatan')->name('rapor.kelas.catatan');
+    Route::get('/kelas/{rombelId}/kenaikan', 'kenaikan')->name('rapor.kelas.kenaikan');
+    Route::get('/kelas/{rombelId}/kelulusan', 'kelulusan')->name('rapor.kelas.kelulusan');
     Route::post('/kelas/{rombelId}/pelengkap', 'simpanPelengkap')->name('rapor.kelas.pelengkap');
-    Route::post('/kelas/{rombelId}/pelengkap-satu', 'simpanPelengkapSatu')->name('rapor.kelas.pelengkap-satu');
     Route::post('/kelas/{rombelId}/finalisasi', 'finalisasi')->name('rapor.kelas.finalisasi');
     Route::post('/kelas/{rombelId}/buka-kunci', 'bukaKunci')->name('rapor.kelas.buka-kunci');
   });
