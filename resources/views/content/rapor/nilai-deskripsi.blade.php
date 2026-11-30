@@ -31,10 +31,7 @@
       <form method="POST" action="{{ route('rapor.nilai.hitung', $pengampu->id) }}" class="d-flex flex-wrap gap-3 align-items-center mb-4">
         @csrf
         <button type="submit" class="btn btn-success">Hitung Nilai Akhir &amp; Susun Deskripsi</button>
-        <label class="form-check mb-0">
-          <input type="checkbox" name="susun_ulang" value="1" class="form-check-input">
-          <span class="form-check-label">Susun ulang deskripsi yang sudah ada (menimpa suntingan guru)</span>
-        </label>
+        <span class="text-muted">Nilai akhir &amp; deskripsi sebenarnya terhitung otomatis setiap kali nilai disimpan — tombol ini hanya untuk menghitung ulang secara manual. Deskripsi bertanda <span class="badge bg-info">Disunting</span> tidak ditimpa hitung otomatis; kembalikan ke susunan otomatis dengan tombol Reset per siswa.</span>
       </form>
 
       <p class="text-muted">
@@ -51,7 +48,7 @@
       </p>
 
       @if ($akhir === [])
-        <p class="text-muted mb-0">Belum ada nilai akhir. Isi nilai sumatif dulu lewat halaman pratinjau, lalu tekan tombol hitung di atas.</p>
+        <p class="text-muted mb-0">Belum ada nilai akhir. Isi nilai sumatif dulu lewat halaman pratinjau — nilai akhir &amp; deskripsi tersusun otomatis saat nilai disimpan.</p>
       @endif
       @if ($akhir !== [])
         <form method="POST" action="{{ route('rapor.nilai.akhir', $pengampu->id) }}">
@@ -79,6 +76,9 @@
                           @endif
                           @if ($akhir[$a->id]->status !== 'final')
                             <span class="badge bg-secondary">Draf</span>
+                          @endif
+                          @if ($akhir[$a->id]->deskripsi_manual)
+                            <span class="badge bg-info">Disunting</span>
                           @endif
                         </div>
                       </td>

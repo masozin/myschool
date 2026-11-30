@@ -331,7 +331,9 @@ class RaporNilaiController extends Controller
       }
     });
 
-    $pesan = "Nilai sumatif tersimpan ({$tersimpan} sel).";
+    $this->hitungSemua($pengampu);
+
+    $pesan = "Nilai sumatif tersimpan ({$tersimpan} sel). Nilai akhir & deskripsi diperbarui otomatis.";
     if ($terkunci > 0) {
       $pesan .= " {$terkunci} sel dilewati karena nilai akhirnya sudah FINAL.";
     }
@@ -414,8 +416,9 @@ class RaporNilaiController extends Controller
       'batas' => $data['batas'],
       'bobot' => $data['bobot'],
     ]);
+    $this->hitungSemua($pengampu);
 
-    return back()->with('success', 'Penilaian diperbarui.');
+    return back()->with('success', 'Penilaian diperbarui. Nilai akhir & deskripsi dihitung ulang.');
   }
 
   public function destroyPenilaian(int $pengampuId, int $penilaianId)
@@ -427,8 +430,9 @@ class RaporNilaiController extends Controller
       RaporNilai::where('penilaian_id', $penilaian->id)->delete();
       $penilaian->delete();
     });
+    $this->hitungSemua($pengampu);
 
-    return back()->with('success', 'Penilaian dan nilai-nilainya dihapus.');
+    return back()->with('success', 'Penilaian dan nilai-nilainya dihapus. Nilai akhir & deskripsi dihitung ulang.');
   }
 
   public function gridSumatifAkhir(int $pengampuId)
@@ -458,7 +462,9 @@ class RaporNilaiController extends Controller
       }
     });
 
-    $pesan = "Nilai sumatif akhir tersimpan ({$tersimpan} sel).";
+    $this->hitungSemua($pengampu);
+
+    $pesan = "Nilai sumatif akhir tersimpan ({$tersimpan} sel). Nilai akhir & deskripsi diperbarui otomatis.";
     if ($terkunci > 0) {
       $pesan .= " {$terkunci} sel dilewati karena nilai akhirnya sudah FINAL.";
     }
@@ -674,8 +680,9 @@ class RaporNilaiController extends Controller
       }
     });
     session()->forget("impor_nilai_{$pengampu->id}");
+    $this->hitungSemua($pengampu);
 
-    $pesan = "Impor nilai diterapkan ({$tersimpan} sel tersimpan).";
+    $pesan = "Impor nilai diterapkan ({$tersimpan} sel tersimpan). Nilai akhir & deskripsi diperbarui otomatis.";
     if ($terkunci > 0) {
       $pesan .= " {$terkunci} sel dilewati karena FINAL.";
     }
@@ -890,8 +897,9 @@ class RaporNilaiController extends Controller
       ['pengampu_id' => $pengampu->id],
       $data
     );
+    $this->hitungSemua($pengampu);
 
-    return back()->with('success', 'Bobot nilai disimpan: sumatif '
+    return back()->with('success', 'Bobot nilai disimpan & nilai akhir dihitung ulang: sumatif '
       . rtrim(rtrim(number_format((float) $data['bobot_sumatif'], 2, '.', ''), '0'), '.')
       . ' : sumatif akhir '
       . rtrim(rtrim(number_format((float) $data['bobot_sumatif_akhir'], 2, '.', ''), '0'), '.') . '.');
@@ -948,28 +956,32 @@ class RaporNilaiController extends Controller
     return back()->with('success', "Nilai terkirim & terkunci untuk {$terkirim} siswa. Nilai tidak dapat diubah lagi; pembukaan kunci lewat Rapor Kelas oleh admin/operator.");
   }
 
-  public function hitung(Request $request, int $pengampuId)
+  /**
+   * Hitung ulang nilai akhir + susun ulang deskripsi semua
+   * siswa pengampu ini dari nilai terbaru (Perbaikan #31:
+   * berjalan OTOMATIS setiap nilai, bobot, atau batas berubah;
+   * tombol Hitung hanya menjalankannya secara manual). Nilai
+   * akhir MURNI dari sumatif: rerata tertimbang bobot penilaian
+   * digabung rata dengan sumatif akhir. Baris FINAL tidak
+   * disentuh. Deskripsi disusun ulang mengikuti nilai terbaru
+   * HANYA bila belum pernah disunting guru (kolom
+   * deskripsi_manual): deskripsi yang sudah disunting adalah
+   * milik guru dan tidak ditimpa — tombol Reset per siswa
+   * mengembalikannya ke susunan otomatis. Siswa yang seluruh
+   * nilainya habis terhapus, nilai akhir & deskripsinya
+   * dikosongkan kembali.
+   */
+  private function hitungSemua(Pengampu $pengampu): int
   {
-    $pengampu = $this->muatPengampu($pengampuId);
     [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians, $bobotSet] =
       $this->konteksKisi($pengampu);
 
-    $susunUlang = $request->boolean('susun_ulang');
-
     $terhitung = 0;
     DB::transaction(function () use (
-      $pengampu, $anggota, $nilai, $tps, $targets, $penilaians, $bobotSet, $mapelMasterId,
-      $susunUlang, &$terhitung
+      $pengampu, $anggota, $nilai, $tps, $targets, $penilaians, $bobotSet, $mapelMasterId, &$terhitung
     ) {
       foreach ($anggota as $a) {
-        // Nilai akhir MURNI dari sumatif: rerata tertimbang bobot
-        // penilaian digabung rata dengan sumatif akhir.
         $komp = $this->komponenSiswa($nilai[$a->id] ?? [], $penilaians, $bobotSet['sumatif'], $bobotSet['sumatif_akhir']);
-        if ($komp['na'] === null) {
-          continue;
-        }
-        $na = (float) round($komp['na']);
-
         $baris = RaporNilaiAkhir::firstOrNew([
           'anggota_rombel_id' => $a->id,
           'mapel_master_id' => $mapelMasterId,
@@ -977,12 +989,24 @@ class RaporNilaiController extends Controller
         if ($baris->status === 'final') {
           continue;
         }
+        if ($komp['na'] === null) {
+          if ($baris->exists) {
+            $baris->nilai_akhir = null;
+            $baris->deskripsi_tertinggi = null;
+            $baris->deskripsi_terendah = null;
+            $baris->deskripsi = null;
+            $baris->deskripsi_manual = false;
+            $baris->save();
+          }
+          continue;
+        }
+        $na = (float) round($komp['na']);
         $baris->sekolah_id = $pengampu->sekolah_id;
         $baris->semester_id = $pengampu->semester_id;
         $baris->siswa_id = $a->siswa_id;
         $baris->pengampu_id = $pengampu->id;
         $baris->nilai_akhir = $na;
-        if ($susunUlang || empty($baris->deskripsi)) {
+        if (!$baris->deskripsi_manual) {
           [$skorItem, $items] = $this->itemCapaian($nilai[$a->id] ?? [], $penilaians, $targets);
           if ($skorItem !== []) {
             [$baris->deskripsi_tertinggi, $baris->deskripsi_terendah] =
@@ -1002,13 +1026,22 @@ class RaporNilaiController extends Controller
       }
     });
 
+    return $terhitung;
+  }
+
+  public function hitung(Request $request, int $pengampuId)
+  {
+    $pengampu = $this->muatPengampu($pengampuId);
+    $terhitung = $this->hitungSemua($pengampu);
+
     return back()->with('success', "Nilai akhir dihitung untuk {$terhitung} siswa, murni dari nilai sumatif (tertimbang bobot penilaian) + sumatif akhir. Deskripsinya dapat diatur di halaman Deskripsi & Nilai Akhir.");
   }
 
   /**
    * Simpan deskripsi (halaman Deskripsi & Nilai Akhir): dua teks
    * capaian tertinggi & terendah apa adanya. Nilai akhir TIDAK
-   * diubah di sini.
+   * diubah di sini. Baris yang teksnya berubah ditandai
+   * deskripsi_manual agar tidak ditimpa hitung otomatis.
    */
   public function simpanAkhir(Request $request, int $pengampuId)
   {
@@ -1023,9 +1056,17 @@ class RaporNilaiController extends Controller
       }
       $teksTinggi = trim((string) ($isi['tertinggi'] ?? ''));
       $teksRendah = trim((string) ($isi['terendah'] ?? ''));
-      $baris->deskripsi_tertinggi = $teksTinggi === '' ? null : $teksTinggi;
-      $baris->deskripsi_terendah = $teksRendah === '' ? null : $teksRendah;
+      $baruTinggi = $teksTinggi === '' ? null : $teksTinggi;
+      $baruRendah = $teksRendah === '' ? null : $teksRendah;
+      if ($baruTinggi === $baris->deskripsi_tertinggi && $baruRendah === $baris->deskripsi_terendah) {
+        continue; // tidak berubah — tanda suntingannya dibiarkan
+      }
+      $baris->deskripsi_tertinggi = $baruTinggi;
+      $baris->deskripsi_terendah = $baruRendah;
       $baris->deskripsi = $this->gabungPasangan($baris->deskripsi_tertinggi, $baris->deskripsi_terendah);
+      // Baris ini kini "disunting": hitung otomatis tidak akan
+      // menimpa deskripsinya lagi sampai guru me-reset-nya.
+      $baris->deskripsi_manual = true;
       $baris->save();
       $tersimpan++;
     }
@@ -1033,7 +1074,7 @@ class RaporNilaiController extends Controller
     return back()->with('success', "Pengaturan deskripsi tersimpan untuk {$tersimpan} siswa.");
   }
 
-  /** Reset tingkat & deskripsi satu siswa kembali ke otomatis. */
+  /** Reset deskripsi satu siswa kembali ke otomatis (tanda suntingan dicabut). */
   public function resetDeskripsi(Request $request, int $pengampuId)
   {
     $pengampu = $this->muatPengampu($pengampuId);
@@ -1054,6 +1095,7 @@ class RaporNilaiController extends Controller
         $this->susunPasanganDeskripsi($skorItem, $items);
       $baris->deskripsi = $this->gabungPasangan($baris->deskripsi_tertinggi, $baris->deskripsi_terendah);
     }
+    $baris->deskripsi_manual = false;
     $baris->save();
 
     return back()->with('success', 'Deskripsi siswa direset ke susunan otomatis.');
