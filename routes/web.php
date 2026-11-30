@@ -432,6 +432,7 @@ Route::controller(RaporKelasController::class)
     Route::post('/kelas/{rombelId}/kokurikuler', 'simpanKokurikuler')->name('rapor.kelas.kokurikuler');
     Route::post('/kelas/{rombelId}/ekskul', 'simpanEkskul')->name('rapor.kelas.ekskul');
     Route::post('/kelas/{rombelId}/pelengkap', 'simpanPelengkap')->name('rapor.kelas.pelengkap');
+    Route::post('/kelas/{rombelId}/pelengkap-satu', 'simpanPelengkapSatu')->name('rapor.kelas.pelengkap-satu');
     Route::post('/kelas/{rombelId}/finalisasi', 'finalisasi')->name('rapor.kelas.finalisasi');
     Route::post('/kelas/{rombelId}/buka-kunci', 'bukaKunci')->name('rapor.kelas.buka-kunci');
   });

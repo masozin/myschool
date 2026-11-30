@@ -15,6 +15,7 @@ use App\Models\RaporPelengkap;
 use App\Models\RaporProfilDimensi;
 use App\Models\Rombel;
 use App\Models\RombelAnggota;
+use App\Models\Sekolah;
 use App\Models\Semester;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -177,6 +178,15 @@ class RaporKelasController extends Controller
     );
   }
 
+  /** Rombel ini kelas akhir jenjangnya? (SD/MI 6, SMP/MTs 9, SMA/MA/SMK 12). */
+  private function kelasAkhir(Rombel $rombel): bool
+  {
+    $jenjang = strtoupper(trim((string) (Sekolah::find($rombel->sekolah_id)->jenjang ?? '')));
+    $akhir = ['SD' => 6, 'MI' => 6, 'SMP' => 9, 'MTS' => 9, 'SMA' => 12, 'MA' => 12, 'SMK' => 12, 'MAK' => 12][$jenjang] ?? 6;
+
+    return (int) $rombel->tingkat === $akhir;
+  }
+
   public function lengkapi(int $rombelId)
   {
     $this->pastikanAkses();
@@ -185,11 +195,73 @@ class RaporKelasController extends Controller
     $data = $this->konteksLengkapi($rombel);
     $predikatKoku = self::PREDIKAT_KOKU;
     $bolehUbah = $this->adalahWali($rombel);
+    $semesterGenap = strtolower((string) ($semester->semester ?? '')) === 'genap';
+    $kelasAkhir = $this->kelasAkhir($rombel);
 
     return view('content.rapor.kelas-lengkapi', array_merge(
-      compact('semester', 'rombel', 'predikatKoku', 'bolehUbah'),
+      compact('semester', 'rombel', 'predikatKoku', 'bolehUbah', 'semesterGenap', 'kelasAkhir'),
       $data
     ));
+  }
+
+  /**
+   * Simpan SATU bagian pelengkap SATU siswa (dari modal kartu siswa):
+   * kehadiran | catatan | kenaikan | kelulusan. Hanya kolom bagian
+   * itu yang ditulis — bagian lain siswa tidak disentuh.
+   */
+  public function simpanPelengkapSatu(Request $request, int $rombelId)
+  {
+    $this->pastikanAkses();
+    $semester = $this->semesterAktif();
+    $rombel = $this->ambilRombel($rombelId, $semester);
+    $this->pastikanWali($rombel);
+    $anggota = $this->anggota($rombel)->keyBy('id');
+    $a = $anggota->get((int) $request->input('anggota_id'));
+    if (!$a) {
+      return back()->with('error', 'Siswa tidak ditemukan di rombel ini.');
+    }
+
+    $bagian = (string) $request->input('bagian');
+    $genap = strtolower((string) ($semester->semester ?? '')) === 'genap';
+    $angka = fn ($v) => ($v === null || $v === '') ? null : max(0, (int) $v);
+    $teks = fn ($v) => trim((string) ($v ?? '')) === '' ? null : trim((string) $v);
+    $nilai = ['sekolah_id' => $rombel->sekolah_id, 'siswa_id' => $a->siswa_id];
+    $nama = $a->siswa?->nama_siswa ?? 'Siswa';
+
+    if ($bagian === 'kehadiran') {
+      $nilai += [
+        'hadir_sakit' => $angka($request->input('sakit')),
+        'hadir_izin' => $angka($request->input('izin')),
+        'hadir_alpa' => $angka($request->input('alpa')),
+      ];
+      $pesan = "Kehadiran {$nama} disimpan.";
+    } elseif ($bagian === 'catatan') {
+      $nilai += ['catatan_wali' => $teks($request->input('catatan'))];
+      $pesan = "Catatan wali kelas {$nama} disimpan.";
+    } elseif ($bagian === 'kenaikan' && $genap && !$this->kelasAkhir($rombel)) {
+      $status = $request->input('status');
+      $nilai += [
+        'kenaikan_status' => in_array($status, ['naik', 'tidak_naik'], true) ? $status : null,
+        'kenaikan_teks' => $teks($request->input('teks')),
+      ];
+      $pesan = "Keputusan kenaikan {$nama} disimpan.";
+    } elseif ($bagian === 'kelulusan' && $genap && $this->kelasAkhir($rombel)) {
+      $status = $request->input('status');
+      $nilai += [
+        'kenaikan_status' => in_array($status, ['lulus', 'tidak_lulus'], true) ? $status : null,
+        'kenaikan_teks' => $teks($request->input('teks')),
+      ];
+      $pesan = "Keputusan kelulusan {$nama} disimpan.";
+    } else {
+      return back()->with('error', 'Bagian tidak dikenal atau tidak berlaku pada semester/kelas ini.');
+    }
+
+    RaporPelengkap::updateOrCreate(
+      ['anggota_rombel_id' => $a->id, 'semester_id' => $rombel->semester_id],
+      $nilai
+    );
+
+    return back()->with('success', $pesan);
   }
 
   public function simpanKegiatan(Request $request, int $rombelId)

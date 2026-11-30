@@ -139,6 +139,8 @@ class RaporCetakController extends Controller
           . ' (tinggal di kelas ' . $this->romawi((int) $rombel->tingkat) . ')';
       } elseif ($lengkap->kenaikan_status === 'lulus') {
         $kenaikanTeks = 'Lulus';
+      } elseif ($lengkap->kenaikan_status === 'tidak_lulus') {
+        $kenaikanTeks = 'Tidak Lulus';
       }
     }
 
