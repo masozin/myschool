@@ -9,7 +9,7 @@ class RaporPengaturan extends Model
 {
   protected $table = 'rapor_pengaturan';
 
-  protected $fillable = ['sekolah_id','semester_id','bobot_formatif','bobot_sumatif','ambang_sangat_baik','tanggal_rapor','tempat'];
+  protected $fillable = ['sekolah_id','semester_id','bobot_formatif','bobot_sumatif','tanggal_rapor','tempat'];
   protected $casts = ['tanggal_rapor' => 'date'];
 
   public function semester(): BelongsTo

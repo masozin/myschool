@@ -2,9 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\MapelMaster;
 use App\Models\RaporEkskul;
-use App\Models\RaporKktp;
 use App\Models\RaporPengaturan;
 use App\Models\RaporProfilDimensi;
 use App\Models\RaporProfilSubdimensi;
@@ -14,11 +12,11 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 /**
- * Pengaturan Rapor (eRapor Fase 1A): ambang deskripsi, tanggal &
- * tempat tanda tangan rapor, KKTP per mapel per fase, referensi
- * Dimensi Profil Lulusan (kokurikuler), dan master
- * ekstrakurikuler — semuanya per sekolah terpilih.
- * Pengaturan nilai berlaku untuk semester aktif MySchool.
+ * Pengaturan Rapor: tanggal & tempat tanda tangan rapor dan
+ * master ekstrakurikuler per sekolah terpilih, untuk semester
+ * aktif MySchool. Referensi Dimensi Profil Lulusan (baku
+ * nasional) hanya dapat diubah Admin, untuk berjaga bila
+ * panduan nasionalnya berubah.
  */
 class RaporPengaturanController extends Controller
 {
@@ -26,6 +24,14 @@ class RaporPengaturanController extends Controller
   {
     if (!Auth::user()->hasAnyRole(['Admin', 'Operator Sekolah'])) {
       abort(403, 'Anda tidak memiliki akses ke fitur ini.');
+    }
+  }
+
+  /** Kelola referensi dimensi profil lulusan hanya untuk Admin. */
+  private function pastikanAdmin(): void
+  {
+    if (!Auth::user()->hasRole('Admin')) {
+      abort(403, 'Referensi dimensi profil lulusan hanya dapat diubah Admin.');
     }
   }
 
@@ -53,34 +59,24 @@ class RaporPengaturanController extends Controller
     $this->pastikanAkses();
     [$sekolah, $sekolahList] = $this->sekolahTerpilih($request);
     $semester = $this->semesterAktif();
-    $semesterKe = ($semester && $semester->semester === 'Genap') ? 2 : 1;
 
     $pengaturan = $semester
       ? RaporPengaturan::where('sekolah_id', $sekolah?->id)
           ->where('semester_id', $semester->id)->first()
       : null;
 
-    $masters = MapelMaster::where(fn ($q) => $q->whereNull('sekolah_id')
-        ->orWhere('sekolah_id', $sekolah?->id))
-      ->orderBy('nama')->get(['id', 'nama', 'nama_singkat']);
-
-    $kktpMap = [];
-    if ($sekolah) {
-      foreach (RaporKktp::where('sekolah_id', $sekolah->id)
-        ->where('semester_ke', $semesterKe)->get() as $k) {
-        $kktpMap[$k->mapel_master_id][$k->fase] = $k->kktp;
-      }
-    }
-
-    $dimensi = RaporProfilDimensi::with(['subdimensi' => fn ($q) => $q->orderBy('urutan')->orderBy('id')])
-      ->orderBy('urutan')->orderBy('id')->get();
+    // Referensi dimensi profil lulusan hanya dimuat untuk Admin:
+    // daftarnya baku nasional, diubah hanya bila panduan berubah.
+    $dimensi = Auth::user()->hasRole('Admin')
+      ? RaporProfilDimensi::with(['subdimensi' => fn ($q) => $q->orderBy('urutan')->orderBy('id')])
+        ->orderBy('urutan')->orderBy('id')->get()
+      : collect();
     $ekskul = $sekolah
       ? RaporEkskul::where('sekolah_id', $sekolah->id)->orderBy('urutan')->orderBy('id')->get()
       : collect();
 
     return view('content.rapor.pengaturan', compact(
-      'sekolah', 'sekolahList', 'semester', 'semesterKe', 'pengaturan',
-      'masters', 'kktpMap', 'dimensi', 'ekskul'
+      'sekolah', 'sekolahList', 'semester', 'pengaturan', 'dimensi', 'ekskul'
     ));
   }
 
@@ -90,7 +86,6 @@ class RaporPengaturanController extends Controller
     $data = $request->validate([
       'sekolah_id' => ['required', 'integer'],
       'semester_id' => ['required', 'integer'],
-      'ambang_sangat_baik' => ['required', 'numeric', 'min:0', 'max:100'],
       'tanggal_rapor' => ['nullable', 'date'],
       'tempat' => ['nullable', 'string', 'max:100'],
     ]);
@@ -102,40 +97,9 @@ class RaporPengaturanController extends Controller
     return back()->with('success', 'Pengaturan rapor disimpan.');
   }
 
-  /** KKTP dikirim sebagai kktp[mapel_id][fase] — kosong berarti hapus. */
-  public function simpanKktp(Request $request)
-  {
-    $this->pastikanAkses();
-    $data = $request->validate([
-      'sekolah_id' => ['required', 'integer'],
-      'semester_ke' => ['required', 'in:1,2'],
-      'kktp' => ['nullable', 'array'],
-    ]);
-    foreach ((array) ($data['kktp'] ?? []) as $mapelId => $perFase) {
-      foreach ((array) $perFase as $fase => $nilai) {
-        if (!in_array($fase, ['A', 'B', 'C'], true)) {
-          continue;
-        }
-        $kunci = [
-          'sekolah_id' => $data['sekolah_id'],
-          'mapel_master_id' => (int) $mapelId,
-          'fase' => $fase,
-          'semester_ke' => (int) $data['semester_ke'],
-        ];
-        if ($nilai === null || $nilai === '') {
-          RaporKktp::where($kunci)->delete();
-        } else {
-          RaporKktp::updateOrCreate($kunci, ['kktp' => (float) $nilai]);
-        }
-      }
-    }
-
-    return back()->with('success', 'KKTP disimpan.');
-  }
-
   public function storeDimensi(Request $request)
   {
-    $this->pastikanAkses();
+    $this->pastikanAdmin();
     $data = $request->validate(['nama' => ['required', 'string', 'max:150']]);
     $data['urutan'] = RaporProfilDimensi::count();
     RaporProfilDimensi::create($data);
@@ -145,7 +109,7 @@ class RaporPengaturanController extends Controller
 
   public function destroyDimensi(int $id)
   {
-    $this->pastikanAkses();
+    $this->pastikanAdmin();
     RaporProfilDimensi::findOrFail($id)->delete();
 
     return back()->with('success', 'Dimensi dihapus beserta subdimensinya.');
@@ -153,7 +117,7 @@ class RaporPengaturanController extends Controller
 
   public function storeSubdimensi(Request $request)
   {
-    $this->pastikanAkses();
+    $this->pastikanAdmin();
     $data = $request->validate([
       'dimensi_id' => ['required', 'integer'],
       'nama' => ['required', 'string', 'max:255'],
@@ -166,7 +130,7 @@ class RaporPengaturanController extends Controller
 
   public function destroySubdimensi(int $id)
   {
-    $this->pastikanAkses();
+    $this->pastikanAdmin();
     RaporProfilSubdimensi::findOrFail($id)->delete();
 
     return back()->with('success', 'Subdimensi dihapus.');

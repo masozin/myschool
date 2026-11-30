@@ -381,7 +381,6 @@ Route::middleware(['auth:sanctum', 'role:Admin|Operator Sekolah'])->group(functi
     ->group(function () {
       Route::get('/', 'index')->name('rapor.pengaturan');
       Route::post('/', 'simpanPengaturan')->name('rapor.pengaturan.simpan');
-      Route::post('/kktp', 'simpanKktp')->name('rapor.pengaturan.kktp');
       Route::post('/dimensi', 'storeDimensi')->name('rapor.pengaturan.dimensi.store');
       Route::delete('/dimensi/{id}', 'destroyDimensi')->name('rapor.pengaturan.dimensi.destroy');
       Route::post('/subdimensi', 'storeSubdimensi')->name('rapor.pengaturan.subdimensi.store');
