@@ -22,6 +22,9 @@
     Pilih predikat dan tulis keterangan tiap peserta; keterangan inilah yang tercetak di rapor.
     Kosongkan keduanya untuk menghapus nilai siswa. Dropdown <strong>Terapkan</strong> di kepala
     kolom Predikat mengisi predikat semua baris sekaligus.
+    @if (($peran ?? 'pembina') === 'wali')
+      <br>Anda masuk sebagai <strong>wali kelas</strong>: yang tampil hanya siswa rombel Anda yang mengikuti ekskul ini, dan hanya mereka yang Anda nilai di sini.
+    @endif
   </div>
 
   <div class="card">

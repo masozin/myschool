@@ -17,16 +17,18 @@
     </div>
     <div class="card-body">
       <p class="text-muted">
-        Halaman pembina ekskul: daftar ini hanya berisi kelas ekskul yang Anda bina.
         Isi predikat dan keterangan tiap peserta — keterangan itulah yang tampil di rapor siswa.
+        Bagian pertama berisi kelas ekskul yang Anda bina; bagian kedua berisi ekskul yang diikuti
+        siswa rombel Anda sebagai wali kelas (di sana Anda hanya mengisi siswa rombel Anda sendiri).
       </p>
       @if (!$ptk)
-        <p class="text-muted mb-0">Akun Anda belum terhubung ke data PTK, jadi belum ada kelas ekskul yang Anda bina.</p>
+        <p class="text-muted mb-0">Akun Anda belum terhubung ke data PTK, jadi belum ada kelas ekskul yang berkaitan dengan Anda.</p>
       @endif
-      @if ($ptk && $kelasList->isEmpty())
-        <p class="text-muted mb-0">Belum ada kelas ekskul yang Anda bina pada semester aktif. Penunjukan pembina dilakukan operator lewat menu Kelas Ekskul.</p>
+      @if ($ptk && $kelasList->isEmpty() && $kelasWaliList->isEmpty())
+        <p class="text-muted mb-0">Belum ada kelas ekskul yang Anda bina, dan belum ada siswa rombel Anda yang mengikuti ekskul pada semester aktif. Penunjukan pembina dan peserta dilakukan operator lewat menu Kelas Ekskul.</p>
       @endif
       @if ($kelasList->isNotEmpty())
+        <h6 class="mt-2">Kelas yang Anda bina</h6>
         <div class="table-responsive">
           <table class="table table-hover align-middle mb-0">
             <thead>
@@ -42,6 +44,33 @@
                 <tr>
                   <td>{{ $loop->iteration }}</td>
                   <td><span class="fw-semibold">{{ $k->nama }}</span></td>
+                  <td>{{ $k->peserta_count }} siswa</td>
+                  <td><a href="{{ route('rapor.ekskul.nilai.grid', $k->id) }}" class="btn btn-primary btn-sm text-nowrap"><i class="ri ri-edit-line me-1"></i>Input Nilai</a></td>
+                </tr>
+              @endforeach
+            </tbody>
+          </table>
+        </div>
+      @endif
+      @if ($kelasWaliList->isNotEmpty())
+        <h6 class="mt-4">Ekskul yang diikuti siswa rombel Anda</h6>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead>
+              <tr>
+                <th style="width:3.5rem">No</th>
+                <th>Kelas Ekskul</th>
+                <th>Pembina</th>
+                <th style="width:11rem">Siswa Rombel Anda</th>
+                <th style="width:11rem">Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              @foreach ($kelasWaliList as $k)
+                <tr>
+                  <td>{{ $loop->iteration }}</td>
+                  <td><span class="fw-semibold">{{ $k->nama }}</span></td>
+                  <td>{{ $k->pembina?->nama_ptk ?? '-' }}</td>
                   <td>{{ $k->peserta_count }} siswa</td>
                   <td><a href="{{ route('rapor.ekskul.nilai.grid', $k->id) }}" class="btn btn-primary btn-sm text-nowrap"><i class="ri ri-edit-line me-1"></i>Input Nilai</a></td>
                 </tr>

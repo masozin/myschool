@@ -24,19 +24,20 @@
     </div>
     <div class="card-body">
       <ol class="mb-3">
-        <li><strong>Unduh template</strong> — berkas Excel berisi daftar anggota kelompok, satu kolom per subdimensi target kegiatan ini (sudah terisi predikat yang tersimpan saat ini).</li>
-        <li>Isi predikatnya di Excel. <strong>Jangan mengubah dua baris pertama</strong> (judul + baris kode kolom) dan jangan mengubah NISN/nama siswa.</li>
+        <li><strong>Unduh template</strong> — berkas Excel berisi daftar anggota kelompok, satu kolom per subdimensi target kegiatan ini (sudah terisi predikat yang tersimpan saat ini), plus kolom terakhir <strong>Deskripsi Kokurikuler</strong> per siswa (terisi narasi yang tersimpan saat ini).</li>
+        <li>Isi predikat dan/atau deskripsinya di Excel. <strong>Jangan mengubah dua baris pertama</strong> (judul + baris kode kolom) dan jangan mengubah NISN/nama siswa.</li>
         <li><strong>Unggah</strong> berkasnya di sini, periksa pratinjau per sel, lalu tekan <strong>Terapkan Impor</strong>.</li>
       </ol>
       <p class="text-muted">
-        Isian yang diterima per sel: <strong>Berkembang</strong>, <strong>Cakap</strong>, atau <strong>Mahir</strong> —
+        Isian yang diterima per sel nilai: <strong>Berkembang</strong>, <strong>Cakap</strong>, atau <strong>Mahir</strong> —
         boleh juga angka <strong>1 / 2 / 3</strong> atau huruf <strong>B / C / M</strong>.
-        Sel yang dikosongkan <strong>tidak mengubah</strong> nilai tersimpan. Siswa dicocokkan lewat NISN (cadangan: nama persis).
+        Kolom Deskripsi berisi teks narasi yang tampil di rapor siswa semester ini; mengisinya di sini sama dengan mengisi di halaman Deskripsi.
+        Sel yang dikosongkan <strong>tidak mengubah</strong> data tersimpan. Siswa dicocokkan lewat NISN (cadangan: nama persis).
       </p>
       @if ($targets->isEmpty())
-        <div class="alert alert-warning mb-0">Kegiatan ini belum punya target dimensi, jadi templatenya belum berisi kolom nilai. <a href="{{ route('rapor.koku.nilai.target', $kegiatan->id) }}" class="alert-link">Tetapkan target dulu</a>.</div>
+        <div class="alert alert-warning">Kegiatan ini belum punya target dimensi, jadi template hanya berisi kolom Deskripsi. Untuk mengimpor nilai per subdimensi, <a href="{{ route('rapor.koku.nilai.target', $kegiatan->id) }}" class="alert-link">tetapkan target dulu</a>.</div>
       @endif
-      @if ($targets->isNotEmpty())
+      @if ($anggota->isNotEmpty())
         <div class="d-flex flex-wrap gap-2">
           <a href="{{ route('rapor.koku.nilai.impor.template', $kegiatan->id) }}" class="btn btn-outline-primary">
             <i class="ri ri-download-2-line me-1"></i>Unduh Template
@@ -82,6 +83,9 @@
                 @foreach ($pratinjau['kolom'] as $kunciKolom)
                   <th>{{ $targets->firstWhere('subdimensi_id', (int) substr($kunciKolom, 1))?->subdimensi?->nama ?? $kunciKolom }}</th>
                 @endforeach
+                @if (!empty($pratinjau['ada_deskripsi']))
+                  <th>Deskripsi Kokurikuler</th>
+                @endif
               </tr>
             </thead>
             <tbody>
@@ -108,6 +112,23 @@
                       @endif
                     </td>
                   @endforeach
+                  @if (!empty($pratinjau['ada_deskripsi']))
+                    <td>
+                      @if (($baris['deskripsi']['status'] ?? 'kosong') === 'baru')
+                        <span class="badge bg-label-info text-break">{{ $baris['deskripsi']['nilai'] }}</span>
+                      @endif
+                      @if (($baris['deskripsi']['status'] ?? 'kosong') === 'berubah')
+                        <span class="badge bg-label-warning text-break">{{ $baris['deskripsi']['nilai'] }}</span>
+                        <small class="text-muted d-block">lama: {{ $baris['deskripsi']['lama'] }}</small>
+                      @endif
+                      @if (($baris['deskripsi']['status'] ?? 'kosong') === 'sama')
+                        <span class="badge bg-label-secondary text-break">{{ $baris['deskripsi']['nilai'] }}</span>
+                      @endif
+                      @if (($baris['deskripsi']['status'] ?? 'kosong') === 'kosong')
+                        <span class="text-muted">—</span>
+                      @endif
+                    </td>
+                  @endif
                 </tr>
               @endforeach
             </tbody>

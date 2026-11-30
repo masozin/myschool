@@ -28,6 +28,9 @@
         <li>Isi nilainya di Excel. <strong>Jangan mengubah dua baris pertama</strong> (judul + baris kode kolom) dan jangan mengubah NISN/nama siswa.</li>
         <li><strong>Unggah</strong> berkasnya di sini, periksa pratinjau, lalu tekan <strong>Terapkan Impor</strong>.</li>
       </ol>
+      @if (($peran ?? 'pembina') === 'wali')
+        <div class="alert alert-info">Anda mengimpor sebagai <strong>wali kelas</strong>: template hanya berisi siswa rombel Anda yang mengikuti ekskul ini, dan hanya mereka yang terimpor.</div>
+      @endif
       <p class="text-muted">
         Predikat diisi kode <strong>SB / B / C / K</strong> atau teksnya (<strong>Sangat Baik / Baik / Cukup / Kurang</strong>).
         Bila predikat diisi tetapi keterangan dikosongkan, keterangan terisi <strong>templat otomatis dari predikat</strong> — sama seperti input manual.

@@ -258,13 +258,15 @@ class RaporKokuNilaiController extends Controller
     return back()->with('success', 'Nilai kokurikuler disimpan.');
   }
 
-  // ── IMPOR NILAI KOKURIKULER (Perbaikan #26) ──────────────────
+  // ── IMPOR NILAI KOKURIKULER (Perbaikan #26, deskripsi #28) ───
   // Pola sama dengan Impor Nilai #23: unduh template per kegiatan,
   // isi predikat di Excel, unggah, periksa pratinjau per sel, lalu
   // terapkan. Sel kosong TIDAK mengubah data. Isian diterima: teks
   // predikat (Berkembang/Cakap/Mahir), angka 1/2/3, atau huruf B/C/M.
+  // Kolom terakhir template (kode D) adalah deskripsi kokurikuler
+  // per siswa — teksnya menulis narasi rapor siswa semester ini.
 
-  /** Konteks impor: kelompok + anggota + target terurut + nilai tersimpan. */
+  /** Konteks impor: kelompok + anggota + target terurut + nilai tersimpan + narasi deskripsi tersimpan. */
   private function konteksImporKoku(RaporKokuKegiatan $kegiatan): array
   {
     $kelompok = $kegiatan->kelompok;
@@ -276,19 +278,24 @@ class RaporKokuNilaiController extends Controller
     foreach (RaporKokuNilai::where('kegiatan_id', $kegiatan->id)->get() as $n) {
       $nilai[$n->anggota_rombel_id][$n->subdimensi_id] = $n->predikat;
     }
+    // Deskripsi kokurikuler per siswa (narasi semester ini) — kolom
+    // tambahan impor sejak Perbaikan #28.
+    $narasi = RaporKokurikulerNarasi::whereIn('anggota_rombel_id', $anggota->pluck('id')->all())
+      ->where('semester_id', $kelompok->semester_id)
+      ->pluck('narasi', 'anggota_rombel_id')->all();
 
-    return [$kelompok, $anggota, $targets, $nilai];
+    return [$kelompok, $anggota, $targets, $nilai, $narasi];
   }
 
   /** Halaman impor nilai satu kegiatan (+ pratinjau dari sesi bila ada). */
   public function imporNilai(int $kegiatanId)
   {
     $kegiatan = $this->muatKegiatan($kegiatanId);
-    [$kelompok, $anggota, $targets, $nilai] = $this->konteksImporKoku($kegiatan);
+    [$kelompok, $anggota, $targets, $nilai, $narasi] = $this->konteksImporKoku($kegiatan);
     $pratinjau = session("impor_koku_{$kegiatan->id}");
 
     return view('content.rapor.koku-nilai-impor', compact(
-      'kelompok', 'kegiatan', 'anggota', 'targets', 'nilai', 'pratinjau'
+      'kelompok', 'kegiatan', 'anggota', 'targets', 'nilai', 'narasi', 'pratinjau'
     ));
   }
 
@@ -296,7 +303,7 @@ class RaporKokuNilaiController extends Controller
   public function templateImporNilai(int $kegiatanId)
   {
     $kegiatan = $this->muatKegiatan($kegiatanId);
-    [$kelompok, $anggota, $targets, $nilai] = $this->konteksImporKoku($kegiatan);
+    [$kelompok, $anggota, $targets, $nilai, $narasi] = $this->konteksImporKoku($kegiatan);
 
     $buku = new Spreadsheet();
     $sheet = $buku->getActiveSheet();
@@ -311,6 +318,11 @@ class RaporKokuNilaiController extends Controller
       $sheet->setCellValueByColumnAndRow($kolom, 2, 'T' . $t->subdimensi_id);
       $kolom++;
     }
+    // Kolom terakhir: deskripsi kokurikuler per siswa (kode D).
+    $kolomDeskripsi = $kolom;
+    $sheet->setCellValueByColumnAndRow($kolomDeskripsi, 1, 'Deskripsi Kokurikuler');
+    $sheet->setCellValueByColumnAndRow($kolomDeskripsi, 2, 'D');
+    $sheet->getColumnDimensionByColumn($kolomDeskripsi)->setWidth(70);
 
     $baris = 3;
     foreach ($anggota as $i => $a) {
@@ -324,6 +336,10 @@ class RaporKokuNilaiController extends Controller
           $sheet->setCellValueByColumnAndRow($kolom, $baris, $v);
         }
         $kolom++;
+      }
+      $teksNarasi = $narasi[$a->id] ?? null;
+      if ($teksNarasi !== null && trim((string) $teksNarasi) !== '') {
+        $sheet->setCellValueByColumnAndRow($kolomDeskripsi, $baris, $teksNarasi);
       }
       $baris++;
     }
@@ -346,7 +362,7 @@ class RaporKokuNilaiController extends Controller
   {
     $kegiatan = $this->muatKegiatan($kegiatanId);
     $request->validate(['file_excel' => 'required|file|mimes:xlsx,xls|max:5120']);
-    [$kelompok, $anggota, $targets, $nilai] = $this->konteksImporKoku($kegiatan);
+    [$kelompok, $anggota, $targets, $nilai, $narasi] = $this->konteksImporKoku($kegiatan);
     $targetIds = $targets->pluck('subdimensi_id')->map(fn ($id) => (int) $id)->all();
 
     try {
@@ -355,16 +371,20 @@ class RaporKokuNilaiController extends Controller
       return back()->with('error', 'Berkas tidak dapat dibaca sebagai Excel.');
     }
 
-    // Peta kolom dari baris kode (baris 2): T{id} = subdimensi target kegiatan ini.
+    // Peta kolom dari baris kode (baris 2): T{id} = subdimensi target
+    // kegiatan ini, D = kolom deskripsi kokurikuler per siswa.
     $kolomPeta = [];
+    $kolomDeskripsi = null;
     $kolomTerakhir = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::columnIndexFromString($sheet->getHighestColumn());
     for ($k = 4; $k <= $kolomTerakhir; $k++) {
       $kode = strtoupper(trim((string) $sheet->getCellByColumnAndRow($k, 2)->getValue()));
       if (preg_match('/^T(\d+)$/', $kode, $m) && in_array((int) $m[1], $targetIds, true)) {
         $kolomPeta[$k] = (int) $m[1];
+      } elseif ($kode === 'D') {
+        $kolomDeskripsi = $k;
       }
     }
-    if ($kolomPeta === []) {
+    if ($kolomPeta === [] && $kolomDeskripsi === null) {
       return back()->with('error', 'Baris kode kolom (baris ke-2) tidak ditemukan. Gunakan template dari tombol Unduh Template dan jangan mengubah dua baris pertamanya.');
     }
 
@@ -385,6 +405,7 @@ class RaporKokuNilaiController extends Controller
     }
 
     $selSiap = [];
+    $deskripsiSiap = [];
     $tampilan = [];
     $takDitemukan = [];
     for ($r = 3; $r <= $sheet->getHighestRow(); $r++) {
@@ -401,7 +422,7 @@ class RaporKokuNilaiController extends Controller
         $takDitemukan[] = $nama !== '' ? $nama : ('NISN ' . $nisn);
         continue;
       }
-      $barisTampil = ['anggota_id' => $a->id, 'nama' => $a->siswa?->nama_siswa ?? '-', 'sel' => []];
+      $barisTampil = ['anggota_id' => $a->id, 'nama' => $a->siswa?->nama_siswa ?? '-', 'sel' => [], 'deskripsi' => ['status' => 'kosong', 'nilai' => null, 'lama' => $narasi[$a->id] ?? null]];
       foreach ($kolomPeta as $k => $subId) {
         $mentah = $sheet->getCellByColumnAndRow($k, $r)->getValue();
         $kunciSel = 'T' . $subId;
@@ -423,13 +444,26 @@ class RaporKokuNilaiController extends Controller
         $barisTampil['sel'][$kunciSel] = ['status' => $status, 'nilai' => $predikat, 'lama' => $lama];
         $selSiap[$a->id][$subId] = $predikat;
       }
+      if ($kolomDeskripsi !== null) {
+        $teksDeskripsi = trim((string) ($sheet->getCellByColumnAndRow($kolomDeskripsi, $r)->getValue() ?? ''));
+        if ($teksDeskripsi !== '') {
+          $lamaNarasi = $narasi[$a->id] ?? null;
+          $statusDeskripsi = ($lamaNarasi === null || trim((string) $lamaNarasi) === '')
+            ? 'baru'
+            : (trim((string) $lamaNarasi) === $teksDeskripsi ? 'sama' : 'berubah');
+          $barisTampil['deskripsi'] = ['status' => $statusDeskripsi, 'nilai' => $teksDeskripsi, 'lama' => $lamaNarasi];
+          $deskripsiSiap[$a->id] = $teksDeskripsi;
+        }
+      }
       $tampilan[] = $barisTampil;
     }
 
     session(["impor_koku_{$kegiatan->id}" => [
       'sel' => $selSiap,
+      'deskripsi' => $deskripsiSiap,
       'tampilan' => $tampilan,
       'kolom' => array_values(array_map(fn ($subId) => 'T' . $subId, $kolomPeta)),
+      'ada_deskripsi' => $kolomDeskripsi !== null,
       'tak_ditemukan' => $takDitemukan,
     ]]);
 
@@ -442,7 +476,7 @@ class RaporKokuNilaiController extends Controller
   {
     $kegiatan = $this->muatKegiatan($kegiatanId);
     $data = session("impor_koku_{$kegiatan->id}");
-    if (!$data || empty($data['sel'])) {
+    if (!$data || (empty($data['sel']) && empty($data['deskripsi']))) {
       return back()->with('error', 'Tidak ada pratinjau impor yang siap diterapkan. Unggah berkasnya dulu.');
     }
     $kelompok = $kegiatan->kelompok;
@@ -450,8 +484,9 @@ class RaporKokuNilaiController extends Controller
     $targetIds = $kegiatan->target()->pluck('subdimensi_id')->map(fn ($id) => (int) $id)->all();
 
     $tersimpan = 0;
-    DB::transaction(function () use ($kegiatan, $kelompok, $data, $anggota, $targetIds, &$tersimpan) {
-      foreach ($data['sel'] as $anggotaId => $perSub) {
+    $deskripsiTersimpan = 0;
+    DB::transaction(function () use ($kegiatan, $kelompok, $data, $anggota, $targetIds, &$tersimpan, &$deskripsiTersimpan) {
+      foreach (($data['sel'] ?? []) as $anggotaId => $perSub) {
         $a = $anggota->get((int) $anggotaId);
         if (!$a) {
           continue;
@@ -476,11 +511,31 @@ class RaporKokuNilaiController extends Controller
           $tersimpan++;
         }
       }
+      // Deskripsi kokurikuler (narasi per siswa semester ini) —
+      // penulisan yang sama dengan simpanDeskripsi manual.
+      foreach (($data['deskripsi'] ?? []) as $anggotaId => $teks) {
+        $a = $anggota->get((int) $anggotaId);
+        if (!$a) {
+          continue;
+        }
+        RaporKokurikulerNarasi::updateOrCreate(
+          ['anggota_rombel_id' => $a->id, 'semester_id' => $kelompok->semester_id],
+          [
+            'sekolah_id' => $kelompok->sekolah_id,
+            'siswa_id' => $a->siswa_id,
+            'narasi' => $teks,
+          ]
+        );
+        $deskripsiTersimpan++;
+      }
     });
     session()->forget("impor_koku_{$kegiatan->id}");
 
+    $pesan = "Impor nilai kokurikuler diterapkan ({$tersimpan} sel tersimpan";
+    $pesan .= $deskripsiTersimpan > 0 ? ", {$deskripsiTersimpan} deskripsi tersimpan)." : ').';
+
     return redirect()->route('rapor.koku.nilai.grid', $kegiatan->id)
-      ->with('success', "Impor nilai kokurikuler diterapkan ({$tersimpan} sel tersimpan).");
+      ->with('success', $pesan);
   }
 
   // ── Deskripsi kokurikuler ───────────────────────────────────
