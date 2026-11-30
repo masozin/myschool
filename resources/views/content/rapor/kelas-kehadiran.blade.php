@@ -23,7 +23,13 @@
       <h5 class="card-title mb-0">Kehadiran — {{ $rombel->nama_rombel }} ({{ $semester?->semester }} {{ $semester?->tahun_pelajaran }})</h5>
     </div>
     <div class="card-body">
-      <p class="text-muted">Angka kecil di bawah kolom adalah hitungan otomatis dari presensi. Isi kotaknya hanya bila ingin menimpa angka itu di rapor; kosong = pakai hitungan presensi.</p>
+      @if (!$adaPresensi)
+        <div class="alert alert-warning">Belum ada data Presensi untuk rombel ini pada semester ini. Angka ketidakhadiran harus diisi sendiri — lewat halaman ini atau Impor Kehadiran — karena kotak yang kosong akan tercetak “-” di rapor.</div>
+        <p class="text-muted">Isi jumlah hari Sakit, Izin, dan Tanpa Keterangan tiap siswa sesuai catatan semester ini.</p>
+      @endif
+      @if ($adaPresensi)
+        <p class="text-muted">Angka kecil di bawah kolom adalah hitungan otomatis dari presensi. Isi kotaknya hanya bila ingin menimpa angka itu di rapor; kosong = pakai hitungan presensi.</p>
+      @endif
       <form method="POST" action="{{ route('rapor.kelas.pelengkap', $rombel->id) }}">
         @csrf
         <div class="table-responsive">
@@ -45,17 +51,23 @@
                   <td>
                     <input type="number" min="0" class="form-control form-control-sm" name="lengkap[{{ $a->id }}][sakit]"
                       value="{{ $pelengkap[$a->id]->hadir_sakit ?? '' }}" @if (!$bolehUbah) disabled @endif>
-                    <small class="text-muted">presensi: {{ $hadirHitung[$a->id]['sakit'] }}</small>
+                    @if ($adaPresensi)
+                      <small class="text-muted">presensi: {{ $hadirHitung[$a->id]['sakit'] }}</small>
+                    @endif
                   </td>
                   <td>
                     <input type="number" min="0" class="form-control form-control-sm" name="lengkap[{{ $a->id }}][izin]"
                       value="{{ $pelengkap[$a->id]->hadir_izin ?? '' }}" @if (!$bolehUbah) disabled @endif>
-                    <small class="text-muted">presensi: {{ $hadirHitung[$a->id]['izin'] }}</small>
+                    @if ($adaPresensi)
+                      <small class="text-muted">presensi: {{ $hadirHitung[$a->id]['izin'] }}</small>
+                    @endif
                   </td>
                   <td>
                     <input type="number" min="0" class="form-control form-control-sm" name="lengkap[{{ $a->id }}][alpa]"
                       value="{{ $pelengkap[$a->id]->hadir_alpa ?? '' }}" @if (!$bolehUbah) disabled @endif>
-                    <small class="text-muted">presensi: {{ $hadirHitung[$a->id]['alpa'] }}</small>
+                    @if ($adaPresensi)
+                      <small class="text-muted">presensi: {{ $hadirHitung[$a->id]['alpa'] }}</small>
+                    @endif
                   </td>
                 </tr>
               @endforeach

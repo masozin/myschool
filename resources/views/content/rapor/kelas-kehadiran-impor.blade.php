@@ -28,6 +28,9 @@
         <li>Isi angkanya di Excel. <strong>Jangan mengubah dua baris pertama</strong> (judul + baris kode kolom) dan jangan mengubah NISN/nama siswa.</li>
         <li><strong>Unggah</strong> berkasnya di sini, periksa pratinjau per sel, lalu tekan <strong>Terapkan Impor</strong>.</li>
       </ol>
+      @if (!$adaPresensi)
+        <div class="alert alert-warning">Belum ada data Presensi untuk rombel ini pada semester ini, jadi kolom acuan “(presensi)” di template akan berisi 0 semua. Isi kolom Sakit/Izin/Tanpa Keterangan dengan angka sebenarnya — angka itulah yang tercetak di rapor.</div>
+      @endif
       <p class="text-muted">
         Aturan: angka yang diterapkan menjadi <strong>timpaan</strong> di rapor, sama seperti mengisi kotak di halaman Kehadiran.
         Sel yang dikosongkan <strong>tidak mengubah</strong> data — kosong tetap berarti rapor memakai hitungan presensi.
@@ -71,7 +74,12 @@
           <span class="badge bg-label-secondary">Sama / Kosong</span>
           <span class="badge bg-label-danger">Ralat (dilewati)</span>
         </p>
-        <p class="text-muted">“Lama” adalah timpaan yang tersimpan saat ini; angka kecil di bawah sel adalah hitungan presensi siswa itu.</p>
+        @if ($adaPresensi)
+          <p class="text-muted">“Lama” adalah timpaan yang tersimpan saat ini; angka kecil di bawah sel adalah hitungan presensi siswa itu.</p>
+        @endif
+        @if (!$adaPresensi)
+          <p class="text-muted">“Lama” adalah timpaan yang tersimpan saat ini. Rombel ini belum punya data presensi semester ini, jadi angka yang diterapkan adalah angka yang tercetak di rapor.</p>
+        @endif
         @if (!empty($pratinjau['tak_ditemukan']))
           <div class="alert alert-warning">Baris berikut tidak ditemukan di rombel ini dan dilewati: {{ implode(', ', $pratinjau['tak_ditemukan']) }}</div>
         @endif
@@ -108,7 +116,9 @@
                       @if (($baris['sel'][$jenis]['status'] ?? 'kosong') === 'ralat')
                         <span class="badge bg-label-danger">{{ $baris['sel'][$jenis]['nilai'] }}</span>
                       @endif
-                      <small class="text-muted d-block">presensi: {{ $hadirHitung[$baris['anggota_id']][$jenis] ?? 0 }}</small>
+                      @if ($adaPresensi)
+                        <small class="text-muted d-block">presensi: {{ $hadirHitung[$baris['anggota_id']][$jenis] ?? 0 }}</small>
+                      @endif
                     </td>
                   @endforeach
                 </tr>

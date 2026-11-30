@@ -165,7 +165,14 @@ class RaporKelasController extends Controller
       ];
     }
 
-    return compact('anggota', 'pelengkap', 'hadirHitung');
+    // Perbaikan #25: sekolah/rombel tanpa data presensi semester ini —
+    // halaman kehadiran & impor memberi tahu bahwa angka harus diisi
+    // sendiri, karena kosong akan tercetak "-" (bukan hitungan presensi).
+    $adaPresensi = Presensi::whereIn('siswa_id', $anggota->pluck('siswa_id')->all())
+      ->where('semester_id', $rombel->semester_id)
+      ->exists();
+
+    return compact('anggota', 'pelengkap', 'hadirHitung', 'adaPresensi');
   }
 
   /** Halaman isi kehadiran satu rombel (daftar siswa + kolom Sakit/Izin/Alpa). */
