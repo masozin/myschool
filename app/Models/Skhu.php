@@ -93,7 +93,7 @@ class Skhu extends Model
       $b->mapelMapping?->urutan ?? 999,
     ]);
 
-    foreach ($nilais as $nilai) {
+    foreach ($this->saringGrupInduk($nilais, 'nilai') as $nilai) {
       if ($tampilKelompok) {
         $namaKelompok = $nilai->mapelMapping?->kelompok?->nama
           ?? $nilai->mapelMapping?->masterMapel?->kelompok?->nama
@@ -106,6 +106,55 @@ class Skhu extends Model
     }
 
     return $result;
+  }
+
+  /**
+   * Saringan grup induk untuk CETAK: master-master yang berbagi
+   * grup_induk (mis. AGAMA, SENI) adalah varian yang saling
+   * menggantikan. Bila satu varian dalam grup sudah terisi untuk
+   * siswa ini, varian kosong saudaranya dibuang dari daftar cetak.
+   * Bila satu grup seluruhnya kosong, satu baris pertama dipertahankan
+   * sebagai penanda belum diisi. Baris tanpa grup tidak berubah.
+   */
+  private function saringGrupInduk($nilais, string $kolomNilai)
+  {
+    $perGrup = [];
+    foreach ($nilais as $n) {
+      $grup = $n->mapelMapping?->masterMapel?->grup_induk ?? null;
+      if ($grup) {
+        $perGrup[$grup][] = $n;
+      }
+    }
+
+    $buang = [];
+    foreach ($perGrup as $anggota) {
+      if (count($anggota) < 2) {
+        continue;
+      }
+      $adaTerisi = false;
+      foreach ($anggota as $n) {
+        if ($n->{$kolomNilai} !== null) {
+          $adaTerisi = true;
+          break;
+        }
+      }
+      $pertama = true;
+      foreach ($anggota as $n) {
+        if ($adaTerisi) {
+          if ($n->{$kolomNilai} === null) {
+            $buang[spl_object_id($n)] = true;
+          }
+        } elseif (!$pertama) {
+          $buang[spl_object_id($n)] = true;
+        }
+        $pertama = false;
+      }
+    }
+
+    if (!$buang) {
+      return $nilais;
+    }
+    return $nilais->reject(fn($n) => isset($buang[spl_object_id($n)]))->values();
   }
 
   /**

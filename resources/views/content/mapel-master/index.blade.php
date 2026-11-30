@@ -93,6 +93,14 @@
           <label>Sub Nama <small class="text-muted">(opsional — mis. pecahan agama: Islam, Kristen)</small></label>
         </div>
 
+        {{-- Grup Induk --}}
+        <div class="form-floating form-floating-outline mb-5">
+          <input type="text" class="form-control" id="mapel_grup_induk" name="grup_induk" placeholder="AGAMA"
+            maxlength="30" />
+          <label>Grup Induk <small class="text-muted">(opsional — varian yang saling menggantikan, mis. AGAMA / SENI;
+              di cetak SKL/SKHU hanya varian yang terisi yang tampil)</small></label>
+        </div>
+
         {{-- Status --}}
         <div class="mb-5">
           <label class="switch">
@@ -176,7 +184,7 @@
           <td><span class="badge bg-label-secondary">${index + 1}</span></td>
           <td>${row.nama ?? '—'}</td>
           <td>${row.nama_singkat ?? '—'}</td>
-          <td>${row.nama_sub_mapel ?? '—'}</td>
+          <td>${row.nama_sub_mapel ?? '—'}${row.grup_induk ? `<br><small class="text-muted">Grup: ${row.grup_induk}</small>` : ''}</td>
           <td>
             <span class="fw-medium">${row.kelompok_nama ?? '—'}</span><br>
           </td>
@@ -301,6 +309,7 @@
             document.getElementById('mapel_nama').value = data.nama ?? '';
             document.getElementById('mapel_singkat').value = data.nama_singkat ?? '';
             document.getElementById('mapel_sub').value = data.nama_sub_mapel ?? '';
+            document.getElementById('mapel_grup_induk').value = data.grup_induk ?? '';
             document.getElementById('mapel_aktif').checked = !!data.is_aktif;
             document.getElementById('label_aktif').innerText = data.is_aktif ? 'Aktif' : 'Tidak Aktif';
 
@@ -368,6 +377,7 @@
           nama: document.getElementById('mapel_nama').value.trim(),
           nama_singkat: document.getElementById('mapel_singkat').value.trim() || null,
           nama_sub_mapel: document.getElementById('mapel_sub').value.trim() || null,
+          grup_induk: document.getElementById('mapel_grup_induk').value.trim() || null,
           is_aktif: document.getElementById('mapel_aktif').checked,
           jenjang: getJenjangPayload(),
         };

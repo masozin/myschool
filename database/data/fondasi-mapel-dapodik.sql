@@ -28,27 +28,40 @@ WHERE kode = 'PABP' AND (nama_sub_mapel IS NULL OR nama_sub_mapel = '');
 
 -- 2) Pendidikan Agama Kristen
 INSERT INTO tabel_mapel_master
-  (kode, kode_dapodik, mapel_kelompok_id, nama, nama_sub_mapel, nama_singkat, is_aktif, sekolah_id, created_at, updated_at)
-SELECT 'AGM-KRISTEN', 100012050, @kel_agama, 'Pendidikan Agama dan Budi Pekerti', 'Kristen', NULL, 1, NULL, NOW(), NOW()
+  (kode, kode_dapodik, mapel_kelompok_id, nama, nama_sub_mapel, grup_induk, nama_singkat, is_aktif, sekolah_id, created_at, updated_at)
+SELECT 'AGM-KRISTEN', 100012050, @kel_agama, 'Pendidikan Agama dan Budi Pekerti', 'Kristen', 'AGAMA', NULL, 1, NULL, NOW(), NOW()
 FROM DUAL
 WHERE @kel_agama IS NOT NULL
   AND NOT EXISTS (SELECT 1 FROM tabel_mapel_master WHERE kode_dapodik = 100012050);
 
 -- 3) Pendidikan Agama Katholik
 INSERT INTO tabel_mapel_master
-  (kode, kode_dapodik, mapel_kelompok_id, nama, nama_sub_mapel, nama_singkat, is_aktif, sekolah_id, created_at, updated_at)
-SELECT 'AGM-KATHOLIK', 100013010, @kel_agama, 'Pendidikan Agama dan Budi Pekerti', 'Katholik', NULL, 1, NULL, NOW(), NOW()
+  (kode, kode_dapodik, mapel_kelompok_id, nama, nama_sub_mapel, grup_induk, nama_singkat, is_aktif, sekolah_id, created_at, updated_at)
+SELECT 'AGM-KATHOLIK', 100013010, @kel_agama, 'Pendidikan Agama dan Budi Pekerti', 'Katholik', 'AGAMA', NULL, 1, NULL, NOW(), NOW()
 FROM DUAL
 WHERE @kel_agama IS NOT NULL
   AND NOT EXISTS (SELECT 1 FROM tabel_mapel_master WHERE kode_dapodik = 100013010);
 
 -- 4) Seni Rupa
 INSERT INTO tabel_mapel_master
-  (kode, kode_dapodik, mapel_kelompok_id, nama, nama_sub_mapel, nama_singkat, is_aktif, sekolah_id, created_at, updated_at)
-SELECT 'SENI-RUPA', 700121000, @kel_seni, 'Seni Rupa', NULL, NULL, 1, NULL, NOW(), NOW()
+  (kode, kode_dapodik, mapel_kelompok_id, nama, nama_sub_mapel, grup_induk, nama_singkat, is_aktif, sekolah_id, created_at, updated_at)
+SELECT 'SENI-RUPA', 700121000, @kel_seni, 'Seni Rupa', NULL, 'SENI', NULL, 1, NULL, NOW(), NOW()
 FROM DUAL
 WHERE @kel_seni IS NOT NULL
   AND NOT EXISTS (SELECT 1 FROM tabel_mapel_master WHERE kode_dapodik = 700121000);
+
+-- 5) Grup induk untuk master yang sudah ada (termasuk yang dibuat
+--    oleh versi awal berkas ini): varian agama -> AGAMA, varian
+--    seni (gabungan, Musik, Tari, Rupa, Teater) -> SENI.
+--    Mensyaratkan kolom grup_induk sudah ada (migrasi
+--    2026_12_01_000001) — jalankan `php artisan migrate` dulu
+--    bila kolomnya belum ada.
+UPDATE tabel_mapel_master SET grup_induk = 'AGAMA'
+WHERE grup_induk IS NULL
+  AND (kode_dapodik IN (100011070, 100012050, 100013010) OR kode = 'PABP');
+UPDATE tabel_mapel_master SET grup_induk = 'SENI'
+WHERE grup_induk IS NULL
+  AND (kode_dapodik IN (600020000, 700109000, 700110000, 700121000, 700122000) OR kode = 'SENI');
 
 -- Baris jenjang SD 1-6 untuk ketiga master baru (bila belum ada).
 INSERT INTO tabel_mapel_jenjang (mapel_master_id, jenjang, kelas_mulai, kelas_selesai)
@@ -72,13 +85,13 @@ ORDER BY kode_dapodik;
 --  itu masih diajarkan di sekolah.
 -- ============================================================
 -- INSERT INTO tabel_mapel_master
---   (kode, kode_dapodik, mapel_kelompok_id, nama, nama_sub_mapel, nama_singkat, is_aktif, sekolah_id, created_at, updated_at)
--- SELECT 'SENI-TARI', 700110000, @kel_seni, 'Seni Tari', NULL, NULL, 1, NULL, NOW(), NOW()
+--   (kode, kode_dapodik, mapel_kelompok_id, nama, nama_sub_mapel, grup_induk, nama_singkat, is_aktif, sekolah_id, created_at, updated_at)
+-- SELECT 'SENI-TARI', 700110000, @kel_seni, 'Seni Tari', NULL, 'SENI', NULL, 1, NULL, NOW(), NOW()
 -- FROM DUAL WHERE @kel_seni IS NOT NULL
 --   AND NOT EXISTS (SELECT 1 FROM tabel_mapel_master WHERE kode_dapodik = 700110000);
 -- INSERT INTO tabel_mapel_master
---   (kode, kode_dapodik, mapel_kelompok_id, nama, nama_sub_mapel, nama_singkat, is_aktif, sekolah_id, created_at, updated_at)
--- SELECT 'SENI-TEATER', 700122000, @kel_seni, 'Seni Teater', NULL, NULL, 1, NULL, NOW(), NOW()
+--   (kode, kode_dapodik, mapel_kelompok_id, nama, nama_sub_mapel, grup_induk, nama_singkat, is_aktif, sekolah_id, created_at, updated_at)
+-- SELECT 'SENI-TEATER', 700122000, @kel_seni, 'Seni Teater', NULL, 'SENI', NULL, 1, NULL, NOW(), NOW()
 -- FROM DUAL WHERE @kel_seni IS NOT NULL
 --   AND NOT EXISTS (SELECT 1 FROM tabel_mapel_master WHERE kode_dapodik = 700122000);
 -- INSERT INTO tabel_mapel_jenjang (mapel_master_id, jenjang, kelas_mulai, kelas_selesai)
