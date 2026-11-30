@@ -524,9 +524,9 @@ class WebSekolahController extends Controller
       ->count();
     $ptkAktif = $sekolah->ptk()->where('status', 'aktif')
       ->where(fn($q) => $q->where('jabatan', '!=', 'Pembina Ekskul')->orWhereNull('jabatan'));
-    $jumlahGuru = (clone $ptkAktif)->where('jabatan', 'Guru')->count();
+    $jumlahGuru = (clone $ptkAktif)->whereIn('jabatan', ['Kepala Sekolah', 'Guru'])->count();
     $jumlahTendik = (clone $ptkAktif)
-      ->where(fn($q) => $q->where('jabatan', '!=', 'Guru')->orWhereNull('jabatan'))
+      ->where(fn($q) => $q->whereNotIn('jabatan', ['Kepala Sekolah', 'Guru', 'Pembina Ekskul'])->orWhereNull('jabatan'))
       ->count();
 
     return [

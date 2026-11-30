@@ -66,11 +66,25 @@ class PtkController extends Controller
     return view('content.ptk.form', compact('dataSekolah', 'ptk'));
   }
 
-  public function data()
+  public function data(Request $request)
   {
     // Mengambil data PTK beserta relasi sekolahnya
     // SekolahScope akan otomatis membatasi data sesuai sekolah si operator
     $query = Ptk::with('sekolah.detailTerbaru');
+
+    // Tab halaman PTK: guru | tendik | pembina (Pembina Ekskul =
+    // pelatih dari luar sekolah). Klasifikasi sama dengan rekap
+    // Dashboard: Guru mencakup Kepala Sekolah; Tendik jabatan lain.
+    $tab = (string) $request->query('tab', 'semua');
+    if ($tab === 'guru') {
+      $query->whereIn('jabatan', ['Kepala Sekolah', 'Guru']);
+    } elseif ($tab === 'pembina') {
+      $query->where('jabatan', 'Pembina Ekskul');
+    } elseif ($tab === 'tendik') {
+      $query->where(fn ($q) => $q
+        ->whereNotIn('jabatan', ['Kepala Sekolah', 'Guru', 'Pembina Ekskul'])
+        ->orWhereNull('jabatan'));
+    }
 
     return response()->json([
       'data' => $query->get()

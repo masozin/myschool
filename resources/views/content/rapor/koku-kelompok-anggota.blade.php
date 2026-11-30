@@ -26,12 +26,14 @@
 
       <form method="GET" class="row g-2 align-items-end mb-3">
         <div class="col-md-5">
-          <label class="form-label">Rombel</label>
-          <select name="rombel" class="form-select" onchange="this.form.submit()">
+          <div class="form-floating form-floating-outline">
+          <select name="rombel" id="koku-pilih-rombel" class="form-select" onchange="this.form.submit()">
             @foreach ($rombels as $r)
               <option value="{{ $r->id }}" @if (($rombel?->id ?? 0) === $r->id) selected @endif>{{ $r->nama_rombel }}</option>
             @endforeach
           </select>
+          <label for="koku-pilih-rombel">Rombel</label>
+          </div>
         </div>
       </form>
 

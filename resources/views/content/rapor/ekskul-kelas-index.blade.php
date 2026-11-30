@@ -30,12 +30,14 @@
 
       @if (count($sekolahList) > 1)
         <form method="GET" class="mb-3" style="max-width:24rem">
-          <label class="form-label">Sekolah</label>
-          <select name="sekolah" class="form-select" onchange="this.form.submit()">
+          <div class="form-floating form-floating-outline">
+          <select name="sekolah" id="ekskul-pilih-sekolah" class="form-select" onchange="this.form.submit()">
             @foreach ($sekolahList as $s)
               <option value="{{ $s['id'] }}" @if (($sekolah?->id ?? 0) === $s['id']) selected @endif>{{ $s['nama'] }}</option>
             @endforeach
           </select>
+          <label for="ekskul-pilih-sekolah">Sekolah</label>
+          </div>
         </form>
       @endif
 
@@ -99,42 +101,51 @@
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
         </div>
         <div class="modal-body">
-          <div class="mb-3">
-            <label class="form-label">Ekstrakurikuler</label>
-            <select name="ekskul_id" class="form-select">
+          <div class="form-floating form-floating-outline mb-3">
+            <select name="ekskul_id" id="ekskul-pilih" class="form-select">
               <option value="">— pilih ekskul —</option>
               @foreach ($ekskulList as $e)
                 <option value="{{ $e->id }}">{{ $e->nama }}</option>
               @endforeach
             </select>
+            <label for="ekskul-pilih">Ekstrakurikuler</label>
+          </div>
+          <div class="mb-3">
             @if ($ekskulList->isEmpty())
               <div class="form-text text-warning">Belum ada master ekskul untuk sekolah ini — isi kolom di bawah untuk membuatnya sekalian, atau tambahkan lewat Pengaturan Rapor.</div>
             @endif
-            <input type="text" name="ekskul_baru" class="form-control mt-2" maxlength="150" placeholder="Atau buat ekskul baru, mis. Pramuka">
+            <div class="form-floating form-floating-outline mt-2">
+              <input type="text" name="ekskul_baru" id="ekskul-baru" class="form-control" maxlength="150" placeholder="Atau buat ekskul baru">
+              <label for="ekskul-baru">Atau buat ekskul baru, mis. Pramuka</label>
+            </div>
             <div class="form-text">Isi salah satu: pilih dari daftar ATAU tulis ekskul baru (otomatis jadi master).</div>
           </div>
-          <div class="mb-3">
-            <label class="form-label">Nama Tampil (opsional)</label>
-            <input type="text" name="nama" class="form-control" maxlength="150" placeholder="Kosongkan = nama ekskul; mis. Pramuka Siaga Bantu">
+          <div class="form-floating form-floating-outline mb-3">
+            <input type="text" name="nama" id="ekskul-nama" class="form-control" maxlength="150" placeholder="Nama Tampil (opsional)">
+            <label for="ekskul-nama">Nama Tampil (opsional, mis. Pramuka Siaga Bantu)</label>
           </div>
-          <div class="mb-3">
-            <label class="form-label">Pembina</label>
-            <select name="pembina_ptk_id" class="form-select">
+          <div class="form-floating form-floating-outline mb-3">
+            <select name="pembina_ptk_id" id="ekskul-pembina" class="form-select">
               <option value="">— belum ditunjuk —</option>
               @foreach ($ptkList as $p)
                 <option value="{{ $p->id }}">{{ $p->nama_ptk }}</option>
               @endforeach
             </select>
-            <div class="form-text">Pembina inilah yang mengisi nilai kelas ekskul ini.</div>
+            <label for="ekskul-pembina">Pembina</label>
           </div>
+          <div class="form-text mb-3">Pembina inilah yang mengisi nilai kelas ekskul ini.</div>
           <div class="row">
             <div class="col-md-7 mb-3">
-              <label class="form-label">Nomor SK (opsional)</label>
-              <input type="text" name="sk" class="form-control" maxlength="100" placeholder="mis. 420/03/SDN01TTR/2026">
+              <div class="form-floating form-floating-outline">
+                <input type="text" name="sk" id="ekskul-sk" class="form-control" maxlength="100" placeholder="Nomor SK (opsional)">
+                <label for="ekskul-sk">Nomor SK (opsional)</label>
+              </div>
             </div>
             <div class="col-md-5 mb-3">
-              <label class="form-label">Jam per Minggu</label>
-              <input type="number" name="jam_per_minggu" class="form-control" min="0" max="40" placeholder="2">
+              <div class="form-floating form-floating-outline">
+                <input type="number" name="jam_per_minggu" id="ekskul-jam" class="form-control" min="0" max="40" placeholder="Jam per Minggu">
+                <label for="ekskul-jam">Jam per Minggu</label>
+              </div>
             </div>
           </div>
         </div>
@@ -156,27 +167,31 @@
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
         </div>
         <div class="modal-body">
-          <div class="mb-3">
-            <label class="form-label">Nama Tampil</label>
-            <input type="text" name="nama" id="ubah-nama" class="form-control" required maxlength="150">
+          <div class="form-floating form-floating-outline mb-3">
+            <input type="text" name="nama" id="ubah-nama" class="form-control" required maxlength="150" placeholder="Nama Tampil">
+            <label for="ubah-nama">Nama Tampil</label>
           </div>
-          <div class="mb-3">
-            <label class="form-label">Pembina</label>
+          <div class="form-floating form-floating-outline mb-3">
             <select name="pembina_ptk_id" id="ubah-pembina" class="form-select">
               <option value="">— belum ditunjuk —</option>
               @foreach ($ptkList as $p)
                 <option value="{{ $p->id }}">{{ $p->nama_ptk }}</option>
               @endforeach
             </select>
+            <label for="ubah-pembina">Pembina</label>
           </div>
           <div class="row">
             <div class="col-md-7 mb-3">
-              <label class="form-label">Nomor SK (opsional)</label>
-              <input type="text" name="sk" id="ubah-sk" class="form-control" maxlength="100">
+              <div class="form-floating form-floating-outline">
+                <input type="text" name="sk" id="ubah-sk" class="form-control" maxlength="100" placeholder="Nomor SK (opsional)">
+                <label for="ubah-sk">Nomor SK (opsional)</label>
+              </div>
             </div>
             <div class="col-md-5 mb-3">
-              <label class="form-label">Jam per Minggu</label>
-              <input type="number" name="jam_per_minggu" id="ubah-jam" class="form-control" min="0" max="40">
+              <div class="form-floating form-floating-outline">
+                <input type="number" name="jam_per_minggu" id="ubah-jam" class="form-control" min="0" max="40" placeholder="Jam per Minggu">
+                <label for="ubah-jam">Jam per Minggu</label>
+              </div>
             </div>
           </div>
         </div>

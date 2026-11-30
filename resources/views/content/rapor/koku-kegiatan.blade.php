@@ -118,22 +118,22 @@
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
         </div>
         <div class="modal-body">
-          <div class="mb-3">
-            <label class="form-label">Nama Kegiatan</label>
-            <input type="text" name="nama" class="form-control" required maxlength="250" placeholder="mis. Belajar tatacara Shalat yang benar">
+          <div class="form-floating form-floating-outline mb-3">
+            <input type="text" name="nama" id="koku-kegiatan-nama" class="form-control" required maxlength="250" placeholder="Nama Kegiatan">
+            <label for="koku-kegiatan-nama">Nama Kegiatan</label>
           </div>
-          <div class="mb-3">
-            <label class="form-label">Tema</label>
-            <select name="tema_id" class="form-select">
+          <div class="form-floating form-floating-outline mb-3">
+            <select name="tema_id" id="koku-kegiatan-tema" class="form-select">
               <option value="">— tanpa tema —</option>
               @foreach ($temas as $t)
                 <option value="{{ $t->id }}">{{ $t->nama }}</option>
               @endforeach
             </select>
+            <label for="koku-kegiatan-tema">Tema</label>
           </div>
-          <div class="mb-3">
-            <label class="form-label">Tujuan Akhir Kegiatan</label>
-            <textarea name="tujuan" class="form-control" rows="2" placeholder="Kompetensi/konten yang menjadi target akhir kegiatan (diawali huruf kecil)"></textarea>
+          <div class="form-floating form-floating-outline mb-3">
+            <textarea name="tujuan" id="koku-kegiatan-tujuan" class="form-control" rows="2" placeholder="Tujuan Akhir Kegiatan" style="height:4.5rem"></textarea>
+            <label for="koku-kegiatan-tujuan">Tujuan Akhir Kegiatan</label>
           </div>
         </div>
         <div class="modal-footer">
@@ -154,22 +154,22 @@
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
         </div>
         <div class="modal-body">
-          <div class="mb-3">
-            <label class="form-label">Nama Kegiatan</label>
-            <input type="text" name="nama" id="ubah-nama" class="form-control" required maxlength="250">
+          <div class="form-floating form-floating-outline mb-3">
+            <input type="text" name="nama" id="ubah-nama" class="form-control" required maxlength="250" placeholder="Nama Kegiatan">
+            <label for="ubah-nama">Nama Kegiatan</label>
           </div>
-          <div class="mb-3">
-            <label class="form-label">Tema</label>
+          <div class="form-floating form-floating-outline mb-3">
             <select name="tema_id" id="ubah-tema" class="form-select">
               <option value="">— tanpa tema —</option>
               @foreach ($temas as $t)
                 <option value="{{ $t->id }}">{{ $t->nama }}</option>
               @endforeach
             </select>
+            <label for="ubah-tema">Tema</label>
           </div>
-          <div class="mb-3">
-            <label class="form-label">Tujuan Akhir Kegiatan</label>
-            <textarea name="tujuan" id="ubah-tujuan" class="form-control" rows="2"></textarea>
+          <div class="form-floating form-floating-outline mb-3">
+            <textarea name="tujuan" id="ubah-tujuan" class="form-control" rows="2" placeholder="Tujuan Akhir Kegiatan" style="height:4.5rem"></textarea>
+            <label for="ubah-tujuan">Tujuan Akhir Kegiatan</label>
           </div>
         </div>
         <div class="modal-footer">

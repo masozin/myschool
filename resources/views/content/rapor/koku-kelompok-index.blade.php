@@ -28,12 +28,14 @@
 
       @if (count($sekolahList) > 1)
         <form method="GET" class="mb-3" style="max-width:24rem">
-          <label class="form-label">Sekolah</label>
-          <select name="sekolah" class="form-select" onchange="this.form.submit()">
+          <div class="form-floating form-floating-outline">
+          <select name="sekolah" id="koku-pilih-sekolah" class="form-select" onchange="this.form.submit()">
             @foreach ($sekolahList as $s)
               <option value="{{ $s['id'] }}" @if (($sekolah?->id ?? 0) === $s['id']) selected @endif>{{ $s['nama'] }}</option>
             @endforeach
           </select>
+          <label for="koku-pilih-sekolah">Sekolah</label>
+          </div>
         </form>
       @endif
 
@@ -90,20 +92,20 @@
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
         </div>
         <div class="modal-body">
-          <div class="mb-3">
-            <label class="form-label">Nama Kelompok</label>
-            <input type="text" name="nama" class="form-control" required maxlength="150" placeholder="mis. Kelompok 1 — Kelas 5">
+          <div class="form-floating form-floating-outline mb-3">
+            <input type="text" name="nama" id="koku-nama" class="form-control" required maxlength="150" placeholder="Nama Kelompok">
+            <label for="koku-nama">Nama Kelompok</label>
           </div>
-          <div class="mb-3">
-            <label class="form-label">Koordinator (guru penanggung jawab)</label>
-            <select name="koordinator_ptk_id" class="form-select">
+          <div class="form-floating form-floating-outline mb-3">
+            <select name="koordinator_ptk_id" id="koku-koordinator" class="form-select">
               <option value="">— belum ditunjuk —</option>
               @foreach ($ptkList as $p)
                 <option value="{{ $p->id }}">{{ $p->nama_ptk }}</option>
               @endforeach
             </select>
-            <div class="form-text">Koordinator inilah yang akan mengisi tema, kegiatan, nilai, dan deskripsi kelompok ini.</div>
+            <label for="koku-koordinator">Koordinator (guru penanggung jawab)</label>
           </div>
+          <div class="form-text mb-3">Koordinator inilah yang akan mengisi tema, kegiatan, nilai, dan deskripsi kelompok ini.</div>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
@@ -123,18 +125,18 @@
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
         </div>
         <div class="modal-body">
-          <div class="mb-3">
-            <label class="form-label">Nama Kelompok</label>
-            <input type="text" name="nama" id="ubah-nama" class="form-control" required maxlength="150">
+          <div class="form-floating form-floating-outline mb-3">
+            <input type="text" name="nama" id="ubah-nama" class="form-control" required maxlength="150" placeholder="Nama Kelompok">
+            <label for="ubah-nama">Nama Kelompok</label>
           </div>
-          <div class="mb-3">
-            <label class="form-label">Koordinator (guru penanggung jawab)</label>
+          <div class="form-floating form-floating-outline mb-3">
             <select name="koordinator_ptk_id" id="ubah-koordinator" class="form-select">
               <option value="">— belum ditunjuk —</option>
               @foreach ($ptkList as $p)
                 <option value="{{ $p->id }}">{{ $p->nama_ptk }}</option>
               @endforeach
             </select>
+            <label for="ubah-koordinator">Koordinator (guru penanggung jawab)</label>
           </div>
         </div>
         <div class="modal-footer">

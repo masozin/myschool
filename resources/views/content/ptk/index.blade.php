@@ -25,7 +25,7 @@
         <button type="button" class="btn btn-outline-primary tab-ptk" data-tab="tendik">Tendik</button>
         <button type="button" class="btn btn-outline-primary tab-ptk" data-tab="pembina">Pembina Ekskul</button>
       </div>
-      <small class="text-muted ms-2">Pembina Ekskul adalah pelatih dari luar sekolah — terpisah dan tidak ikut rekap Guru/Tendik.</small>
+      <small class="text-muted ms-2">Tab Guru berisi Kepala Sekolah &amp; Guru. Pembina Ekskul adalah pelatih dari luar sekolah — terpisah dan tidak ikut rekap Guru/Tendik.</small>
     </div>
     <div class="card-datatable text-nowrap">
       <table class="datatables-basic table table-bordered hover" id="tabel-ptk"
@@ -595,28 +595,17 @@
         });
       }, 100);
     });
-    // Tab PTK: Semua | Guru | Tendik | Pembina Ekskul.
-    // Klasifikasi mengikuti definisi rekap Dashboard: Guru =
-    // jabatan 'Guru'; Pembina Ekskul = jabatan 'Pembina Ekskul';
-    // Tendik = jabatan lainnya (termasuk Kepala Sekolah & kosong).
-    window.tabPtkAktif = 'semua';
-    if (window.DataTable && DataTable.ext && DataTable.ext.search) {
-      DataTable.ext.search.push(function (settings, data, dataIndex, rowData) {
-        if (!settings.nTable || settings.nTable.id !== 'tabel-ptk') return true;
-        if (window.tabPtkAktif === 'semua') return true;
-        var jabatan = (rowData && rowData.jabatan) || '';
-        var kategori = jabatan === 'Guru' ? 'guru' : (jabatan === 'Pembina Ekskul' ? 'pembina' : 'tendik');
-        return kategori === window.tabPtkAktif;
-      });
-    }
+    // Tab PTK: Semua | Guru | Tendik | Pembina Ekskul — penyaringan
+    // dilakukan server lewat parameter tab pada sumber data tabel.
     document.querySelectorAll('.tab-ptk').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        window.tabPtkAktif = btn.dataset.tab;
         document.querySelectorAll('.tab-ptk').forEach(function (b2) {
           b2.classList.toggle('btn-primary', b2 === btn);
           b2.classList.toggle('btn-outline-primary', b2 !== btn);
         });
-        if (window.dtPtk) window.dtPtk.draw();
+        if (window.dtPtk) {
+          window.dtPtk.ajax.url('/ptk/data?tab=' + btn.dataset.tab).load();
+        }
       });
     });
   </script>
