@@ -430,7 +430,7 @@
                       <a href="{{ route('kelola-bos.bku.kwitansi', $b->id) }}" target="_blank"
                         class="btn btn-sm btn-icon btn-text-secondary p-0 ms-1 align-baseline"
                         title="Cetak kwitansi grup ini"><i class="icon-base ri ri-receipt-line"></i></a>
-                      @if (($metaGrup[$b->id]['kategori'] ?? 'barang') !== 'non_barang')
+                      @if (($metaGrup[$b->id]['kategori'] ?? 'barang') !== 'non_barang' && !($metaGrup[$b->id]['siplah'] ?? false))
                         <button type="button" class="btn btn-sm btn-icon btn-text-primary p-0 ms-1 align-baseline"
                           title="Dokumen pembelian barang" data-dokumen-barang data-id="{{ $b->id }}">
                           <i class="icon-base ri ri-file-text-line"></i></button>
@@ -458,7 +458,7 @@
                       <a href="{{ route('kelola-bos.bku.kwitansi', $b->id) }}" target="_blank"
                         class="btn btn-sm btn-icon btn-text-secondary p-0 ms-1 align-baseline"
                         title="Cetak kwitansi (per nota)"><i class="icon-base ri ri-receipt-line"></i></a>
-                      @if (($metaGrup[$b->id]['kategori'] ?? 'barang') !== 'non_barang')
+                      @if (($metaGrup[$b->id]['kategori'] ?? 'barang') !== 'non_barang' && !($metaGrup[$b->id]['siplah'] ?? false))
                         <button type="button" class="btn btn-sm btn-icon btn-text-primary p-0 ms-1 align-baseline"
                           title="Dokumen pembelian barang" data-dokumen-barang data-id="{{ $b->id }}">
                           <i class="icon-base ri ri-file-text-line"></i></button>
@@ -613,7 +613,7 @@
                     <a href="{{ route('kelola-bos.bku.kwitansi', $b->id) }}" target="_blank"
                       class="btn btn-sm btn-icon btn-text-secondary p-0 ms-1 align-baseline"
                       title="Cetak kwitansi (per nota)"><i class="icon-base ri ri-receipt-line"></i></a>
-                    @if (($metaGrup[$b->id]['kategori'] ?? 'barang') !== 'non_barang')
+                    @if (($metaGrup[$b->id]['kategori'] ?? 'barang') !== 'non_barang' && !($metaGrup[$b->id]['siplah'] ?? false))
                       <button type="button" class="btn btn-sm btn-icon btn-text-primary p-0 ms-1 align-baseline"
                         title="Dokumen pembelian barang" data-dokumen-barang data-id="{{ $b->id }}">
                         <i class="icon-base ri ri-file-text-line"></i></button>
