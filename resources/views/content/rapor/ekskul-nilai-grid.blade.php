@@ -48,7 +48,11 @@
                       <option value="__kosong">Kosongkan semua</option>
                     </select>
                   </th>
-                  <th style="min-width:22rem">Keterangan (tampil di rapor)</th>
+                  <th style="min-width:22rem">
+                    <div>Keterangan (tampil di rapor)</div>
+                    <button type="button" class="btn btn-sm btn-outline-primary mt-1" id="generate-semua-keterangan"
+                      title="Isi otomatis keterangan yang masih kosong untuk baris yang predikatnya sudah dipilih">Generate Semua</button>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -64,7 +68,11 @@
                         @endforeach
                       </select>
                     </td>
-                    <td><textarea class="form-control form-control-sm" rows="2" name="keterangan[{{ $a->id }}]" placeholder="mis. Aktif mengikuti kegiatan Pramuka dengan keterampilan yang baik dalam PBB, semaphore, dan hasta karya pada semester ini.">{{ $nilai[$a->id]->keterangan ?? '' }}</textarea></td>
+                    <td>
+                      <textarea class="form-control form-control-sm" rows="2" name="keterangan[{{ $a->id }}]" placeholder="mis. Aktif mengikuti kegiatan Pramuka dengan keterampilan yang baik dalam PBB, semaphore, dan hasta karya pada semester ini.">{{ $nilai[$a->id]->keterangan ?? '' }}</textarea>
+                      <button type="button" class="btn btn-sm btn-outline-secondary mt-1 generate-keterangan" data-anggota="{{ $a->id }}"
+                        title="Susun keterangan otomatis dari predikat baris ini">Generate</button>
+                    </td>
                   </tr>
                 @endforeach
               </tbody>
@@ -86,6 +94,57 @@
         document.querySelectorAll('.predikat-baris').forEach(function (sel) { sel.value = isi; });
         pemilih.value = '';
       });
+    })();
+  </script>
+
+  <script>
+    (function () {
+      // Generate keterangan ekskul otomatis dari predikat baris.
+      var namaEkskul = @json($kelas->nama);
+      var templateKeterangan = {
+        'SB': 'Sangat aktif mengikuti kegiatan ' + namaEkskul + ' dan menunjukkan keterampilan yang sangat baik pada semester ini.',
+        'B': 'Aktif mengikuti kegiatan ' + namaEkskul + ' dengan keterampilan yang baik pada semester ini.',
+        'C': 'Cukup aktif mengikuti kegiatan ' + namaEkskul + ' pada semester ini dan keterampilannya masih perlu ditingkatkan.',
+        'K': 'Kurang aktif mengikuti kegiatan ' + namaEkskul + ' pada semester ini dan perlu bimbingan lebih lanjut agar keterampilannya meningkat.'
+      };
+
+      function susunKeterangan(anggotaId) {
+        var sel = document.querySelector('select[name="predikat[' + anggotaId + ']"]');
+        var teks = document.querySelector('textarea[name="keterangan[' + anggotaId + ']"]');
+        if (!sel || !teks) return 'lewat';
+        var tpl = templateKeterangan[sel.value];
+        if (!tpl) return 'tanpa-predikat';
+        if (teks.value.trim() !== '' && teks.value.trim() !== tpl) return 'sudah-terisi';
+        teks.value = tpl;
+        return 'terisi';
+      }
+
+      document.querySelectorAll('.generate-keterangan').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var id = btn.dataset.anggota;
+          var teks = document.querySelector('textarea[name="keterangan[' + id + ']"]');
+          var sel = document.querySelector('select[name="predikat[' + id + ']"]');
+          if (!templateKeterangan[sel.value]) {
+            alert('Pilih predikat baris ini dulu, lalu klik Generate.');
+            return;
+          }
+          if (teks.value.trim() !== '' && !confirm('Keterangan baris ini sudah terisi. Timpa dengan hasil generate?')) return;
+          teks.value = templateKeterangan[sel.value];
+        });
+      });
+
+      var btnSemua = document.getElementById('generate-semua-keterangan');
+      if (btnSemua) {
+        btnSemua.addEventListener('click', function () {
+          var terisi = 0;
+          document.querySelectorAll('.generate-keterangan').forEach(function (btn) {
+            if (susunKeterangan(btn.dataset.anggota) === 'terisi') terisi++;
+          });
+          alert(terisi > 0
+            ? terisi + ' keterangan berhasil di-generate. Periksa dan sesuaikan bila perlu, lalu klik Simpan Nilai.'
+            : 'Tidak ada yang di-generate: keterangan hanya dibuat untuk baris yang predikatnya sudah dipilih dan keterangannya masih kosong.');
+        });
+      }
     })();
   </script>
 
