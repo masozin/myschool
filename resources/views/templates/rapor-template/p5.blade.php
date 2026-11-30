@@ -27,6 +27,7 @@
     .kisi th { text-align: center; font-weight: bold; font-size: 10pt; }
     .kisi .no { text-align: center; width: 5%; }
     .kisi .tingkat { text-align: center; width: 11%; }
+    .kisi .centang { font-family: 'DejaVu Sans', sans-serif; }
     .kisi .dimensi td { font-weight: bold; }
     .kisi .sub { font-weight: bold; }
     .seksi { font-weight: bold; margin: 12px 0 6px 0; }
@@ -90,10 +91,10 @@
               <tr>
                 <td class="no">{{ $b['nomor'] }}</td>
                 <td><span class="sub">* {{ $b['subelemen'] }}.</span><br>{{ $b['capaian'] }}</td>
-                <td class="tingkat">@if ($b['tingkat'] === 1)&#8730;@endif</td>
-                <td class="tingkat">@if ($b['tingkat'] === 2)&#8730;@endif</td>
-                <td class="tingkat">@if ($b['tingkat'] === 3)&#8730;@endif</td>
-                <td class="tingkat">@if ($b['tingkat'] === 4)&#8730;@endif</td>
+                <td class="tingkat centang">@if ($b['tingkat'] === 1)&#8730;@endif</td>
+                <td class="tingkat centang">@if ($b['tingkat'] === 2)&#8730;@endif</td>
+                <td class="tingkat centang">@if ($b['tingkat'] === 3)&#8730;@endif</td>
+                <td class="tingkat centang">@if ($b['tingkat'] === 4)&#8730;@endif</td>
               </tr>
             @endif
           @endforeach
