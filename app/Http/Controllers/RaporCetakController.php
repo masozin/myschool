@@ -7,6 +7,7 @@ use App\Models\Ptk;
 use App\Models\RaporKokurikulerNarasi;
 use App\Models\RaporNilaiAkhir;
 use App\Models\RaporNilaiEkskul;
+use App\Models\RaporP5Peserta;
 use App\Models\RaporPelengkap;
 use App\Models\RaporPengaturan;
 use App\Models\Rombel;
@@ -264,8 +265,125 @@ class RaporCetakController extends Controller
       ->get()
       ->sortBy(fn ($a) => $a->siswa?->nama_siswa ?? '')
       ->values();
+    $p5Anggota = RaporP5Peserta::where('semester_id', $rombel->semester_id)
+      ->whereIn('anggota_rombel_id', $anggota->pluck('id')->all())
+      ->pluck('anggota_rombel_id')->all();
 
-    return view('content.rapor.kelas-cetak', compact('semester', 'rombel', 'anggota'));
+    return view('content.rapor.kelas-cetak', compact('semester', 'rombel', 'anggota', 'p5Anggota'));
+  }
+
+  /**
+   * Lembar-lembar P5 satu siswa (satu lembar per projek) dari
+   * data migrasi eRapor. Kosong bila siswa tak punya data P5
+   * pada semester rombelnya.
+   */
+  private function lembarP5(RombelAnggota $anggota, Rombel $rombel, ?Semester $semester): array
+  {
+    $peserta = RaporP5Peserta::with(['projek', 'nilai'])
+      ->where('anggota_rombel_id', $anggota->id)
+      ->where('semester_id', $rombel->semester_id)
+      ->get()
+      ->sortBy(fn ($p) => $p->projek?->nama ?? '')
+      ->values();
+    if ($peserta->isEmpty()) {
+      return [];
+    }
+    $dasar = $this->dataRapor($anggota, $rombel, $semester);
+    $lembar = [];
+    foreach ($peserta as $i => $p) {
+      $baris = [];
+      $dimensiAktif = null;
+      $nomor = 0;
+      foreach ($p->nilai as $n) {
+        if ($n->dimensi !== $dimensiAktif) {
+          $dimensiAktif = $n->dimensi;
+          $baris[] = ['tipe' => 'dimensi', 'teks' => $n->dimensi];
+        }
+        $baris[] = [
+          'tipe' => 'capaian', 'nomor' => ++$nomor,
+          'subelemen' => $n->subelemen, 'capaian' => $n->capaian,
+          'tingkat' => (int) $n->tingkat,
+        ];
+      }
+      $lembar[] = [
+        'nama' => $dasar['nama'],
+        'nis' => $dasar['nis'],
+        'nisn' => $dasar['nisn'],
+        'namaSekolah' => $dasar['namaSekolah'],
+        'alamatSekolah' => $dasar['alamatSekolah'],
+        'kelas' => $dasar['kelas'],
+        'fase' => $dasar['fase'],
+        'tahunPelajaran' => $dasar['tahunPelajaran'],
+        'projekNomor' => $i + 1,
+        'projekNama' => $p->projek?->nama ?? '-',
+        'projekDeskripsi' => $p->projek?->deskripsi,
+        'baris' => $baris,
+        'catatan' => $p->catatan,
+        'tempat' => $dasar['tempat'],
+        'tanggalTeks' => $dasar['tanggalTeks'],
+        'waliNama' => $dasar['waliNama'],
+        'waliNip' => $dasar['waliNip'],
+        'kepsekNama' => $dasar['kepsekNama'],
+        'kepsekNip' => $dasar['kepsekNip'],
+      ];
+    }
+
+    return $lembar;
+  }
+
+  /** Cetak lembar P5 satu siswa (semua projeknya). */
+  public function cetakP5(int $anggotaId)
+  {
+    $this->pastikanAkses();
+    $anggota = RombelAnggota::with(['siswa', 'rombel.ptk', 'rombel.sekolah.detailTerbaru'])
+      ->findOrFail($anggotaId);
+    $rombel = $anggota->rombel;
+    if (!$rombel || !$this->bolehCetak($rombel)) {
+      abort(403, 'Anda tidak berhak mencetak rapor rombel ini.');
+    }
+    $semester = Semester::find($rombel->semester_id) ?? $this->semesterAktif();
+    $daftar = $this->lembarP5($anggota, $rombel, $semester);
+    if ($daftar === []) {
+      abort(404, 'Siswa ini tidak memiliki data P5 pada semester rombelnya.');
+    }
+
+    return $this->buatPdfView(
+      'templates.rapor-template.p5',
+      $daftar,
+      'p5-' . $anggota->id . '.pdf'
+    );
+  }
+
+  /** Cetak lembar P5 seluruh rombel (hanya siswa yang punya data P5). */
+  public function cetakP5Rombel(int $rombelId)
+  {
+    $this->pastikanAkses();
+    $rombel = Rombel::with(['ptk', 'sekolah.detailTerbaru'])->findOrFail($rombelId);
+    if (!$this->bolehCetak($rombel)) {
+      abort(403, 'Anda tidak berhak mencetak rapor rombel ini.');
+    }
+    $semester = Semester::find($rombel->semester_id) ?? $this->semesterAktif();
+    $anggota = RombelAnggota::with('siswa')
+      ->where('rombel_id', $rombel->id)
+      ->where('semester_id', $rombel->semester_id)
+      ->get()
+      ->sortBy(fn ($a) => $a->siswa?->nama_siswa ?? '')
+      ->values();
+    $daftar = [];
+    foreach ($anggota as $a) {
+      foreach ($this->lembarP5($a, $rombel, $semester) as $lembar) {
+        $daftar[] = $lembar;
+      }
+    }
+    if ($daftar === []) {
+      abort(404, 'Tidak ada data P5 untuk rombel ini pada semesternya.');
+    }
+
+    return $this->buatPdfView(
+      'templates.rapor-template.p5',
+      $daftar,
+      'p5-rombel-' . $rombel->id . '.pdf'
+    );
   }
 
   /** Cetak sampul rapor satu siswa. */

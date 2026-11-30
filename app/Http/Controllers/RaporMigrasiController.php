@@ -8,6 +8,9 @@ use App\Models\RaporEkskul;
 use App\Models\RaporKokurikulerNarasi;
 use App\Models\RaporNilaiAkhir;
 use App\Models\RaporNilaiEkskul;
+use App\Models\RaporP5Nilai;
+use App\Models\RaporP5Peserta;
+use App\Models\RaporP5Projek;
 use App\Models\RaporPelengkap;
 use App\Models\RombelAnggota;
 use App\Models\Sekolah;
@@ -35,6 +38,9 @@ use Illuminate\Support\Str;
 class RaporMigrasiController extends Controller
 {
   private const PREDIKAT_EKSKUL = ['4' => 'SB', '3' => 'B', '2' => 'C', '1' => 'K'];
+
+  /** Kode tingkat capaian P5 → angka 1–4 (ref_penilaian eRapor). */
+  private const TINGKAT_P5 = ['MB' => 1, 'SB' => 2, 'BSH' => 3, 'SAB' => 4];
 
   public function index()
   {
@@ -66,7 +72,7 @@ class RaporMigrasiController extends Controller
 
     $hasil = EraporDump::baca($pathSql);
     $kerja = $this->bangunKerja($hasil['tabel']);
-    if ($kerja['nilai'] === [] && $kerja['hadir'] === [] && $kerja['catatan'] === []) {
+    if ($kerja['nilai'] === [] && $kerja['hadir'] === [] && $kerja['catatan'] === [] && $kerja['p5_nilai'] === []) {
       @unlink($pathSql);
       return back()->with('error', 'Tidak ditemukan data rapor pada berkas ini. Pastikan berkas adalah dump database eRapor (phpMyAdmin) yang memuat tabel nilai akhir.');
     }
@@ -98,6 +104,7 @@ class RaporMigrasiController extends Controller
       'labelJenis' => [
         'nilai' => 'Nilai akhir + deskripsi', 'hadir' => 'Kehadiran', 'catatan' => 'Catatan wali kelas',
         'kenaikan' => 'Kenaikan kelas', 'koku' => 'Narasi kokurikuler', 'ekskul' => 'Ekstrakurikuler',
+        'p5' => 'Nilai & catatan P5 (ditempel ke semester Genap)',
       ],
       'statistik' => $res['statistik'],
       'semester' => $res['semester'],
@@ -125,6 +132,7 @@ class RaporMigrasiController extends Controller
     $hasil = [
       'nilai_dibuat' => 0, 'nilai_diperbarui' => 0, 'nilai_sudah_ada' => 0,
       'hadir' => 0, 'catatan' => 0, 'kenaikan' => 0, 'koku' => 0, 'ekskul' => 0,
+      'p5_peserta' => 0, 'p5_nilai' => 0,
       'kode_terisi' => [],
     ];
 
@@ -271,6 +279,42 @@ class RaporMigrasiController extends Controller
             $hasil['ekskul']++;
           }
         }
+
+        foreach ($res['p5'] as $g) {
+          if ($g['sem'] !== $kodeSem || $g['aksi'] === 'sudah_ada') {
+            continue;
+          }
+          $anggota = $g['anggota'];
+          $projek = RaporP5Projek::firstOrCreate(
+            [
+              'sekolah_id' => $anggota->sekolah_id, 'semester_id' => $semester->id,
+              'nama' => $g['projek'], 'fase' => $g['fase'],
+            ],
+            ['deskripsi' => $g['projek_desk'] === '' ? null : $g['projek_desk']]
+          );
+          $peserta = RaporP5Peserta::create([
+            'sekolah_id' => $anggota->sekolah_id,
+            'semester_id' => $semester->id,
+            'anggota_rombel_id' => $anggota->id,
+            'siswa_id' => $anggota->siswa_id,
+            'projek_id' => $projek->id,
+            'catatan' => $g['catatan'],
+          ]);
+          $urut = 0;
+          foreach ($g['baris'] as $b) {
+            RaporP5Nilai::create([
+              'peserta_id' => $peserta->id,
+              'dimensi' => $b['dimensi'],
+              'elemen' => $b['elemen'],
+              'subelemen' => $b['subelemen'],
+              'capaian' => $b['capaian'],
+              'tingkat' => $b['tingkat'],
+              'urutan' => ++$urut,
+            ]);
+          }
+          $hasil['p5_peserta']++;
+          $hasil['p5_nilai'] += count($g['baris']);
+        }
       });
     }
 
@@ -350,7 +394,7 @@ class RaporMigrasiController extends Controller
     // Rapikan kolom kunci dari sisa spasi pengurai.
     foreach ($tabel as $nama => $barisList) {
       foreach ($barisList as $i => $r) {
-        foreach (['peserta_didik_id', 'anggota_rombel_id', 'semester_id', 'mata_pelajaran_id', 'nisn', 'id_kelas_ekskul', 'id_ekskul_baru', 'id_ekskul'] as $k) {
+        foreach (['peserta_didik_id', 'anggota_rombel_id', 'semester_id', 'mata_pelajaran_id', 'nisn', 'id_kelas_ekskul', 'id_ekskul_baru', 'id_ekskul', 'id_project', 'id_profil_projek', 'id_subelemen', 'id_capaian', 'id_elemen', 'id_dimensi'] as $k) {
           if (isset($r[$k]) && is_string($r[$k])) {
             $tabel[$nama][$i][$k] = trim($r[$k]);
           }
@@ -361,6 +405,7 @@ class RaporMigrasiController extends Controller
       'siswa_ref' => [], 'mapel_ref' => [], 'ekskul_ref' => [], 'ekskul_kelas' => [],
       'nilai' => [], 'deskripsi' => [], 'hadir' => [], 'catatan' => [],
       'kenaikan' => [], 'koku' => [], 'ekskul' => [],
+      'p5_nilai' => [], 'p5_catatan' => [],
     ];
     foreach ($tabel['tabel_siswa'] ?? [] as $r) {
       if (($r['peserta_didik_id'] ?? null) !== null) {
@@ -447,6 +492,86 @@ class RaporMigrasiController extends Controller
       ];
     }
 
+    // ── P5: rangkai rantai projek → capaian → subelemen → elemen
+    // → dimensi menjadi baris nilai siap impor. Data P5 eRapor
+    // hanya bertanda tahun ajaran; lembarnya dibagikan bersama
+    // rapor akhir tahun, jadi ditempel ke semester Genap.
+    $p5Projek = [];
+    foreach ($tabel['projec_profil_project'] ?? [] as $r) {
+      if (($r['id_project'] ?? null) !== null) {
+        $p5Projek[$r['id_project']] = [
+          'nama' => trim((string) ($r['nama_project'] ?? '')),
+          'deskripsi' => trim((string) ($r['deskripsi_project'] ?? '')),
+          'fase' => trim((string) ($r['fase'] ?? '')),
+        ];
+      }
+    }
+    $p5Dimensi = [];
+    foreach ($tabel['projec_profil_dimensi'] ?? [] as $r) {
+      if (($r['id_dimensi'] ?? null) !== null) {
+        $p5Dimensi[$r['id_dimensi']] = ['nama' => trim((string) ($r['nama_dimensi'] ?? '')), 'urut' => (int) ($r['urut'] ?? 99)];
+      }
+    }
+    $p5Elemen = [];
+    foreach ($tabel['projec_profil_elemen'] ?? [] as $r) {
+      if (($r['id_elemen'] ?? null) !== null) {
+        $p5Elemen[$r['id_elemen']] = ['nama' => trim((string) ($r['nama_elemen'] ?? '')), 'dim' => $r['id_dimensi'] ?? null];
+      }
+    }
+    $p5Sub = [];
+    foreach ($tabel['projec_profil_subelemen'] ?? [] as $r) {
+      if (($r['id_subelemen'] ?? null) !== null) {
+        $p5Sub[$r['id_subelemen']] = ['nama' => trim((string) ($r['nama_subelemen'] ?? '')), 'ele' => $r['id_elemen'] ?? null];
+      }
+    }
+    $p5Capaian = [];
+    foreach ($tabel['projec_profil_capaian'] ?? [] as $r) {
+      if (($r['id_capaian'] ?? null) !== null) {
+        $p5Capaian[$r['id_capaian']] = trim((string) ($r['nama_capaian'] ?? ''));
+      }
+    }
+    $p5CapProf = [];
+    foreach ($tabel['projec_project_capaianprofil'] ?? [] as $r) {
+      if (($r['id_profil_projek'] ?? null) !== null) {
+        $p5CapProf[$r['id_profil_projek']] = ['projek' => $r['id_project'] ?? null, 'sub' => $r['id_subelemen'] ?? null, 'cap' => $r['id_capaian'] ?? null];
+      }
+    }
+    foreach ($tabel['projec_nilai_catatanprojek'] ?? [] as $r) {
+      $teks = trim((string) ($r['deskripsi'] ?? ''));
+      $projek = $p5Projek[$r['id_project'] ?? ''] ?? null;
+      if ($teks === '' || $projek === null || ($r['peserta_didik_id'] ?? null) === null) {
+        continue;
+      }
+      $kerja['p5_catatan'][$r['peserta_didik_id'] . '|' . $projek['nama']] = $teks;
+    }
+    foreach ($tabel['projec_nilai_profil_projek'] ?? [] as $r) {
+      if (($r['peserta_didik_id'] ?? null) === null) {
+        continue;
+      }
+      $cp = $p5CapProf[$r['id_profil_projek'] ?? ''] ?? null;
+      $projek = $cp !== null ? ($p5Projek[$cp['projek'] ?? ''] ?? null) : null;
+      $sub = $cp !== null ? ($p5Sub[$cp['sub'] ?? ''] ?? null) : null;
+      $ele = $sub !== null ? ($p5Elemen[$sub['ele'] ?? ''] ?? null) : null;
+      $dim = $ele !== null ? ($p5Dimensi[$ele['dim'] ?? ''] ?? null) : null;
+      $capaian = $cp !== null ? ($p5Capaian[$cp['cap'] ?? ''] ?? null) : null;
+      if ($projek === null || $sub === null || $dim === null || $capaian === null || $capaian === '') {
+        continue;
+      }
+      $tingkat = is_numeric($r['nilai_angka'] ?? null)
+        ? (int) $r['nilai_angka']
+        : (self::TINGKAT_P5[strtoupper(trim((string) ($r['nilai'] ?? '')))] ?? null);
+      $th = substr(preg_replace('/[^0-9]/', '', (string) ($r['th_ajaran'] ?? '')), 0, 4);
+      if ($tingkat === null || $th === '') {
+        continue;
+      }
+      $kerja['p5_nilai'][] = [
+        'pd' => $r['peserta_didik_id'], 'sem' => $th . '2',
+        'projek' => $projek['nama'], 'projek_desk' => $projek['deskripsi'], 'fase' => $projek['fase'],
+        'dimensi' => $dim['nama'], 'elemen' => $ele['nama'] ?? null, 'subelemen' => $sub['nama'],
+        'capaian' => $capaian, 'tingkat' => $tingkat, 'urut_dim' => $dim['urut'],
+      ];
+    }
+
     return $kerja;
   }
 
@@ -519,7 +644,7 @@ class RaporMigrasiController extends Controller
   private function resolusi(array $kerja, array $petaMapel): array
   {
     $kodeSems = [];
-    foreach (['nilai', 'hadir', 'catatan', 'kenaikan', 'koku', 'ekskul'] as $jenis) {
+    foreach (['nilai', 'hadir', 'catatan', 'kenaikan', 'koku', 'ekskul', 'p5_nilai'] as $jenis) {
       foreach ($kerja[$jenis] as $r) {
         $kodeSems[$r['sem']] = true;
       }
@@ -537,7 +662,7 @@ class RaporMigrasiController extends Controller
     }
 
     $guids = [];
-    foreach (['nilai', 'hadir', 'catatan', 'kenaikan', 'koku', 'ekskul'] as $jenis) {
+    foreach (['nilai', 'hadir', 'catatan', 'kenaikan', 'koku', 'ekskul', 'p5_nilai'] as $jenis) {
       foreach ($kerja[$jenis] as $r) {
         $guids[$r['pd']] = true;
       }
@@ -584,6 +709,7 @@ class RaporMigrasiController extends Controller
     $anggotaIdx = [];
     $pengampuIdx = [];
     $existingNilai = [];
+    $existingP5 = [];
     foreach ($semester as $info) {
       if ($info['model'] === null) {
         continue;
@@ -600,6 +726,9 @@ class RaporMigrasiController extends Controller
       }
       foreach (RaporNilaiAkhir::where('semester_id', $semId)->get() as $na) {
         $existingNilai[$semId][$na->anggota_rombel_id . '|' . $na->mapel_master_id] = $na;
+      }
+      foreach (RaporP5Peserta::with('projek')->where('semester_id', $semId)->get() as $ps) {
+        $existingP5[$semId][$ps->anggota_rombel_id . '|' . ($ps->projek?->nama ?? '') . '|' . ($ps->projek?->fase ?? '')] = true;
       }
     }
     $ambilAnggota = function (string $semKode, string $pd, ?string $anggGuid) use ($semester, $siswaRes, $anggotaIdx) {
@@ -736,6 +865,39 @@ class RaporMigrasiController extends Controller
       $ekskulRes[] = ['sem' => $r['sem'], 'anggota' => $anggota, 'nama' => trim((string) $nama), 'predikat' => $r['pred'], 'teks' => $r['teks']];
     }
 
+    // P5 dikelompokkan per (siswa, projek): satu peserta membawa
+    // banyak baris capaian + satu Catatan Proses. Peserta yang
+    // sudah ada di MySchool tidak ditimpa (aksi sudah_ada).
+    $p5Grup = [];
+    foreach ($kerja['p5_nilai'] as $r) {
+      $stat('p5', $r['sem'], 'total');
+      $anggota = $ambilAnggota($r['sem'], $r['pd'], null);
+      if ($anggota === null) {
+        $stat('p5', $r['sem'], 'lewati');
+        continue;
+      }
+      $gk = $r['sem'] . '|' . $anggota->id . '|' . $r['projek'] . '|' . $r['fase'];
+      if (!isset($p5Grup[$gk])) {
+        $semId = $semester[$r['sem']]['model']->id;
+        $p5Grup[$gk] = [
+          'sem' => $r['sem'], 'anggota' => $anggota, 'projek' => $r['projek'],
+          'projek_desk' => $r['projek_desk'], 'fase' => $r['fase'],
+          'catatan' => $kerja['p5_catatan'][$r['pd'] . '|' . $r['projek']] ?? null,
+          'aksi' => isset($existingP5[$semId][$anggota->id . '|' . $r['projek'] . '|' . $r['fase']]) ? 'sudah_ada' : 'buat',
+          'baris' => [],
+        ];
+      }
+      $p5Grup[$gk]['baris'][] = [
+        'dimensi' => $r['dimensi'], 'elemen' => $r['elemen'], 'subelemen' => $r['subelemen'],
+        'capaian' => $r['capaian'], 'tingkat' => $r['tingkat'], 'urut_dim' => $r['urut_dim'],
+      ];
+      $stat('p5', $r['sem'], $p5Grup[$gk]['aksi'] === 'sudah_ada' ? 'sudah_ada' : 'terhubung');
+    }
+    foreach ($p5Grup as &$g) {
+      usort($g['baris'], fn ($a, $b) => [$a['urut_dim'], $a['subelemen']] <=> [$b['urut_dim'], $b['subelemen']]);
+    }
+    unset($g);
+
     return [
       'semester' => $semester,
       'statistik' => $statistik,
@@ -743,6 +905,7 @@ class RaporMigrasiController extends Controller
       'pelengkap' => array_values($pelengkapRes),
       'koku' => $kokuRes,
       'ekskul' => $ekskulRes,
+      'p5' => array_values($p5Grup),
       'siswa_tak_dikenal' => array_slice(array_values(array_unique($takDikenal)), 0, 30),
       'siswa_tak_dikenal_total' => count(array_unique($takDikenal)),
     ];

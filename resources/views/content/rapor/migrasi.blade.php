@@ -26,6 +26,11 @@
           kenaikan: <strong>{{ number_format(session('hasil_migrasi')['kenaikan']) }}</strong>;
           narasi kokurikuler: <strong>{{ number_format(session('hasil_migrasi')['koku']) }}</strong>;
           ekskul: <strong>{{ number_format(session('hasil_migrasi')['ekskul']) }}</strong>.</li>
+        @if ((session('hasil_migrasi')['p5_peserta'] ?? 0) > 0)
+          <li>P5: <strong>{{ number_format(session('hasil_migrasi')['p5_peserta']) }}</strong> peserta projek,
+            <strong>{{ number_format(session('hasil_migrasi')['p5_nilai']) }}</strong> baris nilai capaian
+            (ditempel ke semester Genap tahun ajarannya).</li>
+        @endif
         @if (session('hasil_migrasi')['kode_terisi'] !== [])
           <li>Kode Dapodik mapel yang kini tersimpan: {{ implode('; ', session('hasil_migrasi')['kode_terisi']) }}.</li>
         @endif

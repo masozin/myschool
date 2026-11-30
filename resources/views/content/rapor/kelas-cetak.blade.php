@@ -18,12 +18,19 @@
   <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
       <h5 class="card-title mb-0">Cetak Rapor — {{ $rombel->nama_rombel }} ({{ $semester?->semester }} {{ $semester?->tahun_pelajaran }})</h5>
-      <a href="{{ route('rapor.kelas.cetak', $rombel->id) }}" target="_blank" class="btn btn-primary btn-sm">
-        <i class="ri ri-printer-line me-1"></i>Cetak Semua Rapor
-      </a>
+      <div class="d-flex flex-wrap gap-1">
+        @if ($p5Anggota !== [])
+          <a href="{{ route('rapor.kelas.cetak.p5', $rombel->id) }}" target="_blank" class="btn btn-success btn-sm">
+            <i class="ri ri-printer-line me-1"></i>Cetak Semua P5
+          </a>
+        @endif
+        <a href="{{ route('rapor.kelas.cetak', $rombel->id) }}" target="_blank" class="btn btn-primary btn-sm">
+          <i class="ri ri-printer-line me-1"></i>Cetak Semua Rapor
+        </a>
+      </div>
     </div>
     <div class="card-body">
-      <p class="text-muted">Cetak per siswa: <strong>Rapor</strong> (isi nilai 2 halaman), <strong>Sampul</strong> (halaman sampul rapor), dan <strong>Identitas</strong> (biodata peserta didik). Tombol di kanan atas mencetak rapor semua siswa sekaligus dalam satu berkas.</p>
+      <p class="text-muted">Cetak per siswa: <strong>Rapor</strong> (isi nilai 2 halaman), <strong>Sampul</strong> (halaman sampul rapor), <strong>Identitas</strong> (biodata peserta didik), dan <strong>P5</strong> (lembar Projek Penguatan Profil Pelajar Pancasila dari migrasi eRapor — hanya bagi siswa yang memiliki datanya). Tombol di kanan atas mencetak semua siswa sekaligus dalam satu berkas.</p>
       <div class="table-responsive">
         <table class="table table-sm align-middle">
           <thead>
@@ -45,6 +52,9 @@
                     <a href="{{ route('rapor.cetak.siswa', $a->id) }}" target="_blank" class="btn btn-primary btn-sm"><i class="ri ri-file-text-line me-1"></i>Rapor</a>
                     <a href="{{ route('rapor.cetak.sampul', $a->id) }}" target="_blank" class="btn btn-outline-secondary btn-sm"><i class="ri ri-book-cover-line me-1"></i>Sampul</a>
                     <a href="{{ route('rapor.cetak.identitas', $a->id) }}" target="_blank" class="btn btn-outline-secondary btn-sm"><i class="ri ri-id-card-line me-1"></i>Identitas</a>
+                    @if (in_array($a->id, $p5Anggota, true))
+                      <a href="{{ route('rapor.cetak.p5', $a->id) }}" target="_blank" class="btn btn-success btn-sm"><i class="ri ri-leaf-line me-1"></i>P5</a>
+                    @endif
                   </div>
                 </td>
               </tr>
