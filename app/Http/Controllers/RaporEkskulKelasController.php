@@ -92,14 +92,25 @@ class RaporEkskulKelasController extends Controller
       return back()->with('error', 'Sekolah/semester aktif tidak ditemukan.');
     }
     $data = $request->validate([
-      'ekskul_id' => ['required', 'integer'],
+      'ekskul_id' => ['nullable', 'integer'],
+      'ekskul_baru' => ['nullable', 'string', 'max:150'],
       'rombel_id' => ['required', 'integer'],
       'nama' => ['nullable', 'string', 'max:150'],
       'pembina_ptk_id' => ['nullable', 'integer'],
       'sk' => ['nullable', 'string', 'max:100'],
       'jam_per_minggu' => ['nullable', 'integer', 'min:0', 'max:40'],
     ]);
-    $ekskul = RaporEkskul::where('sekolah_id', $sekolah->id)->findOrFail($data['ekskul_id']);
+    $namaBaru = trim((string) ($data['ekskul_baru'] ?? ''));
+    if ($namaBaru !== '') {
+      $ekskul = RaporEkskul::firstOrCreate(
+        ['sekolah_id' => $sekolah->id, 'nama' => $namaBaru],
+        ['urutan' => (int) RaporEkskul::where('sekolah_id', $sekolah->id)->max('urutan') + 1, 'aktif' => true]
+      );
+    } elseif (!empty($data['ekskul_id'])) {
+      $ekskul = RaporEkskul::where('sekolah_id', $sekolah->id)->findOrFail($data['ekskul_id']);
+    } else {
+      return back()->with('error', 'Pilih ekstrakurikuler dari daftar, atau tulis nama ekskul baru.');
+    }
     RaporKelasEkskul::create([
       'sekolah_id' => $sekolah->id,
       'semester_id' => $semester->id,

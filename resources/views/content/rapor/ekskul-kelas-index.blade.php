@@ -102,12 +102,17 @@
         <div class="modal-body">
           <div class="mb-3">
             <label class="form-label">Ekstrakurikuler</label>
-            <select name="ekskul_id" class="form-select" required>
+            <select name="ekskul_id" class="form-select">
               <option value="">— pilih ekskul —</option>
               @foreach ($ekskulList as $e)
                 <option value="{{ $e->id }}">{{ $e->nama }}</option>
               @endforeach
             </select>
+            @if ($ekskulList->isEmpty())
+              <div class="form-text text-warning">Belum ada master ekskul untuk sekolah ini — isi kolom di bawah untuk membuatnya sekalian, atau tambahkan lewat Pengaturan Rapor.</div>
+            @endif
+            <input type="text" name="ekskul_baru" class="form-control mt-2" maxlength="150" placeholder="Atau buat ekskul baru, mis. Pramuka">
+            <div class="form-text">Isi salah satu: pilih dari daftar ATAU tulis ekskul baru (otomatis jadi master).</div>
           </div>
           <div class="mb-3">
             <label class="form-label">Rombel</label>
