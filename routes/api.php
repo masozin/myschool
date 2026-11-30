@@ -46,6 +46,21 @@ Route::middleware('bos.token')
     Route::post('/', [DapodikSinkronController::class, 'sinkron']);
   });
 
+/*
+|--------------------------------------------------------------------------
+| KIRIM NILAI KE DAPODIK (eRapor Fase 2) — agen di komputer Dapodik
+| mengambil paket nilai FINAL dari MySchool, mengirimnya ke
+| WebService Dapodik (postMatevRapor + postNilai), lalu melaporkan
+| hasilnya kembali. Token agen sama (bos.token).
+|--------------------------------------------------------------------------
+*/
+Route::middleware('bos.token')
+  ->prefix('dapodik/nilai')
+  ->group(function () {
+    Route::get('/', [\App\Http\Controllers\Api\DapodikNilaiController::class, 'paket']);
+    Route::post('/lapor', [\App\Http\Controllers\Api\DapodikNilaiController::class, 'lapor']);
+  });
+
 Route::get('/validasi-skhu/{nisn}', [ValidasiKelulusan::class, 'validasiSkhu'])
   ->name('api.skhu')
   ->where('nisn', '[0-9]{10}');

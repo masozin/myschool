@@ -338,6 +338,16 @@
       ]
     },
     {
+      "name": "Kirim ke Dapodik",
+      "icon": "menu-icon icon-base ri ri-upload-cloud-2-line",
+      "slug": "rapor.kirim-dapodik",
+      "url": "rapor/kirim-dapodik",
+      "roles": [
+        "Admin",
+        "Operator Sekolah"
+      ]
+    },
+    {
       "url": "https://sdn01ttr.ozinsq.my.id/erapor/",
       "icon": "menu-icon icon-base ri ri-external-link-line",
       "name": "eRapor Lama",

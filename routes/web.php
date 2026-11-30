@@ -19,6 +19,7 @@ use App\Http\Controllers\MapelMappingController;
 use App\Http\Controllers\MapelDapodikController;
 use App\Http\Controllers\RaporCetakController;
 use App\Http\Controllers\RaporLegerController;
+use App\Http\Controllers\RaporKirimDapodikController;
 use App\Http\Controllers\RaporMigrasiController;
 use App\Http\Controllers\RaporStatusController;
 use App\Http\Controllers\RaporTargetController;
@@ -577,6 +578,13 @@ Route::controller(RaporMigrasiController::class)
     Route::get('/migrasi/pratinjau', 'pratinjau')->name('rapor.migrasi.pratinjau');
     Route::post('/migrasi/terapkan', 'terapkan')->name('rapor.migrasi.terapkan');
     Route::post('/migrasi/batal', 'batal')->name('rapor.migrasi.batal');
+  });
+
+Route::controller(RaporKirimDapodikController::class)
+  ->prefix('rapor')
+  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah'])
+  ->group(function () {
+    Route::get('/kirim-dapodik', 'index')->name('rapor.kirim-dapodik');
   });
 
 /*
