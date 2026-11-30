@@ -430,6 +430,16 @@ class DapodikSinkronController extends Controller
       if (is_array($pembelajaranList)) {
         foreach ($pembelajaranList as $pb) {
           if (is_array($pb)) {
+            // Pembelajaran Guru Kelas (400200000): bukan pengampu,
+            // tetapi GUID-nya disimpan di rombel sebagai
+            // pembelajaran_id untuk kirim nilai mapel wali kelas.
+            if ((string) $this->ambil($pb, ['mata_pelajaran_id']) === '400200000') {
+              $gkPb = $this->ambil($pb, ['pembelajaran_id']);
+              $gkPtk = $this->ambil($pb, ['ptk_id']);
+              if ($gkPb && ($rombel->gk_pembelajaran_id !== $gkPb || $rombel->gk_ptk_id !== $gkPtk)) {
+                $rombel->update(['gk_pembelajaran_id' => $gkPb, 'gk_ptk_id' => $gkPtk]);
+              }
+            }
             $this->adopsiPembelajaran($pb, $rombel, $sekolahId, $semester, $rekap);
           }
         }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Pengampu;
 use App\Models\RaporKirimDapodik;
 use App\Models\RaporNilaiAkhir;
+use App\Models\Rombel;
 use App\Models\Semester;
 use Illuminate\Support\Facades\Auth;
 
@@ -24,6 +25,28 @@ class RaporKirimDapodikController extends Controller
     if (!Auth::user()->hasAnyRole(['Admin', 'Operator Sekolah'])) {
       abort(403, 'Anda tidak memiliki akses ke fitur ini.');
     }
+  }
+
+  /** Sama dengan DapodikNilaiController: pembelajaran sendiri
+   *  bila ada; bila tidak, pembelajaran Guru Kelas rombel untuk
+   *  pengampu yang gurunya wali kelas rombel itu. */
+  private function pembelajaranUntuk(Pengampu $pengampu, ?Rombel $rombel): ?string
+  {
+    if ($pengampu->dapodik_id) {
+      return $pengampu->dapodik_id;
+    }
+    if (!$rombel || !$rombel->gk_pembelajaran_id) {
+      return null;
+    }
+    $guruDapodik = $pengampu->ptk?->dapodik_id;
+    if ($rombel->gk_ptk_id && $guruDapodik && $guruDapodik === $rombel->gk_ptk_id) {
+      return $rombel->gk_pembelajaran_id;
+    }
+    if ((int) $pengampu->ptk_id === (int) $rombel->ptk_id) {
+      return $rombel->gk_pembelajaran_id;
+    }
+
+    return null;
   }
 
   private function semesterAktif(): ?Semester
@@ -61,7 +84,7 @@ class RaporKirimDapodikController extends Controller
         }
         $master = $barisNilai->first()?->mapelMaster;
         $kurang = [];
-        if (!$pengampu->dapodik_id) {
+        if (!$this->pembelajaranUntuk($pengampu, $pengampu->rombel)) {
           $kurang[] = 'GUID pembelajaran';
         }
         if (!$pengampu->rombel?->dapodik_id) {

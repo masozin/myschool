@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Pengampu;
 use App\Models\RaporKirimDapodik;
 use App\Models\RaporNilaiAkhir;
+use App\Models\Rombel;
 use App\Models\Semester;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -52,6 +53,33 @@ class DapodikNilaiController extends Controller
 
     return substr($h, 0, 8) . '-' . substr($h, 8, 4) . '-4' . substr($h, 13, 3)
       . '-' . dechex(8 + (hexdec($h[16]) % 4)) . substr($h, 17, 3) . '-' . substr($h, 20, 12);
+  }
+
+  /**
+   * pembelajaran_id untuk pengampu ini. Pengampu bermapel sendiri
+   * (PAI, PJOK) memakai dapodik_id-nya. Mapel wali kelas di SD
+   * tidak punya pembelajaran sendiri di Dapodik — semuanya
+   * terangkum dalam pembelajaran Guru Kelas rombel — jadi bila
+   * gurunya adalah guru kelas rombel itu, pakai GUID Guru Kelas
+   * yang disimpan sinkron di rombel.
+   */
+  private function pembelajaranUntuk(Pengampu $pengampu, ?Rombel $rombel): ?string
+  {
+    if ($pengampu->dapodik_id) {
+      return $pengampu->dapodik_id;
+    }
+    if (!$rombel || !$rombel->gk_pembelajaran_id) {
+      return null;
+    }
+    $guruDapodik = $pengampu->ptk?->dapodik_id;
+    if ($rombel->gk_ptk_id && $guruDapodik && $guruDapodik === $rombel->gk_ptk_id) {
+      return $rombel->gk_pembelajaran_id;
+    }
+    if ((int) $pengampu->ptk_id === (int) $rombel->ptk_id) {
+      return $rombel->gk_pembelajaran_id;
+    }
+
+    return null;
   }
 
   private function semesterDariKodeDapodik(string $kode): ?Semester
@@ -118,9 +146,10 @@ class DapodikNilaiController extends Controller
         'jumlah_final' => $barisNilai->count(),
       ];
 
+      $pembelajaranId = $this->pembelajaranUntuk($pengampu, $rombel);
       $kurang = [];
-      if (!$pengampu->dapodik_id) {
-        $kurang[] = 'dapodik_id pengampu (pembelajaran)';
+      if (!$pembelajaranId) {
+        $kurang[] = 'pembelajaran (dapodik_id pengampu / Guru Kelas rombel)';
       }
       if (!$rombel?->dapodik_id) {
         $kurang[] = 'dapodik_id rombel';
@@ -179,7 +208,7 @@ class DapodikNilaiController extends Controller
         'kkm_kognitif' => $kkm,
         'rombongan_belajar_id' => $rombel->dapodik_id,
         'mata_pelajaran_id' => (int) $master->kode_dapodik,
-        'pembelajaran_id' => $pengampu->dapodik_id,
+        'pembelajaran_id' => $pembelajaranId,
         'semester_id' => $kodeSem,
         'semester_ke' => $semesterKe,
         'siswa_dilewati' => $dilewati,
