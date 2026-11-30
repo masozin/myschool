@@ -498,7 +498,7 @@ Route::controller(RaporEkskulKelasController::class)
 
 Route::controller(RaporEkskulNilaiController::class)
   ->prefix('rapor/ekskul')
-  ->middleware(['auth:sanctum', 'role:Guru'])
+  ->middleware(['auth:sanctum', 'role:Guru|Pembina Ekskul'])
   ->group(function () {
     Route::get('/nilai', 'index')->name('rapor.ekskul.nilai');
     Route::get('/nilai/{kelasId}', 'grid')->name('rapor.ekskul.nilai.grid');

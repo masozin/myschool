@@ -313,7 +313,8 @@
       "slug": "rapor.ekskul.nilai",
       "url": "rapor/ekskul/nilai",
       "roles": [
-        "Guru"
+        "Guru",
+        "Pembina Ekskul"
       ]
     },
     {

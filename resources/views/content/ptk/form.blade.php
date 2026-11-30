@@ -148,6 +148,7 @@
                 <option value="Kepala Sekolah" @selected($ptk && $ptk->jabatan === 'Kepala Sekolah')>Kepala Sekolah</option>
                 <option value="Operator Sekolah" @selected($ptk && $ptk->jabatan === 'Operator Sekolah')>Operator Sekolah</option>
                 <option value="Guru" @selected($ptk && $ptk->jabatan === 'Guru')>Guru</option>
+                <option value="Pembina Ekskul" @selected($ptk && $ptk->jabatan === 'Pembina Ekskul')>Pembina Ekskul (dari luar sekolah)</option>
                 <option value="Tata Usaha" @selected($ptk && $ptk->jabatan === 'Tata Usaha')>Tata Usaha</option>
                 <option value="Pustakawan" @selected($ptk && $ptk->jabatan === 'Pustakawan')>Pustakawan</option>
               </select>

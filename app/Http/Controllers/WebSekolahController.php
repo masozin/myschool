@@ -86,6 +86,7 @@ class WebSekolahController extends Controller
     // lalu Guru, lalu tendik lain; nama adalah data publik sekolah.
     $data['dewanGuru'] = $web->sekolah->ptk()
       ->where('status', 'aktif')
+      ->where(fn($q) => $q->where('jabatan', '!=', 'Pembina Ekskul')->orWhereNull('jabatan'))
       ->orderByRaw("CASE WHEN jabatan = 'Kepala Sekolah' THEN 0 WHEN jabatan = 'Guru' THEN 1 ELSE 2 END")
       ->orderBy('nama_ptk')
       ->take(12)
@@ -521,7 +522,8 @@ class WebSekolahController extends Controller
     $jumlahRombel = $sekolah->rombel()
       ->when($semesterAktif, fn($q) => $q->where('semester_id', $semesterAktif->id))
       ->count();
-    $ptkAktif = $sekolah->ptk()->where('status', 'aktif');
+    $ptkAktif = $sekolah->ptk()->where('status', 'aktif')
+      ->where(fn($q) => $q->where('jabatan', '!=', 'Pembina Ekskul')->orWhereNull('jabatan'));
     $jumlahGuru = (clone $ptkAktif)->where('jabatan', 'Guru')->count();
     $jumlahTendik = (clone $ptkAktif)
       ->where(fn($q) => $q->where('jabatan', '!=', 'Guru')->orWhereNull('jabatan'))

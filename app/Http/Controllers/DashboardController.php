@@ -27,6 +27,9 @@ class DashboardController extends Controller
    * - Tendik       : PTK aktif yang jabatannya bukan 'Guru', termasuk
    *                  jabatan kosong — supaya Guru + Tendik selalu sama
    *                  dengan Total PTK.
+   * - Pembina Ekskul: jabatan 'Pembina Ekskul' (pelatih dari luar
+   *                  sekolah) TIDAK dihitung sebagai PTK pada rekap —
+   *                  dikeluarkan dari Total/Guru/Tendik di queryPtkAktif.
    * - Rombel       : rombel pada semester sesi; bila sesi belum memilih
    *                  semester, dipakai semester aktif.
    */
@@ -44,6 +47,7 @@ class DashboardController extends Controller
   private function queryPtkAktif(?int $sekolahId)
   {
     return Ptk::where('status', 'aktif')
+      ->where(fn($q) => $q->where('jabatan', '!=', 'Pembina Ekskul')->orWhereNull('jabatan'))
       ->when($sekolahId, fn($q) => $q->where('sekolah_id', $sekolahId));
   }
 
