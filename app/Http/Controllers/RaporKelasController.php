@@ -20,6 +20,9 @@ use App\Models\Semester;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 /**
  * Rapor Kelas (eRapor Fase 1C) — ruang kerja wali kelas:
@@ -177,6 +180,226 @@ class RaporKelasController extends Controller
       compact('semester', 'rombel', 'bolehUbah'),
       $this->konteksPelengkap($rombel)
     ));
+  }
+
+  // ── IMPOR KEHADIRAN (Perbaikan #24) ─────────────────────────────
+  // Pola sama dengan Impor Nilai #23: unduh template, isi di Excel,
+  // unggah, periksa pratinjau per sel, lalu terapkan. Angka yang
+  // diterapkan menjadi TIMPAAN rapor (hadir_* di rapor_pelengkap);
+  // sel kosong pada berkas TIDAK mengubah data (kosong tetap berarti
+  // "pakai hitungan presensi"). Hanya wali kelas yang menerapkan.
+
+  /** Halaman impor kehadiran satu rombel (+ pratinjau dari sesi bila ada). */
+  public function imporKehadiran(int $rombelId)
+  {
+    $this->pastikanAkses();
+    $semester = $this->semesterAktif();
+    $rombel = $this->ambilRombel($rombelId, $semester);
+    $bolehUbah = $this->adalahWali($rombel);
+    $pratinjau = session("impor_hadir_{$rombel->id}");
+
+    return view('content.rapor.kelas-kehadiran-impor', array_merge(
+      compact('semester', 'rombel', 'bolehUbah', 'pratinjau'),
+      $this->konteksPelengkap($rombel)
+    ));
+  }
+
+  /** Unduh template Excel impor kehadiran: terisi timpaan saat ini + hitungan presensi sebagai acuan. */
+  public function templateImporKehadiran(int $rombelId)
+  {
+    $this->pastikanAkses();
+    $semester = $this->semesterAktif();
+    $rombel = $this->ambilRombel($rombelId, $semester);
+    ['anggota' => $anggota, 'pelengkap' => $pelengkap, 'hadirHitung' => $hadirHitung] =
+      $this->konteksPelengkap($rombel);
+
+    $buku = new Spreadsheet();
+    $sheet = $buku->getActiveSheet();
+    $sheet->setTitle('Kehadiran');
+    $sheet->setCellValue('A1', 'No');
+    $sheet->setCellValue('B1', 'NISN');
+    $sheet->setCellValue('C1', 'Nama Siswa');
+    $sheet->setCellValue('D1', 'Sakit');
+    $sheet->setCellValue('D2', 'S');
+    $sheet->setCellValue('E1', 'Izin');
+    $sheet->setCellValue('E2', 'I');
+    $sheet->setCellValue('F1', 'Tanpa Keterangan');
+    $sheet->setCellValue('F2', 'A');
+    // Kolom acuan (tanpa kode di baris 2 → diabaikan saat impor).
+    $sheet->setCellValue('G1', 'Sakit (presensi)');
+    $sheet->setCellValue('H1', 'Izin (presensi)');
+    $sheet->setCellValue('I1', 'Tanpa Keterangan (presensi)');
+
+    $baris = 3;
+    foreach ($anggota as $i => $a) {
+      $sheet->setCellValueByColumnAndRow(1, $baris, $i + 1);
+      $sheet->setCellValueExplicitByColumnAndRow(2, $baris, (string) ($a->siswa?->nisn ?? ''), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+      $sheet->setCellValueByColumnAndRow(3, $baris, $a->siswa?->nama_siswa ?? '-');
+      $p = $pelengkap[$a->id] ?? null;
+      if ($p?->hadir_sakit !== null) {
+        $sheet->setCellValueByColumnAndRow(4, $baris, (int) $p->hadir_sakit);
+      }
+      if ($p?->hadir_izin !== null) {
+        $sheet->setCellValueByColumnAndRow(5, $baris, (int) $p->hadir_izin);
+      }
+      if ($p?->hadir_alpa !== null) {
+        $sheet->setCellValueByColumnAndRow(6, $baris, (int) $p->hadir_alpa);
+      }
+      $sheet->setCellValueByColumnAndRow(7, $baris, $hadirHitung[$a->id]['sakit']);
+      $sheet->setCellValueByColumnAndRow(8, $baris, $hadirHitung[$a->id]['izin']);
+      $sheet->setCellValueByColumnAndRow(9, $baris, $hadirHitung[$a->id]['alpa']);
+      $baris++;
+    }
+
+    $sheet->getStyle('A1:I1')->getFont()->setBold(true);
+    $sheet->getStyle('A2:I2')->getFont()->setSize(8)->getColor()->setRGB('999999');
+    $sheet->getStyle('G1:I1')->getFont()->setBold(false)->setItalic(true)->getColor()->setRGB('999999');
+    $sheet->getColumnDimension('B')->setWidth(16);
+    $sheet->getColumnDimension('C')->setWidth(30);
+    $sheet->freezePane('D3');
+
+    $nama = 'template-kehadiran-' . $rombel->id . '.xlsx';
+    $path = storage_path('app/' . $nama);
+    (new Xlsx($buku))->save($path);
+
+    return response()->download($path, $nama)->deleteFileAfterSend(true);
+  }
+
+  /** Baca berkas unggahan menjadi pratinjau per sel (disimpan di sesi). */
+  public function pratinjauImporKehadiran(Request $request, int $rombelId)
+  {
+    $this->pastikanAkses();
+    $semester = $this->semesterAktif();
+    $rombel = $this->ambilRombel($rombelId, $semester);
+    $this->pastikanWali($rombel);
+    $request->validate(['file_excel' => 'required|file|mimes:xlsx,xls|max:5120']);
+    ['anggota' => $anggota, 'pelengkap' => $pelengkap] = $this->konteksPelengkap($rombel);
+
+    try {
+      $sheet = IOFactory::load($request->file('file_excel')->getRealPath())->getSheet(0);
+    } catch (\Throwable $e) {
+      return back()->with('error', 'Berkas tidak dapat dibaca sebagai Excel.');
+    }
+
+    // Peta kolom dari baris kode (baris 2): S = sakit, I = izin, A = alpa.
+    $kodeKolom = ['S' => 'sakit', 'I' => 'izin', 'A' => 'alpa'];
+    $kolomPeta = [];
+    $kolomTerakhir = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::columnIndexFromString($sheet->getHighestColumn());
+    for ($k = 4; $k <= $kolomTerakhir; $k++) {
+      $kode = strtoupper(trim((string) $sheet->getCellByColumnAndRow($k, 2)->getValue()));
+      if (isset($kodeKolom[$kode])) {
+        $kolomPeta[$k] = $kodeKolom[$kode];
+      }
+    }
+    if ($kolomPeta === []) {
+      return back()->with('error', 'Baris kode kolom (baris ke-2) tidak ditemukan. Gunakan template dari tombol Unduh Template dan jangan mengubah dua baris pertamanya.');
+    }
+
+    $perNisn = [];
+    $perNama = [];
+    foreach ($anggota as $a) {
+      if (($a->siswa?->nisn ?? '') !== '') {
+        $perNisn[trim((string) $a->siswa->nisn)] = $a;
+      }
+      $perNama[strtolower(trim((string) ($a->siswa?->nama_siswa ?? '')))][] = $a;
+    }
+
+    $selSiap = [];
+    $tampilan = [];
+    $takDitemukan = [];
+    for ($r = 3; $r <= $sheet->getHighestRow(); $r++) {
+      $nisn = trim((string) $sheet->getCellByColumnAndRow(2, $r)->getValue());
+      $nama = trim((string) $sheet->getCellByColumnAndRow(3, $r)->getValue());
+      if ($nisn === '' && $nama === '') {
+        continue;
+      }
+      $a = $perNisn[$nisn] ?? null;
+      if (!$a && $nama !== '' && count($perNama[strtolower($nama)] ?? []) === 1) {
+        $a = $perNama[strtolower($nama)][0];
+      }
+      if (!$a) {
+        $takDitemukan[] = $nama !== '' ? $nama : ('NISN ' . $nisn);
+        continue;
+      }
+      $p = $pelengkap[$a->id] ?? null;
+      $lamaMap = [
+        'sakit' => $p?->hadir_sakit !== null ? (int) $p->hadir_sakit : null,
+        'izin' => $p?->hadir_izin !== null ? (int) $p->hadir_izin : null,
+        'alpa' => $p?->hadir_alpa !== null ? (int) $p->hadir_alpa : null,
+      ];
+      $barisTampil = ['anggota_id' => $a->id, 'nama' => $a->siswa?->nama_siswa ?? '-', 'sel' => []];
+      foreach (['sakit', 'izin', 'alpa'] as $jenis) {
+        $barisTampil['sel'][$jenis] = ['status' => 'kosong', 'nilai' => null];
+      }
+      foreach ($kolomPeta as $k => $jenis) {
+        $mentah = $sheet->getCellByColumnAndRow($k, $r)->getValue();
+        if ($mentah === null || trim((string) $mentah) === '') {
+          continue;
+        }
+        if (!is_numeric($mentah) || (float) $mentah < 0 || floor((float) $mentah) !== (float) $mentah) {
+          $barisTampil['sel'][$jenis] = ['status' => 'ralat', 'nilai' => $mentah];
+          continue;
+        }
+        $v = (int) $mentah;
+        $lama = $lamaMap[$jenis];
+        $status = $lama === null ? 'baru' : ($lama === $v ? 'sama' : 'berubah');
+        $barisTampil['sel'][$jenis] = ['status' => $status, 'nilai' => $v, 'lama' => $lama];
+        $selSiap[$a->id][$jenis] = $v;
+      }
+      $tampilan[] = $barisTampil;
+    }
+
+    session(["impor_hadir_{$rombel->id}" => [
+      'sel' => $selSiap,
+      'tampilan' => $tampilan,
+      'tak_ditemukan' => $takDitemukan,
+    ]]);
+
+    return redirect()->route('rapor.kelas.kehadiran.impor', $rombel->id)
+      ->with('success', 'Pratinjau impor siap — periksa tabelnya, lalu tekan Terapkan Impor.');
+  }
+
+  /** Terapkan pratinjau impor dari sesi sebagai timpaan kehadiran (cara yang sama dengan simpanPelengkap). */
+  public function terapkanImporKehadiran(int $rombelId)
+  {
+    $this->pastikanAkses();
+    $semester = $this->semesterAktif();
+    $rombel = $this->ambilRombel($rombelId, $semester);
+    $this->pastikanWali($rombel);
+    $data = session("impor_hadir_{$rombel->id}");
+    if (!$data || empty($data['sel'])) {
+      return back()->with('error', 'Tidak ada pratinjau impor yang siap diterapkan. Unggah berkasnya dulu.');
+    }
+    $anggota = $this->anggota($rombel)->keyBy('id');
+    $kolomDb = ['sakit' => 'hadir_sakit', 'izin' => 'hadir_izin', 'alpa' => 'hadir_alpa'];
+
+    $tersimpan = 0;
+    DB::transaction(function () use ($rombel, $data, $anggota, $kolomDb, &$tersimpan) {
+      foreach ($data['sel'] as $anggotaId => $perJenis) {
+        $a = $anggota->get((int) $anggotaId);
+        if (!$a) {
+          continue;
+        }
+        $nilai = ['sekolah_id' => $rombel->sekolah_id, 'siswa_id' => $a->siswa_id];
+        foreach ($perJenis as $jenis => $v) {
+          if (isset($kolomDb[$jenis])) {
+            $nilai[$kolomDb[$jenis]] = max(0, (int) $v);
+            $tersimpan++;
+          }
+        }
+        if (count($nilai) <= 2) {
+          continue;
+        }
+        RaporPelengkap::updateOrCreate(
+          ['anggota_rombel_id' => $a->id, 'semester_id' => $rombel->semester_id],
+          $nilai
+        );
+      }
+    });
+    session()->forget("impor_hadir_{$rombel->id}");
+
+    return redirect()->route('rapor.kelas.kehadiran', $rombel->id)
+      ->with('success', "Impor kehadiran diterapkan ({$tersimpan} sel tersimpan).");
   }
 
   /** Halaman isi catatan wali kelas satu rombel. */

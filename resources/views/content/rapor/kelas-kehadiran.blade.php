@@ -11,8 +11,11 @@
     <div class="alert alert-danger">{{ session('error') }}</div>
   @endif
 
-  <div class="mb-3">
+  <div class="mb-3 d-flex flex-wrap gap-2">
     <a href="{{ route('rapor.kelas') }}" class="btn btn-outline-secondary btn-sm"><i class="ri ri-arrow-left-line me-1"></i>Kembali ke Rapor Kelas</a>
+    @if ($bolehUbah)
+      <a href="{{ route('rapor.kelas.kehadiran.impor', $rombel->id) }}" class="btn btn-outline-primary btn-sm"><i class="ri ri-upload-2-line me-1"></i>Impor Kehadiran</a>
+    @endif
   </div>
 
   <div class="card">

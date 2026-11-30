@@ -432,6 +432,10 @@ Route::controller(RaporKelasController::class)
   ->group(function () {
     Route::get('/kelas', 'index')->name('rapor.kelas');
     Route::get('/kelas/{rombelId}/kehadiran', 'kehadiran')->name('rapor.kelas.kehadiran');
+    Route::get('/kelas/{rombelId}/kehadiran/impor', 'imporKehadiran')->name('rapor.kelas.kehadiran.impor');
+    Route::get('/kelas/{rombelId}/kehadiran/impor/template', 'templateImporKehadiran')->name('rapor.kelas.kehadiran.impor.template');
+    Route::post('/kelas/{rombelId}/kehadiran/impor/pratinjau', 'pratinjauImporKehadiran')->name('rapor.kelas.kehadiran.impor.pratinjau');
+    Route::post('/kelas/{rombelId}/kehadiran/impor/terapkan', 'terapkanImporKehadiran')->name('rapor.kelas.kehadiran.impor.terapkan');
     Route::get('/kelas/{rombelId}/catatan', 'catatan')->name('rapor.kelas.catatan');
     Route::get('/kelas/{rombelId}/kenaikan', 'kenaikan')->name('rapor.kelas.kenaikan');
     Route::get('/kelas/{rombelId}/kelulusan', 'kelulusan')->name('rapor.kelas.kelulusan');
