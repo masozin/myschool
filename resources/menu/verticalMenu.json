@@ -221,9 +221,116 @@
       "slug": "Kalender-pendidikan"
     },
     {
+      "menuHeader": "eRapor"
+    },
+    {
+      "name": "Tujuan Pembelajaran",
+      "icon": "menu-icon icon-base ri ri-target-line",
+      "slug": "rapor.tp",
+      "url": "rapor/tp",
+      "roles": [
+        "Admin",
+        "Operator Sekolah",
+        "Guru"
+      ]
+    },
+    {
+      "name": "Target Capaian",
+      "icon": "menu-icon icon-base ri ri-focus-3-line",
+      "slug": "rapor.target",
+      "url": "rapor/target",
+      "roles": [
+        "Admin",
+        "Operator Sekolah",
+        "Guru"
+      ]
+    },
+    {
+      "name": "Input Nilai Rapor",
+      "icon": "menu-icon icon-base ri ri-edit-2-line",
+      "slug": "rapor.nilai",
+      "url": "rapor/nilai",
+      "roles": [
+        "Guru"
+      ]
+    },
+    {
+      "name": "Rapor Kelas",
+      "icon": "menu-icon icon-base ri ri-book-open-line",
+      "slug": "rapor.kelas",
+      "url": "rapor/kelas",
+      "roles": [
+        "Admin",
+        "Operator Sekolah",
+        "Guru",
+        "Kepala Sekolah"
+      ]
+    },
+    {
+      "name": "Kelompok Kokurikuler",
+      "icon": "menu-icon icon-base ri ri-group-line",
+      "slug": "rapor.koku.kelompok",
+      "url": "rapor/koku/kelompok",
+      "roles": [
+        "Admin",
+        "Operator Sekolah"
+      ]
+    },
+    {
+      "name": "Nilai Kokurikuler",
+      "icon": "menu-icon icon-base ri ri-award-line",
+      "slug": "rapor.koku.nilai",
+      "url": "rapor/koku/nilai",
+      "roles": [
+        "Guru"
+      ]
+    },
+    {
+      "name": "Kelas Ekskul",
+      "icon": "menu-icon icon-base ri ri-trophy-line",
+      "slug": "rapor.ekskul.kelas",
+      "url": "rapor/ekskul/kelas",
+      "roles": [
+        "Admin",
+        "Operator Sekolah"
+      ]
+    },
+    {
+      "name": "Nilai Ekskul",
+      "icon": "menu-icon icon-base ri ri-medal-line",
+      "slug": "rapor.ekskul.nilai",
+      "url": "rapor/ekskul/nilai",
+      "roles": [
+        "Guru",
+        "Pembina Ekskul"
+      ]
+    },
+    {
+      "name": "Leger Rapor",
+      "icon": "menu-icon icon-base ri ri-table-line",
+      "slug": "rapor.leger",
+      "url": "rapor/leger",
+      "roles": [
+        "Admin",
+        "Operator Sekolah",
+        "Guru",
+        "Kepala Sekolah"
+      ]
+    },
+    {
+      "name": "Pengaturan Rapor",
+      "icon": "menu-icon icon-base ri ri-settings-3-line",
+      "slug": "rapor.pengaturan",
+      "url": "rapor/pengaturan",
+      "roles": [
+        "Admin",
+        "Operator Sekolah"
+      ]
+    },
+    {
       "url": "https://sdn01ttr.ozinsq.my.id/erapor/",
       "icon": "menu-icon icon-base ri ri-external-link-line",
-      "name": "E-Rapor",
+      "name": "eRapor Lama",
       "slug": "erapor",
       "target": "_blank",
       "fitur": "erapor"

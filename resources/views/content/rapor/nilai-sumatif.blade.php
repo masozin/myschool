@@ -1,0 +1,223 @@
+@extends('layouts/layoutMaster')
+
+@section('title', 'Input Nilai Sumatif')
+
+@section('content')
+
+  @if (session('success'))
+    <div class="alert alert-success">{{ session('success') }}</div>
+  @endif
+  @if (session('error'))
+    <div class="alert alert-danger">{{ session('error') }}</div>
+  @endif
+  @if ($errors->any())
+    <div class="alert alert-danger">{{ $errors->first() }}</div>
+  @endif
+
+
+  <div class="alert alert-info">
+    Anda sedang menginput <strong>Nilai Sumatif</strong> untuk pelajaran
+    <strong>{{ $pengampu->mapping?->masterMapel?->nama }}</strong>, kelas
+    <strong>{{ $pengampu->rombel?->nama_rombel }}</strong>,
+    {{ $semester?->semester }} {{ $semester?->tahun_pelajaran }}.
+  </div>
+
+  <div class="card mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <h5 class="card-title mb-0">
+        Input Nilai Sumatif — {{ $pengampu->mapping?->masterMapel?->nama }} — {{ $pengampu->rombel?->nama_rombel }}
+      </h5>
+      <div class="d-flex gap-2">
+        <a href="{{ route('rapor.nilai.impor', $pengampu->id) }}" class="btn btn-outline-primary btn-sm">Impor Nilai</a>
+        <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modal-tambah-penilaian">Tambah Penilaian</button>
+        <a href="{{ route('rapor.nilai.grid', $pengampu->id) }}" class="btn btn-outline-secondary btn-sm">Kembali ke Pratinjau</a>
+      </div>
+    </div>
+    <div class="card-body">
+      <p class="text-muted mb-0">
+        Setiap kolom adalah satu <strong>penilaian</strong> untuk satu target capaian, dengan batas
+        ketercapaian dan bobotnya sendiri. Tekan <strong>Tambah Penilaian</strong> untuk menambah kolom —
+        di sana target capaian dapat dipilih dari daftar atau dibuat baru bila belum ada.
+        Nilai sumatif siswa adalah rata-rata tertimbang bobot dari semua penilaian.
+        Nilai lama model per-target/satu kolom (bila ada) tetap ikut dihitung dengan bobot 1.
+      </p>
+      @if ($penilaians->isEmpty())
+        <div class="alert alert-warning mt-3 mb-0">Belum ada penilaian. Tekan Tambah Penilaian untuk membuat yang pertama.</div>
+      @endif
+    </div>
+  </div>
+
+  @if ($penilaians->isNotEmpty())
+    <form method="POST" action="{{ route('rapor.nilai.sumatif.simpan', $pengampu->id) }}">
+      @csrf
+      <div class="card mb-4">
+        <div class="card-body">
+          <div class="table-responsive">
+            <table class="table table-sm table-bordered align-middle">
+              <thead>
+                <tr>
+                  <th style="width:3rem">No</th>
+                  <th style="min-width:13rem">Nama</th>
+                  @foreach ($penilaians as $p)
+                    <th style="min-width:8rem" title="{{ $p->target_teks }}">
+                      <div>{{ $p->target?->kode ?: 'Penilaian ' . $loop->iteration }}</div>
+                      <div class="fw-normal text-muted" style="font-size:.75rem">
+                        Batas: {{ $p->batas !== null ? rtrim(rtrim(number_format((float) $p->batas, 2, '.', ''), '0'), '.') : '-' }}
+                        · Bobot: {{ rtrim(rtrim(number_format((float) $p->bobot, 2, '.', ''), '0'), '.') }}
+                      </div>
+                      <div class="mt-1 d-flex gap-1">
+                        <button type="button" class="btn btn-icon btn-outline-primary btn-sm btn-ubah-penilaian" title="Ubah penilaian"
+                          data-id="{{ $p->id }}" data-target="{{ $p->target_id ?? '' }}"
+                          data-batas="{{ $p->batas ?? '' }}" data-bobot="{{ $p->bobot }}"><i class="ri ri-pencil-line"></i></button>
+                        <button type="submit" class="btn btn-icon btn-outline-danger btn-sm" title="Hapus penilaian"
+                          form="form-hapus-penilaian-{{ $p->id }}"><i class="ri ri-delete-bin-line"></i></button>
+                      </div>
+                    </th>
+                  @endforeach
+                </tr>
+              </thead>
+              <tbody>
+                @foreach ($anggota as $a)
+                  <tr>
+                    <td>{{ $loop->iteration }}</td>
+                    <td>{{ $a->siswa?->nama_siswa ?? '-' }}</td>
+                    @foreach ($penilaians as $p)
+                      <td>
+                        <input type="number" step="0.01" min="0" max="100" class="form-control form-control-sm"
+                          name="nilai[{{ $a->id }}][{{ $p->id }}]"
+                          value="{{ $nilai[$a->id]['P'][$p->id] ?? '' }}">
+                      </td>
+                    @endforeach
+                  </tr>
+                @endforeach
+              </tbody>
+            </table>
+          </div>
+          <button type="submit" class="btn btn-primary">Simpan Nilai Sumatif</button>
+        </div>
+      </div>
+    </form>
+
+    @foreach ($penilaians as $p)
+      <form method="POST" id="form-hapus-penilaian-{{ $p->id }}" action="{{ route('rapor.nilai.penilaian.destroy', [$pengampu->id, $p->id]) }}"
+        onsubmit="return confirm('Hapus penilaian ini beserta semua nilainya?')">
+        @csrf
+        @method('DELETE')
+      </form>
+    @endforeach
+  @endif
+
+  {{-- Modal tambah penilaian --}}
+  <div class="modal fade" id="modal-tambah-penilaian" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+      <form method="POST" action="{{ route('rapor.nilai.penilaian.store', $pengampu->id) }}" class="modal-content">
+        @csrf
+        <div class="modal-header">
+          <h5 class="modal-title">Tambah Penilaian Sumatif</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label">Target Capaian</label>
+            <select name="target_id" id="penilaian-target" class="form-select">
+              <option value="">— Buat target baru (isi di bawah) —</option>
+              @foreach ($targets as $t)
+                <option value="{{ $t->id }}">{{ $t->kode ? $t->kode . ' — ' : '' }}{{ \Illuminate\Support\Str::limit($t->teks, 70) }}</option>
+              @endforeach
+            </select>
+          </div>
+          <div id="target-baru-wrap">
+            <div class="mb-3">
+              <label class="form-label">Kode Target Baru (boleh kosong)</label>
+              <input type="text" name="target_baru_kode" class="form-control" maxlength="20" placeholder="mis. KD.1">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Teks Target Baru</label>
+              <textarea name="target_baru_teks" class="form-control" rows="2" placeholder="memahami pesan dalam teks narasi"></textarea>
+              <div class="form-text">Diisi hanya bila targetnya belum ada di daftar. Target baru tersimpan ke bank Target Capaian mapel ini.</div>
+            </div>
+          </div>
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label">Batas Ketercapaian (boleh kosong)</label>
+              <input type="number" name="batas" class="form-control" min="0" max="100" step="0.01" placeholder="mis. 70">
+              <div class="form-text">Nilai di bawah batas ini ditulis "perlu penguatan" di deskripsi.</div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Bobot</label>
+              <input type="number" name="bobot" class="form-control" min="0.01" max="100" step="0.01" value="1" required>
+              <div class="form-text">Penilaian berbobot lebih besar lebih menentukan rata-rata sumatif.</div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Penilaian</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  {{-- Modal ubah penilaian --}}
+  <div class="modal fade" id="modal-ubah-penilaian" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+      <form method="POST" id="form-ubah-penilaian" action="" class="modal-content">
+        @csrf
+        @method('PUT')
+        <div class="modal-header">
+          <h5 class="modal-title">Ubah Penilaian Sumatif</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label">Target Capaian</label>
+            <select name="target_id" id="ubah-target" class="form-select" required>
+              @foreach ($targets as $t)
+                <option value="{{ $t->id }}">{{ $t->kode ? $t->kode . ' — ' : '' }}{{ \Illuminate\Support\Str::limit($t->teks, 70) }}</option>
+              @endforeach
+            </select>
+          </div>
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label">Batas Ketercapaian (boleh kosong)</label>
+              <input type="number" name="batas" id="ubah-batas" class="form-control" min="0" max="100" step="0.01">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Bobot</label>
+              <input type="number" name="bobot" id="ubah-bobot" class="form-control" min="0.01" max="100" step="0.01" required>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      var pilih = document.getElementById('penilaian-target');
+      var baruWrap = document.getElementById('target-baru-wrap');
+      function segar() {
+        baruWrap.style.display = pilih.value === '' ? '' : 'none';
+      }
+      pilih.addEventListener('change', segar);
+      segar();
+
+      var updateTpl = @json(route('rapor.nilai.penilaian.update', [$pengampu->id, '__ID__']));
+      var formUbah = document.getElementById('form-ubah-penilaian');
+      document.querySelectorAll('.btn-ubah-penilaian').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          formUbah.action = updateTpl.replace('__ID__', btn.dataset.id);
+          document.getElementById('ubah-target').value = btn.dataset.target;
+          document.getElementById('ubah-batas').value = btn.dataset.batas;
+          document.getElementById('ubah-bobot').value = btn.dataset.bobot;
+          bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-ubah-penilaian')).show();
+        });
+      });
+    });
+  </script>
+
+@endsection

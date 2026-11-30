@@ -1,0 +1,185 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Exports\RaporLegerExport;
+use App\Models\Ptk;
+use App\Models\RaporNilaiAkhir;
+use App\Models\Rombel;
+use App\Models\RombelAnggota;
+use App\Models\Semester;
+use Illuminate\Support\Facades\Auth;
+use Maatwebsite\Excel\Facades\Excel;
+
+/**
+ * Leger Rapor (eRapor Fase 1D) — rekap nilai akhir satu rombel
+ * untuk semua mapel dalam satu matriks: baris siswa, kolom mapel,
+ * plus jumlah, rata-rata, dan peringkat per siswa serta rata-rata
+ * per mapel. Dapat diunduh sebagai Excel.
+ */
+class RaporLegerController extends Controller
+{
+  private function pastikanAkses(): void
+  {
+    if (!Auth::user()->hasAnyRole(['Admin', 'Operator Sekolah', 'Guru', 'Kepala Sekolah'])) {
+      abort(403, 'Anda tidak memiliki akses ke fitur ini.');
+    }
+  }
+
+  private function semesterAktif(): ?Semester
+  {
+    return Semester::where('is_active', true)->first()
+      ?? Semester::orderByDesc('id')->first();
+  }
+
+  private function rombelTerlihat(?Semester $semester)
+  {
+    if (!$semester) {
+      return collect();
+    }
+    $q = Rombel::with('ptk')->where('semester_id', $semester->id);
+    $user = Auth::user();
+    if ($user->hasRole('Guru') && !$user->hasAnyRole(['Admin', 'Operator Sekolah', 'Kepala Sekolah'])) {
+      $ptkSaya = Ptk::where('user_id', $user->id)->pluck('id')->all();
+      $q->whereIn('ptk_id', $ptkSaya);
+    }
+
+    return $q->orderBy('tingkat')->orderBy('nama_rombel')->get();
+  }
+
+  /** Susun matriks leger satu rombel. */
+  private function dataLeger(Rombel $rombel): array
+  {
+    $anggota = RombelAnggota::with('siswa')
+      ->where('rombel_id', $rombel->id)
+      ->where('semester_id', $rombel->semester_id)
+      ->get()
+      ->sortBy(fn ($a) => $a->siswa?->nama_siswa ?? '')
+      ->values();
+
+    $nilai = RaporNilaiAkhir::with(['mapelMaster.kelompok'])
+      ->whereIn('anggota_rombel_id', $anggota->pluck('id'))
+      ->get();
+
+    // Kolom mapel: hanya mapel yang punya nilai di rombel ini,
+    // urut kelompok lalu nama.
+    $kolom = $nilai->map(fn ($n) => $n->mapelMaster)
+      ->filter()->unique('id')
+      ->sortBy(fn ($m) => ($m->kelompok?->urutan ?? 99) . $m->nama)
+      ->values();
+
+    $matriks = [];
+    $statusFinal = [];
+    foreach ($nilai as $n) {
+      $matriks[$n->anggota_rombel_id][$n->mapel_master_id] = $n->nilai_akhir;
+      $statusFinal[$n->anggota_rombel_id] = ($statusFinal[$n->anggota_rombel_id] ?? true)
+        && $n->status === 'final';
+    }
+
+    $rataSiswa = [];
+    $jumlahSiswa = [];
+    foreach ($anggota as $a) {
+      $vals = array_values(array_filter(
+        $matriks[$a->id] ?? [],
+        fn ($v) => $v !== null
+      ));
+      $jumlahSiswa[$a->id] = $vals === [] ? null : array_sum($vals);
+      $rataSiswa[$a->id] = $vals === [] ? null : array_sum($vals) / count($vals);
+    }
+
+    // Peringkat berdasar rata-rata (seri berbagi peringkat).
+    $urut = collect($rataSiswa)->filter(fn ($v) => $v !== null)
+      ->sortDesc();
+    $peringkat = [];
+    $posisi = 0;
+    $nilaiSebelum = null;
+    $peringkatSebelum = 0;
+    foreach ($urut as $anggotaId => $rata) {
+      $posisi++;
+      if ($nilaiSebelum === null || $rata !== $nilaiSebelum) {
+        $peringkatSebelum = $posisi;
+        $nilaiSebelum = $rata;
+      }
+      $peringkat[$anggotaId] = $peringkatSebelum;
+    }
+
+    $rataMapel = [];
+    foreach ($kolom as $m) {
+      $vals = [];
+      foreach ($anggota as $a) {
+        $v = $matriks[$a->id][$m->id] ?? null;
+        if ($v !== null) {
+          $vals[] = (float) $v;
+        }
+      }
+      $rataMapel[$m->id] = $vals === [] ? null : array_sum($vals) / count($vals);
+    }
+
+    return compact('anggota', 'kolom', 'matriks', 'rataSiswa', 'jumlahSiswa', 'peringkat', 'rataMapel', 'statusFinal');
+  }
+
+  public function index()
+  {
+    $this->pastikanAkses();
+    $semester = $this->semesterAktif();
+    $rombels = $this->rombelTerlihat($semester);
+
+    return view('content.rapor.leger-index', compact('semester', 'rombels'));
+  }
+
+  public function show(int $rombelId)
+  {
+    $this->pastikanAkses();
+    $semester = $this->semesterAktif();
+    $rombel = $this->rombelTerlihat($semester)->firstWhere('id', $rombelId);
+    if (!$rombel) {
+      abort(404, 'Rombel tidak ditemukan atau bukan bimbingan Anda.');
+    }
+    $data = $this->dataLeger($rombel);
+
+    return view('content.rapor.leger', array_merge(compact('semester', 'rombel'), $data));
+  }
+
+  public function excel(int $rombelId)
+  {
+    $this->pastikanAkses();
+    $semester = $this->semesterAktif();
+    $rombel = $this->rombelTerlihat($semester)->firstWhere('id', $rombelId);
+    if (!$rombel) {
+      abort(404, 'Rombel tidak ditemukan atau bukan bimbingan Anda.');
+    }
+    $data = $this->dataLeger($rombel);
+
+    $headings = array_merge(
+      ['No', 'Nama Siswa'],
+      $data['kolom']->map(fn ($m) => $m->nama_singkat ?: $m->nama)->all(),
+      ['Jumlah', 'Rata-rata', 'Peringkat']
+    );
+    $rows = [];
+    $no = 0;
+    foreach ($data['anggota'] as $a) {
+      $no++;
+      $row = [$no, $a->siswa?->nama_siswa ?? '-'];
+      foreach ($data['kolom'] as $m) {
+        $v = $data['matriks'][$a->id][$m->id] ?? null;
+        $row[] = $v === null ? '' : (int) round((float) $v);
+      }
+      $row[] = $data['jumlahSiswa'][$a->id] === null ? '' : (int) round($data['jumlahSiswa'][$a->id]);
+      $row[] = $data['rataSiswa'][$a->id] === null ? '' : round($data['rataSiswa'][$a->id], 2);
+      $row[] = $data['peringkat'][$a->id] ?? '';
+      $rows[] = $row;
+    }
+    $rataRow = ['', 'Rata-rata Kelas'];
+    foreach ($data['kolom'] as $m) {
+      $rataRow[] = $data['rataMapel'][$m->id] === null ? '' : round($data['rataMapel'][$m->id], 2);
+    }
+    $rataRow = array_merge($rataRow, ['', '', '']);
+    $rows[] = $rataRow;
+
+    $judul = 'Leger ' . $rombel->nama_rombel . ' — ' . ($semester?->semester ?? '')
+      . ' ' . ($semester?->tahun_pelajaran ?? '');
+    $namaFile = 'leger-' . strtolower(preg_replace('/[^a-z0-9]+/i', '-', $rombel->nama_rombel)) . '.xlsx';
+
+    return Excel::download(new RaporLegerExport($judul, $headings, $rows), $namaFile);
+  }
+}

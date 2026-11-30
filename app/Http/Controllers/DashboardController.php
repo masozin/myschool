@@ -24,9 +24,14 @@ class DashboardController extends Controller
    *                  yang sudah tergantikan tidak ikut dihitung).
    * - PTK aktif    : tabel_ptk.status = 'aktif' (pensiun / tidak aktif
    *                  tidak ikut dihitung).
-   * - Tendik       : PTK aktif yang jabatannya bukan 'Guru', termasuk
-   *                  jabatan kosong — supaya Guru + Tendik selalu sama
-   *                  dengan Total PTK.
+   * - Guru         : PTK aktif berjabatan 'Kepala Sekolah' atau
+   *                  'Guru'.
+   * - Tendik       : PTK aktif yang jabatannya bukan keduanya,
+   *                  termasuk jabatan kosong — supaya Guru + Tendik
+   *                  selalu sama dengan Total PTK.
+   * - Pembina Ekskul: jabatan 'Pembina Ekskul' (pelatih dari luar
+   *                  sekolah) TIDAK dihitung sebagai PTK pada rekap —
+   *                  dikeluarkan dari Total/Guru/Tendik di queryPtkAktif.
    * - Rombel       : rombel pada semester sesi; bila sesi belum memilih
    *                  semester, dipakai semester aktif.
    */
@@ -44,6 +49,7 @@ class DashboardController extends Controller
   private function queryPtkAktif(?int $sekolahId)
   {
     return Ptk::where('status', 'aktif')
+      ->where(fn($q) => $q->where('jabatan', '!=', 'Pembina Ekskul')->orWhereNull('jabatan'))
       ->when($sekolahId, fn($q) => $q->where('sekolah_id', $sekolahId));
   }
 
@@ -85,9 +91,9 @@ class DashboardController extends Controller
 
       $ptkAktif = $this->queryPtkAktif(null);
       $data['jumlahPtk']      = (clone $ptkAktif)->count();
-      $data['jumlahGuru']     = (clone $ptkAktif)->where('jabatan', 'Guru')->count();
+      $data['jumlahGuru']     = (clone $ptkAktif)->whereIn('jabatan', ['Kepala Sekolah', 'Guru'])->count();
       $data['jumlahTendik']   = (clone $ptkAktif)
-        ->where(fn($q) => $q->where('jabatan', '!=', 'Guru')->orWhereNull('jabatan'))
+        ->where(fn($q) => $q->whereNotIn('jabatan', ['Kepala Sekolah', 'Guru', 'Pembina Ekskul'])->orWhereNull('jabatan'))
         ->count();
 
       // Breakdown sekolah per jenjang (untuk chart)
@@ -124,9 +130,9 @@ class DashboardController extends Controller
           ->count();
 
         $ptkAktif = $this->queryPtkAktif($sekolahId);
-        $data['jumlahGuru']      = (clone $ptkAktif)->where('jabatan', 'Guru')->count();
+        $data['jumlahGuru']      = (clone $ptkAktif)->whereIn('jabatan', ['Kepala Sekolah', 'Guru'])->count();
         $data['jumlahTendik']    = (clone $ptkAktif)
-          ->where(fn($q) => $q->where('jabatan', '!=', 'Guru')->orWhereNull('jabatan'))
+          ->where(fn($q) => $q->whereNotIn('jabatan', ['Kepala Sekolah', 'Guru', 'Pembina Ekskul'])->orWhereNull('jabatan'))
           ->count();
 
         // Siswa per jenis kelamin — dari himpunan siswa aktif yang SAMA

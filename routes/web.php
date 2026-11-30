@@ -17,6 +17,18 @@ use App\Http\Controllers\LearningQuizController;
 use App\Http\Controllers\LearningTopicController;
 use App\Http\Controllers\MapelMappingController;
 use App\Http\Controllers\MapelDapodikController;
+use App\Http\Controllers\RaporCetakController;
+use App\Http\Controllers\RaporLegerController;
+use App\Http\Controllers\RaporStatusController;
+use App\Http\Controllers\RaporTargetController;
+use App\Http\Controllers\RaporKelasController;
+use App\Http\Controllers\RaporEkskulKelasController;
+use App\Http\Controllers\RaporEkskulNilaiController;
+use App\Http\Controllers\RaporKokuKelompokController;
+use App\Http\Controllers\RaporKokuNilaiController;
+use App\Http\Controllers\RaporNilaiController;
+use App\Http\Controllers\RaporPengaturanController;
+use App\Http\Controllers\RaporTpController;
 use App\Http\Controllers\MapelMasterController;
 use App\Http\Controllers\pages\UserManagement;
 use App\Http\Controllers\PresensiController;
@@ -330,6 +342,222 @@ Route::controller(MapelDapodikController::class)
     Route::get('/dapodik', 'index')->name('mapel.dapodik');
     Route::post('/dapodik/petakan', 'petakan')->name('mapel.dapodik.petakan');
     Route::post('/dapodik/lepas', 'lepas')->name('mapel.dapodik.lepas');
+  });
+
+/*
+|--------------------------------------------------------------------------
+| ERAPOR FASE 1A — Tujuan Pembelajaran & Pengaturan Rapor
+|--------------------------------------------------------------------------
+*/
+// TP: dibuka Admin/Operator (pantau) + Guru; mengubah isinya hanya
+// guru pengampu mapelnya (dijaga di RaporTpController).
+Route::controller(RaporTpController::class)
+  ->prefix('rapor')
+  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah|Guru'])
+  ->group(function () {
+    Route::get('/tp', 'index')->name('rapor.tp');
+    Route::post('/tp', 'store')->name('rapor.tp.store');
+    Route::put('/tp/{id}', 'update')->name('rapor.tp.update');
+    Route::delete('/tp/{id}', 'destroy')->name('rapor.tp.destroy');
+    Route::post('/tp/salin', 'salin')->name('rapor.tp.salin');
+  });
+
+// Target Capaian: pola sama dengan TP — dibuka Admin/Operator
+// (pantau) + Guru; mengubah isinya hanya guru pengampu mapelnya.
+Route::controller(RaporTargetController::class)
+  ->prefix('rapor')
+  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah|Guru'])
+  ->group(function () {
+    Route::get('/target', 'index')->name('rapor.target');
+    Route::post('/target', 'store')->name('rapor.target.store');
+    Route::put('/target/{id}', 'update')->name('rapor.target.update');
+    Route::delete('/target/{id}', 'destroy')->name('rapor.target.destroy');
+    Route::post('/target/salin', 'salin')->name('rapor.target.salin');
+  });
+
+Route::middleware(['auth:sanctum', 'role:Admin|Operator Sekolah'])->group(function () {
+  Route::controller(RaporPengaturanController::class)
+    ->prefix('rapor/pengaturan')
+    ->group(function () {
+      Route::get('/', 'index')->name('rapor.pengaturan');
+      Route::post('/', 'simpanPengaturan')->name('rapor.pengaturan.simpan');
+      Route::post('/kktp', 'simpanKktp')->name('rapor.pengaturan.kktp');
+      Route::post('/dimensi', 'storeDimensi')->name('rapor.pengaturan.dimensi.store');
+      Route::delete('/dimensi/{id}', 'destroyDimensi')->name('rapor.pengaturan.dimensi.destroy');
+      Route::post('/subdimensi', 'storeSubdimensi')->name('rapor.pengaturan.subdimensi.store');
+      Route::delete('/subdimensi/{id}', 'destroySubdimensi')->name('rapor.pengaturan.subdimensi.destroy');
+      Route::post('/ekskul', 'storeEkskul')->name('rapor.pengaturan.ekskul.store');
+      Route::delete('/ekskul/{id}', 'destroyEkskul')->name('rapor.pengaturan.ekskul.destroy');
+    });
+});
+
+/*
+|--------------------------------------------------------------------------
+| ERAPOR FASE 1B — Input Nilai, Nilai Akhir & Deskripsi
+|--------------------------------------------------------------------------
+*/
+Route::controller(RaporNilaiController::class)
+  ->prefix('rapor')
+  ->middleware(['auth:sanctum', 'role:Guru'])
+  ->group(function () {
+    Route::get('/nilai', 'index')->name('rapor.nilai');
+    Route::get('/nilai/{pengampuId}', 'grid')->name('rapor.nilai.grid');
+    Route::post('/nilai/{pengampuId}/bobot', 'simpanBobot')->name('rapor.nilai.bobot');
+    Route::get('/nilai/{pengampuId}/deskripsi', 'gridDeskripsi')->name('rapor.nilai.deskripsi');
+    Route::post('/nilai/{pengampuId}/kirim', 'kirim')->name('rapor.nilai.kirim');
+    Route::post('/nilai/{pengampuId}/deskripsi/reset', 'resetDeskripsi')->name('rapor.nilai.deskripsi.reset');
+    Route::get('/nilai/{pengampuId}/impor', 'impor')->name('rapor.nilai.impor');
+    Route::get('/nilai/{pengampuId}/impor/template', 'templateImpor')->name('rapor.nilai.impor.template');
+    Route::post('/nilai/{pengampuId}/impor/pratinjau', 'pratinjauImpor')->name('rapor.nilai.impor.pratinjau');
+    Route::post('/nilai/{pengampuId}/impor/terapkan', 'terapkanImpor')->name('rapor.nilai.impor.terapkan');
+    Route::get('/nilai/{pengampuId}/sumatif', 'gridSumatif')->name('rapor.nilai.sumatif');
+    Route::post('/nilai/{pengampuId}/sumatif', 'simpanSumatif')->name('rapor.nilai.sumatif.simpan');
+    Route::post('/nilai/{pengampuId}/penilaian', 'storePenilaian')->name('rapor.nilai.penilaian.store');
+    Route::put('/nilai/{pengampuId}/penilaian/{penilaianId}', 'updatePenilaian')->name('rapor.nilai.penilaian.update');
+    Route::delete('/nilai/{pengampuId}/penilaian/{penilaianId}', 'destroyPenilaian')->name('rapor.nilai.penilaian.destroy');
+    Route::get('/nilai/{pengampuId}/sumatif-akhir', 'gridSumatifAkhir')->name('rapor.nilai.sumatif_akhir');
+    Route::post('/nilai/{pengampuId}/sumatif-akhir', 'simpanSumatifAkhir')->name('rapor.nilai.sumatif_akhir.simpan');
+    Route::post('/nilai/{pengampuId}/hitung', 'hitung')->name('rapor.nilai.hitung');
+    Route::post('/nilai/{pengampuId}/akhir', 'simpanAkhir')->name('rapor.nilai.akhir');
+  });
+
+/*
+|--------------------------------------------------------------------------
+| ERAPOR FASE 1C — Rapor Kelas (wali kelas) & Finalisasi
+|--------------------------------------------------------------------------
+*/
+Route::controller(RaporKelasController::class)
+  ->prefix('rapor')
+  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah|Guru|Kepala Sekolah'])
+  ->group(function () {
+    Route::get('/kelas', 'index')->name('rapor.kelas');
+    Route::get('/kelas/{rombelId}/kehadiran', 'kehadiran')->name('rapor.kelas.kehadiran');
+    Route::get('/kelas/{rombelId}/kehadiran/impor', 'imporKehadiran')->name('rapor.kelas.kehadiran.impor');
+    Route::get('/kelas/{rombelId}/kehadiran/impor/template', 'templateImporKehadiran')->name('rapor.kelas.kehadiran.impor.template');
+    Route::post('/kelas/{rombelId}/kehadiran/impor/pratinjau', 'pratinjauImporKehadiran')->name('rapor.kelas.kehadiran.impor.pratinjau');
+    Route::post('/kelas/{rombelId}/kehadiran/impor/terapkan', 'terapkanImporKehadiran')->name('rapor.kelas.kehadiran.impor.terapkan');
+    Route::get('/kelas/{rombelId}/catatan', 'catatan')->name('rapor.kelas.catatan');
+    Route::get('/kelas/{rombelId}/kenaikan', 'kenaikan')->name('rapor.kelas.kenaikan');
+    Route::get('/kelas/{rombelId}/kelulusan', 'kelulusan')->name('rapor.kelas.kelulusan');
+    Route::post('/kelas/{rombelId}/pelengkap', 'simpanPelengkap')->name('rapor.kelas.pelengkap');
+    Route::post('/kelas/{rombelId}/finalisasi', 'finalisasi')->name('rapor.kelas.finalisasi');
+    Route::post('/kelas/{rombelId}/buka-kunci', 'bukaKunci')->name('rapor.kelas.buka-kunci');
+  });
+
+
+/*
+|--------------------------------------------------------------------------
+| ERAPOR — Modul Kokurikuler (Perbaikan #11)
+|--------------------------------------------------------------------------
+| Operator hanya mengatur kelompok + anggota + koordinator;
+| tema, kegiatan, target, nilai & deskripsi diisi koordinator.
+*/
+Route::controller(RaporKokuKelompokController::class)
+  ->prefix('rapor/koku')
+  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah'])
+  ->group(function () {
+    Route::get('/kelompok', 'index')->name('rapor.koku.kelompok');
+    Route::post('/kelompok', 'store')->name('rapor.koku.kelompok.store');
+    Route::put('/kelompok/{id}', 'update')->name('rapor.koku.kelompok.update');
+    Route::delete('/kelompok/{id}', 'destroy')->name('rapor.koku.kelompok.destroy');
+    Route::get('/kelompok/{id}/anggota', 'anggota')->name('rapor.koku.kelompok.anggota');
+    Route::post('/kelompok/{id}/anggota', 'simpanAnggota')->name('rapor.koku.kelompok.anggota.simpan');
+  });
+
+Route::controller(RaporKokuNilaiController::class)
+  ->prefix('rapor/koku')
+  ->middleware(['auth:sanctum', 'role:Guru'])
+  ->group(function () {
+    Route::get('/nilai', 'index')->name('rapor.koku.nilai');
+    Route::get('/nilai/{kelompokId}/kegiatan', 'kegiatan')->name('rapor.koku.nilai.kegiatan');
+    Route::post('/nilai/{kelompokId}/tema', 'storeTema')->name('rapor.koku.nilai.tema.store');
+    Route::delete('/nilai/{kelompokId}/tema/{temaId}', 'destroyTema')->name('rapor.koku.nilai.tema.destroy');
+    Route::post('/nilai/{kelompokId}/kegiatan', 'storeKegiatan')->name('rapor.koku.nilai.kegiatan.store');
+    Route::put('/nilai/kegiatan/{kegiatanId}', 'updateKegiatan')->name('rapor.koku.nilai.kegiatan.update');
+    Route::delete('/nilai/kegiatan/{kegiatanId}', 'destroyKegiatan')->name('rapor.koku.nilai.kegiatan.destroy');
+    Route::get('/nilai/kegiatan/{kegiatanId}/target', 'target')->name('rapor.koku.nilai.target');
+    Route::post('/nilai/kegiatan/{kegiatanId}/target', 'simpanTarget')->name('rapor.koku.nilai.target.simpan');
+    Route::get('/nilai/kegiatan/{kegiatanId}', 'nilai')->name('rapor.koku.nilai.grid');
+    Route::post('/nilai/kegiatan/{kegiatanId}', 'simpanNilai')->name('rapor.koku.nilai.grid.simpan');
+    Route::get('/nilai/kegiatan/{kegiatanId}/impor', 'imporNilai')->name('rapor.koku.nilai.impor');
+    Route::get('/nilai/kegiatan/{kegiatanId}/impor/template', 'templateImporNilai')->name('rapor.koku.nilai.impor.template');
+    Route::post('/nilai/kegiatan/{kegiatanId}/impor/pratinjau', 'pratinjauImporNilai')->name('rapor.koku.nilai.impor.pratinjau');
+    Route::post('/nilai/kegiatan/{kegiatanId}/impor/terapkan', 'terapkanImporNilai')->name('rapor.koku.nilai.impor.terapkan');
+    Route::get('/nilai/{kelompokId}/deskripsi', 'deskripsi')->name('rapor.koku.nilai.deskripsi');
+    Route::post('/nilai/{kelompokId}/deskripsi/generate', 'generateDeskripsi')->name('rapor.koku.nilai.deskripsi.generate');
+    Route::post('/nilai/{kelompokId}/deskripsi', 'simpanDeskripsi')->name('rapor.koku.nilai.deskripsi.simpan');
+  });
+
+
+/*
+|--------------------------------------------------------------------------
+| ERAPOR — Ekstrakurikuler ala eRapor (Perbaikan #13)
+|--------------------------------------------------------------------------
+| Operator mengatur kelas ekskul per rombel + peserta + pembina;
+| nilai (predikat & keterangan) diisi pembina.
+*/
+Route::controller(RaporEkskulKelasController::class)
+  ->prefix('rapor/ekskul')
+  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah'])
+  ->group(function () {
+    Route::get('/kelas', 'index')->name('rapor.ekskul.kelas');
+    Route::post('/kelas', 'store')->name('rapor.ekskul.kelas.store');
+    Route::put('/kelas/{id}', 'update')->name('rapor.ekskul.kelas.update');
+    Route::delete('/kelas/{id}', 'destroy')->name('rapor.ekskul.kelas.destroy');
+    Route::get('/kelas/{id}/peserta', 'peserta')->name('rapor.ekskul.kelas.peserta');
+    Route::post('/kelas/{id}/peserta', 'simpanPeserta')->name('rapor.ekskul.kelas.peserta.simpan');
+  });
+
+Route::controller(RaporEkskulNilaiController::class)
+  ->prefix('rapor/ekskul')
+  ->middleware(['auth:sanctum', 'role:Guru|Pembina Ekskul'])
+  ->group(function () {
+    Route::get('/nilai', 'index')->name('rapor.ekskul.nilai');
+    Route::get('/nilai/{kelasId}', 'grid')->name('rapor.ekskul.nilai.grid');
+    Route::post('/nilai/{kelasId}', 'simpan')->name('rapor.ekskul.nilai.simpan');
+    Route::get('/nilai/{kelasId}/impor', 'impor')->name('rapor.ekskul.nilai.impor');
+    Route::get('/nilai/{kelasId}/impor/template', 'templateImpor')->name('rapor.ekskul.nilai.impor.template');
+    Route::post('/nilai/{kelasId}/impor/pratinjau', 'pratinjauImpor')->name('rapor.ekskul.nilai.impor.pratinjau');
+    Route::post('/nilai/{kelasId}/impor/terapkan', 'terapkanImpor')->name('rapor.ekskul.nilai.impor.terapkan');
+  });
+
+Route::controller(RaporCetakController::class)
+  ->prefix('rapor')
+  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah|Guru|Kepala Sekolah'])
+  ->group(function () {
+    Route::get('/kelas/{rombelId}/cetak', 'cetakRombel')->name('rapor.kelas.cetak');
+    Route::get('/kelas/{rombelId}/halaman-cetak', 'halamanCetak')->name('rapor.kelas.cetak.halaman');
+    Route::get('/cetak/{anggotaId}', 'cetakSiswa')->name('rapor.cetak.siswa');
+    Route::get('/cetak/{anggotaId}/sampul', 'cetakSampul')->name('rapor.cetak.sampul');
+    Route::get('/cetak/{anggotaId}/identitas', 'cetakIdentitas')->name('rapor.cetak.identitas');
+  });
+
+/*
+|--------------------------------------------------------------------------
+| ERAPOR FASE 1D — Leger Rapor
+|--------------------------------------------------------------------------
+*/
+Route::controller(RaporLegerController::class)
+  ->prefix('rapor')
+  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah|Guru|Kepala Sekolah'])
+  ->group(function () {
+    Route::get('/leger', 'index')->name('rapor.leger');
+    Route::get('/leger/{rombelId}', 'show')->name('rapor.leger.show');
+    Route::get('/leger/{rombelId}/excel', 'excel')->name('rapor.leger.excel');
+  });
+
+/*
+|--------------------------------------------------------------------------
+| STATUS NILAI PER ROMBEL — kini diakses dari tombol Status pada
+| kartu Rapor Kelas; halamannya di bawah /rapor/kelas/{id}/status
+| supaya menu Rapor Kelas tetap tersorot.
+|--------------------------------------------------------------------------
+*/
+Route::controller(RaporStatusController::class)
+  ->prefix('rapor')
+  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah|Guru|Kepala Sekolah'])
+  ->group(function () {
+    Route::get('/kelas/{rombelId}/status', 'show')->name('rapor.kelas.status');
   });
 
 /*

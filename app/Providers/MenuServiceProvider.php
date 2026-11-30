@@ -40,6 +40,19 @@ class MenuServiceProvider extends ServiceProvider
           $horizontalMenuData->menu = $this->cabutMenuKelulusan($horizontalMenuData->menu);
         }
 
+        // Menu Nilai Ekskul hanya untuk Guru/Pembina Ekskul yang
+        // benar-benar berkaitan dengan ekskul semester ini: pembina
+        // kelas ekskul, atau wali kelas yang rombelnya punya peserta
+        // ekskul (Perbaikan eRapor #29). Guru lain tidak memerlukannya.
+        if (
+          $user->hasAnyRole(['Guru', 'Pembina Ekskul'])
+          && !$user->hasAnyRole(['Admin', 'Operator Sekolah', 'Kepala Sekolah'])
+          && !$this->guruBerkaitanEkskul($user)
+        ) {
+          $verticalMenuData->menu   = $this->cabutMenuNilaiEkskul($verticalMenuData->menu);
+          $horizontalMenuData->menu = $this->cabutMenuNilaiEkskul($horizontalMenuData->menu);
+        }
+
         // Inject menu rombel dinamis untuk Guru
         if (Auth::user()->hasRole('Guru') && Auth::user()->ptk) {
           $semesterId = Session::get('semester_id');
@@ -219,6 +232,79 @@ class MenuServiceProvider extends ServiceProvider
     // Header yang section-nya kosong ikut dibuang
     $hasil = [];
     $total = count($menu);
+    foreach ($menu as $i => $item) {
+      if (isset($item->menuHeader)) {
+        $berikut = $menu[$i + 1] ?? null;
+        if ($berikut === null || isset($berikut->menuHeader)) {
+          continue;
+        }
+      }
+      $hasil[] = $item;
+    }
+
+    return $hasil;
+  }
+
+  /**
+   * Apakah Guru/Pembina ini berkaitan dengan ekskul semester aktif:
+   * membina minimal satu kelas ekskul, atau menjadi wali kelas dari
+   * rombel yang siswanya mengikuti kelas ekskul semester ini?
+   */
+  private function guruBerkaitanEkskul($user): bool
+  {
+    if (!$user->ptk) {
+      return false;
+    }
+
+    $semester = \App\Models\Semester::where('is_active', true)->first()
+      ?? \App\Models\Semester::orderByDesc('id')->first();
+    if (!$semester) {
+      return false;
+    }
+
+    $ptkId = $user->ptk->id;
+    if (\App\Models\RaporKelasEkskul::where('pembina_ptk_id', $ptkId)
+      ->where('semester_id', $semester->id)->exists()) {
+      return true;
+    }
+
+    $rombelIds = Rombel::where('ptk_id', $ptkId)
+      ->where('semester_id', $semester->id)
+      ->pluck('id')->all();
+    if ($rombelIds === []) {
+      return false;
+    }
+
+    return \App\Models\RaporKelasEkskul::where('semester_id', $semester->id)
+      ->whereHas('peserta.anggotaRombel', fn ($q) => $q->whereIn('rombel_id', $rombelIds))
+      ->exists();
+  }
+
+  /**
+   * Buang item Nilai Ekskul (slug rapor.ekskul.nilai) dari menu,
+   * termasuk header section yang kehilangan seluruh isinya.
+   * Pola yang sama dengan cabutMenuKelulusan.
+   */
+  private function cabutMenuNilaiEkskul(array $menu): array
+  {
+    $menu = array_values(array_filter(
+      $menu,
+      fn ($item) => ($item->slug ?? '') !== 'rapor.ekskul.nilai'
+    ));
+
+    foreach ($menu as $item) {
+      if (isset($item->submenu) && is_array($item->submenu)) {
+        $item->submenu = $this->cabutMenuNilaiEkskul($item->submenu);
+      }
+    }
+
+    $menu = array_values(array_filter(
+      $menu,
+      fn ($item) => !(isset($item->submenu) && is_array($item->submenu)
+        && empty($item->submenu) && empty($item->url))
+    ));
+
+    $hasil = [];
     foreach ($menu as $i => $item) {
       if (isset($item->menuHeader)) {
         $berikut = $menu[$i + 1] ?? null;

@@ -1,0 +1,53 @@
+@extends('layouts/layoutMaster')
+
+@section('title', 'Deskripsi Kokurikuler')
+
+@section('content')
+
+  @if (session('success'))
+    <div class="alert alert-success">{{ session('success') }}</div>
+  @endif
+  @if (session('error'))
+    <div class="alert alert-danger">{{ session('error') }}</div>
+  @endif
+
+  <div class="mb-3">
+    <a href="{{ route('rapor.koku.nilai.kegiatan', $kelompok->id) }}" class="btn btn-outline-secondary btn-sm"><i class="ri ri-arrow-left-line me-1"></i>Kembali ke Tema &amp; Kegiatan</a>
+  </div>
+
+  <div class="alert alert-info">
+    Deskripsi kokurikuler kelompok <strong>{{ $kelompok->nama }}</strong>. Deskripsi disusun dari
+    <strong>semua</strong> nilai kokurikuler siswa semester ini (lintas kelompok &amp; kegiatan) dan
+    inilah narasi yang tampil di rapor siswa. Tombol <strong>Generate</strong> menyusunnya otomatis
+    dari nilai; sesudah itu Anda dapat menyuntingnya per siswa lalu Simpan.
+    <a href="{{ route('rapor.koku.nilai.kegiatan', $kelompok->id) }}" class="alert-link">Kembali ke Tema &amp; Kegiatan</a>
+  </div>
+
+  <div class="card">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <h5 class="card-title mb-0">Deskripsi Kokurikuler per Siswa</h5>
+      <form method="POST" action="{{ route('rapor.koku.nilai.deskripsi.generate', $kelompok->id) }}" onsubmit="return confirm('Susun ulang deskripsi semua siswa kelompok ini dari nilai terkininya? Suntingan manual akan tertimpa.')">
+        @csrf
+        <button type="submit" class="btn btn-success btn-sm"><i class="ri ri-magic-line me-1"></i>Generate Otomatis dari Nilai</button>
+      </form>
+    </div>
+    <div class="card-body">
+      @if ($anggota->isEmpty())
+        <p class="text-muted mb-0">Kelompok ini belum punya anggota. Anggota diatur operator lewat menu Kelompok Kokurikuler.</p>
+      @endif
+      @if ($anggota->isNotEmpty())
+        <form method="POST" action="{{ route('rapor.koku.nilai.deskripsi.simpan', $kelompok->id) }}">
+          @csrf
+          @foreach ($anggota as $a)
+            <div class="mb-3">
+              <label class="form-label fw-semibold">{{ $loop->iteration }}. {{ $a->siswa?->nama_siswa ?? '-' }}</label>
+              <textarea class="form-control" rows="3" name="narasi[{{ $a->id }}]" placeholder="Belum ada deskripsi — isi nilai lalu tekan Generate, atau tulis di sini.">{{ $narasi[$a->id] ?? '' }}</textarea>
+            </div>
+          @endforeach
+          <button type="submit" class="btn btn-primary">Simpan Deskripsi</button>
+        </form>
+      @endif
+    </div>
+  </div>
+
+@endsection
