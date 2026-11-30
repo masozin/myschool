@@ -62,27 +62,33 @@
             <input type="hidden" name="semua" value="1">
           @endif
           <div class="col-6 col-md-2">
-            <label class="form-label">Tahun</label>
-            <select name="tahun" class="form-select">
-              <option value="">Semua tahun</option>
-              @foreach ($daftarTahun as $th)
-                <option value="{{ $th }}" {{ ($tahunTerpilih ?? null) === $th ? 'selected' : '' }}>{{ $th }}</option>
-              @endforeach
-            </select>
+            <div class="form-floating form-floating-outline">
+              <select name="tahun" id="rb-tahun" class="form-select">
+                <option value="">Semua tahun</option>
+                @foreach ($daftarTahun as $th)
+                  <option value="{{ $th }}" {{ ($tahunTerpilih ?? null) === $th ? 'selected' : '' }}>{{ $th }}</option>
+                @endforeach
+              </select>
+              <label for="rb-tahun">Tahun</label>
+            </div>
           </div>
           <div class="col-6 col-md-2">
-            <label class="form-label">Blok Rekening</label>
-            <select name="blok" class="form-select">
-              <option value="">Semua blok</option>
-              @foreach ($daftarBlok as $bl)
-                <option value="{{ $bl }}" {{ request('blok') === $bl ? 'selected' : '' }}>{{ $bl }}</option>
-              @endforeach
-            </select>
+            <div class="form-floating form-floating-outline">
+              <select name="blok" id="rb-blok" class="form-select">
+                <option value="">Semua blok</option>
+                @foreach ($daftarBlok as $bl)
+                  <option value="{{ $bl }}" {{ request('blok') === $bl ? 'selected' : '' }}>{{ $bl }}</option>
+                @endforeach
+              </select>
+              <label for="rb-blok">Blok Rekening</label>
+            </div>
           </div>
           <div class="col-12 col-md-5">
-            <label class="form-label">Pencarian</label>
-            <input type="text" name="cari" class="form-control" value="{{ request('cari') }}"
-              placeholder="Nama barang, kode barang, kode rekening…">
+            <div class="form-floating form-floating-outline">
+              <input type="text" name="cari" id="rb-cari" class="form-control" value="{{ request('cari') }}"
+                placeholder="Nama barang, kode barang, kode rekening…">
+              <label for="rb-cari">Pencarian</label>
+            </div>
           </div>
           <div class="col-12 col-md-3 d-flex gap-2">
             <button type="submit" class="btn btn-primary"><i class="icon-base ri ri-filter-3-line me-1"></i>Saring</button>
@@ -134,20 +140,7 @@
             @forelse ($baris as $b)
               <tr>
                 <td class="small">{{ $b->id_barang ?? '-' }}</td>
-                <td>
-                  @if ($b->nama_barang)
-                    @php $aliasBarang = $petaAlias[$b->nama_barang] ?? null; @endphp
-                    <span @if ($aliasBarang) title="{{ $b->nama_barang }}" @endif>{{ $aliasBarang ?? $b->nama_barang }}</span>
-                    @if ($bisaTulisAlias)
-                      <button type="button" class="btn btn-sm btn-icon btn-text-secondary p-0 ms-1 align-baseline"
-                        title="Beri nama alias" data-alias-edit data-nama-asli="{{ $b->nama_barang }}"
-                        data-alias="{{ $aliasBarang ?? '' }}">
-                        <i class="icon-base ri ri-pencil-line"></i></button>
-                    @endif
-                  @else
-                    -
-                  @endif
-                </td>
+                <td>{{ $b->nama_barang ?? '-' }}</td>
                 <td>{{ $b->kode_rekening ?? '-' }}</td>
                 <td>{{ $b->satuan ?? '-' }}</td>
                 <td class="text-end fw-semibold">{{ $b->harga_barang !== null ? number_format($b->harga_barang, 0, ',', '.') : '-' }}</td>
@@ -172,9 +165,6 @@
       </div>
     </div>
 
-    @if ($bisaTulisAlias)
-      @include('content.kelola-bos.partials.modal-alias')
-    @endif
   @endif
 
 @endsection

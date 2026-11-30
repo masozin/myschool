@@ -98,6 +98,15 @@
             "Admin",
             "Operator Sekolah"
           ]
+        },
+        {
+          "url": "/mapel/dapodik",
+          "name": "Pemetaan Mapel Dapodik",
+          "slug": "mapel.dapodik",
+          "roles": [
+            "Admin",
+            "Operator Sekolah"
+          ]
         }
       ]
     },
@@ -323,6 +332,17 @@
           ]
         },
         {
+          "url": "/kelola-bos/spj-bos",
+          "name": "SPJ BOS",
+          "slug": "kelola-bos.spj-bos",
+          "roles": [
+            "Admin",
+            "Operator Sekolah",
+            "Kepala Sekolah",
+            "Bendahara"
+          ]
+        },
+        {
           "url": "/kelola-bos/perbandingan",
           "name": "Perbandingan Versi",
           "slug": "kelola-bos.perbandingan",
@@ -332,7 +352,21 @@
             "Kepala Sekolah",
             "Bendahara"
           ]
-        },
+        }
+      ]
+    },
+    {
+      "name": "Referensi",
+      "icon": "menu-icon icon-base ri ri-book-2-line",
+      "slug": "kelola-bos.referensi",
+      "roles": [
+        "Admin",
+        "Operator Sekolah",
+        "Kepala Sekolah",
+        "Bendahara"
+      ],
+      "fitur": "kelola-bos",
+      "submenu": [
         {
           "url": "/kelola-bos/referensi/barang",
           "name": "Referensi Barang",
@@ -365,17 +399,19 @@
             "Kepala Sekolah",
             "Bendahara"
           ]
-        },
-        {
-          "url": "/kelola-bos/token",
-          "name": "Token Sinkron",
-          "slug": "kelola-bos.token",
-          "roles": [
-            "Admin",
-            "Operator Sekolah"
-          ]
         }
       ]
+    },
+    {
+      "url": "/kelola-bos/token",
+      "icon": "menu-icon icon-base ri ri-key-2-line",
+      "name": "Token Sinkron",
+      "slug": "kelola-bos.token",
+      "roles": [
+        "Admin",
+        "Operator Sekolah"
+      ],
+      "fitur": "kelola-bos"
     },
     {
       "menuHeader": "Web Sekolah"

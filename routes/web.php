@@ -16,6 +16,7 @@ use App\Http\Controllers\LearningModuleController;
 use App\Http\Controllers\LearningQuizController;
 use App\Http\Controllers\LearningTopicController;
 use App\Http\Controllers\MapelMappingController;
+use App\Http\Controllers\MapelDapodikController;
 use App\Http\Controllers\MapelMasterController;
 use App\Http\Controllers\pages\UserManagement;
 use App\Http\Controllers\PresensiController;
@@ -28,6 +29,7 @@ use App\Http\Controllers\PembaruanController;
 use App\Http\Controllers\SekolahProfilController;
 use App\Http\Controllers\SemesterController;
 use App\Http\Controllers\SiswaController;
+use App\Http\Controllers\SiswaDapodikController;
 use App\Http\Controllers\SkhuController;
 use App\Http\Controllers\SklController;
 use App\Http\Controllers\SklKomponenController;
@@ -55,6 +57,7 @@ Route::controller(WilayahController::class)->group(function () {
   Route::get('/get-kabupaten/{province_id}', 'getKabupaten')->name('wilayah.kabupaten');
   Route::get('/get-kecamatan/{regency_id}', 'getKecamatan')->name('wilayah.kecamatan');
   Route::get('/get-desa/{district_id}', 'getDesa')->name('wilayah.desa');
+  Route::get('/cari-desa', 'cariDesa')->name('wilayah.cari-desa');
 });
 
 // Root: selalu redirect ke home (login/dashboard) — keputusan Mark
@@ -235,6 +238,23 @@ Route::controller(SemesterController::class)
 
 /*
 |--------------------------------------------------------------------------
+| IMPOR SISWA DARI DAPODIK (Sinkronisasi Dapodik)
+|--------------------------------------------------------------------------
+| Unggah unduhan "Daftar Peserta Didik" dari Dapodik -> pratinjau
+| perubahan -> terapkan. Didaftarkan sebelum grup siswa umum.
+*/
+Route::controller(SiswaDapodikController::class)
+  ->prefix('siswa/impor-dapodik')
+  ->name('siswa.impor-dapodik.')
+  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah'])
+  ->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::post('/pratinjau', 'pratinjau')->name('pratinjau');
+    Route::post('/terapkan', 'terapkan')->name('terapkan');
+  });
+
+/*
+|--------------------------------------------------------------------------
 | SISWA
 |--------------------------------------------------------------------------
 */
@@ -300,6 +320,20 @@ Route::controller(MapelMappingController::class)
 
 /*
 |--------------------------------------------------------------------------
+| PEMETAAN MAPEL DAPODIK
+|--------------------------------------------------------------------------
+*/
+Route::controller(MapelDapodikController::class)
+  ->prefix('mapel')
+  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah'])
+  ->group(function () {
+    Route::get('/dapodik', 'index')->name('mapel.dapodik');
+    Route::post('/dapodik/petakan', 'petakan')->name('mapel.dapodik.petakan');
+    Route::post('/dapodik/lepas', 'lepas')->name('mapel.dapodik.lepas');
+  });
+
+/*
+|--------------------------------------------------------------------------
 | MAPEL MASTER
 |--------------------------------------------------------------------------
 */
@@ -344,12 +378,17 @@ Route::controller(PtkController::class)
   ->group(function () {
     Route::get('/', 'index')->name('index');
     Route::get('/data', 'data')->name('data');
+    Route::get('/create', 'buat')->name('create');
+    Route::get('/{id}/ubah', 'ubah')->name('ubah');
     Route::get('/{id}/edit', 'edit')->name('edit');
     Route::post('/', 'store')->name('store');
     Route::put('/{id}', 'update')->name('update');
     Route::delete('/{id}', 'destroy')->name('destroy');
     Route::post('/{id}/generate-akun', 'generateAkun')->name('generate-akun');
     Route::post('/{id}/status', 'updateStatus')->name('status');
+    Route::get('/{id}/pangkat', 'daftarPangkat')->name('pangkat.index');
+    Route::post('/{id}/pangkat', 'simpanPangkat')->name('pangkat.store');
+    Route::delete('/{id}/pangkat/{riwayatId}', 'hapusPangkat')->name('pangkat.destroy');
   });
 
 
@@ -858,6 +897,108 @@ Route::controller(KelolaBosController::class)
       ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
     Route::get('/bku', 'bku')->name('bku')
       ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
+    // SPJ Kwitansi (Fase 1) — cetak PDF kwitansi per nota
+    // dari baris belanja BKU; mengikuti akses baca BKU.
+    Route::get('/bku/kwitansi-massal', 'cetakKwitansiMassal')->name('bku.kwitansi-massal')
+      ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
+    Route::get('/bku/kwitansi/{id}', 'cetakKwitansi')->name('bku.kwitansi')
+      ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
+    // SPJ Tanda Terima (Fase 2) — cetak PDF tanda terima
+    // per grup non-barang dari baris belanja BKU;
+    // mengikuti akses baca BKU.
+    Route::get('/bku/tanda-terima/{id}', 'cetakTandaTerima')->name('bku.tanda-terima')
+      ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
+    // Nomor resmi Dokumen Pembelian Barang (kategori
+    // 900): keadaan terkunci untuk modal, pratinjau
+    // Generate, dan penerbitan Terapkan — pola yang
+    // sama dengan nomor SPJ BOS. Wajib didaftarkan
+    // SEBELUM rute cetak di bawah, karena segmen
+    // {jenis} rute cetak akan menelan 'nomor-status'
+    // dan 'nomor-berikutnya' lebih dulu.
+    Route::get('/bku/dokumen-barang/{id}/nomor-status', 'dokumenBarangNomorStatus')->name('bku.dokumen-barang.nomor-status')
+      ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
+    Route::get('/bku/dokumen-barang/{id}/nomor-berikutnya', 'dokumenBarangNomorBerikutnya')->name('bku.dokumen-barang.nomor-berikutnya')
+      ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
+    Route::post('/bku/dokumen-barang/{id}/nomor-terapkan', 'dokumenBarangNomorTerapkan')->name('bku.dokumen-barang.nomor-terapkan')
+      ->middleware('role:Admin|Operator Sekolah|Bendahara');
+    // Dokumen Pembelian Barang — cetak PDF per grup
+    // barang: Surat Pesanan, BA Negosiasi, BA Serah
+    // Terima, atau paket ketiganya; mengikuti akses
+    // baca BKU.
+    Route::get('/bku/dokumen-barang/{id}/{jenis}', 'cetakDokumenBarang')->name('bku.dokumen-barang')
+      ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
+    // SPJ BOS (Laporan Singkat per tahap) — halaman
+    // penyusun dokumen laporan singkat + cetak PDF per
+    // dokumen atau paket gabungan; mengikuti akses
+    // baca BKU.
+    Route::get('/spj-bos', 'spjBos')->name('spj-bos')
+      ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
+    Route::get('/spj-bos/cetak/{jenis}', 'cetakSpjDokumen')->name('spj-bos.cetak')
+      ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
+    // Pratinjau nomor surat berikutnya (penomoran surat
+    // keluar sekolah) untuk isian nomor dokumen SPJ.
+    Route::get('/spj-bos/nomor-berikutnya', 'spjNomorBerikutnya')->name('spj-bos.nomor')
+      ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
+    // Terapkan nomor SPJ: terbitkan resmi ke daftar Surat
+    // Keluar dan kunci nomornya (tulis — tanpa Kepala
+    // Sekolah yang hanya membaca).
+    Route::post('/spj-bos/nomor-terapkan', 'spjNomorTerapkan')->name('spj-bos.nomor.terapkan')
+      ->middleware('role:Admin|Operator Sekolah|Bendahara');
+    // SPJ Penerima (Fase 2) — editor daftar penerima per
+    // grup transaksi BKU (modal di halaman BKU, semua
+    // JSON). Baca mengikuti akses BKU; tulis hanya Admin
+    // & Operator Sekolah — kecuali penanda status
+    // selesai (per penerima & per grup) yang juga boleh
+    // diubah Bendahara. Semua URL membawa id baris BKU
+    // agar konteks sekolah selalu berasal dari baris itu.
+    Route::get('/bku/{id}/penerima', 'penerimaData')->name('bku.penerima.data')
+      ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
+    Route::post('/bku/{id}/penerima/ptk', 'penerimaTambahPtk')->name('bku.penerima.ptk')
+      ->middleware('role:Admin|Operator Sekolah');
+    Route::post('/bku/{id}/penerima/master', 'penerimaTambahMaster')->name('bku.penerima.master')
+      ->middleware('role:Admin|Operator Sekolah');
+    Route::post('/bku/{id}/penerima', 'penerimaSimpan')->name('bku.penerima.simpan')
+      ->middleware('role:Admin|Operator Sekolah');
+    Route::put('/bku/{id}/penerima/{penerimaId}', 'penerimaUbah')->name('bku.penerima.ubah')
+      ->middleware('role:Admin|Operator Sekolah');
+    Route::put('/bku/{id}/penerima/{penerimaId}/selesai', 'penerimaSelesaiUbah')->name('bku.penerima.selesai')
+      ->middleware('role:Admin|Operator Sekolah|Bendahara');
+    Route::delete('/bku/{id}/penerima/{penerimaId}', 'penerimaHapus')->name('bku.penerima.hapus')
+      ->middleware('role:Admin|Operator Sekolah');
+    Route::post('/bku/{id}/penerima-master', 'penerimaMasterSimpan')->name('bku.penerima-master.simpan')
+      ->middleware('role:Admin|Operator Sekolah');
+    Route::put('/bku/{id}/penerima-master/{masterId}', 'penerimaMasterUbah')->name('bku.penerima-master.ubah')
+      ->middleware('role:Admin|Operator Sekolah');
+    Route::delete('/bku/{id}/penerima-master/{masterId}', 'penerimaMasterHapus')->name('bku.penerima-master.hapus')
+      ->middleware('role:Admin|Operator Sekolah');
+    // Meta grup SPJ — saklar status (belum/selesai)
+    // & nomor VA SIPLah (manual) per grup transaksi.
+    // Bendahara ikut boleh memanggil endpoint ini,
+    // tetapi di controller ia dibatasi hanya mengubah
+    // status (nomor VA, kategori & nama tampilan tidak
+    // diterapkan untuknya).
+    Route::put('/bku/{id}/penerima-grup', 'penerimaGrupUbah')->name('bku.penerima.grup')
+      ->middleware('role:Admin|Operator Sekolah|Bendahara');
+    // SPJ Grup Manual — gabung beberapa nota / pecah satu
+    // nota menjadi grup SPJ bernama alias (lapisan SPJ,
+    // data ARKAS tidak diubah). Isi grup dibaca mengikuti
+    // akses BKU; penulisan hanya Admin & Operator Sekolah.
+    Route::get('/bku/{id}/grup-anggota', 'grupAnggota')->name('bku.grup-anggota')
+      ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
+    // Nama uraian BKU per baris: nama khusus satu item
+    // belanja yang diedit dari BKU (hanya berlaku untuk
+    // item itu sendiri) — penulisan hanya Admin &
+    // Operator Sekolah, sejajar alias.
+    Route::put('/bku/{id}/nama-baris', 'namaBarisUbah')->name('bku.nama-baris')
+      ->middleware('role:Admin|Operator Sekolah');
+    Route::post('/bku/grup-manual/gabung', 'grupManualGabung')->name('bku.grup-manual.gabung')
+      ->middleware('role:Admin|Operator Sekolah');
+    Route::post('/bku/grup-manual/pecah', 'grupManualPecah')->name('bku.grup-manual.pecah')
+      ->middleware('role:Admin|Operator Sekolah');
+    Route::post('/bku/grup-manual/batal', 'grupManualBatal')->name('bku.grup-manual.batal')
+      ->middleware('role:Admin|Operator Sekolah');
+    Route::post('/bku/grup-manual/{grupId}/nama', 'grupManualUbahNama')->name('bku.grup-manual.nama')
+      ->middleware('role:Admin|Operator Sekolah');
     Route::get('/perbandingan', 'perbandingan')->name('perbandingan')
       ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
     Route::get('/referensi/barang', 'referensiBarang')->name('referensi.barang')

@@ -29,29 +29,39 @@
 
         <div class="fi-hr"></div>
 
-        @foreach ([['province', 'Provinsi'], ['regency', 'Kabupaten'], ['district', 'Kecamatan'], ['village', 'Desa/Kelurahan']] as [$id, $label])
-          <div class="col-12 col-md-6">
-            <div class="form-floating form-floating-outline">
-              <select id="{{ $id }}" name="{{ $id }}" class="select2 form-select">
-                <option value="">Pilih {{ $label }}</option>
-                @if ($id === 'province')
-                  @foreach ($provinces as $p)
-                    <option value="{{ $p->code }}" {{ ($detail->province_id ?? '') == $p->code ? 'selected' : '' }}>
-                      {{ $p->name }}
-                    </option>
-                  @endforeach
-                @endif
-              </select>
-              <label for="{{ $id }}">{{ $label }}</label>
-            </div>
+        @php
+          $rantaiAlamat = collect([
+            $detail?->village?->name,
+            $detail?->district ? 'Kec. ' . $detail->district->name : null,
+            $detail?->regency?->name,
+            $detail?->province?->name,
+          ])->filter()->implode(', ');
+        @endphp
+        <div class="col-12">
+          <div class="form-floating form-floating-outline">
+            <select id="cari-alamat" class="form-select">
+              <option value="">Ketik nama desa/kelurahan…</option>
+            </select>
+            <label for="cari-alamat">Cari Alamat</label>
           </div>
-        @endforeach
+          <small class="text-muted">Ketik minimal 3 huruf nama desa, lalu pilih dari hasil —
+            provinsi sampai desa langsung terisi.</small>
+          <div class="small mt-2">Alamat saat ini:
+            <span id="alamat-terpilih" class="fw-semibold">{{ $rantaiAlamat !== '' ? $rantaiAlamat : 'Belum dipilih' }}</span>
+          </div>
+        </div>
+
+        {{-- Kode wilayah tersimpan lewat pencarian alamat di atas. --}}
+        <input type="hidden" id="province" name="province" value="{{ $detail->province_id ?? '' }}">
+        <input type="hidden" id="regency" name="regency" value="{{ $detail->regency_id ?? '' }}">
+        <input type="hidden" id="district" name="district" value="{{ $detail->district_id ?? '' }}">
+        <input type="hidden" id="village" name="village" value="{{ $detail->village_id ?? '' }}">
 
         <div class="col-12 form-control-validation">
           <div class="form-floating form-floating-outline">
             <input type="text" id="alamat_sekolah" name="alamat_sekolah" class="form-control"
-              value="{{ old('alamat_sekolah', $detail->alamat_sekolah ?? '') }}" placeholder="Jl. Raya No. 123" />
-            <label for="alamat_sekolah">Alamat</label>
+              value="{{ old('alamat_sekolah', $detail->alamat_sekolah ?? '') }}" placeholder="Jl. Raya No. 123, RT 001/RW 002" />
+            <label for="alamat_sekolah">Detail Alamat (boleh kosong — wilayahnya dari Cari Alamat)</label>
           </div>
         </div>
 
@@ -122,44 +132,41 @@
         placeholder: '-- pilih --'
       });
 
-      async function loadDropdown(url, id, selectedValue = null) {
-        const el = document.getElementById(id);
-        const data = await fetch(url).then(r => r.json());
-        el.innerHTML = '<option value="">Pilih...</option>';
-        data.forEach(({
-          code: val,
-          name
-        }) => {
-          el.appendChild(new Option(name, val, false, val == selectedValue));
-        });
-        $(el).trigger('change');
+      // Pencarian alamat satu kotak (Select2 AJAX):
+      // memilih satu hasil mengisi kode keempat tingkat
+      // wilayah (input tersembunyi) sekaligus.
+      function pasangWilayah(d) {
+        if (!d || !d.village) return;
+        document.getElementById('province').value = d.province || '';
+        document.getElementById('regency').value = d.regency || '';
+        document.getElementById('district').value = d.district || '';
+        document.getElementById('village').value = d.village || '';
+        document.getElementById('alamat-terpilih').textContent = d.text;
       }
 
-      // Load cascade awal jika sudah ada data tersimpan
-      (async () => {
-        const province = "{{ $detail->province_id ?? '' }}";
-        const regency = "{{ $detail->regency_id ?? '' }}";
-        const district = "{{ $detail->district_id ?? '' }}";
-        const village = "{{ $detail->village_id ?? '' }}";
-
-        if (province) {
-          await loadDropdown(`/get-kabupaten/${province}`, 'regency', regency);
-          if (regency) await loadDropdown(`/get-kecamatan/${regency}`, 'district', district);
-          if (district) await loadDropdown(`/get-desa/${district}`, 'village', village);
+      $('#cari-alamat').select2({
+        placeholder: 'Ketik nama desa/kelurahan…',
+        minimumInputLength: 3,
+        ajax: {
+          url: '/cari-desa',
+          dataType: 'json',
+          delay: 300,
+          data: function(params) {
+            return {
+              q: params.term
+            };
+          },
+          processResults: function(data) {
+            return {
+              results: data
+            };
+          },
+          cache: true
         }
-      })();
+      });
 
-      $('#province').on('change', function() {
-        const id = $(this).val();
-        if (id) loadDropdown(`/get-kabupaten/${id}`, 'regency');
-      });
-      $('#regency').on('change', function() {
-        const id = $(this).val();
-        if (id) loadDropdown(`/get-kecamatan/${id}`, 'district');
-      });
-      $('#district').on('change', function() {
-        const id = $(this).val();
-        if (id) loadDropdown(`/get-desa/${id}`, 'village');
+      $('#cari-alamat').on('select2:select', function(e) {
+        pasangWilayah(e.params.data);
       });
 
       const formEl = document.getElementById('form-profil-sekolah');

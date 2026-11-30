@@ -14,7 +14,7 @@ class Rombel extends Model
   use HasFactory, SoftDeletes;
 
   protected $table = 'tabel_rombel';
-  protected $fillable = ['nama_rombel', 'tingkat', 'kurikulum_id', 'jadwal_pengaturan_id', 'semester_id', 'ptk_id', 'sekolah_id'];
+  protected $fillable = ['dapodik_id', 'nama_rombel', 'tingkat', 'kurikulum_id', 'jadwal_pengaturan_id', 'semester_id', 'ptk_id', 'sekolah_id'];
 
   public function semester(): BelongsTo
   {

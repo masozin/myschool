@@ -15,6 +15,9 @@
   <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
       <h5 class="card-title mb-0">Data Master Mata Pelajaran</h5>
+      <a href="{{ route('mapel.dapodik') }}" class="btn btn-outline-primary btn-sm ms-auto me-2">
+        <i class="icon-base ri ri-links-line me-1"></i> Pemetaan Dapodik
+      </a>
       <button class="btn btn-primary btn-sm waves-effect waves-light" data-bs-toggle="offcanvas"
         data-bs-target="#offcanvas_mapel" id="btn-tambah">
         <i class="icon-base ri ri-add-line me-1"></i> Tambah

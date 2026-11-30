@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AuthApiController;
 use App\Http\Controllers\Api\BosSinkronController;
+use App\Http\Controllers\Api\DapodikSinkronController;
 use App\Http\Controllers\Api\InfoApiController;
 use App\Http\Controllers\Api\JadwalApiController;
 use App\Http\Controllers\Api\PresensiApiController;
@@ -28,6 +29,21 @@ Route::middleware('bos.token')
     Route::get('/cek', [BosSinkronController::class, 'cek']);
     Route::post('/{tabel}', [BosSinkronController::class, 'simpan'])
       ->where('tabel', 'kas-umum|kas-nota|rapbs|rapbs-periode|anggaran|ref-rekening|ref-kode|ref-bku|ref-acuan-barang|ref-satuan|ref-periode|penjab');
+  });
+
+/*
+|--------------------------------------------------------------------------
+| SINKRON DAPODIK — agen di komputer Dapodik mendorong potret
+| WebService Dapodik (GTK, peserta didik, rombel + anggota) untuk
+| satu semester. Token agen sama dengan Kelola BOS (bos.token);
+| sekolah tujuan ditentukan token.
+|--------------------------------------------------------------------------
+*/
+Route::middleware('bos.token')
+  ->prefix('dapodik/sinkron')
+  ->group(function () {
+    Route::get('/cek', [DapodikSinkronController::class, 'cek']);
+    Route::post('/', [DapodikSinkronController::class, 'sinkron']);
   });
 
 Route::get('/validasi-skhu/{nisn}', [ValidasiKelulusan::class, 'validasiSkhu'])

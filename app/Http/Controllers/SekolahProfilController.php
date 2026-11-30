@@ -36,7 +36,7 @@ class SekolahProfilController extends Controller
       'regency'          => 'required',
       'district'         => 'required',
       'village'          => 'required',
-      'alamat_sekolah'   => 'required|string',
+      'alamat_sekolah'   => 'nullable|string',
       'kepala_sekolah'   => 'required|string|max:255',
       'nip'              => 'nullable|string|size:18',
       'no_telp'          => 'nullable|string|max:20',

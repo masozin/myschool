@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <meta charset="utf-8">
+  <title>Dokumen Pembelian Barang</title>
+  <style>
+    @page {
+      margin: 15mm 0;
+    }
+
+    body {
+      font-family: 'DejaVu Sans', sans-serif;
+      font-size: 11pt;
+      color: #000;
+      margin: 0 15mm 0 23mm;
+    }
+
+    .dokumen+.dokumen {
+      page-break-before: always;
+    }
+
+    .kop {
+      text-align: center;
+    }
+
+    .kop .pem {
+      font-size: 13pt;
+      font-weight: bold;
+    }
+
+    .kop .dinas {
+      font-size: 13pt;
+      font-weight: bold;
+    }
+
+    .kop .sekolah {
+      font-size: 15pt;
+      font-weight: bold;
+    }
+
+    .kop .kecil {
+      font-size: 9.5pt;
+    }
+
+    .kop img {
+      width: 100%;
+    }
+
+    .garis-kop {
+      border-bottom: 4px double #000;
+      margin: 6px 0 14px;
+    }
+
+    .judul {
+      text-align: center;
+      font-weight: bold;
+      font-size: 12.5pt;
+      text-decoration: underline;
+      margin: 12px 0 2px;
+    }
+
+    .nomor {
+      text-align: center;
+      margin-bottom: 16px;
+    }
+
+    .kanan {
+      text-align: right;
+    }
+
+    p {
+      margin: 6px 0;
+      text-align: justify;
+    }
+
+    table.plain {
+      border-collapse: collapse;
+      margin: 4px 0 4px 24px;
+    }
+
+    table.plain td {
+      padding: 1px 4px;
+      vertical-align: top;
+    }
+
+    table.meta {
+      border-collapse: collapse;
+      margin: 4px 0;
+    }
+
+    table.meta td {
+      padding: 1px 4px;
+      vertical-align: top;
+    }
+
+    table.daftar {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 10px 0;
+      font-size: 10.5pt;
+    }
+
+    table.daftar th,
+    table.daftar td {
+      border: 1px solid #000;
+      padding: 4px 6px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    table.daftar th {
+      text-align: center;
+    }
+
+    table.daftar td.angka,
+    table.daftar th.angka {
+      text-align: right;
+    }
+
+    table.daftar td.tengah,
+    table.daftar th.tengah {
+      text-align: center;
+    }
+
+    table.daftar tr.jumlah td {
+      font-weight: bold;
+    }
+
+    table.ttd {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 26px;
+      font-size: 10.5pt;
+    }
+
+    table.ttd td {
+      width: 50%;
+      text-align: center;
+      vertical-align: top;
+      padding: 2px 6px;
+    }
+
+    .ruang-ttd td {
+      height: 64px;
+    }
+
+    .nama-ttd {
+      text-decoration: underline;
+      font-weight: bold;
+    }
+  </style>
+</head>
+
+<body>
+  @php
+    $rp = fn($v) => number_format((float) $v, 0, ',', '.');
+    $tgl = fn($t) => $t ? \Carbon\Carbon::parse($t)->locale('id')->translatedFormat('d F Y') : '-';
+    $titik = '..............................';
+    $namaKs = $d['ttd']['kepala']['nama'] ?? null;
+    $nipKs = $d['ttd']['kepala']['nip'] ?? null;
+  @endphp
+
+  @if (in_array($jenis, ['pesanan', 'paket'], true))
+    <div class="dokumen">
+      @include('content.kelola-bos.spj.kop')
+
+      <div class="kanan">{{ $d['tempat'] ? $d['tempat'] . ', ' : '' }}{{ $tgl($d['tanggal_pesanan']) }}</div>
+
+      <table class="meta">
+        <tr>
+          <td style="width: 80px;">Nomor</td>
+          <td>: {{ $d['nomor_pesanan'] ?? $titik }}</td>
+        </tr>
+        <tr>
+          <td>Lampiran</td>
+          <td>: -</td>
+        </tr>
+        <tr>
+          <td>Hal</td>
+          <td>: Pemesanan Barang</td>
+        </tr>
+      </table>
+
+      <p>Kepada<br>
+        Yth, Pimpinan {{ $d['toko']['nama'] ?? 'Toko' }}<br>
+        Di<br>
+        Tempat</p>
+
+      <p>Dengan Hormat.</p>
+
+      <p>Sehubungan dengan adanya rencana pengadaan barang di {{ $d['nama_sekolah'] }} yang pendanaannya
+        dari Dana {{ $d['nama_sumber'] ?? 'BOS' }} tahun {{ $d['tahun'] }} maka kami mengajukan pemesanan
+        barang kepada saudara, di antaranya adalah sebagai berikut:</p>
+
+      <table class="daftar">
+        <thead>
+          <tr>
+            <th class="tengah" style="width: 36px;">No</th>
+            <th>Nama</th>
+            <th class="tengah" style="width: 130px;">Banyaknya</th>
+          </tr>
+        </thead>
+        <tbody>
+          @foreach ($d['barang'] as $b)
+            <tr>
+              <td class="tengah">{{ $loop->iteration }}</td>
+              <td>{{ $b['nama'] }}</td>
+              <td class="tengah">{{ $b['volume_fmt'] }}</td>
+            </tr>
+          @endforeach
+        </tbody>
+      </table>
+
+      <p>Dalam pelaksanaan pengadaan pesanan ini kami mohon saudara berpedoman pada standar/spesifikasi
+        teknis belanja barang di sekolah {{ $d['nama_sekolah'] }}</p>
+
+      <p>Demikian surat pesanan ini, atas perhatian dan kerjasamanya yang baik kami ucapkan terimakasih.</p>
+
+      <table class="ttd">
+        <tr>
+          <td></td>
+          <td>Hormat Kami,<br>Kepala Sekolah</td>
+        </tr>
+        <tr class="ruang-ttd">
+          <td></td>
+          <td></td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>
+            @if ($namaKs)
+              <span class="nama-ttd">{{ $namaKs }}</span>
+              @if ($nipKs)
+                <br>NIP. {{ $nipKs }}
+              @endif
+            @endif
+            @if (!$namaKs)
+              {{ $titik }}
+            @endif
+          </td>
+        </tr>
+      </table>
+    </div>
+  @endif
+
+  @if (in_array($jenis, ['negosiasi', 'paket'], true))
+    <div class="dokumen">
+      @include('content.kelola-bos.spj.kop')
+
+      <div class="judul">BERITA ACARA NEGOSIASI</div>
+
+      <p>Pada {{ $d['kalimat_tanggal_ba'] }} berlangsung negosiasi antara:</p>
+
+      <table class="plain">
+        <tr>
+          <td style="width: 150px;">Nama</td>
+          <td>: {{ $namaKs ?? $titik }}</td>
+        </tr>
+        <tr>
+          <td>NIP</td>
+          <td>: {{ $nipKs ?? '-' }}</td>
+        </tr>
+        <tr>
+          <td>Jabatan</td>
+          <td>: Kepala Sekolah</td>
+        </tr>
+        <tr>
+          <td>Satuan Pendidikan</td>
+          <td>: {{ $d['nama_sekolah'] }}</td>
+        </tr>
+      </table>
+
+      <p>dengan</p>
+
+      <table class="plain">
+        <tr>
+          <td style="width: 150px;">Nama Calon Penyedia</td>
+          <td>: {{ $d['toko']['nama'] ?? $titik }}</td>
+        </tr>
+        <tr>
+          <td>Alamat Calon Penyedia</td>
+          <td>: {{ $d['toko']['alamat'] ?? $titik }}</td>
+        </tr>
+      </table>
+
+      <p>Atas pembelian unit barang, dan disepakati:</p>
+
+      <table class="daftar">
+        <thead>
+          <tr>
+            <th class="tengah" style="width: 36px;">No</th>
+            <th>Barang</th>
+            <th class="tengah" style="width: 70px;">Jumlah</th>
+            <th class="angka" style="width: 110px;">Harga Penawaran</th>
+            <th class="angka" style="width: 110px;">Harga Negosiasi</th>
+            <th style="width: 60px;">Ket</th>
+          </tr>
+        </thead>
+        <tbody>
+          @foreach ($d['barang'] as $b)
+            <tr>
+              <td class="tengah">{{ $loop->iteration }}</td>
+              <td>{{ $b['nama'] }}</td>
+              <td class="tengah">{{ $b['volume_fmt'] }}</td>
+              <td class="angka">{{ $rp($b['jumlah']) }}</td>
+              <td class="angka">{{ $rp($b['jumlah']) }}</td>
+              <td></td>
+            </tr>
+          @endforeach
+        </tbody>
+      </table>
+
+      <p>Demikian berita acara negosiasi ini dibuat agar digunakan sebagaimana mestinya.</p>
+
+      <table class="ttd">
+        <tr>
+          <td>PIHAK KEDUA</td>
+          <td>PIHAK PERTAMA</td>
+        </tr>
+        <tr class="ruang-ttd">
+          <td></td>
+          <td></td>
+        </tr>
+        <tr>
+          <td>
+            @if ($d['toko']['pemilik'])
+              <span class="nama-ttd">{{ $d['toko']['pemilik'] }}</span>
+            @endif
+            @if (!$d['toko']['pemilik'])
+              {{ $titik }}
+            @endif
+          </td>
+          <td>
+            @if ($namaKs)
+              <span class="nama-ttd">{{ $namaKs }}</span>
+              @if ($nipKs)
+                <br>NIP. {{ $nipKs }}
+              @endif
+            @endif
+            @if (!$namaKs)
+              {{ $titik }}
+            @endif
+          </td>
+        </tr>
+      </table>
+    </div>
+  @endif
+
+  @if (in_array($jenis, ['bast', 'paket'], true))
+    <div class="dokumen">
+      @include('content.kelola-bos.spj.kop')
+
+      <div class="judul">BERITA ACARA SERAH TERIMA</div>
+      <div class="nomor">Nomor: {{ $d['nomor_bast'] ?? $titik }}</div>
+
+      <p>Pada {{ $d['kalimat_tanggal_ba'] }} sesuai dengan:</p>
+
+      <table class="plain">
+        <tr>
+          <td style="width: 130px;">Nomor Pesanan</td>
+          <td>: {{ $d['nomor_pesanan'] ?? $titik }}</td>
+        </tr>
+        <tr>
+          <td>Nama Pekerjaan</td>
+          <td>: Pemesanan Barang</td>
+        </tr>
+        <tr>
+          <td>Tanggal</td>
+          <td>: {{ $tgl($d['tanggal_pesanan']) }}</td>
+        </tr>
+      </table>
+
+      <p>Yang bertanda tangan di bawah ini:</p>
+
+      <table class="plain">
+        <tr>
+          <td style="width: 150px;">Nama</td>
+          <td>: {{ $d['toko']['pemilik'] ?? $titik }}</td>
+        </tr>
+        <tr>
+          <td>Jabatan</td>
+          <td>: Pemilik Toko</td>
+        </tr>
+        <tr>
+          <td>Nama Perusahaan</td>
+          <td>: {{ $d['toko']['nama'] ?? $titik }}</td>
+        </tr>
+        <tr>
+          <td>Alamat Perusahaan</td>
+          <td>: {{ $d['toko']['alamat'] ?? $titik }}</td>
+        </tr>
+        <tr>
+          <td>No. Telp</td>
+          <td>: {{ $d['toko']['no_hp'] ?? '-' }}</td>
+        </tr>
+      </table>
+
+      <p>Sebagai pihak yang menyerahkan, selanjutnya disebut PIHAK PERTAMA</p>
+
+      <table class="plain">
+        <tr>
+          <td style="width: 150px;">Nama</td>
+          <td>: {{ $namaKs ?? $titik }}</td>
+        </tr>
+        <tr>
+          <td>NIP</td>
+          <td>: {{ $nipKs ?? '-' }}</td>
+        </tr>
+        <tr>
+          <td>Jabatan</td>
+          <td>: Kepala Sekolah</td>
+        </tr>
+        <tr>
+          <td>Nama Sekolah</td>
+          <td>: {{ $d['nama_sekolah'] }}</td>
+        </tr>
+        <tr>
+          <td>Alamat Sekolah</td>
+          <td>: {{ $d['alamat_sekolah'] }}</td>
+        </tr>
+      </table>
+
+      <p>Sebagai pihak yang menerima, selanjutnya disebut PIHAK KE DUA</p>
+
+      <p>PIHAK PERTAMA menyerahkan hasil pekerjaan pengiriman barang atas kegiatan jual-beli secara
+        langsung kepada PIHAK KEDUA, dan PIHAK KEDUA telah menerima hasil pekerjaan tersebut dalam jumlah
+        yang lengkap dan kondisi yang baik sesuai rincian berikut:</p>
+
+      <table class="daftar">
+        <thead>
+          <tr>
+            <th class="tengah" style="width: 32px;">No</th>
+            <th>Nama barang</th>
+            <th class="tengah" style="width: 70px;">Jumlah Dipesan</th>
+            <th class="angka" style="width: 90px;">Harga Satuan</th>
+            <th class="tengah" style="width: 70px;">Jumlah Diterima</th>
+            <th class="tengah" style="width: 60px;">Jumlah Rusak</th>
+            <th class="angka" style="width: 100px;">Jumlah</th>
+          </tr>
+        </thead>
+        <tbody>
+          @foreach ($d['barang'] as $b)
+            <tr>
+              <td class="tengah">{{ $loop->iteration }}</td>
+              <td>{{ $b['nama'] }}</td>
+              <td class="tengah">{{ $b['volume_fmt'] }}</td>
+              <td class="angka">{{ $rp($b['harga_satuan']) }}</td>
+              <td class="tengah">{{ $b['volume_fmt'] }}</td>
+              <td class="tengah">-</td>
+              <td class="angka">{{ $rp($b['jumlah']) }}</td>
+            </tr>
+          @endforeach
+          <tr class="jumlah">
+            <td colspan="6" style="text-align: right;">Jumlah</td>
+            <td class="angka">{{ $rp($d['total']) }}</td>
+          </tr>
+          <tr>
+            <td colspan="6" style="text-align: right;">Biaya kirim</td>
+            <td class="angka">-</td>
+          </tr>
+          <tr>
+            <td colspan="6" style="text-align: right;">PPn (Rp)</td>
+            <td class="angka">{{ $d['ppn'] > 0 ? $rp($d['ppn']) : '-' }}</td>
+          </tr>
+          <tr class="jumlah">
+            <td colspan="6" style="text-align: right;">TOTAL</td>
+            <td class="angka">{{ $rp($d['total'] + $d['ppn']) }}</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <p>Berita Acara Serah Terima ini berfungsi sebagai bukti serah terima hasil pekerjaan kepada
+        PIHAK KEDUA, untuk selanjutnya dicatat pada buku penerimaan barang satuan pendidikan.</p>
+
+      <p>Demikian berita acara serah terima ini dibuat dengan sebenarnya untuk dipergunakan dengan
+        seharusnya.</p>
+
+      <table class="ttd">
+        <tr>
+          <td>PIHAK PERTAMA</td>
+          <td>PIHAK KEDUA</td>
+        </tr>
+        <tr class="ruang-ttd">
+          <td></td>
+          <td></td>
+        </tr>
+        <tr>
+          <td>
+            @if ($d['toko']['pemilik'])
+              <span class="nama-ttd">{{ $d['toko']['pemilik'] }}</span>
+            @endif
+            @if (!$d['toko']['pemilik'])
+              {{ $titik }}
+            @endif
+          </td>
+          <td>
+            @if ($namaKs)
+              <span class="nama-ttd">{{ $namaKs }}</span>
+              @if ($nipKs)
+                <br>NIP. {{ $nipKs }}
+              @endif
+            @endif
+            @if (!$namaKs)
+              {{ $titik }}
+            @endif
+          </td>
+        </tr>
+      </table>
+    </div>
+  @endif
+</body>
+
+</html>

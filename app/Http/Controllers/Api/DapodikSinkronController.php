@@ -1,0 +1,798 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\MapelDapodikRef;
+use App\Models\MapelMaster;
+use App\Models\Pengampu;
+use App\Models\Ptk;
+use App\Models\Rombel;
+use App\Models\RombelAnggota;
+use App\Models\Semester;
+use App\Models\Siswa;
+use App\Models\SiswaRegistrasi;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Penerima sinkronisasi WebService Dapodik dari agen di komputer
+ * sekolah (lihat proyek sinkron-dapodik). Otentikasi memakai token
+ * agen yang sama dengan Kelola BOS (middleware bos.token): sekolah
+ * tujuan ditentukan token, BUKAN isi kiriman.
+ *
+ * Satu kiriman berisi potret Dapodik untuk satu semester:
+ *   {semester_dapodik: "20252", gtk: [...], peserta_didik: [...],
+ *    rombel: [...]}  (rombel membawa anggota_rombel di dalamnya)
+ *
+ * Urutan proses dalam satu transaksi: adopsi PTK -> siswa ->
+ * rombel + anggota. Aturan timpa meniru impor Excel Dapodik:
+ * kolom kosong tidak menimpa, foto/status/akun/NIS dilindungi,
+ * tidak ada yang dihapus. Perbedaan utamanya: jalur ini membawa
+ * GUID Dapodik, jadi siswa/rombel/anggota/PTK yang cocok
+ * "diadopsi" — dapodik_id-nya diisi — dan sinkron berikutnya
+ * mencocokkan langsung via GUID.
+ */
+class DapodikSinkronController extends Controller
+{
+  /** Tes koneksi agen: kembalikan identitas sekolah token ini. */
+  public function cek(Request $request): JsonResponse
+  {
+    $sekolahId = (int) $request->attributes->get('bos_sekolah_id');
+    abort_unless($sekolahId, 401);
+
+    $sekolah = \App\Models\Sekolah::with('detailTerbaru')->find($sekolahId);
+
+    return response()->json([
+      'ok'         => true,
+      'sekolah_id' => $sekolahId,
+      'npsn'       => $sekolah?->npsn,
+      'nama'       => $sekolah?->detailTerbaru?->nama_sekolah,
+      'layanan'    => 'sinkron-dapodik v1',
+    ]);
+  }
+
+  /** Terima satu kiriman sinkron penuh dan terapkan. */
+  public function sinkron(Request $request): JsonResponse
+  {
+    $sekolahId = (int) $request->attributes->get('bos_sekolah_id');
+    abort_unless($sekolahId, 401);
+
+    $data = $request->validate([
+      'semester_dapodik' => 'required|string|size:5',
+      'gtk'              => 'array',
+      'peserta_didik'    => 'array',
+      'rombel'           => 'array',
+      'mapel'            => 'array',
+      'pratinjau'        => 'sometimes|boolean',
+    ]);
+    $pratinjau = (bool) ($data['pratinjau'] ?? false);
+
+    $semester = $this->semesterDariKodeDapodik($data['semester_dapodik']);
+    if (!$semester) {
+      return response()->json([
+        'ok'      => false,
+        'message' => 'Semester MySchool untuk kode Dapodik ' . $data['semester_dapodik'] . ' tidak ditemukan. Buat semester itu dulu di MySchool.',
+      ], 422);
+    }
+
+    // Daftar mapel Dapodik adalah data referensi (bahan halaman
+    // pemetaan), bukan data sinkron - disimpan dalam transaksinya
+    // sendiri dan TETAP tersimpan walau mode pratinjau.
+    $jmlRefMapel = $this->simpanRefMapel($data['mapel'] ?? [], $sekolahId);
+    $this->tandaiMapelTerpakai($data['rombel'] ?? [], $sekolahId);
+
+    // Mode pratinjau: proses yang sama persis, tetapi transaksi di-rollback
+    // sehingga TIDAK ADA data yang tersimpan - agen hanya menerima rekap
+    // hitungan (baru/diadopsi/diperbarui/tetap) untuk diperiksa dulu.
+    DB::beginTransaction();
+    try {
+      $rekap = [
+        'ptk_diadopsi'     => 0,
+        'ptk_tak_cocok'    => 0,
+        'siswa_baru'       => 0,
+        'siswa_diadopsi'   => 0,
+        'siswa_diperbarui' => 0,
+        'siswa_tetap'      => 0,
+        'rombel_baru'      => 0,
+        'rombel_diadopsi'  => 0,
+        'anggota_baru'     => 0,
+        'anggota_diperbarui' => 0,
+        'anggota_dilewati' => 0,
+        'pengampu_diadopsi' => 0,
+        'pengampu_tetap'   => 0,
+        'pengampu_tak_cocok' => 0,
+        'pengampu_dilewati' => 0,
+        'mapel_kode_diadopsi' => 0,
+        'catatan'          => [],
+      ];
+
+      $this->adopsiGtk($data['gtk'] ?? [], $sekolahId, $rekap);
+      $this->sinkronSiswa($data['peserta_didik'] ?? [], $sekolahId, $semester, $rekap);
+      $this->sinkronRombel($data['rombel'] ?? [], $sekolahId, $semester, $rekap);
+      if (($rekap['pengampu_dilewati'] ?? 0) > 0) {
+        $rekap['catatan'][] = $rekap['pengampu_dilewati']
+          . ' pembelajaran Guru Kelas dilewati: bukan mapel di MySchool'
+          . ' (tugas wali kelas tercatat lewat rombelnya).';
+      }
+
+      if ($pratinjau) {
+        DB::rollBack();
+      } else {
+        DB::commit();
+      }
+    } catch (\Throwable $e) {
+      DB::rollBack();
+      throw $e;
+    }
+
+    $rekap['mapel_ref_diperbarui'] = $jmlRefMapel;
+
+    return response()->json(['ok' => true, 'pratinjau' => $pratinjau, 'semester_id' => $semester->id, 'rekap' => $rekap]);
+  }
+
+  // ─────────────────────────────────────────────────────────────────
+  // GTK: adopsi dapodik_id saja (NIK -> NIP), tanpa membuat/menimpa
+  // ─────────────────────────────────────────────────────────────────
+  private function adopsiGtk(array $gtkList, int $sekolahId, array &$rekap): void
+  {
+    foreach ($gtkList as $g) {
+      $ptkIdDapodik = $this->ambil($g, ['ptk_id']);
+      if (!$ptkIdDapodik) {
+        continue;
+      }
+      $sudah = Ptk::where('sekolah_id', $sekolahId)->where('dapodik_id', $ptkIdDapodik)->exists();
+      if ($sudah) {
+        continue;
+      }
+      $ptk = null;
+      $nik = $this->ambil($g, ['nik']);
+      if ($nik) {
+        $ptk = Ptk::where('sekolah_id', $sekolahId)->where('nik', $nik)->first();
+      }
+      if (!$ptk) {
+        $nip = $this->ambil($g, ['nip']);
+        if ($nip) {
+          $ptk = Ptk::where('sekolah_id', $sekolahId)->where('nip', $nip)->first();
+        }
+      }
+      if (!$ptk) {
+        // Cadangan terakhir: nama + tanggal lahir persis (NIK/NIP di
+        // MySchool sering belum terisi). Wajib tepat satu kandidat dan
+        // tercatat di catatan agar bisa diaudit.
+        $namaGtk = $this->ambil($g, ['nama', 'nama_ptk']);
+        $tglGtk = $this->tanggalPd($this->ambil($g, ['tanggal_lahir']));
+        if ($namaGtk && $tglGtk) {
+          $kandidat = Ptk::where('sekolah_id', $sekolahId)
+            ->whereNull('dapodik_id')
+            ->whereRaw('LOWER(nama_ptk) = ?', [mb_strtolower(trim($namaGtk))])
+            ->whereDate('tanggal_lahir', $tglGtk)
+            ->get();
+          if ($kandidat->count() === 1) {
+            $ptk = $kandidat->first();
+            $rekap['catatan'][] = 'PTK ' . $namaGtk
+              . ' teradopsi lewat nama + tanggal lahir (NIK/NIP belum cocok).';
+          }
+        }
+      }
+      if ($ptk && !$ptk->dapodik_id) {
+        $ptk->update(['dapodik_id' => $ptkIdDapodik]);
+        $rekap['ptk_diadopsi']++;
+      } elseif (!$ptk) {
+        $rekap['ptk_tak_cocok']++;
+        $rekap['catatan'][] = 'PTK ' . ($this->ambil($g, ['nama', 'nama_ptk']) ?? $ptkIdDapodik)
+          . ' belum cocok dengan PTK mana pun di MySchool (NIK/NIP/nama+tanggal lahir).';
+      }
+    }
+  }
+
+  // ─────────────────────────────────────────────────────────────────
+  // SISWA: cocok GUID -> NISN -> NIK -> baru; adopsi + perbarui aman
+  // ─────────────────────────────────────────────────────────────────
+  private function sinkronSiswa(array $pdList, int $sekolahId, Semester $semester, array &$rekap): void
+  {
+    // Registrasi terbaru per siswa di sekolah ini.
+    $regPerSiswa = [];
+    foreach (SiswaRegistrasi::where('sekolah_id', $sekolahId)->orderBy('id')->get() as $reg) {
+      $regPerSiswa[$reg->siswa_id] = $reg;
+    }
+
+    foreach ($pdList as $pd) {
+      $guid = $this->ambil($pd, ['peserta_didik_id']);
+      if (!$guid) {
+        continue;
+      }
+
+      $siswa = Siswa::where('dapodik_id', $guid)->first();
+      $diadopsi = false;
+
+      if (!$siswa) {
+        $nisn = $this->ambil($pd, ['nisn']);
+        if ($nisn) {
+          $siswa = Siswa::where('nisn', $nisn)->first();
+        }
+      }
+      if (!$siswa) {
+        $nik = $this->ambil($pd, ['nik']);
+        if ($nik) {
+          $siswa = Siswa::where('nik', $nik)->first();
+        }
+      }
+
+      $fields = $this->fieldSiswaDariPd($pd);
+
+      if (!$siswa) {
+        // ── Siswa baru ──
+        $kurang = [];
+        if (empty($fields['tgl_lahir'])) {
+          $kurang[] = 'tanggal lahir';
+        }
+        if (empty($fields['tempat_lahir'])) {
+          $kurang[] = 'tempat lahir';
+        }
+        if (!in_array($fields['jenis_kelamin'] ?? null, ['L', 'P'], true)) {
+          $kurang[] = 'jenis kelamin';
+        }
+        if (empty($fields['agama'])) {
+          $kurang[] = 'agama';
+        }
+        if ($kurang) {
+          $rekap['catatan'][] = ($fields['nama_siswa'] ?? $guid) . ': siswa baru dilewati, data wajib kurang (' . implode(', ', $kurang) . ').';
+          continue;
+        }
+
+        $siswa = Siswa::create(array_merge(
+          array_filter($fields, fn($v) => $v !== null && $v !== ''),
+          ['dapodik_id' => $guid, 'status' => 'aktif']
+        ));
+
+        $nis = $this->ambil($pd, ['nipd']);
+        if ($nis && SiswaRegistrasi::where('sekolah_id', $sekolahId)->where('nis', $nis)->exists()) {
+          $nis = null;
+        }
+
+        SiswaRegistrasi::create([
+          'siswa_id'          => $siswa->id,
+          'sekolah_id'        => $sekolahId,
+          'nis'               => $nis,
+          'jenis_pendaftaran' => $this->ambil($pd, ['sekolah_asal']) ? 'Pindahan' : 'Baru',
+          'tingkat'           => 1,
+          'tanggal_diterima'  => $semester->tanggal_mulai?->format('Y-m-d') ?? now()->format('Y-m-d'),
+          'sekolah_asal'      => $this->ambil($pd, ['sekolah_asal']),
+          'status'            => 'aktif',
+        ]);
+        $rekap['siswa_baru']++;
+        continue;
+      }
+
+      // ── Siswa lama: adopsi GUID bila belum ada ──
+      if (!$siswa->dapodik_id) {
+        $siswa->dapodik_id = $guid;
+        $diadopsi = true;
+      }
+
+      // Siswa milik sekolah lain tidak ditimpa fieldnya (hanya
+      // dicatat); yang belum punya registrasi di mana pun tetap
+      // diperbarui karena NISN/NIK-nya memang unik global.
+      $milikSekolahIni = isset($regPerSiswa[$siswa->id]);
+      $punyaRegistrasi = SiswaRegistrasi::where('siswa_id', $siswa->id)->exists();
+      if ($punyaRegistrasi && !$milikSekolahIni) {
+        if ($diadopsi) {
+          $siswa->save();
+        }
+        $rekap['catatan'][] = $siswa->nama_siswa . ': terdaftar di sekolah lain, field tidak ditimpa.';
+        continue;
+      }
+
+      $berubah = false;
+      foreach ($fields as $kolom => $nilai) {
+        if ($nilai === null || $nilai === '') {
+          continue; // kosong tidak menimpa
+        }
+        $lama = $siswa->getAttribute($kolom);
+        if ($lama instanceof \DateTimeInterface) {
+          $lama = $lama->format('Y-m-d');
+        }
+        if (trim((string) $lama) !== trim((string) $nilai)) {
+          $siswa->setAttribute($kolom, $nilai);
+          $berubah = true;
+        }
+      }
+      if ($berubah || $diadopsi) {
+        $siswa->save();
+      }
+
+      if ($diadopsi) {
+        $rekap['siswa_diadopsi']++;
+      } elseif ($berubah) {
+        $rekap['siswa_diperbarui']++;
+      } else {
+        $rekap['siswa_tetap']++;
+      }
+    }
+  }
+
+  // ─────────────────────────────────────────────────────────────────
+  // ROMBEL + ANGGOTA: hanya rombel reguler; upsert per semester
+  // ─────────────────────────────────────────────────────────────────
+  private function sinkronRombel(array $rombelList, int $sekolahId, Semester $semester, array &$rekap): void
+  {
+    $kurikulumBawaan = Rombel::where('sekolah_id', $sekolahId)
+      ->where('semester_id', $semester->id)
+      ->select('kurikulum_id', DB::raw('COUNT(*) as jml'))
+      ->groupBy('kurikulum_id')->orderByDesc('jml')
+      ->value('kurikulum_id')
+      ?? \App\Models\Kurikulum::orderBy('id')->value('id');
+
+    foreach ($rombelList as $rb) {
+      // Hanya rombel reguler (jenis_rombel_id 1); ekskul/paket dll dilewati.
+      $jenis = $this->ambil($rb, ['jenis_rombel_id', 'jenis_rombel']);
+      if ($jenis !== null && (string) $jenis !== '1') {
+        continue;
+      }
+      $guid = $this->ambil($rb, ['rombongan_belajar_id']);
+      $nama = $this->ambil($rb, ['nama']);
+      if (!$guid || !$nama) {
+        continue;
+      }
+      $tingkat = (int) ($this->ambil($rb, ['tingkat_pendidikan_id', 'tingkat']) ?? 0);
+
+      $rombel = Rombel::where('sekolah_id', $sekolahId)
+        ->where('semester_id', $semester->id)
+        ->where('dapodik_id', $guid)->first();
+      if (!$rombel) {
+        // Pencocokan nama berdasar MAKNA (tingkat + huruf cabang), bukan
+        // ejaan: "Kelas 1.A" = "Kelas 1a" = "1A" = "Kelas I-A".
+        $kunciNama = $this->kunciRombel($nama);
+        $rombel = Rombel::where('sekolah_id', $sekolahId)
+          ->where('semester_id', $semester->id)
+          ->get()
+          ->first(fn ($r) => $this->kunciRombel($r->nama_rombel) === $kunciNama);
+        if ($rombel && !$rombel->dapodik_id) {
+          $rombel->dapodik_id = $guid;
+          $rombel->save();
+          $rekap['rombel_diadopsi']++;
+        }
+      }
+      if (!$rombel) {
+        if (!$kurikulumBawaan) {
+          $rekap['catatan'][] = 'Rombel ' . $nama . ' dilewati: belum ada kurikulum di MySchool.';
+          continue;
+        }
+        $rombel = Rombel::create([
+          'dapodik_id'   => $guid,
+          'nama_rombel'  => $nama,
+          'tingkat'      => $tingkat >= 1 && $tingkat <= 12 ? $tingkat : 1,
+          'kurikulum_id' => $kurikulumBawaan,
+          'semester_id'  => $semester->id,
+          'sekolah_id'   => $sekolahId,
+        ]);
+        $rekap['rombel_baru']++;
+      }
+
+      // Wali kelas dari PTK Dapodik bila PTK-nya sudah teradopsi.
+      $ptkGuid = $this->ambil($rb, ['ptk_id']);
+      if ($ptkGuid) {
+        $wali = Ptk::where('sekolah_id', $sekolahId)->where('dapodik_id', $ptkGuid)->first();
+        if ($wali && (int) $rombel->ptk_id !== (int) $wali->id) {
+          $rombel->update(['ptk_id' => $wali->id]);
+        }
+      }
+
+      // ── Anggota rombel ──
+      $anggotaList = $rb['anggota_rombel'] ?? $rb['anggota'] ?? [];
+      if (!is_array($anggotaList)) {
+        continue;
+      }
+      foreach ($anggotaList as $ag) {
+        $pdGuid = $this->ambil($ag, ['peserta_didik_id']);
+        $agGuid = $this->ambil($ag, ['anggota_rombel_id']);
+        if (!$pdGuid) {
+          $rekap['anggota_dilewati']++;
+          continue;
+        }
+        $siswa = Siswa::where('dapodik_id', $pdGuid)->first();
+        if (!$siswa) {
+          $rekap['anggota_dilewati']++;
+          continue;
+        }
+        $anggota = RombelAnggota::where('siswa_id', $siswa->id)
+          ->where('semester_id', $semester->id)
+          ->where('sekolah_id', $sekolahId)
+          ->first();
+        if (!$anggota) {
+          RombelAnggota::create([
+            'dapodik_id'  => $agGuid,
+            'siswa_id'    => $siswa->id,
+            'rombel_id'   => $rombel->id,
+            'semester_id' => $semester->id,
+            'sekolah_id'  => $sekolahId,
+          ]);
+          $rekap['anggota_baru']++;
+        } else {
+          $ubah = [];
+          if ((int) $anggota->rombel_id !== (int) $rombel->id) {
+            $ubah['rombel_id'] = $rombel->id;
+          }
+          if ($agGuid && $anggota->dapodik_id !== $agGuid) {
+            $ubah['dapodik_id'] = $agGuid;
+          }
+          if ($ubah) {
+            $anggota->update($ubah);
+            $rekap['anggota_diperbarui']++;
+          }
+        }
+      }
+
+      // ── Pembelajaran -> adopsi pengampu (Fase 2 agen) ──
+      $pembelajaranList = $rb['pembelajaran'] ?? [];
+      if (is_array($pembelajaranList)) {
+        foreach ($pembelajaranList as $pb) {
+          if (is_array($pb)) {
+            $this->adopsiPembelajaran($pb, $rombel, $sekolahId, $semester, $rekap);
+          }
+        }
+      }
+    }
+  }
+
+  /**
+   * Simpan daftar mata pelajaran Dapodik (getMataPelajaran) sebagai
+   * referensi pemetaan per sekolah. Upsert berdasar kode_dapodik;
+   * mengembalikan jumlah baris yang diterima.
+   */
+  private function simpanRefMapel(array $mapelList, int $sekolahId): int
+  {
+    $jml = 0;
+    DB::transaction(function () use ($mapelList, $sekolahId, &$jml) {
+      foreach ($mapelList as $m) {
+        if (!is_array($m)) {
+          continue;
+        }
+        $kode = $this->ambil($m, ['mata_pelajaran_id']);
+        $nama = $this->ambil($m, ['nama', 'nama_mata_pelajaran', 'mata_pelajaran_id_str']);
+        if ($kode === null || !ctype_digit((string) $kode) || !$nama) {
+          continue;
+        }
+        MapelDapodikRef::updateOrCreate(
+          ['sekolah_id' => $sekolahId, 'kode_dapodik' => (int) $kode],
+          ['nama' => $nama]
+        );
+        $jml++;
+      }
+    });
+
+    return $jml;
+  }
+
+  /**
+   * Tandai referensi mapel yang benar-benar muncul di pembelajaran
+   * kiriman ini (katalog Dapodik ribuan baris; halaman pemetaan
+   * menampilkan yang terpakai lebih dulu).
+   */
+  private function tandaiMapelTerpakai(array $rombelList, int $sekolahId): void
+  {
+    $kodeTerpakai = [];
+    foreach ($rombelList as $rb) {
+      if (!is_array($rb)) {
+        continue;
+      }
+      foreach (($rb['pembelajaran'] ?? []) as $pb) {
+        if (!is_array($pb)) {
+          continue;
+        }
+        $kode = $this->ambil($pb, ['mata_pelajaran_id']);
+        if ($kode !== null && ctype_digit((string) $kode)) {
+          $kodeTerpakai[] = (int) $kode;
+        }
+      }
+    }
+    if (!$kodeTerpakai) {
+      return;
+    }
+    MapelDapodikRef::where('sekolah_id', $sekolahId)
+      ->whereIn('kode_dapodik', array_unique($kodeTerpakai))
+      ->update(['dipakai' => true]);
+  }
+
+  /**
+   * Adopsi satu pembelajaran Dapodik ke pengampu MySchool: pengampu
+   * dicocokkan berdasar rombel + guru (GUID PTK teradopsi) + mapel
+   * (kode Dapodik mata_pelajaran_id; cadangan nama mapel, sekalian
+   * mengisi kode_dapodik master yang cocok nama). Hanya mengisi
+   * dapodik_id pengampu - pengampu TIDAK dibuat otomatis dan
+   * target_jam tidak diubah.
+   */
+  private function adopsiPembelajaran(array $pb, Rombel $rombel, int $sekolahId, Semester $semester, array &$rekap): void
+  {
+    $pbGuid = $this->ambil($pb, ['pembelajaran_id']);
+    if (!$pbGuid) {
+      return;
+    }
+    if (Pengampu::where('dapodik_id', $pbGuid)->exists()) {
+      $rekap['pengampu_tetap']++;
+      return;
+    }
+    $namaMapel = $this->ambil($pb, ['nama_mata_pelajaran', 'mata_pelajaran_id_str']) ?? '(tanpa nama)';
+
+    // Pembelajaran "Guru Kelas SD/MI/SLB" (kode 400200000) bukan mata
+    // pelajaran di MySchool - itu wadah tugas wali kelas di Dapodik.
+    // Dilewati secara desain, diringkas satu catatan di akhir.
+    if ((string) $this->ambil($pb, ['mata_pelajaran_id']) === '400200000') {
+      $rekap['pengampu_dilewati']++;
+      return;
+    }
+
+    $ptkGuid = $this->ambil($pb, ['ptk_id']);
+    $guru = $ptkGuid
+      ? Ptk::where('sekolah_id', $sekolahId)->where('dapodik_id', $ptkGuid)->first()
+      : null;
+    if (!$guru) {
+      $rekap['pengampu_tak_cocok']++;
+      $rekap['catatan'][] = 'Pembelajaran ' . $namaMapel . ' di ' . $rombel->nama_rombel
+        . ' dilewati: gurunya belum teradopsi dari Dapodik.';
+      return;
+    }
+
+    $kodeDapodik = $this->ambil($pb, ['mata_pelajaran_id']);
+    $master = null;
+    if ($kodeDapodik !== null && ctype_digit((string) $kodeDapodik)) {
+      $master = MapelMaster::where('kode_dapodik', (int) $kodeDapodik)
+        ->where(fn ($q) => $q->whereNull('sekolah_id')->orWhere('sekolah_id', $sekolahId))
+        ->first();
+    }
+    if (!$master) {
+      $namaDicari = $this->ambil($pb, ['nama_mata_pelajaran', 'mata_pelajaran_id_str']);
+      if ($namaDicari) {
+        // Nama Dapodik memakai bentuk nasional ("...dan Budi Pekerti"),
+        // master MySchool sering bentuk pendeknya - bandingkan sesudah
+        // akhiran itu dibuang dari kedua sisi.
+        $kunciNama = $this->normalNamaMapel($namaDicari);
+        $master = MapelMaster::where(fn ($q) => $q->whereNull('sekolah_id')->orWhere('sekolah_id', $sekolahId))
+          ->get()
+          ->first(fn ($m) => $this->normalNamaMapel($m->nama) === $kunciNama);
+        if ($master && !$master->kode_dapodik && $kodeDapodik !== null && ctype_digit((string) $kodeDapodik)) {
+          $master->update(['kode_dapodik' => (int) $kodeDapodik]);
+          $rekap['mapel_kode_diadopsi']++;
+        }
+      }
+    }
+    if (!$master) {
+      $rekap['pengampu_tak_cocok']++;
+      $rekap['catatan'][] = 'Pembelajaran ' . $namaMapel . ' di ' . $rombel->nama_rombel
+        . ' dilewati: mapelnya belum terpetakan ke master MySchool (kode Dapodik '
+        . ($kodeDapodik ?? '?') . ').';
+      return;
+    }
+
+    $kandidat = Pengampu::where('sekolah_id', $sekolahId)
+      ->where('semester_id', $semester->id)
+      ->where('rombel_id', $rombel->id)
+      ->where('ptk_id', $guru->id)
+      ->whereHas('mapping', fn ($q) => $q->where('mapel_master_id', $master->id))
+      ->get();
+    if ($kandidat->count() !== 1) {
+      $rekap['pengampu_tak_cocok']++;
+      $rekap['catatan'][] = 'Pembelajaran ' . $namaMapel . ' di ' . $rombel->nama_rombel
+        . ' dilewati: ditemukan ' . $kandidat->count() . ' pengampu yang cocok (perlu tepat 1).';
+      return;
+    }
+    $pengampu = $kandidat->first();
+    if ($pengampu->dapodik_id) {
+      $rekap['pengampu_tak_cocok']++;
+      $rekap['catatan'][] = 'Pembelajaran ' . $namaMapel . ' di ' . $rombel->nama_rombel
+        . ' dilewati: pengampunya sudah terikat pembelajaran Dapodik lain.';
+      return;
+    }
+    $pengampu->update(['dapodik_id' => $pbGuid]);
+    $rekap['pengampu_diadopsi']++;
+  }
+
+  // ─────────────────────────────────────────────────────────────────
+  // PEMETAAN FIELD peserta didik Dapodik -> tabel_siswa
+  // ─────────────────────────────────────────────────────────────────
+  private function fieldSiswaDariPd(array $pd): array
+  {
+    $alamat = $this->rantaiAlamatPd($pd);
+
+    return [
+      'nama_siswa'     => $this->ambil($pd, ['nama']),
+      'nisn'           => $this->ambil($pd, ['nisn']),
+      'nik'            => $this->ambil($pd, ['nik']),
+      'jenis_kelamin'  => $this->ambil($pd, ['jenis_kelamin']),
+      'tempat_lahir'   => $this->ambil($pd, ['tempat_lahir']),
+      'tgl_lahir'      => $this->tanggalPd($this->ambil($pd, ['tanggal_lahir'])),
+      'agama'          => $this->agamaPd($pd),
+      'alamat'         => $alamat,
+      'disabilitas'    => $this->kebutuhanKhususPd($this->ambil($pd, ['kebutuhan_khusus'])),
+      'no_hp'          => $this->ambil($pd, ['nomor_hp', 'hp', 'telepon', 'nomor_telepon', 'no_hp']),
+      'nama_ayah'      => $this->ambil($pd, ['nama_ayah']),
+      'nik_ayah'       => $this->ambil($pd, ['nik_ayah']),
+      'tahun_ayah'     => $this->tahunPd($this->ambil($pd, ['tahun_lahir_ayah'])),
+      'pekerjaan_ayah' => $this->pekerjaanPd($this->ambil($pd, ['pekerjaan_ayah'])),
+      'nama_ibu'       => $this->ambil($pd, ['nama_ibu']),
+      'nik_ibu'        => $this->ambil($pd, ['nik_ibu']),
+      'tahun_ibu'      => $this->tahunPd($this->ambil($pd, ['tahun_lahir_ibu'])),
+      'pekerjaan_ibu'  => $this->pekerjaanPd($this->ambil($pd, ['pekerjaan_ibu'])),
+      'nama_wali'      => $this->ambil($pd, ['nama_wali']),
+      'nik_wali'       => $this->ambil($pd, ['nik_wali']),
+      'tahun_wali'     => $this->tahunPd($this->ambil($pd, ['tahun_lahir_wali'])),
+      'pekerjaan_wali' => $this->pekerjaanPd($this->ambil($pd, ['pekerjaan_wali'])),
+    ];
+  }
+
+  /** Nama mapel dinormalkan: huruf kecil, tanpa tanda baca, buang akhiran "dan Budi Pekerti". */
+  private function normalNamaMapel(?string $nama): string
+  {
+    $n = mb_strtolower(trim((string) $nama));
+    $n = str_replace([',', '.'], '', $n);
+    $n = preg_replace('/\s+/', ' ', $n) ?? $n;
+
+    return trim(preg_replace('/\s+dan budi pekerti$/', '', $n) ?? $n);
+  }
+
+  /**
+   * Kunci makna nama rombel: tingkat (angka arab/romawi disetarakan) +
+   * sisa huruf cabang. Gaya penulisan bebas - "Kelas 1.A", "kelas 1a",
+   * "1A", "Kelas I - A", "Kelas 1-A" semua berkunci sama; "Kelas 5"
+   * tetap berbeda dari "Kelas 5.B". Nama yang polanya tak terbaca
+   * (tanpa angka tingkat) jatuh ke normalisasi ejaan dasar.
+   */
+  private function kunciRombel(?string $nama): string
+  {
+    $n = mb_strtolower(trim((string) $nama));
+    $n = str_replace(['.', '-', '_', '/'], ' ', $n);
+    $tokens = preg_split('/\s+/', $n, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+    $romawi = [
+      'i' => 1, 'ii' => 2, 'iii' => 3, 'iv' => 4, 'v' => 5, 'vi' => 6,
+      'vii' => 7, 'viii' => 8, 'ix' => 9, 'x' => 10, 'xi' => 11, 'xii' => 12,
+    ];
+    $tingkat = null;
+    $sisa = [];
+    foreach ($tokens as $t) {
+      if ($t === 'kelas' || $t === 'rombel') {
+        continue;
+      }
+      if ($tingkat === null && ctype_digit($t)) {
+        $tingkat = (int) $t;
+        continue;
+      }
+      if ($tingkat === null && isset($romawi[$t])) {
+        $tingkat = $romawi[$t];
+        continue;
+      }
+      if ($tingkat === null && preg_match('/^(\d+)([a-z]+)$/', $t, $m)) {
+        $tingkat = (int) $m[1];
+        $sisa[] = $m[2];
+        continue;
+      }
+      if ($tingkat === null && preg_match('/^(xii|xi|x|ix|viii|vii|vi|iv|v|iii|ii|i)([a-z])$/', $t, $m)) {
+        $tingkat = $romawi[$m[1]];
+        $sisa[] = $m[2];
+        continue;
+      }
+      $sisa[] = $t;
+    }
+    if ($tingkat === null) {
+      return 'nama:' . (preg_replace('/[\s.\-_\/]+/', '', $n) ?? '');
+    }
+
+    return 't' . $tingkat . ':' . implode('', $sisa);
+  }
+
+  private function ambil(array $row, array $kunciList): ?string
+  {
+    foreach ($kunciList as $kunci) {
+      if (isset($row[$kunci]) && $row[$kunci] !== '' && $row[$kunci] !== null) {
+        $teks = trim((string) $row[$kunci]);
+        if ($teks !== '' && !in_array(strtoupper($teks), ['#N/A', 'N/A', '?', '-'], true)) {
+          return $teks;
+        }
+      }
+    }
+    return null;
+  }
+
+  private function tanggalPd(?string $teks): ?string
+  {
+    if (!$teks) {
+      return null;
+    }
+    $teks = substr($teks, 0, 10);
+    foreach (['Y-m-d', 'd/m/Y', 'd-m-Y'] as $format) {
+      $d = \DateTime::createFromFormat($format, $teks);
+      if ($d && $d->format($format) === $teks) {
+        return $d->format('Y-m-d');
+      }
+    }
+    return null;
+  }
+
+  private function tahunPd(?string $teks): ?int
+  {
+    if ($teks && preg_match('/(19|20)\d{2}/', $teks, $m)) {
+      return (int) $m[0];
+    }
+    return null;
+  }
+
+  /** Agama: terima nama ("Islam") atau id referensi Dapodik (1..6). */
+  private function agamaPd(array $pd): ?string
+  {
+    $nama = $this->ambil($pd, ['agama']);
+    if ($nama && !is_numeric($nama)) {
+      $peta = ['katholik' => 'Katolik', 'protestan' => 'Kristen', 'budha' => 'Buddha', 'konghucu' => 'Khonghucu'];
+      return $peta[strtolower($nama)] ?? ucfirst(strtolower($nama));
+    }
+    $id = $this->ambil($pd, ['agama_id']);
+    $dariId = [1 => 'Islam', 2 => 'Kristen', 3 => 'Katolik', 4 => 'Hindu', 5 => 'Buddha', 6 => 'Khonghucu'];
+    if ($id && isset($dariId[(int) $id])) {
+      return $dariId[(int) $id];
+    }
+    return $nama; // angka tak dikenal: biarkan apa adanya / null
+  }
+
+  /** Pekerjaan: hanya teks; id referensi angka dilewati (bukan nama). */
+  private function pekerjaanPd(?string $teks): ?string
+  {
+    if ($teks === null || is_numeric($teks)) {
+      return null;
+    }
+    return $teks;
+  }
+
+  private function kebutuhanKhususPd(?string $teks): ?string
+  {
+    if ($teks === null || is_numeric($teks)) {
+      return null;
+    }
+    if (preg_match('/^[A-Z]\s*-\s*(.+)$/', $teks, $m)) {
+      return trim($m[1]);
+    }
+    return $teks;
+  }
+
+  /** Rantai alamat dari potongan alamat Dapodik. */
+  private function rantaiAlamatPd(array $pd): ?string
+  {
+    $bagian = [];
+    $jalan = $this->ambil($pd, ['alamat_jalan', 'alamat']);
+    if ($jalan) {
+      $bagian[] = $jalan;
+    }
+    $rt = $this->ambil($pd, ['rt']);
+    $rw = $this->ambil($pd, ['rw']);
+    $rtRw = collect([$rt ? 'RT ' . $rt : null, $rw ? 'RW ' . $rw : null])->filter()->implode(' ');
+    if ($rtRw !== '') {
+      $bagian[] = $rtRw;
+    }
+    $dusun = $this->ambil($pd, ['nama_dusun', 'dusun']);
+    if ($dusun) {
+      $bagian[] = 'Dusun ' . $dusun;
+    }
+    $desa = $this->ambil($pd, ['desa_kelurahan', 'kelurahan']);
+    if ($desa) {
+      $bagian[] = $desa;
+    }
+    return empty($bagian) ? null : implode(', ', $bagian);
+  }
+
+  /**
+   * Urai kode semester Dapodik "20252" -> semester MySchool:
+   * 4 digit pertama = tahun awal tahun pelajaran, digit terakhir
+   * 1 = Ganjil, 2 = Genap.
+   */
+  private function semesterDariKodeDapodik(string $kode): ?Semester
+  {
+    if (!preg_match('/^(\d{4})([12])$/', $kode, $m)) {
+      return null;
+    }
+    $tahunPelajaran = $m[1] . '/' . ((int) $m[1] + 1);
+    $nama = $m[2] === '1' ? 'Ganjil' : 'Genap';
+
+    return Semester::where('tahun_pelajaran', $tahunPelajaran)
+      ->where('semester', $nama)
+      ->first();
+  }
+}
