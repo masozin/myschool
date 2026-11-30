@@ -1,0 +1,762 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\MapelMaster;
+use App\Models\Pengampu;
+use App\Models\RaporEkskul;
+use App\Models\RaporKokurikulerNarasi;
+use App\Models\RaporNilaiAkhir;
+use App\Models\RaporNilaiEkskul;
+use App\Models\RaporPelengkap;
+use App\Models\RombelAnggota;
+use App\Models\Sekolah;
+use App\Models\Semester;
+use App\Models\Siswa;
+use App\Support\EraporDump;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+/**
+ * FASE 1E — Migrasi data eRapor lama.
+ *
+ * Mengimpor hasil rapor dari dump SQL aplikasi eRapor lama:
+ * nilai akhir + deskripsi, kehadiran, catatan wali kelas,
+ * kenaikan, narasi kokurikuler, dan nilai ekstrakurikuler.
+ * Alur: unggah dump → pratinjau (termasuk pemetaan mapel) →
+ * terapkan. Nilai yang sudah ada di MySchool TIDAK ditimpa;
+ * isian pelengkap hanya mengisi kolom yang masih kosong.
+ *
+ * Jembatan pencocokan: siswa lewat dapodik_id (cadangan NISN),
+ * mapel lewat kode_dapodik / pemetaan manual, semester lewat
+ * tahun pelajaran + ganjil/genap, anggota lewat siswa+semester.
+ */
+class RaporMigrasiController extends Controller
+{
+  private const PREDIKAT_EKSKUL = ['4' => 'SB', '3' => 'B', '2' => 'C', '1' => 'K'];
+
+  public function index()
+  {
+    $adaSesi = session('migrasi_erapor_token') && $this->muatKerja((string) session('migrasi_erapor_token')) !== null;
+
+    return view('content.rapor.migrasi', compact('adaSesi'));
+  }
+
+  /** Unggah dump .sql, urai, simpan sebagai berkas kerja, lanjut pratinjau. */
+  public function unggah(Request $request)
+  {
+    $request->validate([
+      'berkas' => ['required', 'file', 'max:30720'],
+    ], [
+      'berkas.max' => 'Ukuran berkas melebihi 30 MB.',
+    ]);
+    $berkas = $request->file('berkas');
+    if (strtolower($berkas->getClientOriginalExtension()) !== 'sql') {
+      return back()->with('error', 'Berkas harus berupa dump SQL eRapor (berekstensi .sql).');
+    }
+
+    $token = Str::random(24);
+    $dir = $this->direktoriKerja();
+    if (!is_dir($dir)) {
+      mkdir($dir, 0775, true);
+    }
+    $pathSql = $dir . '/' . $token . '.sql';
+    $berkas->move($dir, $token . '.sql');
+
+    $hasil = EraporDump::baca($pathSql);
+    $kerja = $this->bangunKerja($hasil['tabel']);
+    if ($kerja['nilai'] === [] && $kerja['hadir'] === [] && $kerja['catatan'] === []) {
+      @unlink($pathSql);
+      return back()->with('error', 'Tidak ditemukan data rapor pada berkas ini. Pastikan berkas adalah dump database eRapor (phpMyAdmin) yang memuat tabel nilai akhir.');
+    }
+    file_put_contents($dir . '/' . $token . '.json', json_encode($kerja));
+    session(['migrasi_erapor_token' => $token]);
+
+    return redirect()->route('rapor.migrasi.pratinjau')
+      ->with('success', 'Dump terbaca: ' . number_format(count($kerja['nilai'])) . ' baris nilai akhir dari '
+        . count(array_unique(array_column($kerja['nilai'], 'sem'))) . ' semester.');
+  }
+
+  /** Pratinjau hasil pencocokan + formulir pemetaan mapel. */
+  public function pratinjau()
+  {
+    $token = (string) session('migrasi_erapor_token');
+    $kerja = $token ? $this->muatKerja($token) : null;
+    if ($kerja === null) {
+      return redirect()->route('rapor.migrasi')->with('error', 'Tidak ada dump yang menunggu. Unggah dulu berkasnya.');
+    }
+    $saran = $this->saranMapel($kerja);
+    $petaSaran = [];
+    foreach ($saran as $kode => $s) {
+      $petaSaran[(string) $kode] = (int) $s['master_id'];
+    }
+    $res = $this->resolusi($kerja, $petaSaran);
+    $masters = MapelMaster::orderBy('nama')->get();
+
+    return view('content.rapor.migrasi-pratinjau', [
+      'labelJenis' => [
+        'nilai' => 'Nilai akhir + deskripsi', 'hadir' => 'Kehadiran', 'catatan' => 'Catatan wali kelas',
+        'kenaikan' => 'Kenaikan kelas', 'koku' => 'Narasi kokurikuler', 'ekskul' => 'Ekstrakurikuler',
+      ],
+      'statistik' => $res['statistik'],
+      'semester' => $res['semester'],
+      'saran' => $saran,
+      'masters' => $masters,
+      'siswaTakDikenal' => $res['siswa_tak_dikenal'],
+      'siswaTakDikenalTotal' => $res['siswa_tak_dikenal_total'],
+      'mapelRef' => $kerja['mapel_ref'],
+    ]);
+  }
+
+  /** Terapkan migrasi sesuai pemetaan mapel yang dipilih. */
+  public function terapkan(Request $request)
+  {
+    $token = (string) session('migrasi_erapor_token');
+    $kerja = $token ? $this->muatKerja($token) : null;
+    if ($kerja === null) {
+      return redirect()->route('rapor.migrasi')->with('error', 'Sesi migrasi sudah berakhir. Unggah ulang berkasnya.');
+    }
+    $petaMapel = [];
+    foreach ((array) $request->input('mapel', []) as $kode => $masterId) {
+      $petaMapel[(string) $kode] = (int) $masterId;
+    }
+    $res = $this->resolusi($kerja, $petaMapel);
+    $hasil = [
+      'nilai_dibuat' => 0, 'nilai_diperbarui' => 0, 'nilai_sudah_ada' => 0,
+      'hadir' => 0, 'catatan' => 0, 'kenaikan' => 0, 'koku' => 0, 'ekskul' => 0,
+      'kode_terisi' => [],
+    ];
+
+    foreach ($res['semester'] as $kodeSem => $infoSem) {
+      $semester = $infoSem['model'];
+      if ($semester === null) {
+        continue;
+      }
+      DB::transaction(function () use ($res, $kodeSem, $semester, &$hasil) {
+        foreach ($res['nilai'] as $n) {
+          if ($n['sem'] !== $kodeSem || $n['aksi'] === 'lewati' || $n['aksi'] === 'sudah_ada') {
+            if ($n['sem'] === $kodeSem && $n['aksi'] === 'sudah_ada') {
+              $hasil['nilai_sudah_ada']++;
+            }
+            continue;
+          }
+          $anggota = $n['anggota'];
+          if ($n['aksi'] === 'perbarui') {
+            $n['baris']->update([
+              'nilai_akhir' => $n['nilai'],
+              'deskripsi' => $n['deskripsi'],
+              'deskripsi_manual' => true,
+              'status' => 'final',
+              'pengampu_id' => $n['baris']->pengampu_id ?? $n['pengampu'],
+            ]);
+            $hasil['nilai_diperbarui']++;
+          } else {
+            RaporNilaiAkhir::create([
+              'sekolah_id' => $anggota->sekolah_id,
+              'semester_id' => $semester->id,
+              'anggota_rombel_id' => $anggota->id,
+              'siswa_id' => $anggota->siswa_id,
+              'mapel_master_id' => $n['master'],
+              'pengampu_id' => $n['pengampu'],
+              'nilai_akhir' => $n['nilai'],
+              'deskripsi' => $n['deskripsi'],
+              'deskripsi_manual' => true,
+              'status' => 'final',
+            ]);
+            $hasil['nilai_dibuat']++;
+          }
+        }
+
+        foreach ($res['pelengkap'] as $p) {
+          if ($p['sem'] !== $kodeSem) {
+            continue;
+          }
+          $anggota = $p['anggota'];
+          $baris = RaporPelengkap::firstOrNew([
+            'anggota_rombel_id' => $anggota->id,
+            'semester_id' => $semester->id,
+          ]);
+          if (!$baris->exists) {
+            $baris->sekolah_id = $anggota->sekolah_id;
+            $baris->siswa_id = $anggota->siswa_id;
+          }
+          $berubah = false;
+          if ($p['hadir'] !== null) {
+            $terisi = false;
+            foreach (['hadir_sakit' => 's', 'hadir_izin' => 'i', 'hadir_alpa' => 'a'] as $kolom => $kunci) {
+              if ($baris->{$kolom} === null && $p['hadir'][$kunci] !== null) {
+                $baris->{$kolom} = $p['hadir'][$kunci];
+                $terisi = true;
+              }
+            }
+            if ($terisi) {
+              $hasil['hadir']++;
+              $berubah = true;
+            }
+          }
+          if ($p['catatan'] !== null && trim((string) $baris->catatan_wali) === '') {
+            $baris->catatan_wali = $p['catatan'];
+            $hasil['catatan']++;
+            $berubah = true;
+          }
+          if ($p['kenaikan'] !== null && $baris->kenaikan_status === null) {
+            $baris->kenaikan_status = $p['kenaikan'];
+            $hasil['kenaikan']++;
+            $berubah = true;
+          }
+          if ($berubah) {
+            $baris->save();
+          }
+        }
+
+        foreach ($res['koku'] as $k) {
+          if ($k['sem'] !== $kodeSem) {
+            continue;
+          }
+          $anggota = $k['anggota'];
+          $baris = RaporKokurikulerNarasi::firstOrNew([
+            'anggota_rombel_id' => $anggota->id,
+            'semester_id' => $semester->id,
+          ]);
+          if (!$baris->exists) {
+            $baris->sekolah_id = $anggota->sekolah_id;
+            $baris->siswa_id = $anggota->siswa_id;
+          }
+          if (trim((string) $baris->narasi) === '') {
+            $baris->narasi = $k['teks'];
+            $baris->save();
+            $hasil['koku']++;
+          }
+        }
+
+        $masterEkskul = [];
+        foreach ($res['ekskul'] as $e) {
+          if ($e['sem'] !== $kodeSem) {
+            continue;
+          }
+          $anggota = $e['anggota'];
+          $kunciNama = $anggota->sekolah_id . '|' . $e['nama'];
+          if (!isset($masterEkskul[$kunciNama])) {
+            $masterEkskul[$kunciNama] = RaporEkskul::firstOrCreate(
+              ['sekolah_id' => $anggota->sekolah_id, 'nama' => $e['nama']],
+              ['aktif' => true]
+            );
+          }
+          $ekskul = $masterEkskul[$kunciNama];
+          $baris = RaporNilaiEkskul::firstOrNew([
+            'anggota_rombel_id' => $anggota->id,
+            'ekskul_id' => $ekskul->id,
+            'semester_id' => $semester->id,
+          ]);
+          if (!$baris->exists) {
+            $baris->sekolah_id = $anggota->sekolah_id;
+            $baris->siswa_id = $anggota->siswa_id;
+            $baris->kelas_ekskul_id = null;
+          }
+          $berubah = false;
+          if ($baris->predikat === null && $e['predikat'] !== null) {
+            $baris->predikat = $e['predikat'];
+            $berubah = true;
+          }
+          if (trim((string) $baris->keterangan) === '' && $e['teks'] !== null) {
+            $baris->keterangan = $e['teks'];
+            $berubah = true;
+          }
+          if ($berubah || !$baris->exists) {
+            $baris->save();
+            $hasil['ekskul']++;
+          }
+        }
+      });
+    }
+
+    // Isi kode_dapodik master yang masih kosong bila pemetaannya
+    // tunggal (satu kode → satu master, master tidak dipakai kode lain).
+    $targetPerMaster = [];
+    foreach ($petaMapel as $kode => $masterId) {
+      if ($masterId > 0) {
+        $targetPerMaster[$masterId][] = (string) $kode;
+      }
+    }
+    foreach ($targetPerMaster as $masterId => $kodes) {
+      if (count($kodes) !== 1) {
+        continue;
+      }
+      $master = MapelMaster::find($masterId);
+      if ($master && ($master->kode_dapodik === null || $master->kode_dapodik === '')) {
+        $master->update(['kode_dapodik' => (int) $kodes[0]]);
+        $hasil['kode_terisi'][] = $master->nama . ' ← ' . $kodes[0];
+      }
+    }
+
+    $hasil['jangkar'] = $this->cekJangkar($petaMapel);
+    $this->hapusKerja($token);
+    session()->forget('migrasi_erapor_token');
+
+    return redirect()->route('rapor.migrasi')->with('hasil_migrasi', $hasil);
+  }
+
+  /** Batalkan sesi migrasi dan hapus berkas kerjanya. */
+  public function batal()
+  {
+    $token = (string) session('migrasi_erapor_token');
+    if ($token) {
+      $this->hapusKerja($token);
+      session()->forget('migrasi_erapor_token');
+    }
+
+    return redirect()->route('rapor.migrasi')->with('success', 'Sesi migrasi dibatalkan; berkas dump sudah dihapus.');
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  // Berkas kerja
+  // ─────────────────────────────────────────────────────────────
+
+  private function direktoriKerja(): string
+  {
+    return storage_path('app/migrasi-erapor');
+  }
+
+  private function muatKerja(string $token): ?array
+  {
+    if (!preg_match('/^[A-Za-z0-9]+$/', $token)) {
+      return null;
+    }
+    $path = $this->direktoriKerja() . '/' . $token . '.json';
+    if (!is_file($path)) {
+      return null;
+    }
+    $data = json_decode((string) file_get_contents($path), true);
+
+    return is_array($data) ? $data : null;
+  }
+
+  private function hapusKerja(string $token): void
+  {
+    if (!preg_match('/^[A-Za-z0-9]+$/', $token)) {
+      return;
+    }
+    @unlink($this->direktoriKerja() . '/' . $token . '.sql');
+    @unlink($this->direktoriKerja() . '/' . $token . '.json');
+  }
+
+  /** Ubah hasil urai dump menjadi struktur kerja yang ringkas. */
+  private function bangunKerja(array $tabel): array
+  {
+    $kerja = [
+      'siswa_ref' => [], 'mapel_ref' => [], 'ekskul_ref' => [], 'ekskul_kelas' => [],
+      'nilai' => [], 'deskripsi' => [], 'hadir' => [], 'catatan' => [],
+      'kenaikan' => [], 'koku' => [], 'ekskul' => [],
+    ];
+    foreach ($tabel['tabel_siswa'] ?? [] as $r) {
+      if (($r['peserta_didik_id'] ?? null) !== null) {
+        $kerja['siswa_ref'][$r['peserta_didik_id']] = ['nisn' => $r['nisn'] ?? null, 'nama' => $r['nm_siswa'] ?? null];
+      }
+    }
+    foreach ($tabel['ref_mapeldapo'] ?? [] as $r) {
+      if (($r['mata_pelajaran_id'] ?? null) !== null) {
+        $kerja['mapel_ref'][(string) $r['mata_pelajaran_id']] = $r['nm_mapel'] ?? null;
+      }
+    }
+    foreach ($tabel['refekstra_kurikuler'] ?? [] as $r) {
+      if (($r['id_ekskul'] ?? null) !== null) {
+        $kerja['ekskul_ref'][(string) $r['id_ekskul']] = $r['nm_ekskul'] ?? null;
+      }
+    }
+    foreach ($tabel['tabel_kelas_ekskul'] ?? [] as $r) {
+      if (($r['id_kelas_ekskul'] ?? null) !== null) {
+        $kerja['ekskul_kelas'][$r['id_kelas_ekskul']] = $r['nm_ekskul'] ?? null;
+      }
+    }
+    foreach ($tabel['tabel_nilaiakhir'] ?? [] as $r) {
+      if (($r['peserta_didik_id'] ?? null) === null || ($r['semester_id'] ?? null) === null || ($r['nilai_peng'] ?? null) === null) {
+        continue;
+      }
+      $kerja['nilai'][] = [
+        'pd' => $r['peserta_didik_id'], 'angg' => $r['anggota_rombel_id'] ?? null,
+        'mapel' => (string) ($r['mata_pelajaran_id'] ?? ''), 'sem' => (string) $r['semester_id'],
+        'nilai' => (float) $r['nilai_peng'],
+      ];
+    }
+    foreach ($tabel['tabel_deskripsi'] ?? [] as $r) {
+      $teks = trim((string) ($r['deskripsi_peng_m'] ?? ''));
+      if ($teks === '' || ($r['peserta_didik_id'] ?? null) === null) {
+        continue;
+      }
+      $kunci = $r['peserta_didik_id'] . '|' . (string) ($r['mata_pelajaran_id'] ?? '') . '|' . (string) ($r['semester_id'] ?? '');
+      $kerja['deskripsi'][$kunci][] = ['angg' => $r['anggota_rombel_id'] ?? null, 'teks' => $teks];
+    }
+    foreach ($tabel['tabel_kehadiran'] ?? [] as $r) {
+      if (($r['peserta_didik_id'] ?? null) === null || ($r['semester_id'] ?? null) === null) {
+        continue;
+      }
+      $kerja['hadir'][] = [
+        'pd' => $r['peserta_didik_id'], 'angg' => $r['anggota_rombel_id'] ?? null, 'sem' => (string) $r['semester_id'],
+        's' => $r['sakit'] !== null ? (int) $r['sakit'] : null,
+        'i' => $r['izin'] !== null ? (int) $r['izin'] : null,
+        'a' => $r['tanpa_keterangan'] !== null ? (int) $r['tanpa_keterangan'] : null,
+      ];
+    }
+    foreach ($tabel['tabel_cat_wali'] ?? [] as $r) {
+      $teks = trim((string) ($r['deskripsi'] ?? ''));
+      if ($teks === '' || ($r['peserta_didik_id'] ?? null) === null || ($r['semester_id'] ?? null) === null) {
+        continue;
+      }
+      $kerja['catatan'][] = ['pd' => $r['peserta_didik_id'], 'sem' => (string) $r['semester_id'], 'teks' => $teks];
+    }
+    foreach ($tabel['tabel_kenaikan'] ?? [] as $r) {
+      if (($r['peserta_didik_id'] ?? null) === null || ($r['semester_id'] ?? null) === null) {
+        continue;
+      }
+      $kerja['kenaikan'][] = [
+        'pd' => $r['peserta_didik_id'], 'angg' => $r['anggota_rombel_id'] ?? null, 'sem' => (string) $r['semester_id'],
+        'naik' => (int) ($r['kenaikan'] ?? 0), 'tingkat' => (int) ($r['tingkat'] ?? 0),
+      ];
+    }
+    foreach ($tabel['projec_tabel_deskripsikurikuler'] ?? [] as $r) {
+      $teks = trim((string) ($r['deskripsi'] ?? ''));
+      if ($teks === '' || ($r['peserta_didik_id'] ?? null) === null || ($r['semester_id'] ?? null) === null) {
+        continue;
+      }
+      $kerja['koku'][] = ['pd' => $r['peserta_didik_id'], 'sem' => (string) $r['semester_id'], 'teks' => $teks];
+    }
+    foreach ($tabel['tabel_nilai_ekstra'] ?? [] as $r) {
+      if (($r['peserta_didik_id'] ?? null) === null || ($r['semester_id'] ?? null) === null) {
+        continue;
+      }
+      $teks = trim((string) ($r['deskripsi'] ?? ''));
+      $kerja['ekskul'][] = [
+        'pd' => $r['peserta_didik_id'], 'angg' => $r['anggota_rombel_id'] ?? null, 'sem' => (string) $r['semester_id'],
+        'pred' => self::PREDIKAT_EKSKUL[(string) ($r['nilai_ekstra'] ?? '')] ?? null,
+        'teks' => $teks === '' ? null : $teks,
+        'kelas' => $r['id_kelas_ekskul'] ?? null, 'ref' => isset($r['id_ekskul_baru']) ? (string) $r['id_ekskul_baru'] : null,
+      ];
+    }
+
+    return $kerja;
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  // Pemetaan mapel
+  // ─────────────────────────────────────────────────────────────
+
+  /** Saran pemetaan kode mapel eRapor → master mapel MySchool. */
+  private function saranMapel(array $kerja): array
+  {
+    $jumlah = [];
+    foreach ($kerja['nilai'] as $r) {
+      $jumlah[$r['mapel']] = ($jumlah[$r['mapel']] ?? 0) + 1;
+    }
+    $masters = MapelMaster::orderBy('nama')->get();
+    $byKode = $masters
+      ->filter(fn ($m) => $m->kode_dapodik !== null && $m->kode_dapodik !== '')
+      ->keyBy(fn ($m) => (string) $m->kode_dapodik);
+    $saran = [];
+    foreach ($jumlah as $kode => $jml) {
+      $kode = (string) $kode;
+      $namaRef = $kerja['mapel_ref'][$kode] ?? null;
+      $masterId = 0;
+      $alasan = '';
+      if (isset($byKode[$kode])) {
+        $masterId = $byKode[$kode]->id;
+        $alasan = 'kode_dapodik';
+      } else {
+        $normRef = $this->normalisasiNama($namaRef);
+        if ($normRef !== '') {
+          $pas = $masters->filter(fn ($m) => $this->normalisasiNama($m->nama) === $normRef);
+          if ($pas->count() === 1) {
+            $masterId = $pas->first()->id;
+            $alasan = 'nama';
+          } else {
+            $meng = $masters->filter(function ($m) use ($normRef) {
+              $nm = $this->normalisasiNama($m->nama);
+              if ($nm === '' || min(strlen($nm), strlen($normRef)) < 10) {
+                return false;
+              }
+              return str_contains($nm, $normRef) || str_contains($normRef, $nm);
+            });
+            if ($meng->count() === 1) {
+              $masterId = $meng->first()->id;
+              $alasan = 'mengandung';
+            }
+          }
+        }
+      }
+      $saran[$kode] = ['nama_ref' => $namaRef, 'jumlah' => $jml, 'master_id' => $masterId, 'alasan' => $alasan];
+    }
+
+    return $saran;
+  }
+
+  private function normalisasiNama(?string $nama): string
+  {
+    $s = strtolower((string) $nama);
+    $s = preg_replace('/\(.*?\)/', ' ', $s);
+    $s = str_replace('dan budi pekerti', ' ', $s);
+    $s = preg_replace('/[^a-z0-9 ]/', ' ', $s);
+
+    return trim((string) preg_replace('/\s+/', ' ', $s));
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  // Resolusi pencocokan (dipakai pratinjau & terapkan)
+  // ─────────────────────────────────────────────────────────────
+
+  private function resolusi(array $kerja, array $petaMapel): array
+  {
+    $kodeSems = [];
+    foreach (['nilai', 'hadir', 'catatan', 'kenaikan', 'koku', 'ekskul'] as $jenis) {
+      foreach ($kerja[$jenis] as $r) {
+        $kodeSems[$r['sem']] = true;
+      }
+    }
+    $semester = [];
+    foreach (array_keys($kodeSems) as $kode) {
+      $kode = (string) $kode;
+      $tahun = (int) substr($kode, 0, 4);
+      $ke = substr($kode, 4, 1);
+      $tp = $tahun . '/' . ($tahun + 1);
+      $semester[$kode] = [
+        'model' => Semester::where('tahun_pelajaran', $tp)->where('semester', $ke === '1' ? 'Ganjil' : 'Genap')->first(),
+        'label' => $tp . ' ' . ($ke === '1' ? 'Ganjil' : 'Genap'),
+      ];
+    }
+
+    $guids = [];
+    foreach (['nilai', 'hadir', 'catatan', 'kenaikan', 'koku', 'ekskul'] as $jenis) {
+      foreach ($kerja[$jenis] as $r) {
+        $guids[$r['pd']] = true;
+      }
+    }
+    $byGuid = Siswa::whereIn('dapodik_id', array_keys($guids))->get()->keyBy('dapodik_id');
+    $siswaRes = [];
+    $takDikenal = [];
+    $nisnPerlu = [];
+    foreach (array_keys($guids) as $g) {
+      if (isset($byGuid[$g])) {
+        $siswaRes[$g] = $byGuid[$g];
+        continue;
+      }
+      $nisn = trim((string) ($kerja['siswa_ref'][$g]['nisn'] ?? ''));
+      if ($nisn !== '') {
+        $nisnPerlu[$nisn][] = $g;
+      } else {
+        $siswaRes[$g] = null;
+        $takDikenal[] = $kerja['siswa_ref'][$g]['nama'] ?? $g;
+      }
+    }
+    if ($nisnPerlu !== []) {
+      $byNisn = Siswa::whereIn('nisn', array_keys($nisnPerlu))->get()
+        ->groupBy(fn ($s) => trim((string) $s->nisn));
+      foreach ($nisnPerlu as $nisn => $gs) {
+        $cand = $byNisn->get($nisn, collect());
+        foreach ($gs as $g) {
+          if ($cand->count() === 1) {
+            $siswaRes[$g] = $cand->first();
+          } else {
+            $siswaRes[$g] = null;
+            $takDikenal[] = $kerja['siswa_ref'][$g]['nama'] ?? $g;
+          }
+        }
+      }
+    }
+
+    $siswaIds = [];
+    foreach ($siswaRes as $s) {
+      if ($s !== null) {
+        $siswaIds[$s->id] = true;
+      }
+    }
+    $anggotaIdx = [];
+    $pengampuIdx = [];
+    $existingNilai = [];
+    foreach ($semester as $info) {
+      if ($info['model'] === null) {
+        continue;
+      }
+      $semId = $info['model']->id;
+      $anggotaIdx[$semId] = RombelAnggota::with('rombel')
+        ->where('semester_id', $semId)->whereIn('siswa_id', array_keys($siswaIds))->get()
+        ->groupBy('siswa_id');
+      foreach (Pengampu::with('mapping')->where('semester_id', $semId)->get() as $p) {
+        $masterId = $p->mapping?->mapel_master_id;
+        if ($masterId) {
+          $pengampuIdx[$semId][$p->rombel_id . '|' . $masterId] ??= $p->id;
+        }
+      }
+      foreach (RaporNilaiAkhir::where('semester_id', $semId)->get() as $na) {
+        $existingNilai[$semId][$na->anggota_rombel_id . '|' . $na->mapel_master_id] = $na;
+      }
+    }
+    $ambilAnggota = function (string $semKode, string $pd, ?string $anggGuid) use ($semester, $siswaRes, $anggotaIdx) {
+      $siswa = $siswaRes[$pd] ?? null;
+      $model = $semester[$semKode]['model'] ?? null;
+      if ($siswa === null || $model === null) {
+        return null;
+      }
+      $cand = $anggotaIdx[$model->id][$siswa->id] ?? collect();
+      if ($anggGuid) {
+        foreach ($cand as $a) {
+          if ($a->dapodik_id === $anggGuid) {
+            return $a;
+          }
+        }
+      }
+
+      return $cand->count() === 1 ? $cand->first() : null;
+    };
+
+    $statistik = [];
+    $stat = function (string $jenis, string $sem, string $kolom) use (&$statistik) {
+      $statistik[$jenis][$sem] ??= ['total' => 0, 'terhubung' => 0, 'sudah_ada' => 0, 'lewati' => 0];
+      $statistik[$jenis][$sem][$kolom]++;
+    };
+
+    $nilaiRes = [];
+    foreach ($kerja['nilai'] as $r) {
+      $stat('nilai', $r['sem'], 'total');
+      $masterId = (int) ($petaMapel[$r['mapel']] ?? 0);
+      $anggota = $masterId > 0 ? $ambilAnggota($r['sem'], $r['pd'], $r['angg']) : null;
+      if ($masterId <= 0 || $anggota === null) {
+        $stat('nilai', $r['sem'], 'lewati');
+        continue;
+      }
+      $semId = $semester[$r['sem']]['model']->id;
+      $existing = $existingNilai[$semId][$anggota->id . '|' . $masterId] ?? null;
+      $aksi = 'buat';
+      if ($existing !== null) {
+        $aksi = ($existing->status === 'final' || $existing->nilai_akhir !== null) ? 'sudah_ada' : 'perbarui';
+      }
+      $stat('nilai', $r['sem'], $aksi === 'sudah_ada' ? 'sudah_ada' : 'terhubung');
+      $teksDesk = null;
+      foreach ($kerja['deskripsi'][$r['pd'] . '|' . $r['mapel'] . '|' . $r['sem']] ?? [] as $d) {
+        if ($d['angg'] !== null && $d['angg'] === $r['angg']) {
+          $teksDesk = $d['teks'];
+          break;
+        }
+        $teksDesk ??= $d['teks'];
+      }
+      $nilaiRes[] = [
+        'sem' => $r['sem'], 'anggota' => $anggota, 'master' => $masterId, 'nilai' => $r['nilai'],
+        'deskripsi' => $teksDesk,
+        'pengampu' => $pengampuIdx[$semId][$anggota->rombel_id . '|' . $masterId] ?? null,
+        'aksi' => $aksi, 'baris' => $existing,
+      ];
+    }
+
+    $pelengkapRes = [];
+    foreach ($kerja['hadir'] as $r) {
+      $stat('hadir', $r['sem'], 'total');
+      $anggota = $ambilAnggota($r['sem'], $r['pd'], $r['angg']);
+      if ($anggota === null) {
+        $stat('hadir', $r['sem'], 'lewati');
+        continue;
+      }
+      $stat('hadir', $r['sem'], 'terhubung');
+      $k = $r['sem'] . '|' . $anggota->id;
+      $pelengkapRes[$k] ??= ['sem' => $r['sem'], 'anggota' => $anggota, 'hadir' => null, 'catatan' => null, 'kenaikan' => null];
+      $pelengkapRes[$k]['hadir'] = ['s' => $r['s'], 'i' => $r['i'], 'a' => $r['a']];
+    }
+    foreach ($kerja['catatan'] as $r) {
+      $stat('catatan', $r['sem'], 'total');
+      $anggota = $ambilAnggota($r['sem'], $r['pd'], null);
+      if ($anggota === null) {
+        $stat('catatan', $r['sem'], 'lewati');
+        continue;
+      }
+      $stat('catatan', $r['sem'], 'terhubung');
+      $k = $r['sem'] . '|' . $anggota->id;
+      $pelengkapRes[$k] ??= ['sem' => $r['sem'], 'anggota' => $anggota, 'hadir' => null, 'catatan' => null, 'kenaikan' => null];
+      $pelengkapRes[$k]['catatan'] = $r['teks'];
+    }
+    foreach ($kerja['kenaikan'] as $r) {
+      $stat('kenaikan', $r['sem'], 'total');
+      $anggota = $ambilAnggota($r['sem'], $r['pd'], $r['angg']);
+      if ($anggota === null) {
+        $stat('kenaikan', $r['sem'], 'lewati');
+        continue;
+      }
+      $stat('kenaikan', $r['sem'], 'terhubung');
+      $k = $r['sem'] . '|' . $anggota->id;
+      $pelengkapRes[$k] ??= ['sem' => $r['sem'], 'anggota' => $anggota, 'hadir' => null, 'catatan' => null, 'kenaikan' => null];
+      $pelengkapRes[$k]['kenaikan'] = $r['naik'] === 1
+        ? ($this->kelasAkhirUntuk($anggota->rombel) ? 'lulus' : 'naik')
+        : 'tidak_naik';
+    }
+
+    $kokuRes = [];
+    foreach ($kerja['koku'] as $r) {
+      $stat('koku', $r['sem'], 'total');
+      $anggota = $ambilAnggota($r['sem'], $r['pd'], null);
+      if ($anggota === null) {
+        $stat('koku', $r['sem'], 'lewati');
+        continue;
+      }
+      $stat('koku', $r['sem'], 'terhubung');
+      $kokuRes[] = ['sem' => $r['sem'], 'anggota' => $anggota, 'teks' => $r['teks']];
+    }
+
+    $ekskulRes = [];
+    foreach ($kerja['ekskul'] as $r) {
+      $stat('ekskul', $r['sem'], 'total');
+      $anggota = $ambilAnggota($r['sem'], $r['pd'], $r['angg']);
+      $nama = ($r['kelas'] !== null ? ($kerja['ekskul_kelas'][$r['kelas']] ?? null) : null)
+        ?? ($r['ref'] !== null ? ($kerja['ekskul_ref'][$r['ref']] ?? null) : null);
+      if ($anggota === null || $nama === null || trim((string) $nama) === '') {
+        $stat('ekskul', $r['sem'], 'lewati');
+        continue;
+      }
+      $stat('ekskul', $r['sem'], 'terhubung');
+      $ekskulRes[] = ['sem' => $r['sem'], 'anggota' => $anggota, 'nama' => trim((string) $nama), 'predikat' => $r['pred'], 'teks' => $r['teks']];
+    }
+
+    return [
+      'semester' => $semester,
+      'statistik' => $statistik,
+      'nilai' => $nilaiRes,
+      'pelengkap' => array_values($pelengkapRes),
+      'koku' => $kokuRes,
+      'ekskul' => $ekskulRes,
+      'siswa_tak_dikenal' => array_slice(array_values(array_unique($takDikenal)), 0, 30),
+      'siswa_tak_dikenal_total' => count(array_unique($takDikenal)),
+    ];
+  }
+
+  private function kelasAkhirUntuk($rombel): bool
+  {
+    if ($rombel === null) {
+      return false;
+    }
+    $jenjang = strtoupper(trim((string) (Sekolah::find($rombel->sekolah_id)->jenjang ?? '')));
+    $akhir = ['SD' => 6, 'MI' => 6, 'SMP' => 9, 'MTS' => 9, 'SMA' => 12, 'MA' => 12, 'SMK' => 12, 'MAK' => 12][$jenjang] ?? 6;
+
+    return (int) $rombel->tingkat === $akhir;
+  }
+
+  /** Cek jangkar sesudah terapkan: nilai PAI Aisyah semester 2025/2026 Genap harus 85. */
+  private function cekJangkar(array $petaMapel): ?string
+  {
+    $masterId = (int) ($petaMapel['100011070'] ?? 0);
+    $siswa = Siswa::where('nama_siswa', 'like', '%Aisyah Noor Al Khummayro%')->first();
+    if ($masterId <= 0 || $siswa === null) {
+      return null;
+    }
+    $semester = Semester::where('tahun_pelajaran', '2025/2026')->where('semester', 'Genap')->first();
+    if ($semester === null) {
+      return null;
+    }
+    $anggota = RombelAnggota::where('siswa_id', $siswa->id)->where('semester_id', $semester->id)->first();
+    if ($anggota === null) {
+      return 'Cek jangkar: anggota rombel Aisyah pada 2025/2026 Genap tidak ditemukan.';
+    }
+    $na = RaporNilaiAkhir::where('anggota_rombel_id', $anggota->id)->where('mapel_master_id', $masterId)->first();
+    if ($na === null || $na->nilai_akhir === null) {
+      return 'Cek jangkar: nilai Aisyah (PAI, 2025/2026 Genap) belum terbaca.';
+    }
+    $nilai = rtrim(rtrim(number_format((float) $na->nilai_akhir, 2, '.', ''), '0'), '.');
+
+    return 'Cek jangkar: Aisyah Noor Al Khummayro — Pendidikan Agama — 2025/2026 Genap terbaca '
+      . $nilai . ((float) $na->nilai_akhir === 85.0 ? ' ✓ sesuai rapor eRapor.' : ' (di eRapor: 85).');
+  }
+}
