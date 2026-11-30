@@ -94,7 +94,6 @@ class RaporEkskulKelasController extends Controller
     $data = $request->validate([
       'ekskul_id' => ['nullable', 'integer'],
       'ekskul_baru' => ['nullable', 'string', 'max:150'],
-      'rombel_id' => ['required', 'integer'],
       'nama' => ['nullable', 'string', 'max:150'],
       'pembina_ptk_id' => ['nullable', 'integer'],
       'sk' => ['nullable', 'string', 'max:100'],
@@ -115,14 +114,14 @@ class RaporEkskulKelasController extends Controller
       'sekolah_id' => $sekolah->id,
       'semester_id' => $semester->id,
       'ekskul_id' => $ekskul->id,
-      'rombel_id' => $data['rombel_id'],
+      'rombel_id' => null,
       'nama' => trim((string) ($data['nama'] ?? '')) ?: $ekskul->nama,
       'pembina_ptk_id' => $data['pembina_ptk_id'] ?: null,
       'sk' => $data['sk'] ?? null,
       'jam_per_minggu' => $data['jam_per_minggu'] ?? null,
     ]);
 
-    return back()->with('success', 'Kelas ekskul dibuat. Lanjutkan dengan mengisi pesertanya.');
+    return back()->with('success', 'Kelas ekskul dibuat. Lanjutkan dengan mengisi anggotanya.');
   }
 
   public function update(Request $request, int $id)
@@ -154,31 +153,54 @@ class RaporEkskulKelasController extends Controller
     return back()->with('success', 'Kelas ekskul dihapus beserta pesertanya. Nilai yang sudah terlanjur tersimpan tetap ada di data rapor siswa.');
   }
 
-  /** Halaman peserta: centang siswa dari rombel kelas ini. */
-  public function peserta(int $id)
+  /** Halaman anggota: centang siswa dari rombel terpilih (lintas rombel). */
+  public function peserta(Request $request, int $id)
   {
     $this->pastikanAkses();
     $kelas = $this->muatKelas($id);
-    $anggotaRombel = RombelAnggota::with('siswa')
-      ->where('rombel_id', $kelas->rombel_id)
-      ->where('semester_id', $kelas->semester_id)
-      ->get()
-      ->sortBy(fn ($a) => $a->siswa?->nama_siswa ?? '')
-      ->values();
-    $terpilih = $kelas->peserta()->pluck('anggota_rombel_id')->all();
 
-    return view('content.rapor.ekskul-kelas-peserta', compact('kelas', 'anggotaRombel', 'terpilih'));
+    $rombels = Rombel::where('semester_id', $kelas->semester_id)
+      ->where('sekolah_id', $kelas->sekolah_id)
+      ->orderBy('nama_rombel')->get();
+    $rombel = $rombels->firstWhere('id', (int) $request->query('rombel')) ?? $rombels->first();
+
+    $anggotaRombel = collect();
+    if ($rombel) {
+      $anggotaRombel = RombelAnggota::with('siswa')
+        ->where('rombel_id', $rombel->id)
+        ->where('semester_id', $kelas->semester_id)
+        ->get()
+        ->sortBy(fn ($a) => $a->siswa?->nama_siswa ?? '')
+        ->values();
+    }
+    $terpilih = $kelas->peserta()->pluck('anggota_rombel_id')->all();
+    $anggotaSaatIni = $kelas->peserta()
+      ->with(['anggotaRombel.siswa', 'anggotaRombel.rombel'])
+      ->get()
+      ->sortBy(fn ($p) => $p->anggotaRombel?->siswa?->nama_siswa ?? '')
+      ->values();
+
+    return view('content.rapor.ekskul-kelas-peserta', compact(
+      'kelas', 'rombels', 'rombel', 'anggotaRombel', 'terpilih', 'anggotaSaatIni'
+    ));
   }
 
+  /**
+   * Simpan anggota untuk rombel yang sedang dibuka saja:
+   * anggota dari rombel lain tidak tersentuh.
+   */
   public function simpanPeserta(Request $request, int $id)
   {
     $this->pastikanAkses();
     $kelas = $this->muatKelas($id);
+    $rombelId = (int) $request->input('rombel_id');
     $dicentang = array_map('intval', (array) $request->input('anggota_ids', []));
-    $anggotaRombelIds = RombelAnggota::where('rombel_id', $kelas->rombel_id)
+
+    $anggotaRombelIds = RombelAnggota::where('rombel_id', $rombelId)
       ->where('semester_id', $kelas->semester_id)->pluck('id')->all();
 
     RaporKelasEkskulPeserta::where('kelas_ekskul_id', $kelas->id)
+      ->whereIn('anggota_rombel_id', $anggotaRombelIds)
       ->whereNotIn('anggota_rombel_id', $dicentang)
       ->delete();
     foreach ($dicentang as $anggotaId) {
@@ -190,6 +212,7 @@ class RaporEkskulKelasController extends Controller
       }
     }
 
-    return back()->with('success', 'Peserta kelas ekskul disimpan.');
+    return back()->with('success', 'Anggota kelas ekskul disimpan.');
   }
+
 }

@@ -17,7 +17,7 @@
 
   <div class="alert alert-info">
     Anda sedang menginput <strong>Nilai Ekskul</strong> untuk kelas
-    <strong>{{ $kelas->nama }}</strong> ({{ $kelas->rombel?->nama_rombel ?? '-' }}).
+    <strong>{{ $kelas->nama }}</strong>.
     Pilih predikat dan tulis keterangan tiap peserta; keterangan inilah yang tercetak di rapor.
     Kosongkan keduanya untuk menghapus nilai siswa. Dropdown <strong>Terapkan</strong> di kepala
     kolom Predikat mengisi predikat semua baris sekaligus.

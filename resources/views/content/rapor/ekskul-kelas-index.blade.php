@@ -21,8 +21,9 @@
     </div>
     <div class="card-body">
       <p class="text-muted">
-        Di halaman ini operator mengatur <strong>kelas ekskul per rombel, pesertanya, dan pembinanya</strong>
-        (mengikuti cara eRapor: satu kelas ekskul terikat satu rombel, lengkap dengan nomor SK dan jam per minggu).
+        Di halaman ini operator membuat <strong>kelas ekskul dan pembinanya</strong>
+        (ekskul tidak terikat satu rombel — anggotanya diisi lintas rombel seperti Kelompok Kokurikuler,
+        lengkap dengan nomor SK dan jam per minggu).
         Nilai diisi oleh pembina masing-masing lewat menu <strong>Nilai Ekskul</strong>.
         Master nama ekskul diatur di Pengaturan Rapor.
       </p>
@@ -48,9 +49,8 @@
               <tr>
                 <th style="width:3.5rem">No</th>
                 <th>Kelas Ekskul</th>
-                <th>Rombel</th>
                 <th>Pembina</th>
-                <th style="width:8rem">Peserta</th>
+                <th style="width:8rem">Anggota</th>
                 <th style="width:15rem">Aksi</th>
               </tr>
             </thead>
@@ -66,12 +66,11 @@
                       @if ($k->jam_per_minggu) · {{ $k->jam_per_minggu }} jam/minggu @endif
                     </div>
                   </td>
-                  <td>{{ $k->rombel?->nama_rombel ?? '-' }}</td>
                   <td>{{ $k->pembina?->nama_ptk ?? '— belum ditunjuk —' }}</td>
                   <td>{{ $k->peserta_count }} siswa</td>
                   <td>
                     <div class="d-flex flex-wrap gap-1">
-                      <a href="{{ route('rapor.ekskul.kelas.peserta', $k->id) }}" class="btn btn-outline-primary btn-sm text-nowrap"><i class="ri ri-group-line me-1"></i>Peserta</a>
+                      <a href="{{ route('rapor.ekskul.kelas.peserta', $k->id) }}" class="btn btn-outline-primary btn-sm text-nowrap"><i class="ri ri-group-line me-1"></i>Anggota</a>
                       <button type="button" class="btn btn-outline-secondary btn-sm btn-ubah-kelas" title="Ubah kelas ekskul"
                         data-id="{{ $k->id }}" data-nama="{{ $k->nama }}" data-pembina="{{ $k->pembina_ptk_id ?? '' }}" data-sk="{{ $k->sk ?? '' }}" data-jam="{{ $k->jam_per_minggu ?? '' }}"><i class="ri ri-pencil-line"></i></button>
                       <form method="POST" action="{{ route('rapor.ekskul.kelas.destroy', $k->id) }}" onsubmit="return confirm('Hapus kelas ekskul ini beserta pesertanya?')">
@@ -113,15 +112,6 @@
             @endif
             <input type="text" name="ekskul_baru" class="form-control mt-2" maxlength="150" placeholder="Atau buat ekskul baru, mis. Pramuka">
             <div class="form-text">Isi salah satu: pilih dari daftar ATAU tulis ekskul baru (otomatis jadi master).</div>
-          </div>
-          <div class="mb-3">
-            <label class="form-label">Rombel</label>
-            <select name="rombel_id" class="form-select" required>
-              <option value="">— pilih rombel —</option>
-              @foreach ($rombelList as $r)
-                <option value="{{ $r->id }}">{{ $r->nama_rombel }}</option>
-              @endforeach
-            </select>
           </div>
           <div class="mb-3">
             <label class="form-label">Nama Tampil (opsional)</label>

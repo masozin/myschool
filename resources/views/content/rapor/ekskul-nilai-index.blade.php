@@ -33,8 +33,7 @@
               <tr>
                 <th style="width:3.5rem">No</th>
                 <th>Kelas Ekskul</th>
-                <th>Rombel</th>
-                <th style="width:9rem">Peserta</th>
+                <th style="width:9rem">Anggota</th>
                 <th style="width:11rem">Aksi</th>
               </tr>
             </thead>
@@ -43,7 +42,6 @@
                 <tr>
                   <td>{{ $loop->iteration }}</td>
                   <td><span class="fw-semibold">{{ $k->nama }}</span></td>
-                  <td>{{ $k->rombel?->nama_rombel ?? '-' }}</td>
                   <td>{{ $k->peserta_count }} siswa</td>
                   <td><a href="{{ route('rapor.ekskul.nilai.grid', $k->id) }}" class="btn btn-primary btn-sm text-nowrap"><i class="ri ri-edit-line me-1"></i>Input Nilai</a></td>
                 </tr>
