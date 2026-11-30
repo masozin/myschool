@@ -510,7 +510,10 @@ Route::controller(RaporCetakController::class)
   ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah|Guru|Kepala Sekolah'])
   ->group(function () {
     Route::get('/kelas/{rombelId}/cetak', 'cetakRombel')->name('rapor.kelas.cetak');
+    Route::get('/kelas/{rombelId}/halaman-cetak', 'halamanCetak')->name('rapor.kelas.cetak.halaman');
     Route::get('/cetak/{anggotaId}', 'cetakSiswa')->name('rapor.cetak.siswa');
+    Route::get('/cetak/{anggotaId}/sampul', 'cetakSampul')->name('rapor.cetak.sampul');
+    Route::get('/cetak/{anggotaId}/identitas', 'cetakIdentitas')->name('rapor.cetak.identitas');
   });
 
 /*

@@ -180,6 +180,46 @@ class RaporCetakController extends Controller
     ];
   }
 
+  /** Data halaman sampul & identitas peserta didik. */
+  private function dataIdentitas(RombelAnggota $anggota, Rombel $rombel, ?Semester $semester): array
+  {
+    $siswa = $anggota->siswa;
+    $detail = $rombel->sekolah?->detailTerbaru;
+    $nis = SiswaRegistrasi::where('siswa_id', $anggota->siswa_id)
+      ->orderByDesc('id')->value('nis');
+
+    $bulan = [1 => 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli',
+      'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    $tglLahir = '-';
+    if ($siswa?->tgl_lahir) {
+      $t = $siswa->tgl_lahir;
+      $tglLahir = $t->day . ' ' . $bulan[(int) $t->month] . ' ' . $t->year;
+    }
+
+    return [
+      'nama' => $siswa?->nama_siswa ?? '-',
+      'nis' => $nis ?? '-',
+      'nisn' => $siswa?->nisn ?? '-',
+      'tempatLahir' => $siswa?->tempat_lahir ?? '-',
+      'tanggalLahir' => $tglLahir,
+      'jenisKelamin' => $siswa?->jenis_kelamin === 'L' ? 'Laki-laki' : ($siswa?->jenis_kelamin === 'P' ? 'Perempuan' : '-'),
+      'agama' => $siswa?->agama ?? '-',
+      'alamat' => $siswa?->alamat ?? '-',
+      'namaAyah' => $siswa?->nama_ayah ?? '-',
+      'pekerjaanAyah' => $siswa?->pekerjaan_ayah ?? '-',
+      'namaIbu' => $siswa?->nama_ibu ?? '-',
+      'pekerjaanIbu' => $siswa?->pekerjaan_ibu ?? '-',
+      'namaWali' => $siswa?->nama_wali ?? '-',
+      'pekerjaanWali' => $siswa?->pekerjaan_wali ?? '-',
+      'noHp' => $siswa?->no_hp ?? '-',
+      'namaSekolah' => $detail?->nama_sekolah ?? '-',
+      'alamatSekolah' => $detail?->alamat_sekolah ?? '-',
+      'npsn' => $rombel->sekolah?->npsn ?? '-',
+      'kelas' => $rombel->nama_rombel,
+      'tahunPelajaran' => $semester?->tahun_pelajaran ?? '-',
+    ];
+  }
+
   private function buatPdf(array $daftar, string $namaFile)
   {
     $pdf = Pdf::loadView('templates.rapor-template.rapor-sd', ['daftar' => $daftar])
@@ -192,6 +232,77 @@ class RaporCetakController extends Controller
       ]);
 
     return $pdf->stream($namaFile);
+  }
+
+  private function buatPdfView(string $view, array $daftar, string $namaFile)
+  {
+    $pdf = Pdf::loadView($view, ['daftar' => $daftar])
+      ->setPaper('a4', 'portrait')
+      ->setOptions([
+        'isHtml5ParserEnabled' => true,
+        'isRemoteEnabled' => false,
+        'defaultFont' => 'serif',
+        'dpi' => 150,
+      ]);
+
+    return $pdf->stream($namaFile);
+  }
+
+  /** Halaman cetak satu rombel: daftar siswa + tombol cetak per siswa/sampul/identitas/semua. */
+  public function halamanCetak(int $rombelId)
+  {
+    $this->pastikanAkses();
+    $rombel = Rombel::with(['ptk', 'sekolah.detailTerbaru'])->findOrFail($rombelId);
+    if (!$this->bolehCetak($rombel)) {
+      abort(403, 'Anda tidak berhak mencetak rapor rombel ini.');
+    }
+    $semester = Semester::find($rombel->semester_id) ?? $this->semesterAktif();
+    $anggota = RombelAnggota::with('siswa')
+      ->where('rombel_id', $rombel->id)
+      ->where('semester_id', $rombel->semester_id)
+      ->get()
+      ->sortBy(fn ($a) => $a->siswa?->nama_siswa ?? '')
+      ->values();
+
+    return view('content.rapor.kelas-cetak', compact('semester', 'rombel', 'anggota'));
+  }
+
+  /** Cetak sampul rapor satu siswa. */
+  public function cetakSampul(int $anggotaId)
+  {
+    $this->pastikanAkses();
+    $anggota = RombelAnggota::with(['siswa', 'rombel.ptk', 'rombel.sekolah.detailTerbaru'])
+      ->findOrFail($anggotaId);
+    $rombel = $anggota->rombel;
+    if (!$rombel || !$this->bolehCetak($rombel)) {
+      abort(403, 'Anda tidak berhak mencetak rapor rombel ini.');
+    }
+    $semester = Semester::find($rombel->semester_id) ?? $this->semesterAktif();
+
+    return $this->buatPdfView(
+      'templates.rapor-template.sampul',
+      [$this->dataIdentitas($anggota, $rombel, $semester)],
+      'sampul-' . $anggota->id . '.pdf'
+    );
+  }
+
+  /** Cetak halaman identitas peserta didik satu siswa. */
+  public function cetakIdentitas(int $anggotaId)
+  {
+    $this->pastikanAkses();
+    $anggota = RombelAnggota::with(['siswa', 'rombel.ptk', 'rombel.sekolah.detailTerbaru'])
+      ->findOrFail($anggotaId);
+    $rombel = $anggota->rombel;
+    if (!$rombel || !$this->bolehCetak($rombel)) {
+      abort(403, 'Anda tidak berhak mencetak rapor rombel ini.');
+    }
+    $semester = Semester::find($rombel->semester_id) ?? $this->semesterAktif();
+
+    return $this->buatPdfView(
+      'templates.rapor-template.identitas',
+      [$this->dataIdentitas($anggota, $rombel, $semester)],
+      'identitas-' . $anggota->id . '.pdf'
+    );
   }
 
   public function cetakSiswa(int $anggotaId)

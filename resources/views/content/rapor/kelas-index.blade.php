@@ -52,7 +52,7 @@
               @if ($semesterGenap && ($ringkasan[$r->id]['kelas_akhir'] ?? false))
                 <a href="{{ route('rapor.kelas.kelulusan', $r->id) }}" class="btn btn-outline-success btn-sm"><i class="ri ri-graduation-cap-line me-1"></i>Kelulusan</a>
               @endif
-              <a href="{{ route('rapor.kelas.cetak', $r->id) }}" target="_blank" class="btn btn-outline-secondary btn-sm"><i class="ri ri-printer-line me-1"></i>Cetak Massal</a>
+              <a href="{{ route('rapor.kelas.cetak.halaman', $r->id) }}" class="btn btn-outline-secondary btn-sm"><i class="ri ri-printer-line me-1"></i>Cetak</a>
               @if ($ringkasan[$r->id]['bisa_isi'] ?? false)
                 <form method="POST" action="{{ route('rapor.kelas.finalisasi', $r->id) }}" class="d-inline" onsubmit="return confirm('Kunci semua nilai akhir draf rombel ini? Sesudah final, guru tidak bisa mengubahnya lagi.')">
                   @csrf
