@@ -406,6 +406,10 @@ Route::controller(RaporNilaiController::class)
     Route::get('/nilai/{pengampuId}/deskripsi', 'gridDeskripsi')->name('rapor.nilai.deskripsi');
     Route::post('/nilai/{pengampuId}/kirim', 'kirim')->name('rapor.nilai.kirim');
     Route::post('/nilai/{pengampuId}/deskripsi/reset', 'resetDeskripsi')->name('rapor.nilai.deskripsi.reset');
+    Route::get('/nilai/{pengampuId}/impor', 'impor')->name('rapor.nilai.impor');
+    Route::get('/nilai/{pengampuId}/impor/template', 'templateImpor')->name('rapor.nilai.impor.template');
+    Route::post('/nilai/{pengampuId}/impor/pratinjau', 'pratinjauImpor')->name('rapor.nilai.impor.pratinjau');
+    Route::post('/nilai/{pengampuId}/impor/terapkan', 'terapkanImpor')->name('rapor.nilai.impor.terapkan');
     Route::get('/nilai/{pengampuId}/sumatif', 'gridSumatif')->name('rapor.nilai.sumatif');
     Route::post('/nilai/{pengampuId}/sumatif', 'simpanSumatif')->name('rapor.nilai.sumatif.simpan');
     Route::post('/nilai/{pengampuId}/penilaian', 'storePenilaian')->name('rapor.nilai.penilaian.store');

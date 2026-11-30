@@ -34,6 +34,7 @@
         <a href="{{ route('rapor.nilai.sumatif_akhir', $pengampu->id) }}" class="btn btn-primary"><i class="ri ri-edit-line me-1"></i>Input Nilai Sumatif Akhir</a>
         <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modal-bobot"><i class="ri ri-scales-line me-1"></i>Atur Bobot</button>
         <a href="{{ route('rapor.nilai.deskripsi', $pengampu->id) }}" class="btn btn-outline-primary"><i class="ri ri-file-text-line me-1"></i>Deskripsi &amp; Nilai Akhir</a>
+        <a href="{{ route('rapor.nilai.impor', $pengampu->id) }}" class="btn btn-outline-primary"><i class="ri ri-upload-2-line me-1"></i>Impor Nilai</a>
       </div>
       @if ($penilaians->isEmpty())
         <div class="alert alert-warning mt-3 mb-0">

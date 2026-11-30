@@ -28,6 +28,7 @@
         Input Nilai Sumatif — {{ $pengampu->mapping?->masterMapel?->nama }} — {{ $pengampu->rombel?->nama_rombel }}
       </h5>
       <div class="d-flex gap-2">
+        <a href="{{ route('rapor.nilai.impor', $pengampu->id) }}" class="btn btn-outline-primary btn-sm">Impor Nilai</a>
         <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modal-tambah-penilaian">Tambah Penilaian</button>
         <a href="{{ route('rapor.nilai.grid', $pengampu->id) }}" class="btn btn-outline-secondary btn-sm">Kembali ke Pratinjau</a>
       </div>

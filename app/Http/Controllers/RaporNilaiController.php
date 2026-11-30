@@ -18,6 +18,9 @@ use App\Models\Semester;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 /**
  * Input Nilai Rapor (eRapor Fase 1B, diperbarui Perbaikan #4).
@@ -455,6 +458,223 @@ class RaporNilaiController extends Controller
     }
 
     return back()->with('success', $pesan);
+  }
+
+  // ── IMPOR NILAI (Perbaikan #23) ─────────────────────────────────
+  // Guru mengisi nilai di Excel (template dari sistem), mengunggah,
+  // memeriksa pratinjau per sel, lalu menerapkan. Sel kosong pada
+  // berkas TIDAK mengubah data; siswa FINAL dilewati (upsertSel).
+
+  /** Halaman impor nilai satu pengampu (+ pratinjau dari sesi bila ada). */
+  public function impor(int $pengampuId)
+  {
+    $pengampu = $this->muatPengampu($pengampuId);
+    [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians, $bobotSet] =
+      $this->konteksKisi($pengampu);
+    $pratinjau = session("impor_nilai_{$pengampu->id}");
+
+    return view('content.rapor.nilai-impor', compact(
+      'pengampu', 'semester', 'penilaians', 'anggota', 'nilai', 'pratinjau'
+    ));
+  }
+
+  /** Unduh template Excel impor: kolom per penilaian + Sumatif Akhir, terisi nilai saat ini. */
+  public function templateImpor(int $pengampuId)
+  {
+    $pengampu = $this->muatPengampu($pengampuId);
+    [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians, $bobotSet] =
+      $this->konteksKisi($pengampu);
+
+    $buku = new Spreadsheet();
+    $sheet = $buku->getActiveSheet();
+    $sheet->setTitle('Nilai');
+    $sheet->setCellValue('A1', 'No');
+    $sheet->setCellValue('B1', 'NISN');
+    $sheet->setCellValue('C1', 'Nama Siswa');
+    $kolom = 4;
+    $kolomPenilaian = [];
+    foreach ($penilaians as $p) {
+      $label = ($p->target?->kode ?: 'Penilaian') . ' — ' . \Illuminate\Support\Str::limit($p->ringkasan, 40);
+      $sheet->setCellValueByColumnAndRow($kolom, 1, $label);
+      $sheet->setCellValueByColumnAndRow($kolom, 2, 'P' . $p->id);
+      $kolomPenilaian[$kolom] = $p->id;
+      $kolom++;
+    }
+    $sheet->setCellValueByColumnAndRow($kolom, 1, 'Sumatif Akhir');
+    $sheet->setCellValueByColumnAndRow($kolom, 2, 'SA');
+    $kolomSA = $kolom;
+
+    $baris = 3;
+    foreach ($anggota as $i => $a) {
+      $sheet->setCellValueByColumnAndRow(1, $baris, $i + 1);
+      $sheet->setCellValueExplicitByColumnAndRow(2, $baris, (string) ($a->siswa?->nisn ?? ''), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+      $sheet->setCellValueByColumnAndRow(3, $baris, $a->siswa?->nama_siswa ?? '-');
+      foreach ($kolomPenilaian as $k => $pid) {
+        $v = $nilai[$a->id]['P'][$pid] ?? null;
+        if ($v !== null) {
+          $sheet->setCellValueByColumnAndRow($k, $baris, $v);
+        }
+      }
+      $sa = $nilai[$a->id]['SA'] ?? null;
+      if ($sa !== null) {
+        $sheet->setCellValueByColumnAndRow($kolomSA, $baris, $sa);
+      }
+      $baris++;
+    }
+
+    $sheet->getStyle('A1:' . $sheet->getHighestColumn() . '1')->getFont()->setBold(true);
+    $sheet->getStyle('A2:' . $sheet->getHighestColumn() . '2')->getFont()->setSize(8)->getColor()->setRGB('999999');
+    $sheet->getColumnDimension('B')->setWidth(16);
+    $sheet->getColumnDimension('C')->setWidth(30);
+    $sheet->freezePane('D3');
+
+    $nama = 'template-nilai-' . $pengampu->id . '.xlsx';
+    $path = storage_path('app/' . $nama);
+    (new Xlsx($buku))->save($path);
+
+    return response()->download($path, $nama)->deleteFileAfterSend(true);
+  }
+
+  /** Baca berkas unggahan menjadi pratinjau per sel (disimpan di sesi). */
+  public function pratinjauImpor(Request $request, int $pengampuId)
+  {
+    $pengampu = $this->muatPengampu($pengampuId);
+    $request->validate(['file_excel' => 'required|file|mimes:xlsx,xls|max:5120']);
+    [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians, $bobotSet] =
+      $this->konteksKisi($pengampu);
+    $finalIds = $this->idFinal($mapelMasterId);
+    $penilaianById = $penilaians->keyBy('id');
+
+    try {
+      $sheet = IOFactory::load($request->file('file_excel')->getRealPath())->getSheet(0);
+    } catch (\Throwable $e) {
+      return back()->with('error', 'Berkas tidak dapat dibaca sebagai Excel.');
+    }
+
+    // Peta kolom dari baris kode (baris 2): P{id} = penilaian, SA = sumatif akhir.
+    $kolomPeta = [];
+    $kolomTerakhir = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::columnIndexFromString($sheet->getHighestColumn());
+    for ($k = 4; $k <= $kolomTerakhir; $k++) {
+      $kode = strtoupper(trim((string) $sheet->getCellByColumnAndRow($k, 2)->getValue()));
+      if ($kode === 'SA') {
+        $kolomPeta[$k] = ['tipe' => 'SA', 'id' => null];
+      } elseif (preg_match('/^P(\d+)$/', $kode, $m) && $penilaianById->has((int) $m[1])) {
+        $kolomPeta[$k] = ['tipe' => 'P', 'id' => (int) $m[1]];
+      }
+    }
+    if ($kolomPeta === []) {
+      return back()->with('error', 'Baris kode kolom (baris ke-2) tidak ditemukan. Gunakan template dari tombol Unduh Template dan jangan mengubah dua baris pertamanya.');
+    }
+
+    $perNisn = [];
+    $perNama = [];
+    foreach ($anggota as $a) {
+      if (($a->siswa?->nisn ?? '') !== '') {
+        $perNisn[trim((string) $a->siswa->nisn)] = $a;
+      }
+      $perNama[strtolower(trim((string) ($a->siswa?->nama_siswa ?? '')))][] = $a;
+    }
+
+    $selSiap = [];
+    $tampilan = [];
+    $takDitemukan = [];
+    for ($r = 3; $r <= $sheet->getHighestRow(); $r++) {
+      $nisn = trim((string) $sheet->getCellByColumnAndRow(2, $r)->getValue());
+      $nama = trim((string) $sheet->getCellByColumnAndRow(3, $r)->getValue());
+      if ($nisn === '' && $nama === '') {
+        continue;
+      }
+      $a = $perNisn[$nisn] ?? null;
+      if (!$a && $nama !== '' && count($perNama[strtolower($nama)] ?? []) === 1) {
+        $a = $perNama[strtolower($nama)][0];
+      }
+      if (!$a) {
+        $takDitemukan[] = $nama !== '' ? $nama : ('NISN ' . $nisn);
+        continue;
+      }
+      $terkunci = in_array($a->id, $finalIds, true);
+      $barisTampil = ['anggota_id' => $a->id, 'nama' => $a->siswa?->nama_siswa ?? '-', 'terkunci' => $terkunci, 'sel' => []];
+      foreach ($kolomPeta as $k => $peta) {
+        $mentah = $sheet->getCellByColumnAndRow($k, $r)->getValue();
+        $kunciSel = $peta['tipe'] === 'SA' ? 'SA' : ('P' . $peta['id']);
+        if ($mentah === null || trim((string) $mentah) === '') {
+          $barisTampil['sel'][$kunciSel] = ['status' => 'kosong', 'nilai' => null];
+          continue;
+        }
+        if (!is_numeric($mentah) || (float) $mentah < 0 || (float) $mentah > 100) {
+          $barisTampil['sel'][$kunciSel] = ['status' => 'ralat', 'nilai' => $mentah];
+          continue;
+        }
+        $v = (float) $mentah;
+        $lama = $peta['tipe'] === 'SA'
+          ? ($nilai[$a->id]['SA'] ?? null)
+          : ($nilai[$a->id]['P'][$peta['id']] ?? null);
+        $status = $terkunci ? 'terkunci' : ($lama === null ? 'baru' : ((float) $lama === $v ? 'sama' : 'berubah'));
+        $barisTampil['sel'][$kunciSel] = ['status' => $status, 'nilai' => $v, 'lama' => $lama];
+        if (!$terkunci) {
+          if ($peta['tipe'] === 'SA') {
+            $selSiap[$a->id]['SA'] = $v;
+          } else {
+            $selSiap[$a->id]['P'][$peta['id']] = $v;
+          }
+        }
+      }
+      $tampilan[] = $barisTampil;
+    }
+
+    session(["impor_nilai_{$pengampu->id}" => [
+      'sel' => $selSiap,
+      'tampilan' => $tampilan,
+      'kolom' => array_values(array_map(
+        fn ($peta) => $peta['tipe'] === 'SA' ? 'SA' : ('P' . $peta['id']),
+        $kolomPeta
+      )),
+      'tak_ditemukan' => $takDitemukan,
+    ]]);
+
+    return redirect()->route('rapor.nilai.impor', $pengampu->id)
+      ->with('success', 'Pratinjau impor siap — periksa tabelnya, lalu tekan Terapkan Impor.');
+  }
+
+  /** Terapkan pratinjau impor dari sesi melalui upsertSel yang sama dengan input manual. */
+  public function terapkanImpor(int $pengampuId)
+  {
+    $pengampu = $this->muatPengampu($pengampuId);
+    $data = session("impor_nilai_{$pengampu->id}");
+    if (!$data || empty($data['sel'])) {
+      return back()->with('error', 'Tidak ada pratinjau impor yang siap diterapkan. Unggah berkasnya dulu.');
+    }
+    $mapelMasterId = $pengampu->mapping?->mapel_master_id;
+    $finalIds = $this->idFinal($mapelMasterId);
+    $penilaianById = RaporPenilaian::where('pengampu_id', $pengampu->id)->get()->keyBy('id');
+
+    $tersimpan = 0;
+    $terkunci = 0;
+    DB::transaction(function () use ($pengampu, $data, $finalIds, $penilaianById, &$tersimpan, &$terkunci) {
+      $anggotaMap = $this->anggotaMap($pengampu);
+      foreach ($data['sel'] as $anggotaId => $perJenis) {
+        foreach (($perJenis['P'] ?? []) as $pid => $v) {
+          $p = $penilaianById[(int) $pid] ?? null;
+          if (!$p) {
+            continue;
+          }
+          $this->upsertSel($pengampu, $anggotaMap, $finalIds, (int) $anggotaId,
+            'sumatif', null, $p->target_id, (int) $pid, $v, $tersimpan, $terkunci);
+        }
+        if (isset($perJenis['SA'])) {
+          $this->upsertSel($pengampu, $anggotaMap, $finalIds, (int) $anggotaId,
+            'sumatif_akhir', null, null, null, $perJenis['SA'], $tersimpan, $terkunci);
+        }
+      }
+    });
+    session()->forget("impor_nilai_{$pengampu->id}");
+
+    $pesan = "Impor nilai diterapkan ({$tersimpan} sel tersimpan).";
+    if ($terkunci > 0) {
+      $pesan .= " {$terkunci} sel dilewati karena FINAL.";
+    }
+
+    return redirect()->route('rapor.nilai.grid', $pengampu->id)->with('success', $pesan);
   }
 
   private function gabungDaftar(array $items): string
