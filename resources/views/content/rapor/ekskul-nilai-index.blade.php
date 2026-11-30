@@ -24,8 +24,40 @@
       @if (!$ptk)
         <p class="text-muted mb-0">Akun Anda belum terhubung ke data PTK, jadi belum ada kelas ekskul yang berkaitan dengan Anda.</p>
       @endif
-      @if ($ptk && $kelasList->isEmpty() && $kelasWaliList->isEmpty())
-        <p class="text-muted mb-0">Belum ada kelas ekskul yang Anda bina, dan belum ada siswa rombel Anda yang mengikuti ekskul pada semester aktif. Penunjukan pembina dan peserta dilakukan operator lewat menu Kelas Ekskul.</p>
+      @if ($ptk && $kelasList->isEmpty() && $kelasWaliList->isEmpty() && $nilaiLama->isEmpty())
+        <p class="text-muted mb-0">Belum ada kelas ekskul yang Anda bina, dan belum ada siswa rombel Anda yang mengikuti ekskul pada semester ini. Penunjukan pembina dan peserta dilakukan operator lewat menu Kelas Ekskul.</p>
+      @endif
+      @if ($nilaiLama->isNotEmpty())
+        <div class="alert alert-info">
+          Semester ini tidak memakai kelas ekskul di MySchool (nilai berasal dari Migrasi eRapor).
+          Daftar di bawah hanya untuk dilihat — nilai yang sama tampil di cetak rapor siswa.
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead>
+              <tr>
+                <th style="width:3.5rem">No</th>
+                <th style="width:15rem">Siswa</th>
+                <th style="width:9rem">Rombel</th>
+                <th style="width:11rem">Ekstrakurikuler</th>
+                <th style="width:9rem">Predikat</th>
+                <th>Keterangan</th>
+              </tr>
+            </thead>
+            <tbody>
+              @foreach ($nilaiLama as $n)
+                <tr>
+                  <td>{{ $loop->iteration }}</td>
+                  <td>{{ $n['siswa'] }}</td>
+                  <td>{{ $n['rombel'] }}</td>
+                  <td>{{ $n['ekskul'] }}</td>
+                  <td>{{ $n['predikat'] }}</td>
+                  <td>{{ $n['keterangan'] }}</td>
+                </tr>
+              @endforeach
+            </tbody>
+          </table>
+        </div>
       @endif
       @if ($kelasList->isNotEmpty())
         <h6 class="mt-2">Kelas yang Anda bina</h6>

@@ -24,8 +24,36 @@
       @if (!$ptk)
         <p class="text-muted mb-0">Akun Anda belum terhubung ke data PTK, jadi belum ada kelompok yang Anda koordinir.</p>
       @endif
-      @if ($ptk && $kelompoks->isEmpty())
-        <p class="text-muted mb-0">Belum ada kelompok yang Anda koordinir pada semester aktif. Penunjukan koordinator dilakukan operator lewat menu Kelompok Kokurikuler.</p>
+      @if ($ptk && $kelompoks->isEmpty() && $narasiList->isEmpty())
+        <p class="text-muted mb-0">Belum ada kelompok yang Anda koordinir pada semester ini. Penunjukan koordinator dilakukan operator lewat menu Kelompok Kokurikuler.</p>
+      @endif
+      @if ($narasiList->isNotEmpty())
+        <div class="alert alert-info">
+          Semester ini tidak memakai kelompok kokurikuler di MySchool (deskripsi berasal dari Migrasi eRapor).
+          Daftar di bawah hanya untuk dilihat — deskripsi yang sama tampil di Rapor Kelas dan cetak rapor siswa.
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead>
+              <tr>
+                <th style="width:3.5rem">No</th>
+                <th style="width:16rem">Siswa</th>
+                <th style="width:10rem">Rombel</th>
+                <th>Deskripsi Kokurikuler</th>
+              </tr>
+            </thead>
+            <tbody>
+              @foreach ($narasiList as $n)
+                <tr>
+                  <td>{{ $loop->iteration }}</td>
+                  <td>{{ $n['siswa'] }}</td>
+                  <td>{{ $n['rombel'] }}</td>
+                  <td>{{ $n['narasi'] }}</td>
+                </tr>
+              @endforeach
+            </tbody>
+          </table>
+        </div>
       @endif
       @if ($kelompoks->isNotEmpty())
         <div class="table-responsive">
