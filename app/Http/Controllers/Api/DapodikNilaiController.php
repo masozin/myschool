@@ -211,6 +211,7 @@ class DapodikNilaiController extends Controller
         'pembelajaran_id' => $pembelajaranId,
         'semester_id' => $kodeSem,
         'semester_ke' => $semesterKe,
+        'updater_id' => $pengampu->ptk?->dapodik_id ?: $rombel?->gk_ptk_id,
         'siswa_dilewati' => $dilewati,
         'nilai' => $nilai,
       ];
