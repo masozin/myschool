@@ -479,6 +479,10 @@ Route::controller(RaporKokuNilaiController::class)
     Route::post('/nilai/kegiatan/{kegiatanId}/target', 'simpanTarget')->name('rapor.koku.nilai.target.simpan');
     Route::get('/nilai/kegiatan/{kegiatanId}', 'nilai')->name('rapor.koku.nilai.grid');
     Route::post('/nilai/kegiatan/{kegiatanId}', 'simpanNilai')->name('rapor.koku.nilai.grid.simpan');
+    Route::get('/nilai/kegiatan/{kegiatanId}/impor', 'imporNilai')->name('rapor.koku.nilai.impor');
+    Route::get('/nilai/kegiatan/{kegiatanId}/impor/template', 'templateImporNilai')->name('rapor.koku.nilai.impor.template');
+    Route::post('/nilai/kegiatan/{kegiatanId}/impor/pratinjau', 'pratinjauImporNilai')->name('rapor.koku.nilai.impor.pratinjau');
+    Route::post('/nilai/kegiatan/{kegiatanId}/impor/terapkan', 'terapkanImporNilai')->name('rapor.koku.nilai.impor.terapkan');
     Route::get('/nilai/{kelompokId}/deskripsi', 'deskripsi')->name('rapor.koku.nilai.deskripsi');
     Route::post('/nilai/{kelompokId}/deskripsi/generate', 'generateDeskripsi')->name('rapor.koku.nilai.deskripsi.generate');
     Route::post('/nilai/{kelompokId}/deskripsi', 'simpanDeskripsi')->name('rapor.koku.nilai.deskripsi.simpan');
