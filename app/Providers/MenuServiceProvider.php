@@ -256,7 +256,8 @@ class MenuServiceProvider extends ServiceProvider
       return false;
     }
 
-    $semester = \App\Models\Semester::where('is_active', true)->first()
+    $semester = \App\Models\Semester::sessionSemester()
+      ?? \App\Models\Semester::where('is_active', true)->first()
       ?? \App\Models\Semester::orderByDesc('id')->first();
     if (!$semester) {
       return false;

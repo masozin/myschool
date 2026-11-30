@@ -44,7 +44,8 @@ class RaporEkskulKelasController extends Controller
 
   private function semesterAktif(): ?Semester
   {
-    return Semester::where('is_active', true)->first()
+    return Semester::sessionSemester()
+      ?? Semester::where('is_active', true)->first()
       ?? Semester::orderByDesc('id')->first();
   }
 
