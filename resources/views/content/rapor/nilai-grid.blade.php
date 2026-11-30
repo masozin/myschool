@@ -98,8 +98,9 @@
       </div>
       <p class="text-muted mb-0">
         Nilai Sumatif adalah rata-rata tertimbang bobot dari semua penilaian sumatif siswa.
-        Nilai Rapor yang bertanda "pratinjau" belum tersimpan — simpan lewat halaman
-        <strong>Deskripsi &amp; Nilai Akhir</strong> dengan tombol Hitung, lalu kunci dengan tombol Kirim di sana.
+        Nilai Rapor tersimpan dan dihitung ulang otomatis setiap kali nilai atau bobot disimpan —
+        tanda "pratinjau" hanya muncul bila nilai akhir belum tersimpan. Kunci nilai dengan
+        tombol Kirim di halaman <strong>Deskripsi &amp; Nilai Akhir</strong>.
       </p>
     </div>
   </div>

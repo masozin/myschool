@@ -6,6 +6,7 @@ use App\Models\Ptk;
 use App\Models\RaporKelasEkskul;
 use App\Models\RaporNilaiEkskul;
 use App\Models\Rombel;
+use App\Models\RombelAnggota;
 use App\Models\Semester;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -30,7 +31,8 @@ class RaporEkskulNilaiController extends Controller
 {
   private function semesterAktif(): ?Semester
   {
-    return Semester::where('is_active', true)->first()
+    return Semester::sessionSemester()
+      ?? Semester::where('is_active', true)->first()
       ?? Semester::orderByDesc('id')->first();
   }
 
@@ -140,7 +142,31 @@ class RaporEkskulNilaiController extends Controller
       }
     }
 
-    return view('content.rapor.ekskul-nilai-index', compact('semester', 'ptk', 'kelasList', 'kelasWaliList'));
+    // Semester lama (mis. hasil Migrasi eRapor) tidak punya kelas
+    // ekskul — tampilkan nilai ekskul tersimpan (baris lama tanpa
+    // kelas) sebagai daftar baca-saja.
+    $nilaiLama = collect();
+    if ($kelasList->isEmpty() && $kelasWaliList->isEmpty() && $semester) {
+      $rows = RaporNilaiEkskul::with(['siswa', 'ekskul'])
+        ->where('semester_id', $semester->id)
+        ->whereNull('kelas_ekskul_id')->get();
+      if ($rows->isNotEmpty()) {
+        $rombelPerSiswa = RombelAnggota::with('rombel')
+          ->where('semester_id', $semester->id)
+          ->whereIn('siswa_id', $rows->pluck('siswa_id')->all())
+          ->get()->keyBy('siswa_id');
+        $nilaiLama = $rows->map(fn ($n) => [
+          'siswa' => $n->siswa?->nama_siswa ?? '-',
+          'rombel' => $rombelPerSiswa[$n->siswa_id]?->rombel?->nama_rombel ?? '-',
+          'ekskul' => $n->ekskul?->nama ?? '-',
+          'predikat' => RaporNilaiEkskul::PREDIKAT[$n->predikat] ?? $n->predikat,
+          'keterangan' => $n->keterangan,
+        ])->sort(fn ($a, $b) => strcmp($a['ekskul'], $b['ekskul']) ?: strcmp($a['siswa'], $b['siswa']))
+          ->values();
+      }
+    }
+
+    return view('content.rapor.ekskul-nilai-index', compact('semester', 'ptk', 'kelasList', 'kelasWaliList', 'nilaiLama'));
   }
 
   public function grid(int $kelasId)

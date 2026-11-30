@@ -19,6 +19,7 @@ use App\Http\Controllers\MapelMappingController;
 use App\Http\Controllers\MapelDapodikController;
 use App\Http\Controllers\RaporCetakController;
 use App\Http\Controllers\RaporLegerController;
+use App\Http\Controllers\RaporMigrasiController;
 use App\Http\Controllers\RaporStatusController;
 use App\Http\Controllers\RaporTargetController;
 use App\Http\Controllers\RaporKelasController;
@@ -557,6 +558,23 @@ Route::controller(RaporStatusController::class)
   ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah|Guru|Kepala Sekolah'])
   ->group(function () {
     Route::get('/kelas/{rombelId}/status', 'show')->name('rapor.kelas.status');
+  });
+
+/*
+|--------------------------------------------------------------------------
+| ERAPOR FASE 1E — Migrasi data eRapor lama (unggah dump → pratinjau
+| dengan pemetaan mapel → terapkan). Admin + Operator Sekolah.
+|--------------------------------------------------------------------------
+*/
+Route::controller(RaporMigrasiController::class)
+  ->prefix('rapor')
+  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah'])
+  ->group(function () {
+    Route::get('/migrasi', 'index')->name('rapor.migrasi');
+    Route::post('/migrasi/unggah', 'unggah')->name('rapor.migrasi.unggah');
+    Route::get('/migrasi/pratinjau', 'pratinjau')->name('rapor.migrasi.pratinjau');
+    Route::post('/migrasi/terapkan', 'terapkan')->name('rapor.migrasi.terapkan');
+    Route::post('/migrasi/batal', 'batal')->name('rapor.migrasi.batal');
   });
 
 /*

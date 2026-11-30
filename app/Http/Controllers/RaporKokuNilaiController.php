@@ -10,6 +10,7 @@ use App\Models\RaporKokuNilai;
 use App\Models\RaporKokuTema;
 use App\Models\RaporKokurikulerNarasi;
 use App\Models\RaporProfilDimensi;
+use App\Models\RombelAnggota;
 use App\Models\Semester;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -33,7 +34,8 @@ class RaporKokuNilaiController extends Controller
 {
   private function semesterAktif(): ?Semester
   {
-    return Semester::where('is_active', true)->first()
+    return Semester::sessionSemester()
+      ?? Semester::where('is_active', true)->first()
       ?? Semester::orderByDesc('id')->first();
   }
 
@@ -87,7 +89,28 @@ class RaporKokuNilaiController extends Controller
         ->orderBy('nama')->get();
     }
 
-    return view('content.rapor.koku-nilai-index', compact('semester', 'ptk', 'kelompoks'));
+    // Semester lama (mis. hasil Migrasi eRapor) tidak punya
+    // kelompok — tampilkan deskripsi kokurikuler tersimpan sebagai
+    // daftar baca-saja supaya hasil semester itu tetap terperiksa.
+    $narasiList = collect();
+    if ($kelompoks->isEmpty() && $semester) {
+      $narasi = RaporKokurikulerNarasi::with('siswa')
+        ->where('semester_id', $semester->id)->get();
+      if ($narasi->isNotEmpty()) {
+        $rombelPerSiswa = RombelAnggota::with('rombel')
+          ->where('semester_id', $semester->id)
+          ->whereIn('siswa_id', $narasi->pluck('siswa_id')->all())
+          ->get()->keyBy('siswa_id');
+        $narasiList = $narasi->map(fn ($n) => [
+          'siswa' => $n->siswa?->nama_siswa ?? '-',
+          'rombel' => $rombelPerSiswa[$n->siswa_id]?->rombel?->nama_rombel ?? '-',
+          'narasi' => $n->narasi,
+        ])->sort(fn ($a, $b) => strcmp($a['rombel'], $b['rombel']) ?: strcmp($a['siswa'], $b['siswa']))
+          ->values();
+      }
+    }
+
+    return view('content.rapor.koku-nilai-index', compact('semester', 'ptk', 'kelompoks', 'narasiList'));
   }
 
   // ── Tema & Kegiatan ──────────────────────────────────────────

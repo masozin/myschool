@@ -328,6 +328,16 @@
       ]
     },
     {
+      "name": "Migrasi eRapor",
+      "icon": "menu-icon icon-base ri ri-database-2-line",
+      "slug": "rapor.migrasi",
+      "url": "rapor/migrasi",
+      "roles": [
+        "Admin",
+        "Operator Sekolah"
+      ]
+    },
+    {
       "url": "https://sdn01ttr.ozinsq.my.id/erapor/",
       "icon": "menu-icon icon-base ri ri-external-link-line",
       "name": "eRapor Lama",
