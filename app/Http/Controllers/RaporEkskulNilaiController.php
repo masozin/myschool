@@ -9,6 +9,9 @@ use App\Models\Semester;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 /**
  * ERAPOR — Nilai Ekskul (Pembina Ekskul).
@@ -124,5 +127,273 @@ class RaporEkskulNilaiController extends Controller
     });
 
     return back()->with('success', 'Nilai ekskul disimpan. Keterangan inilah yang tampil di rapor siswa.');
+  }
+
+  // ── IMPOR NILAI EKSKUL (Perbaikan #27) ───────────────────────
+  // Pola sama dengan impor lain: unduh template per kelas ekskul,
+  // isi predikat + keterangan di Excel, unggah, periksa pratinjau,
+  // lalu terapkan. Sel kosong TIDAK mengubah data. Bila predikat
+  // diisi tetapi keterangan dikosongkan, keterangan diisi templat
+  // otomatis dari predikat — sama seperti input manual (#18).
+
+  /** Templat keterangan otomatis per predikat (salinan sisi server dari templat di kisi manual). */
+  private function templatKeterangan(RaporKelasEkskul $kelas, string $predikat): string
+  {
+    $nama = $kelas->nama;
+    return match ($predikat) {
+      'SB' => 'Sangat aktif mengikuti kegiatan ' . $nama . ' dan menunjukkan keterampilan yang sangat baik pada semester ini.',
+      'B' => 'Aktif mengikuti kegiatan ' . $nama . ' dengan keterampilan yang baik pada semester ini.',
+      'C' => 'Cukup aktif mengikuti kegiatan ' . $nama . ' pada semester ini dan keterampilannya masih perlu ditingkatkan.',
+      'K' => 'Kurang aktif mengikuti kegiatan ' . $nama . ' pada semester ini dan perlu bimbingan lebih lanjut agar keterampilannya meningkat.',
+      default => '',
+    };
+  }
+
+  /** Nilai tersimpan tergabung (baris kelas ini menang atas baris lama tanpa penanda kelas) — sama seperti grid(). */
+  private function nilaiTersimpan(RaporKelasEkskul $kelas, $peserta)
+  {
+    return RaporNilaiEkskul::where('ekskul_id', $kelas->ekskul_id)
+      ->where('semester_id', $kelas->semester_id)
+      ->whereIn('anggota_rombel_id', $peserta->pluck('id')->all())
+      ->get()
+      ->sortBy(fn ($n) => $n->kelas_ekskul_id === null ? 0 : 1)
+      ->keyBy('anggota_rombel_id');
+  }
+
+  /** Halaman impor nilai satu kelas ekskul (+ pratinjau dari sesi bila ada). */
+  public function impor(int $kelasId)
+  {
+    $kelas = $this->muatKelas($kelasId);
+    $peserta = $this->pesertaKelas($kelas);
+    $nilai = $this->nilaiTersimpan($kelas, $peserta);
+    $predikatList = RaporNilaiEkskul::PREDIKAT;
+    $pratinjau = session("impor_ekskul_{$kelas->id}");
+
+    return view('content.rapor.ekskul-nilai-impor', compact(
+      'kelas', 'peserta', 'nilai', 'predikatList', 'pratinjau'
+    ));
+  }
+
+  /** Unduh template Excel impor: kolom Predikat + Keterangan, terisi nilai saat ini. */
+  public function templateImpor(int $kelasId)
+  {
+    $kelas = $this->muatKelas($kelasId);
+    $peserta = $this->pesertaKelas($kelas);
+    $nilai = $this->nilaiTersimpan($kelas, $peserta);
+
+    $buku = new Spreadsheet();
+    $sheet = $buku->getActiveSheet();
+    $sheet->setTitle('Nilai Ekskul');
+    $sheet->setCellValue('A1', 'No');
+    $sheet->setCellValue('B1', 'NISN');
+    $sheet->setCellValue('C1', 'Nama Siswa');
+    $sheet->setCellValue('D1', 'Predikat (SB/B/C/K)');
+    $sheet->setCellValue('D2', 'P');
+    $sheet->setCellValue('E1', 'Keterangan');
+    $sheet->setCellValue('E2', 'K');
+
+    $baris = 3;
+    foreach ($peserta as $i => $a) {
+      $sheet->setCellValueByColumnAndRow(1, $baris, $i + 1);
+      $sheet->setCellValueExplicitByColumnAndRow(2, $baris, (string) ($a->siswa?->nisn ?? ''), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+      $sheet->setCellValueByColumnAndRow(3, $baris, $a->siswa?->nama_siswa ?? '-');
+      $n = $nilai[$a->id] ?? null;
+      if ($n?->predikat) {
+        $sheet->setCellValueByColumnAndRow(4, $baris, $n->predikat);
+      }
+      if ($n?->keterangan) {
+        $sheet->setCellValueByColumnAndRow(5, $baris, $n->keterangan);
+      }
+      $baris++;
+    }
+
+    $sheet->getStyle('A1:E1')->getFont()->setBold(true);
+    $sheet->getStyle('A2:E2')->getFont()->setSize(8)->getColor()->setRGB('999999');
+    $sheet->getColumnDimension('B')->setWidth(16);
+    $sheet->getColumnDimension('C')->setWidth(30);
+    $sheet->getColumnDimension('D')->setWidth(18);
+    $sheet->getColumnDimension('E')->setWidth(70);
+    $sheet->freezePane('D3');
+
+    $nama = 'template-ekskul-' . $kelas->id . '.xlsx';
+    $path = storage_path('app/' . $nama);
+    (new Xlsx($buku))->save($path);
+
+    return response()->download($path, $nama)->deleteFileAfterSend(true);
+  }
+
+  /** Baca berkas unggahan menjadi pratinjau per baris (disimpan di sesi). */
+  public function pratinjauImpor(Request $request, int $kelasId)
+  {
+    $kelas = $this->muatKelas($kelasId);
+    $request->validate(['file_excel' => 'required|file|mimes:xlsx,xls|max:5120']);
+    $peserta = $this->pesertaKelas($kelas);
+    $nilai = $this->nilaiTersimpan($kelas, $peserta);
+
+    try {
+      $sheet = IOFactory::load($request->file('file_excel')->getRealPath())->getSheet(0);
+    } catch (\Throwable $e) {
+      return back()->with('error', 'Berkas tidak dapat dibaca sebagai Excel.');
+    }
+
+    // Peta kolom dari baris kode (baris 2): P = predikat, K = keterangan.
+    $kolomPredikat = null;
+    $kolomKeterangan = null;
+    $kolomTerakhir = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::columnIndexFromString($sheet->getHighestColumn());
+    for ($k = 4; $k <= $kolomTerakhir; $k++) {
+      $kode = strtoupper(trim((string) $sheet->getCellByColumnAndRow($k, 2)->getValue()));
+      if ($kode === 'P') {
+        $kolomPredikat = $k;
+      } elseif ($kode === 'K') {
+        $kolomKeterangan = $k;
+      }
+    }
+    if ($kolomPredikat === null && $kolomKeterangan === null) {
+      return back()->with('error', 'Baris kode kolom (baris ke-2) tidak ditemukan. Gunakan template dari tombol Unduh Template dan jangan mengubah dua baris pertamanya.');
+    }
+
+    // Isian predikat yang diterima → kode resmi.
+    $petaPredikat = [
+      'sb' => 'SB', 'b' => 'B', 'c' => 'C', 'k' => 'K',
+      'sangat baik' => 'SB', 'baik' => 'B', 'cukup' => 'C', 'kurang' => 'K',
+    ];
+
+    $perNisn = [];
+    $perNama = [];
+    foreach ($peserta as $a) {
+      if (($a->siswa?->nisn ?? '') !== '') {
+        $perNisn[trim((string) $a->siswa->nisn)] = $a;
+      }
+      $perNama[strtolower(trim((string) ($a->siswa?->nama_siswa ?? '')))][] = $a;
+    }
+
+    $selSiap = [];
+    $tampilan = [];
+    $takDitemukan = [];
+    for ($r = 3; $r <= $sheet->getHighestRow(); $r++) {
+      $nisn = trim((string) $sheet->getCellByColumnAndRow(2, $r)->getValue());
+      $nama = trim((string) $sheet->getCellByColumnAndRow(3, $r)->getValue());
+      if ($nisn === '' && $nama === '') {
+        continue;
+      }
+      $a = $perNisn[$nisn] ?? null;
+      if (!$a && $nama !== '' && count($perNama[strtolower($nama)] ?? []) === 1) {
+        $a = $perNama[strtolower($nama)][0];
+      }
+      if (!$a) {
+        $takDitemukan[] = $nama !== '' ? $nama : ('NISN ' . $nisn);
+        continue;
+      }
+      $lama = $nilai[$a->id] ?? null;
+      $lamaPredikat = $lama?->predikat;
+      $lamaKet = $lama?->keterangan;
+
+      $mentahP = $kolomPredikat !== null ? $sheet->getCellByColumnAndRow($kolomPredikat, $r)->getValue() : null;
+      $mentahK = $kolomKeterangan !== null ? $sheet->getCellByColumnAndRow($kolomKeterangan, $r)->getValue() : null;
+      $teksP = $mentahP === null ? '' : trim((string) $mentahP);
+      $teksK = $mentahK === null ? '' : trim((string) $mentahK);
+
+      $barisTampil = [
+        'anggota_id' => $a->id,
+        'nama' => $a->siswa?->nama_siswa ?? '-',
+        'predikat' => ['status' => 'kosong', 'nilai' => null, 'lama' => $lamaPredikat],
+        'keterangan' => ['status' => 'kosong', 'nilai' => null, 'lama' => $lamaKet, 'otomatis' => false],
+      ];
+
+      if ($teksP === '' && $teksK === '') {
+        $tampilan[] = $barisTampil;
+        continue;
+      }
+      $predikatBaru = null;
+      if ($teksP !== '') {
+        $predikatBaru = $petaPredikat[strtolower($teksP)] ?? null;
+        if ($predikatBaru === null) {
+          $barisTampil['predikat'] = ['status' => 'ralat', 'nilai' => $teksP, 'lama' => $lamaPredikat];
+          $tampilan[] = $barisTampil;
+          continue;
+        }
+      }
+
+      // Nilai akhir baris ini: aspek yang tidak diisi mempertahankan nilai lama.
+      $predikatAkhir = $predikatBaru ?? $lamaPredikat;
+      $ketOtomatis = false;
+      if ($teksK !== '') {
+        $ketAkhir = $teksK;
+      } elseif ($predikatBaru !== null) {
+        $ketAkhir = $this->templatKeterangan($kelas, $predikatBaru);
+        $ketOtomatis = true;
+      } else {
+        $ketAkhir = $lamaKet;
+      }
+
+      if ($predikatBaru !== null) {
+        $barisTampil['predikat'] = [
+          'status' => $lamaPredikat === null ? 'baru' : ($lamaPredikat === $predikatBaru ? 'sama' : 'berubah'),
+          'nilai' => $predikatBaru,
+          'lama' => $lamaPredikat,
+        ];
+      }
+      if ($teksK !== '' || $ketOtomatis) {
+        $barisTampil['keterangan'] = [
+          'status' => $lamaKet === null || $lamaKet === '' ? 'baru' : ($lamaKet === $ketAkhir ? 'sama' : 'berubah'),
+          'nilai' => $ketAkhir,
+          'lama' => $lamaKet,
+          'otomatis' => $ketOtomatis,
+        ];
+      }
+      if ($barisTampil['predikat']['status'] !== 'kosong' || $barisTampil['keterangan']['status'] !== 'kosong') {
+        $selSiap[$a->id] = ['predikat' => $predikatAkhir, 'keterangan' => $ketAkhir];
+      }
+      $tampilan[] = $barisTampil;
+    }
+
+    session(["impor_ekskul_{$kelas->id}" => [
+      'sel' => $selSiap,
+      'tampilan' => $tampilan,
+      'tak_ditemukan' => $takDitemukan,
+    ]]);
+
+    return redirect()->route('rapor.ekskul.nilai.impor', $kelas->id)
+      ->with('success', 'Pratinjau impor siap — periksa tabelnya, lalu tekan Terapkan Impor.');
+  }
+
+  /** Terapkan pratinjau impor dari sesi (penulisan yang sama dengan simpan manual). */
+  public function terapkanImpor(int $kelasId)
+  {
+    $kelas = $this->muatKelas($kelasId);
+    $data = session("impor_ekskul_{$kelas->id}");
+    if (!$data || empty($data['sel'])) {
+      return back()->with('error', 'Tidak ada pratinjau impor yang siap diterapkan. Unggah berkasnya dulu.');
+    }
+    $peserta = $this->pesertaKelas($kelas)->keyBy('id');
+
+    $tersimpan = 0;
+    DB::transaction(function () use ($kelas, $data, $peserta, &$tersimpan) {
+      foreach ($data['sel'] as $anggotaId => $isi) {
+        $a = $peserta->get((int) $anggotaId);
+        if (!$a) {
+          continue;
+        }
+        RaporNilaiEkskul::updateOrCreate(
+          [
+            'anggota_rombel_id' => $a->id,
+            'ekskul_id' => $kelas->ekskul_id,
+            'semester_id' => $kelas->semester_id,
+          ],
+          [
+            'sekolah_id' => $kelas->sekolah_id,
+            'siswa_id' => $a->siswa_id,
+            'kelas_ekskul_id' => $kelas->id,
+            'predikat' => $isi['predikat'] ?? null,
+            'keterangan' => ($isi['keterangan'] ?? '') === '' ? null : $isi['keterangan'],
+          ]
+        );
+        $tersimpan++;
+      }
+    });
+    session()->forget("impor_ekskul_{$kelas->id}");
+
+    return redirect()->route('rapor.ekskul.nilai.grid', $kelas->id)
+      ->with('success', "Impor nilai ekskul diterapkan ({$tersimpan} peserta tersimpan).");
   }
 }

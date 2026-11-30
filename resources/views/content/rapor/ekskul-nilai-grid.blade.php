@@ -11,8 +11,9 @@
     <div class="alert alert-danger">{{ session('error') }}</div>
   @endif
 
-  <div class="mb-3">
+  <div class="mb-3 d-flex flex-wrap gap-2">
     <a href="{{ route('rapor.ekskul.nilai') }}" class="btn btn-outline-secondary btn-sm"><i class="ri ri-arrow-left-line me-1"></i>Kembali ke Daftar Kelas Binaan</a>
+    <a href="{{ route('rapor.ekskul.nilai.impor', $kelas->id) }}" class="btn btn-outline-primary btn-sm"><i class="ri ri-upload-2-line me-1"></i>Impor Nilai</a>
   </div>
 
   <div class="alert alert-info">

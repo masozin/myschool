@@ -515,6 +515,10 @@ Route::controller(RaporEkskulNilaiController::class)
     Route::get('/nilai', 'index')->name('rapor.ekskul.nilai');
     Route::get('/nilai/{kelasId}', 'grid')->name('rapor.ekskul.nilai.grid');
     Route::post('/nilai/{kelasId}', 'simpan')->name('rapor.ekskul.nilai.simpan');
+    Route::get('/nilai/{kelasId}/impor', 'impor')->name('rapor.ekskul.nilai.impor');
+    Route::get('/nilai/{kelasId}/impor/template', 'templateImpor')->name('rapor.ekskul.nilai.impor.template');
+    Route::post('/nilai/{kelasId}/impor/pratinjau', 'pratinjauImpor')->name('rapor.ekskul.nilai.impor.pratinjau');
+    Route::post('/nilai/{kelasId}/impor/terapkan', 'terapkanImpor')->name('rapor.ekskul.nilai.impor.terapkan');
   });
 
 Route::controller(RaporCetakController::class)
