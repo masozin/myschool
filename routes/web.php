@@ -22,6 +22,8 @@ use App\Http\Controllers\RaporLegerController;
 use App\Http\Controllers\RaporStatusController;
 use App\Http\Controllers\RaporTargetController;
 use App\Http\Controllers\RaporKelasController;
+use App\Http\Controllers\RaporEkskulKelasController;
+use App\Http\Controllers\RaporEkskulNilaiController;
 use App\Http\Controllers\RaporKokuKelompokController;
 use App\Http\Controllers\RaporKokuNilaiController;
 use App\Http\Controllers\RaporNilaiController;
@@ -472,6 +474,35 @@ Route::controller(RaporKokuNilaiController::class)
     Route::get('/nilai/{kelompokId}/deskripsi', 'deskripsi')->name('rapor.koku.nilai.deskripsi');
     Route::post('/nilai/{kelompokId}/deskripsi/generate', 'generateDeskripsi')->name('rapor.koku.nilai.deskripsi.generate');
     Route::post('/nilai/{kelompokId}/deskripsi', 'simpanDeskripsi')->name('rapor.koku.nilai.deskripsi.simpan');
+  });
+
+
+/*
+|--------------------------------------------------------------------------
+| ERAPOR — Ekstrakurikuler ala eRapor (Perbaikan #13)
+|--------------------------------------------------------------------------
+| Operator mengatur kelas ekskul per rombel + peserta + pembina;
+| nilai (predikat & keterangan) diisi pembina.
+*/
+Route::controller(RaporEkskulKelasController::class)
+  ->prefix('rapor/ekskul')
+  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah'])
+  ->group(function () {
+    Route::get('/kelas', 'index')->name('rapor.ekskul.kelas');
+    Route::post('/kelas', 'store')->name('rapor.ekskul.kelas.store');
+    Route::put('/kelas/{id}', 'update')->name('rapor.ekskul.kelas.update');
+    Route::delete('/kelas/{id}', 'destroy')->name('rapor.ekskul.kelas.destroy');
+    Route::get('/kelas/{id}/peserta', 'peserta')->name('rapor.ekskul.kelas.peserta');
+    Route::post('/kelas/{id}/peserta', 'simpanPeserta')->name('rapor.ekskul.kelas.peserta.simpan');
+  });
+
+Route::controller(RaporEkskulNilaiController::class)
+  ->prefix('rapor/ekskul')
+  ->middleware(['auth:sanctum', 'role:Guru'])
+  ->group(function () {
+    Route::get('/nilai', 'index')->name('rapor.ekskul.nilai');
+    Route::get('/nilai/{kelasId}', 'grid')->name('rapor.ekskul.nilai.grid');
+    Route::post('/nilai/{kelasId}', 'simpan')->name('rapor.ekskul.nilai.simpan');
   });
 
 Route::controller(RaporCetakController::class)

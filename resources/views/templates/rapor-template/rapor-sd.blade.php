@@ -127,7 +127,7 @@
             @foreach ($d['ekskul'] as $e)
               <tr>
                 <td class="tengah">{{ $loop->iteration }}</td>
-                <td>{{ $e->ekskul?->nama ?? '-' }}</td>
+                <td>{{ $e->kelasEkskul?->nama ?? $e->ekskul?->nama ?? '-' }}</td>
                 <td>{{ $e->keterangan ?? $e->predikat ?? '' }}</td>
               </tr>
             @endforeach

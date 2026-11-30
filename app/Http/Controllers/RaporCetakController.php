@@ -110,7 +110,7 @@ class RaporCetakController extends Controller
       ->where('semester_id', $rombel->semester_id)
       ->value('narasi');
 
-    $ekskul = RaporNilaiEkskul::with('ekskul')
+    $ekskul = RaporNilaiEkskul::with(['ekskul', 'kelasEkskul'])
       ->where('anggota_rombel_id', $anggota->id)
       ->where('semester_id', $rombel->semester_id)
       ->get();

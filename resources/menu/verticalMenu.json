@@ -298,6 +298,25 @@
       ]
     },
     {
+      "name": "Kelas Ekskul",
+      "icon": "menu-icon icon-base ri ri-trophy-line",
+      "slug": "rapor.ekskul.kelas",
+      "url": "rapor/ekskul/kelas",
+      "roles": [
+        "Admin",
+        "Operator Sekolah"
+      ]
+    },
+    {
+      "name": "Nilai Ekskul",
+      "icon": "menu-icon icon-base ri ri-medal-line",
+      "slug": "rapor.ekskul.nilai",
+      "url": "rapor/ekskul/nilai",
+      "roles": [
+        "Guru"
+      ]
+    },
+    {
       "name": "Leger Rapor",
       "icon": "menu-icon icon-base ri ri-table-line",
       "slug": "rapor.leger",

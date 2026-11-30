@@ -59,51 +59,35 @@
     </div>
   </div>
 
-  <form method="POST" action="{{ route('rapor.kelas.ekskul', $rombel->id) }}">
-    @csrf
-    <div class="card mb-4">
-      <div class="card-header"><h5 class="card-title mb-0">3. Ekstrakurikuler</h5></div>
-      <div class="card-body">
-        @if ($ekskulList->isEmpty())
-          <p class="text-muted mb-0">Belum ada master ekstrakurikuler aktif untuk sekolah ini — tambahkan di Pengaturan Rapor.</p>
-        @endif
-        @if ($ekskulList->isNotEmpty())
-          <div class="table-responsive">
-            <table class="table table-sm table-bordered align-middle">
-              <thead>
-                <tr>
-                  <th style="min-width:12rem">Siswa</th>
-                  @foreach ($ekskulList as $e)
-                    <th style="min-width:15rem">{{ $e->nama }} — Predikat &amp; Keterangan</th>
-                  @endforeach
-                </tr>
-              </thead>
-              <tbody>
-                @foreach ($anggota as $a)
-                  <tr>
-                    <td>{{ $a->siswa?->nama_siswa ?? '-' }}</td>
-                    @foreach ($ekskulList as $e)
-                      <td>
-                        <select class="form-select form-select-sm mb-1" name="ekskul[{{ $a->id }}][{{ $e->id }}][predikat]" @if (!$bolehUbah) disabled @endif>
-                          <option value="">—</option>
-                          @foreach (['SB', 'B', 'C', 'K'] as $p)
-                            <option value="{{ $p }}" @if (($nilaiEkskul[$a->id][$e->id]->predikat ?? '') === $p) selected @endif>{{ $p }}</option>
-                          @endforeach
-                        </select>
-                        <input type="text" class="form-control form-control-sm" name="ekskul[{{ $a->id }}][{{ $e->id }}][keterangan]"
-                          value="{{ $nilaiEkskul[$a->id][$e->id]->keterangan ?? '' }}" placeholder="Keterangan naratif" @if (!$bolehUbah) disabled @endif>
-                      </td>
-                    @endforeach
-                  </tr>
-                @endforeach
-              </tbody>
-            </table>
-          </div>
-          <button type="submit" class="btn btn-primary" @if (!$bolehUbah) disabled @endif>Simpan Ekstrakurikuler</button>
-        @endif
-      </div>
+  <div class="card mb-4">
+    <div class="card-header"><h5 class="card-title mb-0">3. Ekstrakurikuler (diisi Pembina Ekskul)</h5></div>
+    <div class="card-body">
+      <p class="text-muted">
+        Ekstrakurikuler kini diisi oleh <strong>pembina ekskul</strong> lewat menu
+        <strong>Nilai Ekskul</strong> (kelas ekskul &amp; pesertanya diatur operator lewat menu Kelas Ekskul).
+        Bagian ini hanya menampilkan hasil per siswa — nama ekskul dan keterangan inilah yang tercetak di rapor.
+      </p>
+      @foreach ($anggota as $a)
+        <div class="mb-3">
+          <label class="form-label">{{ $a->siswa?->nama_siswa ?? '-' }}</label>
+          @if (!empty($nilaiEkskul[$a->id]))
+            @foreach ($nilaiEkskul[$a->id] as $ne)
+              <div class="border rounded p-2 bg-light mb-1">
+                <strong>{{ $ne->kelasEkskul?->nama ?? $ne->ekskul?->nama ?? 'Ekskul' }}</strong>
+                @if ($ne->predikat)
+                  <span class="badge bg-secondary">{{ $ne->predikat }}</span>
+                @endif
+                <div>{{ $ne->keterangan ?? '— belum ada keterangan dari pembina —' }}</div>
+              </div>
+            @endforeach
+          @endif
+          @if (empty($nilaiEkskul[$a->id]))
+            <div class="border rounded p-2 bg-light">— tidak mengikuti ekskul / belum dinilai —</div>
+          @endif
+        </div>
+      @endforeach
     </div>
-  </form>
+  </div>
 
   <form method="POST" action="{{ route('rapor.kelas.pelengkap', $rombel->id) }}">
     @csrf
