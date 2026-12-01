@@ -78,14 +78,20 @@
               </thead>
               <tbody>
                 @foreach ($anggota as $a)
-                  <tr>
+                  @php($bedaAgama = isset($blokirAgama[$a->id]))
+                  <tr @if ($bedaAgama) class="table-secondary" @endif>
                     <td>{{ $loop->iteration }}</td>
-                    <td>{{ $a->siswa?->nama_siswa ?? '-' }}</td>
+                    <td>
+                      {{ $a->siswa?->nama_siswa ?? '-' }}
+                      @if ($bedaAgama)
+                        <span class="badge bg-secondary d-block mt-1" style="white-space:normal">Agama: {{ $blokirAgama[$a->id] }} — tidak diisi di mapel ini</span>
+                      @endif
+                    </td>
                     @foreach ($penilaians as $p)
                       <td>
                         <input type="number" step="0.01" min="0" max="100" class="form-control form-control-sm"
                           name="nilai[{{ $a->id }}][{{ $p->id }}]"
-                          value="{{ $nilai[$a->id]['P'][$p->id] ?? '' }}">
+                          value="{{ $nilai[$a->id]['P'][$p->id] ?? '' }}" @if ($bedaAgama) disabled @endif>
                       </td>
                     @endforeach
                   </tr>
@@ -93,6 +99,9 @@
               </tbody>
             </table>
           </div>
+          @if (!empty($blokirAgama))
+            <div class="alert alert-info py-2">Baris kelabu adalah siswa yang agamanya berbeda dengan mapel ini — selnya dikunci supaya tidak salah isi. Bila agama siswa itu yang keliru, perbaiki dulu data agamanya di menu Siswa.</div>
+          @endif
           <button type="submit" class="btn btn-primary">Simpan Nilai Sumatif</button>
         </div>
       </div>

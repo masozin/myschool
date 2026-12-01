@@ -244,17 +244,100 @@ class RaporNilaiController extends Controller
       ->pluck('siswa_id', 'id');
   }
 
+  // ── Penjaga agama (mapel grup induk AGAMA) ───────────────────
+  // Mapel varian agama (Islam/Kristen/Katolik/dst.) hanya boleh
+  // terisi untuk siswa beragama yang sama. Siswa yang agamanya
+  // tidak dikenal TIDAK diblokir — data agama yang belum lengkap
+  // bukan alasan mengunci nilai siapa pun.
+
+  /** @var array<int, array<int, string>> cache blokir per pengampu */
+  private array $blokirAgamaCache = [];
+
+  /** Normalisasi nama agama: ejaan lama diseragamkan. */
+  private function normAgama(?string $agama): ?string
+  {
+    $s = strtolower(trim((string) $agama));
+    if ($s === '') {
+      return null;
+    }
+
+    return [
+      'katholik' => 'katolik',
+      'protestan' => 'kristen',
+      'budha' => 'buddha',
+      'konghucu' => 'khonghucu',
+    ][$s] ?? $s;
+  }
+
+  /**
+   * Varian agama satu master (grup induk AGAMA), ternormalisasi;
+   * null bila master bukan varian agama atau variannya tidak
+   * dapat dikenali (penjaga tidak berlaku).
+   */
+  private function varianAgamaMaster($master): ?string
+  {
+    if ($master === null || ($master->grup_induk ?? null) !== 'AGAMA') {
+      return null;
+    }
+    $varian = $this->normAgama($master->nama_sub_mapel ?? null);
+    if ($varian !== null) {
+      return $varian;
+    }
+    // Cadangan: tebak dari kode master (mis. AGM-KRISTEN).
+    $kode = strtolower((string) ($master->kode ?? ''));
+    foreach (['islam', 'kristen', 'katolik', 'katholik', 'hindu', 'buddha', 'budha', 'khonghucu', 'konghucu'] as $kata) {
+      if (str_contains($kode, $kata)) {
+        return $this->normAgama($kata);
+      }
+    }
+
+    return null;
+  }
+
+  /**
+   * Peta anggota yang DIBLOKIR untuk pengampu ini:
+   * [anggota_id => label agama siswa]. Kosong bila mapelnya
+   * bukan varian agama. Dipakai view kisi (sel dinonaktifkan),
+   * upsertSel (simpan ditolak), dan hitungSemua (dilewati).
+   */
+  private function blokirAgama(Pengampu $pengampu): array
+  {
+    if (isset($this->blokirAgamaCache[$pengampu->id])) {
+      return $this->blokirAgamaCache[$pengampu->id];
+    }
+    $hasil = [];
+    $varian = $this->varianAgamaMaster($pengampu->mapping?->masterMapel);
+    if ($varian !== null) {
+      $anggota = RombelAnggota::with('siswa')
+        ->where('rombel_id', $pengampu->rombel_id)
+        ->where('semester_id', $pengampu->semester_id)
+        ->get();
+      foreach ($anggota as $a) {
+        $agamaSiswa = $this->normAgama($a->siswa?->agama ?? null);
+        if ($agamaSiswa !== null && $agamaSiswa !== $varian) {
+          $hasil[$a->id] = (string) ($a->siswa?->agama ?? '');
+        }
+      }
+    }
+
+    return $this->blokirAgamaCache[$pengampu->id] = $hasil;
+  }
+
   /** Simpan/hapus satu sel nilai; sel siswa FINAL dilewati. */
   private function upsertSel(
     Pengampu $pengampu, $anggotaMap, array $finalIds, int $anggotaId,
     string $jenis, ?int $tpId, ?int $targetId, ?int $penilaianId,
-    $mentah, int &$tersimpan, int &$terkunci
+    $mentah, int &$tersimpan, int &$terkunci, int &$terblokir
   ): void {
     if (!isset($anggotaMap[$anggotaId])) {
       return;
     }
     if (in_array($anggotaId, $finalIds, true)) {
       $terkunci++;
+      return;
+    }
+    if (isset($this->blokirAgama($pengampu)[$anggotaId])) {
+      $terblokir++;
       return;
     }
     $kunci = [
@@ -303,8 +386,10 @@ class RaporNilaiController extends Controller
     [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians, $bobotSet] =
       $this->konteksKisi($pengampu);
 
+    $blokirAgama = $this->blokirAgama($pengampu);
+
     return view('content.rapor.nilai-sumatif', compact(
-      'pengampu', 'semester', 'semesterKe', 'targets', 'penilaians', 'anggota', 'nilai'
+      'pengampu', 'semester', 'semesterKe', 'targets', 'penilaians', 'anggota', 'nilai', 'blokirAgama'
     ));
   }
 
@@ -318,7 +403,8 @@ class RaporNilaiController extends Controller
 
     $tersimpan = 0;
     $terkunci = 0;
-    DB::transaction(function () use ($request, $pengampu, $finalIds, $penilaians, &$tersimpan, &$terkunci) {
+    $terblokir = 0;
+    DB::transaction(function () use ($request, $pengampu, $finalIds, $penilaians, &$tersimpan, &$terkunci, &$terblokir) {
       $anggotaMap = $this->anggotaMap($pengampu);
       foreach ((array) $request->input('nilai', []) as $anggotaId => $perPenilaian) {
         foreach ((array) $perPenilaian as $penilaianId => $mentah) {
@@ -327,7 +413,7 @@ class RaporNilaiController extends Controller
             continue;
           }
           $this->upsertSel($pengampu, $anggotaMap, $finalIds, (int) $anggotaId,
-            'sumatif', null, $p->target_id, (int) $penilaianId, $mentah, $tersimpan, $terkunci);
+            'sumatif', null, $p->target_id, (int) $penilaianId, $mentah, $tersimpan, $terkunci, $terblokir);
         }
       }
     });
@@ -337,6 +423,9 @@ class RaporNilaiController extends Controller
     $pesan = "Nilai sumatif tersimpan ({$tersimpan} sel). Nilai akhir & deskripsi diperbarui otomatis.";
     if ($terkunci > 0) {
       $pesan .= " {$terkunci} sel dilewati karena nilai akhirnya sudah FINAL.";
+    }
+    if ($terblokir > 0) {
+      $pesan .= " {$terblokir} sel dilewati karena agama siswa berbeda dengan mapel ini.";
     }
 
     return back()->with('success', $pesan);
@@ -442,8 +531,10 @@ class RaporNilaiController extends Controller
     [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians, $bobotSet] =
       $this->konteksKisi($pengampu);
 
+    $blokirAgama = $this->blokirAgama($pengampu);
+
     return view('content.rapor.nilai-sumatif-akhir', compact(
-      'pengampu', 'semester', 'anggota', 'nilai'
+      'pengampu', 'semester', 'anggota', 'nilai', 'blokirAgama'
     ));
   }
 
@@ -455,11 +546,12 @@ class RaporNilaiController extends Controller
 
     $tersimpan = 0;
     $terkunci = 0;
-    DB::transaction(function () use ($request, $pengampu, $finalIds, &$tersimpan, &$terkunci) {
+    $terblokir = 0;
+    DB::transaction(function () use ($request, $pengampu, $finalIds, &$tersimpan, &$terkunci, &$terblokir) {
       $anggotaMap = $this->anggotaMap($pengampu);
       foreach ((array) $request->input('sumatif_akhir', []) as $anggotaId => $mentah) {
         $this->upsertSel($pengampu, $anggotaMap, $finalIds, (int) $anggotaId,
-          'sumatif_akhir', null, null, null, $mentah, $tersimpan, $terkunci);
+          'sumatif_akhir', null, null, null, $mentah, $tersimpan, $terkunci, $terblokir);
       }
     });
 
@@ -468,6 +560,9 @@ class RaporNilaiController extends Controller
     $pesan = "Nilai sumatif akhir tersimpan ({$tersimpan} sel). Nilai akhir & deskripsi diperbarui otomatis.";
     if ($terkunci > 0) {
       $pesan .= " {$terkunci} sel dilewati karena nilai akhirnya sudah FINAL.";
+    }
+    if ($terblokir > 0) {
+      $pesan .= " {$terblokir} sel dilewati karena agama siswa berbeda dengan mapel ini.";
     }
 
     return back()->with('success', $pesan);
@@ -663,7 +758,8 @@ class RaporNilaiController extends Controller
 
     $tersimpan = 0;
     $terkunci = 0;
-    DB::transaction(function () use ($pengampu, $data, $finalIds, $penilaianById, &$tersimpan, &$terkunci) {
+    $terblokir = 0;
+    DB::transaction(function () use ($pengampu, $data, $finalIds, $penilaianById, &$tersimpan, &$terkunci, &$terblokir) {
       $anggotaMap = $this->anggotaMap($pengampu);
       foreach ($data['sel'] as $anggotaId => $perJenis) {
         foreach (($perJenis['P'] ?? []) as $pid => $v) {
@@ -672,11 +768,11 @@ class RaporNilaiController extends Controller
             continue;
           }
           $this->upsertSel($pengampu, $anggotaMap, $finalIds, (int) $anggotaId,
-            'sumatif', null, $p->target_id, (int) $pid, $v, $tersimpan, $terkunci);
+            'sumatif', null, $p->target_id, (int) $pid, $v, $tersimpan, $terkunci, $terblokir);
         }
         if (isset($perJenis['SA'])) {
           $this->upsertSel($pengampu, $anggotaMap, $finalIds, (int) $anggotaId,
-            'sumatif_akhir', null, null, null, $perJenis['SA'], $tersimpan, $terkunci);
+            'sumatif_akhir', null, null, null, $perJenis['SA'], $tersimpan, $terkunci, $terblokir);
         }
       }
     });
@@ -686,6 +782,9 @@ class RaporNilaiController extends Controller
     $pesan = "Impor nilai diterapkan ({$tersimpan} sel tersimpan). Nilai akhir & deskripsi diperbarui otomatis.";
     if ($terkunci > 0) {
       $pesan .= " {$terkunci} sel dilewati karena FINAL.";
+    }
+    if ($terblokir > 0) {
+      $pesan .= " {$terblokir} sel dilewati karena agama siswa berbeda dengan mapel ini.";
     }
 
     return redirect()->route('rapor.nilai.grid', $pengampu->id)->with('success', $pesan);
@@ -977,12 +1076,19 @@ class RaporNilaiController extends Controller
     [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians, $bobotSet] =
       $this->konteksKisi($pengampu);
 
+    $blokir = $this->blokirAgama($pengampu);
     $terhitung = 0;
     DB::transaction(function () use (
-      $pengampu, $anggota, $nilai, $tps, $targets, $penilaians, $bobotSet, $mapelMasterId, &$terhitung
+      $pengampu, $anggota, $nilai, $tps, $targets, $penilaians, $bobotSet, $mapelMasterId, $blokir, &$terhitung
     ) {
       foreach ($anggota as $a) {
-        $komp = $this->komponenSiswa($nilai[$a->id] ?? [], $penilaians, $bobotSet['sumatif'], $bobotSet['sumatif_akhir']);
+        // Penjaga agama: siswa beda agama diperlakukan seperti
+        // tanpa nilai — nilai akhirnya tidak pernah terbentuk,
+        // dan draf salah lama (belum FINAL) dikosongkan oleh
+        // cabang na === null di bawah.
+        $komp = isset($blokir[$a->id])
+          ? ['na' => null]
+          : $this->komponenSiswa($nilai[$a->id] ?? [], $penilaians, $bobotSet['sumatif'], $bobotSet['sumatif_akhir']);
         $baris = RaporNilaiAkhir::firstOrNew([
           'anggota_rombel_id' => $a->id,
           'mapel_master_id' => $mapelMasterId,
