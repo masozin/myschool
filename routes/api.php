@@ -44,6 +44,7 @@ Route::middleware('bos.token')
   ->group(function () {
     Route::get('/cek', [DapodikSinkronController::class, 'cek']);
     Route::post('/', [DapodikSinkronController::class, 'sinkron']);
+    Route::post('/pasangkan', [DapodikSinkronController::class, 'pasangkan']);
   });
 
 /*
