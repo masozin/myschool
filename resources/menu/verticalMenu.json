@@ -224,17 +224,6 @@
       "menuHeader": "eRapor"
     },
     {
-      "name": "Tujuan Pembelajaran",
-      "icon": "menu-icon icon-base ri ri-target-line",
-      "slug": "rapor.tp",
-      "url": "rapor/tp",
-      "roles": [
-        "Admin",
-        "Operator Sekolah",
-        "Guru"
-      ]
-    },
-    {
       "name": "Target Capaian",
       "icon": "menu-icon icon-base ri ri-focus-3-line",
       "slug": "rapor.target",

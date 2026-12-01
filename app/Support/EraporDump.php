@@ -13,8 +13,10 @@ namespace App\Support;
  */
 class EraporDump
 {
-  /** Kolom yang disimpan per tabel. */
-  private const KOLOM_PERLU = [
+  /** Kolom yang disimpan per tabel. (Public: dipakai bersama oleh
+   * pembaca backup eRapor SP — EraporRsp — supaya daftar kolom
+   * yang perlu hanya terdefinisi di satu tempat.) */
+  public const KOLOM_PERLU = [
     'tabel_siswa' => ['peserta_didik_id', 'nisn', 'nm_siswa'],
     'tabel_nilaiakhir' => ['anggota_rombel_id', 'mata_pelajaran_id', 'semester_id', 'nilai_peng', 'peserta_didik_id'],
     'tabel_deskripsi' => ['mata_pelajaran_id', 'peserta_didik_id', 'semester_id', 'anggota_rombel_id', 'deskripsi_peng_m'],

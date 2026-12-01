@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Kurikulum;
 use App\Models\MapelMaster;
 use App\Models\Pengampu;
+use App\Models\Ptk;
 use App\Models\RaporEkskul;
 use App\Models\RaporKokurikulerNarasi;
 use App\Models\RaporNilaiAkhir;
@@ -12,11 +14,14 @@ use App\Models\RaporP5Nilai;
 use App\Models\RaporP5Peserta;
 use App\Models\RaporP5Projek;
 use App\Models\RaporPelengkap;
+use App\Models\Rombel;
 use App\Models\RombelAnggota;
 use App\Models\Sekolah;
 use App\Models\Semester;
 use App\Models\Siswa;
+use App\Models\SiswaRegistrasi;
 use App\Support\EraporDump;
+use App\Support\EraporRsp;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -34,6 +39,13 @@ use Illuminate\Support\Str;
  * Jembatan pencocokan: siswa lewat dapodik_id (cadangan NISN),
  * mapel lewat kode_dapodik / pemetaan manual, semester lewat
  * tahun pelajaran + ganjil/genap, anggota lewat siswa+semester.
+ *
+ * FASE 1G — sumber kedua: berkas backup aplikasi eRapor SP
+ * (.rsp, dibaca EraporRsp menjadi bentuk tabel yang sama).
+ * Tahun-tahun lama di sumber SP bisa belum punya fondasi di
+ * MySchool (semester/rombel/anggota), jadi jalur ini didahului
+ * siapkanFondasi() yang membuat yang kurang dari data backup
+ * itu sendiri (di pratinjau: di dalam transaksi yang dibatalkan).
  */
 class RaporMigrasiController extends Controller
 {
@@ -49,7 +61,8 @@ class RaporMigrasiController extends Controller
     return view('content.rapor.migrasi', compact('adaSesi'));
   }
 
-  /** Unggah dump .sql, urai, simpan sebagai berkas kerja, lanjut pratinjau. */
+  /** Unggah dump .sql (eRapor AIO) atau backup .rsp (eRapor SP),
+   * urai, simpan sebagai berkas kerja, lanjut pratinjau. */
   public function unggah(Request $request)
   {
     $request->validate([
@@ -58,29 +71,32 @@ class RaporMigrasiController extends Controller
       'berkas.max' => 'Ukuran berkas melebihi 30 MB.',
     ]);
     $berkas = $request->file('berkas');
-    if (strtolower($berkas->getClientOriginalExtension()) !== 'sql') {
-      return back()->with('error', 'Berkas harus berupa dump SQL eRapor (berekstensi .sql).');
+    $ext = strtolower($berkas->getClientOriginalExtension());
+    if (!in_array($ext, ['sql', 'rsp'], true)) {
+      return back()->with('error', 'Berkas harus berupa dump SQL eRapor (.sql) atau backup eRapor SP (.rsp).');
     }
+    $sumber = $ext === 'rsp' ? 'rsp' : 'sql';
 
     $token = Str::random(24);
     $dir = $this->direktoriKerja();
     if (!is_dir($dir)) {
       mkdir($dir, 0775, true);
     }
-    $pathSql = $dir . '/' . $token . '.sql';
-    $berkas->move($dir, $token . '.sql');
+    $pathBerkas = $dir . '/' . $token . '.' . $ext;
+    $berkas->move($dir, $token . '.' . $ext);
 
-    $hasil = EraporDump::baca($pathSql);
+    $hasil = $sumber === 'rsp' ? EraporRsp::baca($pathBerkas) : EraporDump::baca($pathBerkas);
     $kerja = $this->bangunKerja($hasil['tabel']);
+    $kerja['sumber'] = $sumber;
     if ($kerja['nilai'] === [] && $kerja['hadir'] === [] && $kerja['catatan'] === [] && $kerja['p5_nilai'] === []) {
-      @unlink($pathSql);
-      return back()->with('error', 'Tidak ditemukan data rapor pada berkas ini. Pastikan berkas adalah dump database eRapor (phpMyAdmin) yang memuat tabel nilai akhir.');
+      @unlink($pathBerkas);
+      return back()->with('error', 'Tidak ditemukan data rapor pada berkas ini. Pastikan berkas adalah dump database eRapor (phpMyAdmin) atau backup eRapor SP yang memuat tabel nilai akhir.');
     }
     file_put_contents($dir . '/' . $token . '.json', json_encode($kerja));
     session(['migrasi_erapor_token' => $token]);
 
     return redirect()->route('rapor.migrasi.pratinjau')
-      ->with('success', 'Dump terbaca: ' . number_format(count($kerja['nilai'])) . ' baris nilai akhir dari '
+      ->with('success', 'Berkas terbaca: ' . number_format(count($kerja['nilai'])) . ' baris nilai akhir dari '
         . count(array_unique(array_column($kerja['nilai'], 'sem'))) . ' semester.');
   }
 
@@ -97,7 +113,22 @@ class RaporMigrasiController extends Controller
     foreach ($saran as $kode => $s) {
       $petaSaran[(string) $kode] = (int) $s['master_id'];
     }
-    $res = $this->resolusi($kerja, $petaSaran);
+    // Sumber SP: angka pratinjau harus mencerminkan keadaan
+    // SESUDAH fondasi disiapkan, jadi fondasi dibuat di dalam
+    // transaksi yang kemudian DIBATALKAN — tidak ada yang
+    // tersimpan dari pratinjau.
+    $fondasiStat = null;
+    if (($kerja['sumber'] ?? 'sql') === 'rsp' && !empty($kerja['fondasi']['anggota'] ?? [])) {
+      DB::beginTransaction();
+      try {
+        $fondasiStat = $this->siapkanFondasi($kerja);
+        $res = $this->resolusi($kerja, $petaSaran);
+      } finally {
+        DB::rollBack();
+      }
+    } else {
+      $res = $this->resolusi($kerja, $petaSaran);
+    }
     $masters = MapelMaster::orderBy('nama')->get();
 
     return view('content.rapor.migrasi-pratinjau', [
@@ -113,6 +144,7 @@ class RaporMigrasiController extends Controller
       'siswaTakDikenal' => $res['siswa_tak_dikenal'],
       'siswaTakDikenalTotal' => $res['siswa_tak_dikenal_total'],
       'mapelRef' => $kerja['mapel_ref'],
+      'fondasi' => $fondasiStat,
     ]);
   }
 
@@ -128,13 +160,21 @@ class RaporMigrasiController extends Controller
     foreach ((array) $request->input('mapel', []) as $kode => $masterId) {
       $petaMapel[(string) $kode] = (int) $masterId;
     }
-    $res = $this->resolusi($kerja, $petaMapel);
     $hasil = [
       'nilai_dibuat' => 0, 'nilai_diperbarui' => 0, 'nilai_sudah_ada' => 0,
       'hadir' => 0, 'catatan' => 0, 'kenaikan' => 0, 'koku' => 0, 'ekskul' => 0,
       'p5_peserta' => 0, 'p5_nilai' => 0,
       'kode_terisi' => [],
+      'fondasi' => null,
     ];
+    // Sumber SP: siapkan fondasi (semester/rombel/anggota) lebih
+    // dulu dalam transaksinya sendiri — resolusi di bawah membaca
+    // anggota dari basis data, jadi fondasi harus sudah tersimpan.
+    // Idempoten: aman bila Terapkan diulang.
+    if (($kerja['sumber'] ?? 'sql') === 'rsp' && !empty($kerja['fondasi']['anggota'] ?? [])) {
+      $hasil['fondasi'] = DB::transaction(fn () => $this->siapkanFondasi($kerja));
+    }
+    $res = $this->resolusi($kerja, $petaMapel);
 
     foreach ($res['semester'] as $kodeSem => $infoSem) {
       // Kunci array PHP untuk string numerik berubah menjadi int —
@@ -337,7 +377,8 @@ class RaporMigrasiController extends Controller
       }
     }
 
-    $hasil['jangkar'] = $this->cekJangkar($petaMapel);
+    // Cek jangkar khas dump AIO (Fase 1E) — tidak berlaku untuk SP.
+    $hasil['jangkar'] = ($kerja['sumber'] ?? 'sql') === 'sql' ? $this->cekJangkar($petaMapel) : null;
     $this->hapusKerja($token);
     session()->forget('migrasi_erapor_token');
 
@@ -385,6 +426,7 @@ class RaporMigrasiController extends Controller
       return;
     }
     @unlink($this->direktoriKerja() . '/' . $token . '.sql');
+    @unlink($this->direktoriKerja() . '/' . $token . '.rsp');
     @unlink($this->direktoriKerja() . '/' . $token . '.json');
   }
 
@@ -394,7 +436,7 @@ class RaporMigrasiController extends Controller
     // Rapikan kolom kunci dari sisa spasi pengurai.
     foreach ($tabel as $nama => $barisList) {
       foreach ($barisList as $i => $r) {
-        foreach (['peserta_didik_id', 'anggota_rombel_id', 'semester_id', 'mata_pelajaran_id', 'nisn', 'id_kelas_ekskul', 'id_ekskul_baru', 'id_ekskul', 'id_project', 'id_profil_projek', 'id_subelemen', 'id_capaian', 'id_elemen', 'id_dimensi'] as $k) {
+        foreach (['peserta_didik_id', 'anggota_rombel_id', 'rombongan_belajar_id', 'ptk_id', 'semester_id', 'mata_pelajaran_id', 'nisn', 'id_kelas_ekskul', 'id_ekskul_baru', 'id_ekskul', 'id_project', 'id_profil_projek', 'id_subelemen', 'id_capaian', 'id_elemen', 'id_dimensi'] as $k) {
           if (isset($r[$k]) && is_string($r[$k])) {
             $tabel[$nama][$i][$k] = trim($r[$k]);
           }
@@ -406,6 +448,7 @@ class RaporMigrasiController extends Controller
       'nilai' => [], 'deskripsi' => [], 'hadir' => [], 'catatan' => [],
       'kenaikan' => [], 'koku' => [], 'ekskul' => [],
       'p5_nilai' => [], 'p5_catatan' => [],
+      'fondasi' => ['kelas' => [], 'anggota' => []],
     ];
     foreach ($tabel['tabel_siswa'] ?? [] as $r) {
       if (($r['peserta_didik_id'] ?? null) !== null) {
@@ -572,7 +615,226 @@ class RaporMigrasiController extends Controller
       ];
     }
 
+    // ── Fondasi (khusus sumber SP; dump SQL tidak membacanya) ──
+    // Bahan membuat semester/rombel/anggota yang belum ada di
+    // MySchool untuk tahun-tahun lama: daftar kelas + anggota
+    // kelas dari backup itu sendiri.
+    foreach ($tabel['tabel_kelas'] ?? [] as $r) {
+      $guid = $r['rombongan_belajar_id'] ?? null;
+      if ($guid === null || ($r['semester_id'] ?? null) === null) {
+        continue;
+      }
+      $kerja['fondasi']['kelas'][$guid] = [
+        'sem' => (string) $r['semester_id'],
+        'nama' => trim((string) ($r['nm_kelas'] ?? '')),
+        'tingkat' => (int) ($r['tingkat_pendidikan_id'] ?? 0),
+        'jenis' => (string) ($r['jenis_rombel'] ?? ''),
+        'ptk' => $r['ptk_id'] ?? null,
+      ];
+    }
+    foreach ($tabel['tabel_anggotakelas'] ?? [] as $r) {
+      if (($r['peserta_didik_id'] ?? null) === null || ($r['rombongan_belajar_id'] ?? null) === null || ($r['semester_id'] ?? null) === null) {
+        continue;
+      }
+      $kerja['fondasi']['anggota'][] = [
+        'sem' => (string) $r['semester_id'],
+        'pd' => $r['peserta_didik_id'],
+        'rombel' => $r['rombongan_belajar_id'],
+        'angg' => $r['anggota_rombel_id'] ?? null,
+      ];
+    }
+
     return $kerja;
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  // Fondasi semester/rombel/anggota (khusus sumber SP)
+  // ─────────────────────────────────────────────────────────────
+
+  /**
+   * Pastikan semester, rombel reguler, dan anggota rombel untuk
+   * tahun-tahun di backup SP ada di MySchool; buat/adopsi yang
+   * kurang dari data backup itu sendiri. Idempoten. Mengembalikan
+   * hitungan yang dibuat/diadopsi. Di pratinjau fungsi ini
+   * dijalankan di dalam transaksi yang dibatalkan, jadi angka
+   * yang sama berarti "akan dibuat/diadopsi saat Terapkan".
+   */
+  private function siapkanFondasi(array $kerja): array
+  {
+    $stat = [
+      'semester_dibuat' => 0, 'rombel_dibuat' => 0, 'rombel_diadopsi' => 0,
+      'anggota_dibuat' => 0, 'anggota_diadopsi' => 0, 'siswa_tak_terhubung' => 0,
+    ];
+    $kelas = $kerja['fondasi']['kelas'] ?? [];
+    $anggotaList = $kerja['fondasi']['anggota'] ?? [];
+    if ($kelas === [] || $anggotaList === []) {
+      return $stat;
+    }
+
+    // Resolusi siswa: GUID Dapodik → cadangan NISN tunggal
+    // (pola yang sama dengan resolusi()).
+    $guids = [];
+    foreach ($anggotaList as $a) {
+      $guids[$a['pd']] = true;
+    }
+    $byGuid = Siswa::whereIn('dapodik_id', array_keys($guids))->get()->keyBy('dapodik_id');
+    $siswaRes = [];
+    $nisnPerlu = [];
+    foreach (array_keys($guids) as $g) {
+      if (isset($byGuid[$g])) {
+        $siswaRes[$g] = $byGuid[$g];
+        continue;
+      }
+      $nisn = trim((string) ($kerja['siswa_ref'][$g]['nisn'] ?? ''));
+      if ($nisn !== '') {
+        $nisnPerlu[$nisn][] = $g;
+      } else {
+        $siswaRes[$g] = null;
+      }
+    }
+    if ($nisnPerlu !== []) {
+      $byNisn = Siswa::whereIn('nisn', array_keys($nisnPerlu))->get()
+        ->groupBy(fn ($s) => trim((string) $s->nisn));
+      foreach ($nisnPerlu as $nisn => $gs) {
+        $cand = $byNisn->get($nisn, collect());
+        foreach ($gs as $g) {
+          $siswaRes[$g] = $cand->count() === 1 ? $cand->first() : null;
+        }
+      }
+    }
+    $siswaIds = [];
+    foreach ($siswaRes as $s) {
+      if ($s === null) {
+        $stat['siswa_tak_terhubung']++;
+      } else {
+        $siswaIds[] = $s->id;
+      }
+    }
+
+    // Sekolah tujuan: modus sekolah registrasi siswa terhubung;
+    // cadangan sekolah pertama (pemasangan satu sekolah).
+    $sekolahId = null;
+    if ($siswaIds !== []) {
+      $sekolahId = SiswaRegistrasi::whereIn('siswa_id', $siswaIds)
+        ->select('sekolah_id', DB::raw('COUNT(*) as jml'))
+        ->groupBy('sekolah_id')->orderByDesc('jml')->value('sekolah_id');
+    }
+    $sekolahId = $sekolahId !== null ? (int) $sekolahId : (int) Sekolah::orderBy('id')->value('id');
+    if (!$sekolahId) {
+      return $stat;
+    }
+
+    // Semester per kode Dapodik ('20232' → 2023/2024 Genap).
+    $kodeSems = [];
+    foreach ($anggotaList as $a) {
+      $kodeSems[$a['sem']] = true;
+    }
+    foreach ($kelas as $k) {
+      $kodeSems[$k['sem']] = true;
+    }
+    $semesterPer = [];
+    foreach (array_keys($kodeSems) as $kode) {
+      $kode = (string) $kode;
+      $tahun = (int) substr($kode, 0, 4);
+      $ke = substr($kode, 4, 1);
+      $tp = $tahun . '/' . ($tahun + 1);
+      $nama = $ke === '1' ? 'Ganjil' : 'Genap';
+      $sem = Semester::where('tahun_pelajaran', $tp)->where('semester', $nama)->first();
+      if ($sem === null) {
+        $sem = Semester::create([
+          'kode_semester' => substr($tp, 2, 2) . substr($tp, 7, 2) . $ke,
+          'semester' => $nama,
+          'tahun_pelajaran' => $tp,
+          'is_active' => false,
+        ]);
+        $stat['semester_dibuat']++;
+      }
+      $semesterPer[$kode] = $sem;
+    }
+
+    // Rombel reguler (jenis '1') per GUID kelas: cocok GUID →
+    // adopsi nama ternormalisasi → buat baru.
+    $normal = fn (?string $n) => preg_replace('/[^a-z0-9]/', '', strtolower((string) $n));
+    $rombelPer = [];
+    foreach ($kelas as $guid => $k) {
+      if ($k['jenis'] !== '1') {
+        continue;
+      }
+      $sem = $semesterPer[$k['sem']] ?? null;
+      if ($sem === null) {
+        continue;
+      }
+      $rombel = Rombel::where('sekolah_id', $sekolahId)->where('semester_id', $sem->id)
+        ->where('dapodik_id', $guid)->first();
+      if ($rombel === null) {
+        $rombel = Rombel::where('sekolah_id', $sekolahId)->where('semester_id', $sem->id)
+          ->whereNull('dapodik_id')->get()
+          ->first(fn ($r) => $normal($r->nama_rombel) === $normal($k['nama']));
+        if ($rombel !== null) {
+          $rombel->update(['dapodik_id' => $guid]);
+          $stat['rombel_diadopsi']++;
+        }
+      }
+      if ($rombel === null) {
+        $kurikulumId = Rombel::where('sekolah_id', $sekolahId)->where('semester_id', $sem->id)
+          ->select('kurikulum_id', DB::raw('COUNT(*) as jml'))
+          ->groupBy('kurikulum_id')->orderByDesc('jml')->value('kurikulum_id')
+          ?? Kurikulum::orderBy('id')->value('id');
+        if (!$kurikulumId) {
+          continue;
+        }
+        $tingkat = $k['tingkat'];
+        if ($tingkat < 1 || $tingkat > 12) {
+          $tingkat = preg_match('/(\d{1,2})/', $k['nama'], $mm) ? (int) $mm[1] : 1;
+          $tingkat = max(1, min(12, $tingkat));
+        }
+        $wali = $k['ptk']
+          ? Ptk::where('sekolah_id', $sekolahId)->where('dapodik_id', $k['ptk'])->first()
+          : null;
+        $rombel = Rombel::create([
+          'dapodik_id' => $guid,
+          'nama_rombel' => $k['nama'] !== '' ? $k['nama'] : 'Rombel',
+          'tingkat' => $tingkat,
+          'kurikulum_id' => (int) $kurikulumId,
+          'semester_id' => $sem->id,
+          'sekolah_id' => $sekolahId,
+          'ptk_id' => $wali?->id,
+        ]);
+        $stat['rombel_dibuat']++;
+      }
+      $rombelPer[$guid] = $rombel;
+    }
+
+    // Anggota: buat bila belum ada; adopsi GUID bila baris yang
+    // ada masih kosong GUID-nya dan rombelnya sama. Baris yang
+    // sudah ada di rombel lain tidak dipindahkan.
+    foreach ($anggotaList as $a) {
+      $rombel = $rombelPer[$a['rombel']] ?? null;
+      $siswa = $siswaRes[$a['pd']] ?? null;
+      $sem = $semesterPer[$a['sem']] ?? null;
+      if ($rombel === null || $siswa === null || $sem === null) {
+        continue;
+      }
+      $ada = RombelAnggota::where('siswa_id', $siswa->id)->where('semester_id', $sem->id)
+        ->where('sekolah_id', $sekolahId)->first();
+      if ($ada !== null) {
+        if (!$ada->dapodik_id && $a['angg'] && (int) $ada->rombel_id === (int) $rombel->id) {
+          $ada->update(['dapodik_id' => $a['angg']]);
+          $stat['anggota_diadopsi']++;
+        }
+        continue;
+      }
+      RombelAnggota::create([
+        'dapodik_id' => $a['angg'],
+        'siswa_id' => $siswa->id,
+        'rombel_id' => $rombel->id,
+        'semester_id' => $sem->id,
+        'sekolah_id' => $sekolahId,
+      ]);
+      $stat['anggota_dibuat']++;
+    }
+
+    return $stat;
   }
 
   // ─────────────────────────────────────────────────────────────

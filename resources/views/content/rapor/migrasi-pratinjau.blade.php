@@ -59,12 +59,33 @@
       </div>
       @if ($siswaTakDikenalTotal > 0)
         <div class="alert alert-warning mt-3 mb-0">
-          <strong>{{ $siswaTakDikenalTotal }} siswa</strong> di dump tidak dikenal di MySchool (GUID Dapodik &amp; NISN tidak cocok) — baris mereka ikut dilewati.
+          <strong>{{ $siswaTakDikenalTotal }} siswa</strong> di berkas sumber tidak dikenal di MySchool (GUID Dapodik &amp; NISN tidak cocok) — baris mereka ikut dilewati.
           Contoh: {{ implode(', ', $siswaTakDikenal) }}.
         </div>
       @endif
     </div>
   </div>
+
+  @if (!empty($fondasi))
+    <div class="card mb-4">
+      <div class="card-header">
+        <h5 class="card-title mb-0">Fondasi Semester dari Backup (eRapor SP)</h5>
+      </div>
+      <div class="card-body">
+        <p class="text-muted mb-2">Backup ini membawa daftar kelas &amp; anggota kelasnya sendiri. Yang belum ada di MySchool akan dibuat dari data itu saat <strong>Terapkan</strong> — angka di bawah adalah rencana hasil simulasi pratinjau (belum ada yang disimpan). Angka <strong>Terhubung</strong> pada tabel di atas sudah menghitung fondasi ini.</p>
+        <ul class="mb-0">
+          <li>Semester dibuat: <strong>{{ number_format($fondasi['semester_dibuat']) }}</strong>;
+            rombel dibuat: <strong>{{ number_format($fondasi['rombel_dibuat']) }}</strong>
+            ({{ number_format($fondasi['rombel_diadopsi']) }} rombel lama dilengkapi GUID-nya);
+            anggota dibuat: <strong>{{ number_format($fondasi['anggota_dibuat']) }}</strong>
+            ({{ number_format($fondasi['anggota_diadopsi']) }} anggota lama dilengkapi GUID-nya).</li>
+          @if (($fondasi['siswa_tak_terhubung'] ?? 0) > 0)
+            <li><strong>{{ number_format($fondasi['siswa_tak_terhubung']) }} siswa</strong> di daftar anggota backup tidak dikenal di MySchool — anggota mereka tidak dibuat.</li>
+          @endif
+        </ul>
+      </div>
+    </div>
+  @endif
 
   <form method="POST" action="{{ route('rapor.migrasi.terapkan') }}">
     @csrf
