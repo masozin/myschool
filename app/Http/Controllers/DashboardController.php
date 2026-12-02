@@ -146,6 +146,22 @@ class DashboardController extends Controller
         // selalu menampilkan ikon).
         $data['logo']            = $sekolah->aset(SekolahLogo::TIPE_LOGO_SEKOLAH);
 
+        // Alamat web sekolah untuk kartu dashboard: web publik
+        // dari fitur Web Sekolah (aktif + fitur sekolahnya aktif)
+        // didahulukan; cadangan: kolom site di detail sekolah.
+        $web = $sekolah->webSekolah;
+        $site = $data['sekolahDetail']?->site;
+        if ($web && $web->tampilPublik()) {
+          $data['alamatWeb'] = route('web-sekolah.tampil', $web->slug);
+          $data['teksWeb']   = $data['alamatWeb'];
+        } elseif ($site) {
+          $data['teksWeb']   = $site;
+          $data['alamatWeb'] = str_starts_with($site, 'http') ? $site : 'https://' . $site;
+        } else {
+          $data['alamatWeb'] = null;
+          $data['teksWeb']   = null;
+        }
+
         // Statistik penyebaran gender per tingkat: anggota rombel pada
         // semester tampilan, SELALU hanya siswa aktif menurut definisi
         // baku (registrasi terbaru aktif di sekolah ini) — tidak lagi

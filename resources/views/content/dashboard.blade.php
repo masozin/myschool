@@ -368,15 +368,15 @@
                 <span class="badge bg-label-primary rounded-pill flex-shrink-0">{{ strtoupper($sekolah->jenjang) }}</span>
               </div>
               <ul class="list-unstyled d-flex flex-column gap-3 mb-0">
-                @if (!empty($sekolahDetail->site))
+                @if (!empty($alamatWeb))
                   <li class="d-flex align-items-start gap-3">
                     <span class="db-tile bg-label-primary text-primary">
                       <i class="ri ri-global-line"></i>
                     </span>
                     <div>
                       <small class="text-muted d-block">Website</small>
-                      <a href="{{ str_starts_with($sekolahDetail->site, 'http') ? $sekolahDetail->site : 'https://' . $sekolahDetail->site }}"
-                        target="_blank" rel="noopener" class="fw-medium">{{ $sekolahDetail->site }}</a>
+                      <a href="{{ $alamatWeb }}" target="_blank" rel="noopener"
+                        class="fw-medium">{{ $teksWeb }}</a>
                     </div>
                   </li>
                 @else
@@ -492,15 +492,15 @@
                       <span class="fw-medium">{{ $sekolahDetail->email ?? '-' }}</span>
                     </div>
                   </li>
-                  @if (!empty($sekolahDetail->site))
+                  @if (!empty($alamatWeb))
                     <li class="d-flex align-items-start gap-3">
                       <span class="db-tile bg-label-primary text-primary">
                         <i class="ri ri-global-line"></i>
                       </span>
                       <div>
                         <small class="text-muted d-block">Website</small>
-                        <a href="{{ str_starts_with($sekolahDetail->site, 'http') ? $sekolahDetail->site : 'https://' . $sekolahDetail->site }}"
-                          target="_blank" rel="noopener" class="fw-medium">{{ $sekolahDetail->site }}</a>
+                        <a href="{{ $alamatWeb }}" target="_blank" rel="noopener"
+                          class="fw-medium">{{ $teksWeb }}</a>
                       </div>
                     </li>
                   @endif
