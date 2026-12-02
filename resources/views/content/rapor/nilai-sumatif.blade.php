@@ -15,6 +15,16 @@
   @endif
 
 
+  <style>
+    /* Kisi melekat (Gelombang tampilan 1): kepala tabel serta
+       kolom No & Nama tetap terlihat saat kisi digulir. */
+    .kisi-scroll { max-height: 68vh; overflow: auto; }
+    .kisi-scroll thead th { position: sticky; top: 0; z-index: 3; background-color: var(--bs-body-bg); }
+    .kisi-scroll .kolom-no { position: sticky; left: 0; z-index: 2; background-color: var(--bs-body-bg); }
+    .kisi-scroll .kolom-nama { position: sticky; left: 3rem; z-index: 2; background-color: var(--bs-body-bg); box-shadow: 4px 0 6px -4px rgba(0, 0, 0, .25); }
+    .kisi-scroll thead .kolom-no, .kisi-scroll thead .kolom-nama { z-index: 4; }
+  </style>
+
   <div class="alert alert-info">
     Anda sedang menginput <strong>Nilai Sumatif</strong> untuk pelajaran
     <strong>{{ $pengampu->mapping?->masterMapel?->nama }}</strong>, kelas
@@ -35,11 +45,9 @@
     </div>
     <div class="card-body">
       <p class="text-muted mb-0">
-        Setiap kolom adalah satu <strong>penilaian</strong> untuk satu target capaian, dengan batas
-        ketercapaian dan bobotnya sendiri. Tekan <strong>Tambah Penilaian</strong> untuk menambah kolom —
-        di sana target capaian dapat dipilih dari daftar atau dibuat baru bila belum ada.
-        Nilai sumatif siswa adalah rata-rata tertimbang bobot dari semua penilaian.
-        Nilai lama model per-target/satu kolom (bila ada) tetap ikut dihitung dengan bobot 1.
+        Setiap kolom adalah satu <strong>penilaian</strong> (satu target capaian, dengan batas dan bobotnya sendiri).
+        Tekan <strong>Tambah Penilaian</strong> untuk menambah kolom. Nilai akhir di kolom paling kanan
+        ter-update otomatis setiap kali Anda menyimpan.
       </p>
       @if ($penilaians->isEmpty())
         <div class="alert alert-warning mt-3 mb-0">Belum ada penilaian. Tekan Tambah Penilaian untuk membuat yang pertama.</div>
@@ -52,12 +60,16 @@
       @csrf
       <div class="card mb-4">
         <div class="card-body">
-          <div class="table-responsive">
+          <div class="d-flex align-items-center mb-3">
+            <button type="submit" class="btn btn-primary btn-simpan-kisi">Simpan Nilai Sumatif</button>
+            <span class="status-simpan-kisi ms-2 small text-muted" role="status"></span>
+          </div>
+          <div class="table-responsive kisi-scroll">
             <table class="table table-sm table-bordered align-middle">
               <thead>
                 <tr>
-                  <th style="width:3rem">No</th>
-                  <th style="min-width:13rem">Nama</th>
+                  <th class="kolom-no" style="width:3rem">No</th>
+                  <th class="kolom-nama" style="min-width:13rem">Nama</th>
                   @foreach ($penilaians as $p)
                     <th style="min-width:8rem" title="{{ $p->target_teks }}">
                       <div>{{ $p->target?->kode ?: 'Penilaian ' . $loop->iteration }}</div>
@@ -74,14 +86,15 @@
                       </div>
                     </th>
                   @endforeach
+                  <th class="text-end" style="min-width:6.5rem">Nilai Akhir</th>
                 </tr>
               </thead>
               <tbody>
                 @foreach ($anggota as $a)
                   @php($bedaAgama = isset($blokirAgama[$a->id]))
                   <tr @if ($bedaAgama) class="table-secondary" @endif>
-                    <td>{{ $loop->iteration }}</td>
-                    <td>
+                    <td class="kolom-no">{{ $loop->iteration }}</td>
+                    <td class="kolom-nama">
                       {{ $a->siswa?->nama_siswa ?? '-' }}
                       @if ($bedaAgama)
                         <span class="badge bg-secondary d-block mt-1" style="white-space:normal">Agama: {{ $blokirAgama[$a->id] }} — tidak diisi di mapel ini</span>
@@ -94,6 +107,7 @@
                           value="{{ $nilai[$a->id]['P'][$p->id] ?? '' }}" @if ($bedaAgama) disabled @endif>
                       </td>
                     @endforeach
+                    <td class="text-end fw-semibold" data-na-untuk="{{ $a->id }}">{{ isset($akhir[$a->id]) && $akhir[$a->id]->nilai_akhir !== null ? (int) round((float) $akhir[$a->id]->nilai_akhir) : '–' }}</td>
                   </tr>
                 @endforeach
               </tbody>
@@ -102,8 +116,8 @@
           @if (!empty($blokirAgama))
             <div class="alert alert-info py-2">Baris kelabu adalah siswa yang agamanya berbeda dengan mapel ini — selnya dikunci supaya tidak salah isi. Bila agama siswa itu yang keliru, perbaiki dulu data agamanya di menu Siswa.</div>
           @endif
-          <button type="submit" class="btn btn-primary" id="btn-simpan-kisi">Simpan Nilai Sumatif</button>
-          <span id="status-simpan-kisi" class="ms-2 small text-muted" role="status"></span>
+          <button type="submit" class="btn btn-primary btn-simpan-kisi">Simpan Nilai Sumatif</button>
+          <span class="status-simpan-kisi ms-2 small text-muted" role="status"></span>
         </div>
       </div>
     </form>
@@ -237,12 +251,13 @@
     document.addEventListener('DOMContentLoaded', function () {
       var form = document.getElementById('form-kisi-ajax');
       if (!form) return;
-      var btn = document.getElementById('btn-simpan-kisi');
-      var status = document.getElementById('status-simpan-kisi');
+      var btns = form.querySelectorAll('.btn-simpan-kisi');
+      var statusEls = form.querySelectorAll('.status-simpan-kisi');
+      function setStatus(t) { statusEls.forEach(function (s) { s.textContent = t; }); }
       form.addEventListener('submit', function (e) {
         e.preventDefault();
-        if (btn) btn.disabled = true;
-        if (status) status.textContent = 'Menyimpan…';
+        btns.forEach(function (b) { b.disabled = true; });
+        setStatus('Menyimpan…');
         fetch(form.action, {
           method: 'POST',
           body: new FormData(form),
@@ -251,8 +266,14 @@
           if (!r.ok) throw new Error('gagal');
           return r.json();
         }).then(function (j) {
-          if (status) status.textContent = '✓ ' + (j.pesan || 'Tersimpan.');
-          if (btn) btn.disabled = false;
+          setStatus('✓ ' + (j.pesan || 'Tersimpan.'));
+          if (j.na) {
+            Object.keys(j.na).forEach(function (id) {
+              var sel = form.querySelector('[data-na-untuk="' + id + '"]');
+              if (sel) sel.textContent = (j.na[id] === null || j.na[id] === undefined) ? '–' : Math.round(parseFloat(j.na[id]));
+            });
+          }
+          btns.forEach(function (b) { b.disabled = false; });
         }).catch(function () {
           form.submit();
         });

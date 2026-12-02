@@ -28,15 +28,33 @@
                 <th style="width:3.5rem">No</th>
                 <th>Mata Pelajaran</th>
                 <th>Kelas</th>
+                <th style="width:15rem">Progres Nilai Akhir</th>
+                <th style="width:11rem">Status</th>
                 <th style="width:10rem">Aksi</th>
               </tr>
             </thead>
             <tbody>
               @foreach ($pengampu as $p)
+                @php($pr = $progres[$p->id] ?? null)
                 <tr>
                   <td>{{ $loop->iteration }}</td>
                   <td><span class="fw-semibold">{{ $p->mapping?->masterMapel?->nama ?? '-' }}</span></td>
                   <td>{{ $p->rombel?->nama_rombel ?? '-' }}</td>
+                  <td>
+                    @if ($pr)
+                      <div class="d-flex align-items-center gap-2">
+                        <div class="progress flex-grow-1" style="height:6px">
+                          <div class="progress-bar" role="progressbar" style="width:{{ $pr['persen'] }}%"></div>
+                        </div>
+                        <span class="small text-muted text-nowrap">{{ $pr['terisi'] }}/{{ $pr['total'] }} siswa</span>
+                      </div>
+                    @endif
+                  </td>
+                  <td>
+                    @if ($pr)
+                      <span class="badge {{ $pr['kelas'] }}">{{ $pr['status'] }}</span>
+                    @endif
+                  </td>
                   <td><a href="{{ route('rapor.nilai.grid', $p->id) }}" class="btn btn-primary btn-sm text-nowrap"><i class="ri ri-edit-line me-1"></i>Isi Nilai</a></td>
                 </tr>
               @endforeach

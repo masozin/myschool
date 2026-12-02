@@ -114,7 +114,51 @@ class RaporNilaiController extends Controller
         ->values();
     }
 
-    return view('content.rapor.nilai-index', compact('semester', 'pengampu'));
+    // Progres per pengampu (Gelombang tampilan 1, 2026-12-03):
+    // guru langsung melihat mana yang belum beres tanpa
+    // membuka satu per satu. Dua query agregat untuk semua.
+    $progres = [];
+    if ($pengampu->isNotEmpty()) {
+      $siswaPerRombel = [];
+      foreach (RombelAnggota::whereIn('rombel_id', $pengampu->pluck('rombel_id')->unique()->all())
+        ->where('semester_id', $semester->id)
+        ->selectRaw('rombel_id, count(*) as jml')->groupBy('rombel_id')->get() as $r) {
+        $siswaPerRombel[$r->rombel_id] = (int) $r->jml;
+      }
+      $naPerPengampu = [];
+      foreach (RaporNilaiAkhir::whereIn('pengampu_id', $pengampu->pluck('id')->all())
+        ->whereNotNull('nilai_akhir')
+        ->selectRaw('pengampu_id, status, count(*) as jml')
+        ->groupBy('pengampu_id', 'status')->get() as $r) {
+        $naPerPengampu[$r->pengampu_id][$r->status] = (int) $r->jml;
+      }
+      foreach ($pengampu as $p) {
+        $total = $siswaPerRombel[$p->rombel_id] ?? 0;
+        $na = $naPerPengampu[$p->id] ?? [];
+        $draf = (int) ($na['draf'] ?? 0);
+        $final = (int) ($na['final'] ?? 0);
+        $terisi = $draf + $final;
+        $status = 'Belum diisi';
+        $kelas = 'bg-label-secondary';
+        if ($total > 0 && $final >= $total) {
+          $status = 'FINAL';
+          $kelas = 'bg-success';
+        } elseif ($total > 0 && $terisi >= $total) {
+          $status = 'Lengkap, belum final';
+          $kelas = 'bg-label-primary';
+        } elseif ($terisi > 0) {
+          $status = 'Sedang diisi';
+          $kelas = 'bg-label-warning';
+        }
+        $progres[$p->id] = [
+          'total' => $total, 'terisi' => $terisi,
+          'persen' => $total > 0 ? (int) round($terisi / $total * 100) : 0,
+          'status' => $status, 'kelas' => $kelas,
+        ];
+      }
+    }
+
+    return view('content.rapor.nilai-index', compact('semester', 'pengampu', 'progres'));
   }
 
   /** Konteks bersama semua halaman nilai satu pengampu. */
@@ -475,9 +519,27 @@ class RaporNilaiController extends Controller
       $ringkasan[$a->id] = $this->komponenSiswa($nilai[$a->id] ?? [], $penilaians, $bobotSet['sumatif'], $bobotSet['sumatif_akhir']);
     }
 
+    // Penanda langkah kerja guru (Gelombang tampilan 1):
+    // berapa siswa sudah terisi di tiap tahap.
+    $langkah = ['sumatif' => 0, 'sa' => 0, 'na' => 0, 'final' => 0, 'total' => $anggota->count()];
+    foreach ($anggota as $a) {
+      if (!empty($nilai[$a->id]['P']) || !empty($nilai[$a->id]['LEG']) || isset($nilai[$a->id]['S0'])) {
+        $langkah['sumatif']++;
+      }
+      if (isset($nilai[$a->id]['SA'])) {
+        $langkah['sa']++;
+      }
+      if (isset($akhir[$a->id]) && $akhir[$a->id]->nilai_akhir !== null) {
+        $langkah['na']++;
+        if ($akhir[$a->id]->status === 'final') {
+          $langkah['final']++;
+        }
+      }
+    }
+
     return view('content.rapor.nilai-grid', compact(
       'pengampu', 'semester', 'semesterKe', 'fase', 'tps', 'anggota', 'nilai',
-      'akhir', 'targets', 'penilaians', 'ringkasan', 'bobotSet'
+      'akhir', 'targets', 'penilaians', 'ringkasan', 'bobotSet', 'langkah'
     ));
   }
 
@@ -490,7 +552,7 @@ class RaporNilaiController extends Controller
     $blokirAgama = $this->blokirAgama($pengampu);
 
     return view('content.rapor.nilai-sumatif', compact(
-      'pengampu', 'semester', 'semesterKe', 'targets', 'penilaians', 'anggota', 'nilai', 'blokirAgama'
+      'pengampu', 'semester', 'semesterKe', 'targets', 'penilaians', 'anggota', 'nilai', 'blokirAgama', 'akhir'
     ));
   }
 
@@ -537,7 +599,16 @@ class RaporNilaiController extends Controller
     }
 
     if ($request->ajax()) {
-      return response()->json(['ok' => true, 'pesan' => $pesan]);
+      // Sertakan NA terbaru siswa yang berubah agar kolom
+      // Nilai Akhir di kisi langsung ter-update di tempat.
+      $naBaru = [];
+      if ($berubah !== []) {
+        $naBaru = RaporNilaiAkhir::where('pengampu_id', $pengampu->id)
+          ->whereIn('anggota_rombel_id', $berubah)
+          ->pluck('nilai_akhir', 'anggota_rombel_id')->all();
+      }
+
+      return response()->json(['ok' => true, 'pesan' => $pesan, 'na' => $naBaru]);
     }
 
     return back()->with('success', $pesan);
@@ -646,7 +717,7 @@ class RaporNilaiController extends Controller
     $blokirAgama = $this->blokirAgama($pengampu);
 
     return view('content.rapor.nilai-sumatif-akhir', compact(
-      'pengampu', 'semester', 'anggota', 'nilai', 'blokirAgama'
+      'pengampu', 'semester', 'anggota', 'nilai', 'blokirAgama', 'akhir'
     ));
   }
 
@@ -685,7 +756,14 @@ class RaporNilaiController extends Controller
     }
 
     if ($request->ajax()) {
-      return response()->json(['ok' => true, 'pesan' => $pesan]);
+      $naBaru = [];
+      if ($berubah !== []) {
+        $naBaru = RaporNilaiAkhir::where('pengampu_id', $pengampu->id)
+          ->whereIn('anggota_rombel_id', $berubah)
+          ->pluck('nilai_akhir', 'anggota_rombel_id')->all();
+      }
+
+      return response()->json(['ok' => true, 'pesan' => $pesan, 'na' => $naBaru]);
     }
 
     return back()->with('success', $pesan);
