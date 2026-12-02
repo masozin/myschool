@@ -115,9 +115,19 @@ class DapodikSinkronController extends Controller
       // operator bisa memasangkan manual (endpoint /pasangkan).
       $rinci = ['ptk' => [], 'siswa' => [], 'rombel' => [], 'pengampu' => []];
 
+      // Daftar sebaliknya: record MySchool yang tidak ada di data
+      // Dapodik kiriman ini (diisi daftarSebaliknya() sesudah semua
+      // lintasan — dari keadaan DB di dalam transaksi ini, jadi
+      // adopsi barusan sudah terhitung tercakup).
+      $sebaliknya = ['ptk' => [], 'siswa' => [], 'rombel' => []];
+
       $this->adopsiGtk($data['gtk'] ?? [], $sekolahId, $rekap, $rinci);
       $this->sinkronSiswa($data['peserta_didik'] ?? [], $sekolahId, $semester, $rekap, $rinci);
       $this->sinkronRombel($data['rombel'] ?? [], $sekolahId, $semester, $rekap, $rinci);
+      $this->daftarSebaliknya($data, $sekolahId, $semester, $sebaliknya);
+      $rekap['ptk_hanya_myschool'] = count($sebaliknya['ptk']);
+      $rekap['siswa_hanya_myschool'] = count($sebaliknya['siswa']);
+      $rekap['rombel_hanya_myschool'] = count($sebaliknya['rombel']);
       if (($rekap['pengampu_dilewati'] ?? 0) > 0) {
         $rekap['catatan'][] = $rekap['pengampu_dilewati']
           . ' pembelajaran Guru Kelas dilewati: bukan mapel di MySchool'
@@ -136,7 +146,112 @@ class DapodikSinkronController extends Controller
 
     $rekap['mapel_ref_diperbarui'] = $jmlRefMapel;
 
-    return response()->json(['ok' => true, 'pratinjau' => $pratinjau, 'semester_id' => $semester->id, 'rekap' => $rekap, 'rinci' => $rinci]);
+    return response()->json(['ok' => true, 'pratinjau' => $pratinjau, 'semester_id' => $semester->id, 'rekap' => $rekap, 'rinci' => $rinci, 'sebaliknya' => $sebaliknya]);
+  }
+
+  /**
+   * DAFTAR SEBALIKNYA: PTK / siswa / rombel yang ada di MySchool
+   * tetapi TIDAK ada di data Dapodik kiriman sinkron ini. Sifatnya
+   * daftar informasi untuk operator (tab 'Hanya di MySchool' di UI
+   * agen) — tidak ada tindakan apa pun dari daftar ini; sinkron
+   * tidak pernah menghapus data.
+   *
+   * Dua status:
+   *  - 'hilang': dapodik_id terisi tetapi GUID-nya tidak ada di
+   *    kiriman — kemungkinan terhapus/berubah di Dapodik.
+   *  - 'belum': dapodik_id kosong — belum pernah terhubung; bisa
+   *    jadi memang data lokal yang sah (mis. PTK honorer yang
+   *    belum masuk Dapodik).
+   *
+   * Dihitung dari keadaan DB di dalam transaksi sinkron (sesudah
+   * semua lintasan), jadi record yang baru teradopsi pada sinkron
+   * ini sudah terhitung tercakup — termasuk pada mode pratinjau.
+   * Jenis yang kirimannya kosong dilewati seluruhnya, supaya
+   * kiriman sebagian tidak memicu daftar palsu.
+   */
+  private function daftarSebaliknya(array $data, int $sekolahId, Semester $semester, array &$sebaliknya): void
+  {
+    // ── PTK sekolah ini ──
+    $gtkGuid = [];
+    foreach ($data['gtk'] ?? [] as $g) {
+      $guid = $this->ambil($g, ['ptk_id']);
+      if ($guid) {
+        $gtkGuid[$guid] = true;
+      }
+    }
+    if ($gtkGuid) {
+      foreach (Ptk::where('sekolah_id', $sekolahId)->orderBy('nama_ptk')->get() as $p) {
+        if ($p->dapodik_id && isset($gtkGuid[$p->dapodik_id])) {
+          continue;
+        }
+        $sebaliknya['ptk'][] = [
+          'label'  => $p->nama_ptk,
+          'info'   => 'NIK ' . ($p->nik ?: '—') . ', NIP ' . ($p->nip ?: '—'),
+          'status' => $p->dapodik_id ? 'hilang' : 'belum',
+        ];
+      }
+    }
+
+    // ── Siswa terdaftar di sekolah ini (registrasi terbarunya) ──
+    $pdGuid = [];
+    foreach ($data['peserta_didik'] ?? [] as $pd) {
+      $guid = $this->ambil($pd, ['peserta_didik_id']);
+      if ($guid) {
+        $pdGuid[$guid] = true;
+      }
+    }
+    if ($pdGuid) {
+      $regPerSiswa = [];
+      foreach (SiswaRegistrasi::where('sekolah_id', $sekolahId)->orderBy('id')->get() as $reg) {
+        $regPerSiswa[$reg->siswa_id] = $reg;
+      }
+      $daftarSiswa = Siswa::whereIn('id', array_keys($regPerSiswa))
+        ->orderBy('nama_siswa')->get();
+      foreach ($daftarSiswa as $s) {
+        if ($s->dapodik_id && isset($pdGuid[$s->dapodik_id])) {
+          continue;
+        }
+        $info = 'NISN ' . ($s->nisn ?: '—');
+        $statusReg = $regPerSiswa[$s->id]->status ?? null;
+        if ($statusReg && $statusReg !== 'aktif') {
+          $info .= ', registrasi: ' . $statusReg;
+        }
+        $sebaliknya['siswa'][] = [
+          'label'  => $s->nama_siswa,
+          'info'   => $info,
+          'status' => $s->dapodik_id ? 'hilang' : 'belum',
+        ];
+      }
+    }
+
+    // ── Rombel sekolah ini pada semester sinkron (reguler saja,
+    //    menyamai saringan lintasan rombel) ──
+    $rbGuid = [];
+    foreach ($data['rombel'] ?? [] as $rb) {
+      $jenis = $this->ambil($rb, ['jenis_rombel_id', 'jenis_rombel']);
+      if ($jenis !== null && (string) $jenis !== '1') {
+        continue;
+      }
+      $guid = $this->ambil($rb, ['rombongan_belajar_id']);
+      if ($guid) {
+        $rbGuid[$guid] = true;
+      }
+    }
+    if ($rbGuid) {
+      $daftarRombel = Rombel::where('sekolah_id', $sekolahId)
+        ->where('semester_id', $semester->id)
+        ->orderBy('nama_rombel')->get();
+      foreach ($daftarRombel as $r) {
+        if ($r->dapodik_id && isset($rbGuid[$r->dapodik_id])) {
+          continue;
+        }
+        $sebaliknya['rombel'][] = [
+          'label'  => $r->nama_rombel,
+          'info'   => 'Tingkat ' . ($r->tingkat ?: '—'),
+          'status' => $r->dapodik_id ? 'hilang' : 'belum',
+        ];
+      }
+    }
   }
 
   /**

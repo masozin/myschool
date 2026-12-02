@@ -6,6 +6,7 @@ use App\Models\Ptk;
 use App\Models\Siswa;
 use App\Models\Rombel;
 use App\Models\Sekolah;
+use App\Models\SekolahLogo;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -140,8 +141,10 @@ class DashboardController extends Controller
         $data['siswaLaki']       = (clone $siswaAktif)->where('jenis_kelamin', 'L')->count();
         $data['siswaPerempuan']  = (clone $siswaAktif)->where('jenis_kelamin', 'P')->count();
 
-        // Aset sekolah (logo dll)
-        $data['logo']            = $sekolah->aset('logo');
+        // Logo sekolah (tipe baku SekolahLogo — dulu tertulis
+        // 'logo' sehingga tidak pernah ketemu dan dashboard
+        // selalu menampilkan ikon).
+        $data['logo']            = $sekolah->aset(SekolahLogo::TIPE_LOGO_SEKOLAH);
 
         // Statistik penyebaran gender per tingkat: anggota rombel pada
         // semester tampilan, SELALU hanya siswa aktif menurut definisi

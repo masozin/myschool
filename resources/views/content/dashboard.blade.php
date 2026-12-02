@@ -350,7 +350,7 @@
             <div class="card-body">
               <div class="d-flex align-items-start gap-3 mb-4">
                 @if ($logo)
-                  <img src="{{ asset('storage/' . $logo->path) }}" alt="Logo sekolah"
+                  <img src="{{ $logo->url }}" alt="Logo sekolah"
                     class="db-tile-lg rounded-3 border object-fit-contain" onerror="this.style.display='none'" />
                 @else
                   <span class="db-tile db-tile-lg bg-label-primary text-primary">
@@ -358,24 +358,41 @@
                   </span>
                 @endif
                 <div class="flex-grow-1 min-w-0">
-                  <h5 class="fw-bold text-primary mb-1 text-truncate">{{ $sekolahDetail->nama_sekolah ?? '-' }}</h5>
+                  <h5 class="fw-bold text-primary mb-1 text-truncate">
+                    <a href="#" class="text-primary text-decoration-none" data-bs-toggle="modal"
+                      data-bs-target="#modalDetailSekolah"
+                      title="Klik untuk melihat detail sekolah">{{ $sekolahDetail->nama_sekolah ?? '-' }}</a>
+                  </h5>
                   <small class="text-muted">NPSN {{ $sekolah->npsn }}</small>
                 </div>
                 <span class="badge bg-label-primary rounded-pill flex-shrink-0">{{ strtoupper($sekolah->jenjang) }}</span>
               </div>
               <ul class="list-unstyled d-flex flex-column gap-3 mb-0">
-                <li class="d-flex align-items-start gap-3">
-                  <span class="db-tile bg-label-primary text-primary">
-                    <i class="ri ri-user-line"></i>
-                  </span>
-                  <div>
-                    <small class="text-muted d-block">Kepala Sekolah</small>
-                    <span class="fw-medium">{{ $sekolahDetail->kepala_sekolah ?? '-' }}</span>
-                    @if ($sekolahDetail->nip)
-                      <small class="text-muted d-block">NIP: {{ $sekolahDetail->nip }}</small>
-                    @endif
-                  </div>
-                </li>
+                @if (!empty($sekolahDetail->site))
+                  <li class="d-flex align-items-start gap-3">
+                    <span class="db-tile bg-label-primary text-primary">
+                      <i class="ri ri-global-line"></i>
+                    </span>
+                    <div>
+                      <small class="text-muted d-block">Website</small>
+                      <a href="{{ str_starts_with($sekolahDetail->site, 'http') ? $sekolahDetail->site : 'https://' . $sekolahDetail->site }}"
+                        target="_blank" rel="noopener" class="fw-medium">{{ $sekolahDetail->site }}</a>
+                    </div>
+                  </li>
+                @else
+                  <li class="d-flex align-items-start gap-3">
+                    <span class="db-tile bg-label-primary text-primary">
+                      <i class="ri ri-user-line"></i>
+                    </span>
+                    <div>
+                      <small class="text-muted d-block">Kepala Sekolah</small>
+                      <span class="fw-medium">{{ $sekolahDetail->kepala_sekolah ?? '-' }}</span>
+                      @if ($sekolahDetail->nip)
+                        <small class="text-muted d-block">NIP: {{ $sekolahDetail->nip }}</small>
+                      @endif
+                    </div>
+                  </li>
+                @endif
                 <li class="d-flex align-items-start gap-3">
                   <span class="db-tile bg-label-success text-success">
                     <i class="ri ri-map-pin-line"></i>
@@ -397,6 +414,101 @@
                   </div>
                 </li>
               </ul>
+            </div>
+          </div>
+        </div>
+
+        {{-- Modal detail sekolah — dibuka dari nama sekolah di kartu --}}
+        <div class="modal fade" id="modalDetailSekolah" tabindex="-1" aria-hidden="true">
+          <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+              <div class="modal-header">
+                <h5 class="modal-title">Detail Sekolah</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+              </div>
+              <div class="modal-body">
+                <div class="d-flex align-items-center gap-3 mb-4">
+                  @if ($logo)
+                    <img src="{{ $logo->url }}" alt="Logo sekolah"
+                      class="db-tile-lg rounded-3 border object-fit-contain" onerror="this.style.display='none'" />
+                  @else
+                    <span class="db-tile db-tile-lg bg-label-primary text-primary">
+                      <i class="ri ri-school-line"></i>
+                    </span>
+                  @endif
+                  <div class="min-w-0">
+                    <h6 class="fw-bold mb-0">{{ $sekolahDetail->nama_sekolah ?? '-' }}</h6>
+                    <small class="text-muted">NPSN {{ $sekolah->npsn }} &bull; {{ strtoupper($sekolah->jenjang) }}</small>
+                  </div>
+                </div>
+                <ul class="list-unstyled d-flex flex-column gap-3 mb-0">
+                  <li class="d-flex align-items-start gap-3">
+                    <span class="db-tile bg-label-primary text-primary">
+                      <i class="ri ri-user-line"></i>
+                    </span>
+                    <div>
+                      <small class="text-muted d-block">Kepala Sekolah</small>
+                      <span class="fw-medium">{{ $sekolahDetail->kepala_sekolah ?? '-' }}</span>
+                      @if ($sekolahDetail->nip)
+                        <small class="text-muted d-block">NIP: {{ $sekolahDetail->nip }}</small>
+                      @endif
+                    </div>
+                  </li>
+                  <li class="d-flex align-items-start gap-3">
+                    <span class="db-tile bg-label-success text-success">
+                      <i class="ri ri-map-pin-line"></i>
+                    </span>
+                    <div>
+                      <small class="text-muted d-block">Alamat</small>
+                      <small class="text-body">
+                        {{ $sekolahDetail->alamat_sekolah ?? '-' }}
+                        @if ($sekolahDetail->village || $sekolahDetail->regency)
+                          <br>
+                          {{ collect([
+                              $sekolahDetail->village->name ?? null,
+                              $sekolahDetail->district->name ?? null,
+                              $sekolahDetail->regency->name ?? null,
+                              $sekolahDetail->province->name ?? null,
+                          ])->filter()->implode(', ') }}
+                        @endif
+                      </small>
+                    </div>
+                  </li>
+                  <li class="d-flex align-items-start gap-3">
+                    <span class="db-tile bg-label-info text-info">
+                      <i class="ri ri-phone-line"></i>
+                    </span>
+                    <div>
+                      <small class="text-muted d-block">Telepon</small>
+                      <span class="fw-medium">{{ $sekolahDetail->no_telp ?? '-' }}</span>
+                    </div>
+                  </li>
+                  <li class="d-flex align-items-start gap-3">
+                    <span class="db-tile bg-label-warning text-warning">
+                      <i class="ri ri-mail-line"></i>
+                    </span>
+                    <div>
+                      <small class="text-muted d-block">Email</small>
+                      <span class="fw-medium">{{ $sekolahDetail->email ?? '-' }}</span>
+                    </div>
+                  </li>
+                  @if (!empty($sekolahDetail->site))
+                    <li class="d-flex align-items-start gap-3">
+                      <span class="db-tile bg-label-primary text-primary">
+                        <i class="ri ri-global-line"></i>
+                      </span>
+                      <div>
+                        <small class="text-muted d-block">Website</small>
+                        <a href="{{ str_starts_with($sekolahDetail->site, 'http') ? $sekolahDetail->site : 'https://' . $sekolahDetail->site }}"
+                          target="_blank" rel="noopener" class="fw-medium">{{ $sekolahDetail->site }}</a>
+                      </div>
+                    </li>
+                  @endif
+                </ul>
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
+              </div>
             </div>
           </div>
         </div>
