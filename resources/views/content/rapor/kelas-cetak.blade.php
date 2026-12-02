@@ -30,6 +30,9 @@
       </div>
     </div>
     <div class="card-body">
+      @if (!$sudahFinalisasi)
+        <div class="alert alert-warning">Rombel ini <strong>belum difinalisasi</strong> — rapor yang dicetak sekarang akan bercap <strong>DRAF — BELUM FINAL</strong> di halaman nilai dan lembar P5. Cap hilang otomatis sesudah wali kelas menekan Finalisasi di Rapor Kelas.</div>
+      @endif
       <p class="text-muted">Cetak per siswa: <strong>Rapor</strong> (isi nilai 2 halaman), <strong>Sampul</strong> (halaman sampul rapor), <strong>Identitas</strong> (biodata peserta didik), dan <strong>P5</strong> (lembar Projek Penguatan Profil Pelajar Pancasila dari migrasi eRapor — hanya bagi siswa yang memiliki datanya). Tombol di kanan atas mencetak semua siswa sekaligus dalam satu berkas.</p>
       <div class="table-responsive">
         <table class="table table-sm align-middle">
@@ -45,7 +48,19 @@
             @foreach ($anggota as $a)
               <tr>
                 <td>{{ $loop->iteration }}</td>
-                <td>{{ $a->siswa?->nama_siswa ?? '-' }}</td>
+                <td>
+                  {{ $a->siswa?->nama_siswa ?? '-' }}
+                  @php($st = $naStatus[$a->id] ?? [])
+                  @if (($st['final'] ?? 0) > 0 && ($st['draf'] ?? 0) === 0)
+                    <span class="badge bg-success">Sudah Final</span>
+                  @elseif (($st['final'] ?? 0) > 0)
+                    <span class="badge bg-warning">Sebagian Final</span>
+                  @elseif (($st['draf'] ?? 0) > 0)
+                    <span class="badge bg-warning">Masih Draf</span>
+                  @else
+                    <span class="badge bg-label-secondary">Belum Ada Nilai</span>
+                  @endif
+                </td>
                 <td>{{ $a->siswa?->nisn ?? '-' }}</td>
                 <td>
                   <div class="d-flex flex-wrap gap-1">

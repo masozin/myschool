@@ -8,6 +8,7 @@ use App\Models\RaporKokuKegiatanTarget;
 use App\Models\RaporKokuKelompok;
 use App\Models\RaporKokuNilai;
 use App\Models\RaporKokuTema;
+use App\Models\RaporFinalisasiRombel;
 use App\Models\RaporKokurikulerNarasi;
 use App\Models\RaporProfilDimensi;
 use App\Models\RombelAnggota;
@@ -74,6 +75,31 @@ class RaporKokuNilaiController extends Controller
       ->filter()
       ->sortBy(fn ($a) => $a->siswa?->nama_siswa ?? '')
       ->values();
+  }
+
+  /**
+   * Peta anggota (id => true) yang rombelnya SUDAH difinalisasi
+   * wali kelas — isian kokurikuler mereka terkunci (aturan
+   * pemilik 2026-12-03: sesudah finalisasi semua jalur isian
+   * rapor terkunci; Buka Kunci admin/operator membukanya lagi).
+   * Kelompok kokurikuler dapat lintas rombel, jadi kuncinya
+   * per siswa, bukan per kelompok.
+   */
+  private function anggotaTerkunciFinalisasi($anggota): array
+  {
+    $final = RaporFinalisasiRombel::whereIn(
+      'rombel_id',
+      $anggota->pluck('rombel_id')->unique()->all()
+    )->get();
+    $setFinal = $final->map(fn ($x) => $x->rombel_id . ':' . $x->semester_id)->flip()->all();
+    $terkunci = [];
+    foreach ($anggota as $a) {
+      if (isset($setFinal[$a->rombel_id . ':' . $a->semester_id])) {
+        $terkunci[$a->id] = true;
+      }
+    }
+
+    return $terkunci;
   }
 
   public function index()
@@ -250,9 +276,16 @@ class RaporKokuNilaiController extends Controller
     $anggota = $this->anggotaKelompok($kelompok);
     $targetIds = $kegiatan->target()->pluck('subdimensi_id')->all();
     $isian = (array) $request->input('nilai', []);
+    $terkunci = $this->anggotaTerkunciFinalisasi($anggota);
+    if ($anggota->isNotEmpty() && count($terkunci) >= $anggota->count()) {
+      return back()->with('error', 'Semua siswa pada kegiatan ini berasal dari rombel yang sudah difinalisasi — nilai kokurikuler tidak dapat diubah lagi.');
+    }
 
-    DB::transaction(function () use ($kegiatan, $kelompok, $anggota, $targetIds, $isian) {
+    DB::transaction(function () use ($kegiatan, $kelompok, $anggota, $targetIds, $isian, $terkunci) {
       foreach ($anggota as $a) {
+        if (isset($terkunci[$a->id])) {
+          continue;
+        }
         foreach ($targetIds as $subId) {
           $p = $isian[$a->id][$subId] ?? '';
           if (!in_array($p, RaporKokuNilai::PREDIKAT, true)) {
@@ -278,7 +311,12 @@ class RaporKokuNilaiController extends Controller
       }
     });
 
-    return back()->with('success', 'Nilai kokurikuler disimpan.');
+    $pesan = 'Nilai kokurikuler disimpan.';
+    if ($terkunci !== []) {
+      $pesan .= ' ' . count($terkunci) . ' siswa dilewati karena rombelnya sudah difinalisasi.';
+    }
+
+    return back()->with('success', $pesan);
   }
 
   // ── IMPOR NILAI KOKURIKULER (Perbaikan #26, deskripsi #28) ───
@@ -505,13 +543,14 @@ class RaporKokuNilaiController extends Controller
     $kelompok = $kegiatan->kelompok;
     $anggota = $this->anggotaKelompok($kelompok)->keyBy('id');
     $targetIds = $kegiatan->target()->pluck('subdimensi_id')->map(fn ($id) => (int) $id)->all();
+    $terkunci = $this->anggotaTerkunciFinalisasi($anggota);
 
     $tersimpan = 0;
     $deskripsiTersimpan = 0;
-    DB::transaction(function () use ($kegiatan, $kelompok, $data, $anggota, $targetIds, &$tersimpan, &$deskripsiTersimpan) {
+    DB::transaction(function () use ($kegiatan, $kelompok, $data, $anggota, $targetIds, $terkunci, &$tersimpan, &$deskripsiTersimpan) {
       foreach (($data['sel'] ?? []) as $anggotaId => $perSub) {
         $a = $anggota->get((int) $anggotaId);
-        if (!$a) {
+        if (!$a || isset($terkunci[$a->id])) {
           continue;
         }
         foreach ($perSub as $subId => $predikat) {
@@ -538,7 +577,7 @@ class RaporKokuNilaiController extends Controller
       // penulisan yang sama dengan simpanDeskripsi manual.
       foreach (($data['deskripsi'] ?? []) as $anggotaId => $teks) {
         $a = $anggota->get((int) $anggotaId);
-        if (!$a) {
+        if (!$a || isset($terkunci[$a->id])) {
           continue;
         }
         RaporKokurikulerNarasi::updateOrCreate(
@@ -556,6 +595,9 @@ class RaporKokuNilaiController extends Controller
 
     $pesan = "Impor nilai kokurikuler diterapkan ({$tersimpan} sel tersimpan";
     $pesan .= $deskripsiTersimpan > 0 ? ", {$deskripsiTersimpan} deskripsi tersimpan)." : ').';
+    if ($terkunci !== []) {
+      $pesan .= ' ' . count($terkunci) . ' siswa dilewati karena rombelnya sudah difinalisasi.';
+    }
 
     return redirect()->route('rapor.koku.nilai.grid', $kegiatan->id)
       ->with('success', $pesan);
@@ -631,10 +673,14 @@ class RaporKokuNilaiController extends Controller
   {
     $kelompok = $this->muatKelompok($kelompokId);
     $anggota = $this->anggotaKelompok($kelompok);
+    $terkunci = $this->anggotaTerkunciFinalisasi($anggota);
 
     $tersusun = 0;
-    DB::transaction(function () use ($kelompok, $anggota, &$tersusun) {
+    DB::transaction(function () use ($kelompok, $anggota, $terkunci, &$tersusun) {
       foreach ($anggota as $a) {
+        if (isset($terkunci[$a->id])) {
+          continue;
+        }
         $teks = $this->susunNarasi((int) $a->id, (int) $kelompok->semester_id);
         if ($teks === null) {
           continue;
@@ -655,7 +701,12 @@ class RaporKokuNilaiController extends Controller
       return back()->with('error', 'Belum ada nilai kokurikuler untuk disusun menjadi deskripsi. Isi nilai dulu.');
     }
 
-    return back()->with('success', "Deskripsi tersusun otomatis untuk {$tersusun} siswa. Periksa & sunting bila perlu, lalu Simpan.");
+    $pesan = "Deskripsi tersusun otomatis untuk {$tersusun} siswa. Periksa & sunting bila perlu, lalu Simpan.";
+    if ($terkunci !== []) {
+      $pesan .= ' ' . count($terkunci) . ' siswa dilewati karena rombelnya sudah difinalisasi.';
+    }
+
+    return back()->with('success', $pesan);
   }
 
   public function simpanDeskripsi(Request $request, int $kelompokId)
@@ -663,9 +714,10 @@ class RaporKokuNilaiController extends Controller
     $kelompok = $this->muatKelompok($kelompokId);
     $anggota = $this->anggotaKelompok($kelompok);
     $isian = (array) $request->input('narasi', []);
+    $terkunci = $this->anggotaTerkunciFinalisasi($anggota);
 
     foreach ($anggota as $a) {
-      if (!array_key_exists($a->id, $isian)) {
+      if (!array_key_exists($a->id, $isian) || isset($terkunci[$a->id])) {
         continue;
       }
       $teks = trim((string) $isian[$a->id]);
@@ -679,6 +731,11 @@ class RaporKokuNilaiController extends Controller
       );
     }
 
-    return back()->with('success', 'Deskripsi kokurikuler disimpan. Narasi ini yang tampil di rapor siswa.');
+    $pesan = 'Deskripsi kokurikuler disimpan. Narasi ini yang tampil di rapor siswa.';
+    if ($terkunci !== []) {
+      $pesan .= ' ' . count($terkunci) . ' siswa dilewati karena rombelnya sudah difinalisasi.';
+    }
+
+    return back()->with('success', $pesan);
   }
 }

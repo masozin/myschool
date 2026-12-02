@@ -253,13 +253,21 @@ class RaporKelasController extends Controller
     return compact('anggota', 'pelengkap', 'hadirHitung', 'adaPresensi');
   }
 
+  /** Apakah rombel ini sudah difinalisasi (penanda rapor_finalisasi_rombel). */
+  private function sudahFinalisasi(Rombel $rombel): bool
+  {
+    return RaporFinalisasiRombel::where('rombel_id', $rombel->id)
+      ->where('semester_id', $rombel->semester_id)
+      ->exists();
+  }
+
   /** Halaman isi kehadiran satu rombel (daftar siswa + kolom Sakit/Izin/Alpa). */
   public function kehadiran(int $rombelId)
   {
     $this->pastikanAkses();
     $semester = $this->semesterAktif();
     $rombel = $this->ambilRombel($rombelId, $semester);
-    $bolehUbah = $this->adalahWali($rombel);
+    $bolehUbah = $this->adalahWali($rombel) && !$this->sudahFinalisasi($rombel);
 
     return view('content.rapor.kelas-kehadiran', array_merge(
       compact('semester', 'rombel', 'bolehUbah'),
@@ -280,7 +288,7 @@ class RaporKelasController extends Controller
     $this->pastikanAkses();
     $semester = $this->semesterAktif();
     $rombel = $this->ambilRombel($rombelId, $semester);
-    $bolehUbah = $this->adalahWali($rombel);
+    $bolehUbah = $this->adalahWali($rombel) && !$this->sudahFinalisasi($rombel);
     $pratinjau = session("impor_hadir_{$rombel->id}");
 
     return view('content.rapor.kelas-kehadiran-impor', array_merge(
@@ -451,6 +459,9 @@ class RaporKelasController extends Controller
     $semester = $this->semesterAktif();
     $rombel = $this->ambilRombel($rombelId, $semester);
     $this->pastikanWali($rombel);
+    if ($this->sudahFinalisasi($rombel)) {
+      return back()->with('error', 'Rombel ini sudah difinalisasi — kehadiran tidak dapat diubah lagi, termasuk lewat impor. Minta Admin/Operator membuka kunci finalisasi lewat Rapor Kelas bila perlu mengubahnya.');
+    }
     $data = session("impor_hadir_{$rombel->id}");
     if (!$data || empty($data['sel'])) {
       return back()->with('error', 'Tidak ada pratinjau impor yang siap diterapkan. Unggah berkasnya dulu.');
@@ -493,7 +504,7 @@ class RaporKelasController extends Controller
     $this->pastikanAkses();
     $semester = $this->semesterAktif();
     $rombel = $this->ambilRombel($rombelId, $semester);
-    $bolehUbah = $this->adalahWali($rombel);
+    $bolehUbah = $this->adalahWali($rombel) && !$this->sudahFinalisasi($rombel);
 
     return view('content.rapor.kelas-catatan', array_merge(
       compact('semester', 'rombel', 'bolehUbah'),
@@ -511,7 +522,7 @@ class RaporKelasController extends Controller
       return redirect()->route('rapor.kelas')
         ->with('error', 'Kenaikan kelas hanya untuk rombel bukan kelas akhir pada semester genap.');
     }
-    $bolehUbah = $this->adalahWali($rombel);
+    $bolehUbah = $this->adalahWali($rombel) && !$this->sudahFinalisasi($rombel);
 
     return view('content.rapor.kelas-kenaikan', array_merge(
       compact('semester', 'rombel', 'bolehUbah'),
@@ -529,7 +540,7 @@ class RaporKelasController extends Controller
       return redirect()->route('rapor.kelas')
         ->with('error', 'Kelulusan hanya untuk kelas akhir pada semester genap.');
     }
-    $bolehUbah = $this->adalahWali($rombel);
+    $bolehUbah = $this->adalahWali($rombel) && !$this->sudahFinalisasi($rombel);
 
     return view('content.rapor.kelas-kelulusan', array_merge(
       compact('semester', 'rombel', 'bolehUbah'),
@@ -543,6 +554,9 @@ class RaporKelasController extends Controller
     $semester = $this->semesterAktif();
     $rombel = $this->ambilRombel($rombelId, $semester);
     $this->pastikanWali($rombel);
+    if ($this->sudahFinalisasi($rombel)) {
+      return back()->with('error', 'Rombel ini sudah difinalisasi — kehadiran, catatan, dan keputusan kenaikan/kelulusan tidak dapat diubah lagi. Minta Admin/Operator membuka kunci finalisasi lewat Rapor Kelas bila perlu mengubahnya.');
+    }
     $anggota = $this->anggota($rombel)->keyBy('id');
 
     DB::transaction(function () use ($request, $rombel, $anggota) {
@@ -646,6 +660,24 @@ class RaporKelasController extends Controller
     $anggota = $this->anggota($rombel);
     $anggotaIds = $anggota->pluck('id')->all();
     $semesterGenap = strtolower((string) ($semester->semester ?? '')) === 'genap';
+
+    $hasil = $this->hitungKelengkapan($rombel, $anggota, $semesterGenap);
+    $cek = $hasil['cek'];
+    $jmlSiap = $hasil['jmlSiap'];
+
+    return view('content.rapor.kelas-cek', compact(
+      'semester', 'rombel', 'cek', 'semesterGenap', 'jmlSiap'
+    ));
+  }
+
+  /**
+   * Hitungan kelengkapan isian rapor per siswa — dipakai
+   * halaman Cek Kelengkapan dan penjaga Finalisasi (keduanya
+   * harus menilai dengan aturan yang persis sama).
+   */
+  private function hitungKelengkapan(Rombel $rombel, $anggota, bool $semesterGenap): array
+  {
+    $anggotaIds = $anggota->pluck('id')->all();
 
     $pengampu = Pengampu::with(['mapping.masterMapel'])
       ->where('rombel_id', $rombel->id)
@@ -752,10 +784,7 @@ class RaporKelasController extends Controller
         'siap' => $siap,
       ];
     }
-
-    return view('content.rapor.kelas-cek', compact(
-      'semester', 'rombel', 'cek', 'semesterGenap', 'jmlSiap'
-    ));
+    return ['cek' => $cek, 'jmlSiap' => $jmlSiap];
   }
 
   public function finalisasi(int $rombelId)
@@ -764,6 +793,47 @@ class RaporKelasController extends Controller
     $semester = $this->semesterAktif();
     $rombel = $this->ambilRombel($rombelId, $semester);
     $this->pastikanWali($rombel);
+
+    // Validasi kelengkapan (perintah pemilik 2026-12-03):
+    // finalisasi DITOLAK selama masih ada isian rapor yang
+    // belum lengkap, dengan aturan yang sama persis seperti
+    // halaman Cek Kelengkapan. Pesan merinci jumlah kekurangan
+    // per jenis isian.
+    $semesterGenap = strtolower((string) ($semester->semester ?? '')) === 'genap';
+    $hasil = $this->hitungKelengkapan($rombel, $this->anggota($rombel), $semesterGenap);
+    if ($hasil['jmlSiap'] < count($hasil['cek'])) {
+      $c = collect($hasil['cek']);
+      $kurang = [];
+      $n = $c->where('nilai_ok', false)->count();
+      if ($n > 0) {
+        $kurang[] = "nilai rapor {$n} siswa belum lengkap";
+      }
+      $n = $c->where('hadir_ok', false)->count();
+      if ($n > 0) {
+        $kurang[] = "kehadiran {$n} siswa belum terisi";
+      }
+      $n = $c->where('catatan_ok', false)->count();
+      if ($n > 0) {
+        $kurang[] = "catatan wali {$n} siswa belum terisi";
+      }
+      $n = $c->where('koku_ok', false)->count();
+      if ($n > 0) {
+        $kurang[] = "kokurikuler {$n} siswa belum terisi";
+      }
+      $n = $c->where('ekskul', 'belum')->count();
+      if ($n > 0) {
+        $kurang[] = "ekskul {$n} siswa belum dinilai";
+      }
+      if ($semesterGenap) {
+        $n = $c->where('naik_ok', false)->count();
+        if ($n > 0) {
+          $kurang[] = "kenaikan/kelulusan {$n} siswa belum terisi";
+        }
+      }
+
+      return back()->with('error', 'Finalisasi ditolak — rapor rombel ini belum lengkap: ' . implode('; ', $kurang) . '. Periksa rinciannya lewat tombol Cek Kelengkapan, lengkapi dulu, lalu finalisasi lagi.');
+    }
+
     $anggotaIds = RombelAnggota::where('rombel_id', $rombel->id)
       ->where('semester_id', $rombel->semester_id)->pluck('id');
 

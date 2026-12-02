@@ -38,6 +38,8 @@
     .tengah { text-align: center; }
     .garis-nama { margin-top: 52px; }
     .kaki { margin-top: 10px; font-size: 9.5pt; }
+    .cap-draf { border: 2.5pt double #c00; color: #c00; text-align: center; font-weight: bold; font-size: 15pt; letter-spacing: 2px; padding: 5px 8px; margin-bottom: 10px; }
+    .cap-draf-sub { font-size: 9pt; font-weight: normal; letter-spacing: 0.3px; margin-top: 2px; }
   </style>
 </head>
 
@@ -46,6 +48,9 @@
     <div class="{{ $loop->last ? 'siswa-terakhir' : 'siswa' }}">
 
       {{-- ══════════ HALAMAN 1 ══════════ --}}
+      @if ($d['draf'] ?? false)
+        <div class="cap-draf">DRAF — BELUM FINAL<div class="cap-draf-sub">Dokumen ini dicetak sebelum finalisasi rapor dan bukan rapor resmi.</div></div>
+      @endif
       <table class="ident">
         <tr>
           <td class="label">Nama</td><td class="isi">: {{ $d['nama'] }}</td>
@@ -97,6 +102,9 @@
 
       {{-- ══════════ HALAMAN 2 ══════════ --}}
       <div class="halaman2">
+      @if ($d['draf'] ?? false)
+        <div class="cap-draf">DRAF — BELUM FINAL<div class="cap-draf-sub">Dokumen ini dicetak sebelum finalisasi rapor dan bukan rapor resmi.</div></div>
+      @endif
         <table class="ident">
           <tr>
             <td class="label">Nama</td><td class="isi">: {{ $d['nama'] }}</td>

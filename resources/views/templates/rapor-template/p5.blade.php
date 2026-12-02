@@ -18,6 +18,8 @@
     .lembar-terakhir { page-break-after: auto; }
     table { border-collapse: collapse; width: 100%; }
     .judul { text-align: center; font-weight: bold; font-size: 12.5pt; margin: 4px 0 12px 0; letter-spacing: 0.4px; }
+    .cap-draf { border: 2.5pt double #c00; color: #c00; text-align: center; font-weight: bold; font-size: 15pt; letter-spacing: 2px; padding: 5px 8px; margin-bottom: 10px; }
+    .cap-draf-sub { font-size: 9pt; font-weight: normal; letter-spacing: 0.3px; margin-top: 2px; }
     .ident td { padding: 1px 4px; vertical-align: top; }
     .ident .label { width: 21%; }
     .ident .isi { width: 29%; }
@@ -43,6 +45,9 @@
   @foreach ($daftar as $d)
     <div class="{{ $loop->last ? 'lembar-terakhir' : 'lembar' }}">
       <div class="judul">RAPOR PROJEK PENGUATAN PROFIL PELAJAR PANCASILA</div>
+      @if ($d['draf'] ?? false)
+        <div class="cap-draf">DRAF — BELUM FINAL<div class="cap-draf-sub">Dokumen ini dicetak sebelum finalisasi rapor dan bukan rapor resmi.</div></div>
+      @endif
 
       <table class="ident">
         <tr>

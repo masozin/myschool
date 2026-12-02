@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Presensi;
 use App\Models\Ptk;
+use App\Models\RaporFinalisasiRombel;
 use App\Models\RaporKokurikulerNarasi;
 use App\Models\RaporNilaiAkhir;
 use App\Models\RaporNilaiEkskul;
@@ -48,6 +49,23 @@ class RaporCetakController extends Controller
     $ptkSaya = Ptk::where('user_id', $user->id)->pluck('id')->all();
 
     return in_array($rombel->ptk_id, $ptkSaya, true);
+  }
+
+  private array $cacheFinalisasi = [];
+
+  /**
+   * Apakah rombel sudah difinalisasi wali kelas (penanda
+   * rapor_finalisasi_rombel). Selama belum, hasil cetak rapor
+   * diberi cap DRAF — BELUM FINAL (permintaan pemilik
+   * 2026-12-03).
+   */
+  private function sudahFinalisasi(Rombel $rombel): bool
+  {
+    $kunci = $rombel->id . ':' . $rombel->semester_id;
+
+    return $this->cacheFinalisasi[$kunci] ??= RaporFinalisasiRombel::where('rombel_id', $rombel->id)
+      ->where('semester_id', $rombel->semester_id)
+      ->exists();
   }
 
   private function faseDariTingkat(int $tingkat): string
@@ -241,6 +259,7 @@ class RaporCetakController extends Controller
       'kenaikanTeks' => $kenaikanTeks,
       'tempat' => $pengaturan?->tempat ?? '',
       'tanggalTeks' => $tanggalTeks,
+      'draf' => !$this->sudahFinalisasi($rombel),
       'waliNama' => $this->namaBergelar($rombel->ptk),
       'waliNip' => $rombel->ptk?->nip,
       'kepsekNama' => $detail?->kepala_sekolah ?? '-',
@@ -335,7 +354,19 @@ class RaporCetakController extends Controller
       ->whereIn('anggota_rombel_id', $anggota->pluck('id')->all())
       ->pluck('anggota_rombel_id')->all();
 
-    return view('content.rapor.kelas-cetak', compact('semester', 'rombel', 'anggota', 'p5Anggota'));
+    // Penanda final per siswa untuk halaman cetak: berapa
+    // nilai rapornya yang sudah FINAL dan yang masih Draf.
+    $naStatus = [];
+    foreach (RaporNilaiAkhir::whereIn('anggota_rombel_id', $anggota->pluck('id')->all())
+      ->where('semester_id', $rombel->semester_id)
+      ->whereNotNull('nilai_akhir')
+      ->selectRaw('anggota_rombel_id, status, count(*) as jml')
+      ->groupBy('anggota_rombel_id', 'status')->get() as $r) {
+      $naStatus[$r->anggota_rombel_id][$r->status] = (int) $r->jml;
+    }
+    $sudahFinalisasi = $this->sudahFinalisasi($rombel);
+
+    return view('content.rapor.kelas-cetak', compact('semester', 'rombel', 'anggota', 'p5Anggota', 'naStatus', 'sudahFinalisasi'));
   }
 
   /**
@@ -380,6 +411,7 @@ class RaporCetakController extends Controller
         'kelas' => $dasar['kelas'],
         'fase' => $dasar['fase'],
         'tahunPelajaran' => $dasar['tahunPelajaran'],
+        'draf' => $dasar['draf'] ?? false,
         'projekNomor' => $i + 1,
         'projekNama' => $p->projek?->nama ?? '-',
         'projekDeskripsi' => $p->projek?->deskripsi,
