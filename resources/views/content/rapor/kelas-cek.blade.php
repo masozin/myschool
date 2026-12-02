@@ -78,6 +78,9 @@
                     <span class="badge bg-success">Terisi</span>
                   @elseif ($c['ekskul'] === 'belum')
                     <span class="badge bg-danger">Belum dinilai</span>
+                    @if (($c['ekskul_kurang'] ?? []) !== [])
+                      <div class="small text-danger">Belum: {{ implode(', ', $c['ekskul_kurang']) }}</div>
+                    @endif
                   @else
                     <span class="text-muted">Tidak ikut</span>
                   @endif

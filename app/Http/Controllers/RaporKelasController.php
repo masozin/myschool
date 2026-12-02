@@ -9,6 +9,7 @@ use App\Models\RaporEkskul;
 use App\Models\RaporKokurikuler;
 use App\Models\RaporKokurikulerNarasi;
 use App\Models\RaporNilaiAkhir;
+use App\Models\RaporKelasEkskul;
 use App\Models\RaporKelasEkskulPeserta;
 use App\Models\RaporFinalisasiRombel;
 use App\Models\RaporNilaiEkskul;
@@ -670,11 +671,23 @@ class RaporKelasController extends Controller
       ->where('semester_id', $rombel->semester_id)
       ->get()->keyBy('anggota_rombel_id');
 
-    $pesertaEkskul = RaporKelasEkskulPeserta::whereIn('anggota_rombel_id', $anggotaIds)
-      ->pluck('anggota_rombel_id')->flip()->all();
-    $nilaiEkskul = RaporNilaiEkskul::whereIn('anggota_rombel_id', $anggotaIds)
-      ->where('semester_id', $rombel->semester_id)
-      ->pluck('anggota_rombel_id')->flip()->all();
+    // Ekskul per siswa per kelas ekskul — supaya yang belum
+    // dinilai bisa disebut NAMA ekskulnya (permintaan pemilik).
+    $pesertaRows = RaporKelasEkskulPeserta::whereIn('anggota_rombel_id', $anggotaIds)->get();
+    $kelasEkskul = RaporKelasEkskul::with('ekskul')
+      ->whereIn('id', $pesertaRows->pluck('kelas_ekskul_id')->unique()->all())
+      ->get()->keyBy('id');
+    $ekskulPerSiswa = [];
+    foreach ($pesertaRows as $pr) {
+      $k = $kelasEkskul[$pr->kelas_ekskul_id] ?? null;
+      $ekskulPerSiswa[$pr->anggota_rombel_id][$pr->kelas_ekskul_id] =
+        $k?->ekskul?->nama ?? $k?->nama ?? 'Ekskul';
+    }
+    $nilaiEkskulPerSiswa = [];
+    foreach (RaporNilaiEkskul::whereIn('anggota_rombel_id', $anggotaIds)
+      ->where('semester_id', $rombel->semester_id)->get() as $ne) {
+      $nilaiEkskulPerSiswa[$ne->anggota_rombel_id][$ne->kelas_ekskul_id] = true;
+    }
 
     $cek = [];
     $jmlSiap = 0;
@@ -712,7 +725,13 @@ class RaporKelasController extends Controller
         || isset($adaPresensi[$a->siswa_id]);
       $catatanOk = $pel && trim((string) $pel->catatan_wali) !== '';
       $kokuOk = isset($narasiKoku[$a->id]) && trim((string) $narasiKoku[$a->id]->narasi) !== '';
-      $ekskul = !isset($pesertaEkskul[$a->id]) ? 'tidak' : (isset($nilaiEkskul[$a->id]) ? 'ok' : 'belum');
+      $ekskulKurang = [];
+      foreach ($ekskulPerSiswa[$a->id] ?? [] as $kelasId => $namaEkskul) {
+        if (!isset($nilaiEkskulPerSiswa[$a->id][$kelasId])) {
+          $ekskulKurang[] = $namaEkskul;
+        }
+      }
+      $ekskul = empty($ekskulPerSiswa[$a->id] ?? []) ? 'tidak' : ($ekskulKurang === [] ? 'ok' : 'belum');
       $naikOk = !$semesterGenap || ($pel && trim((string) $pel->kenaikan_teks) !== '');
 
       $siap = $nilaiOk && $hadirOk && $catatanOk && $kokuOk && $ekskul !== 'belum' && $naikOk;
@@ -728,6 +747,7 @@ class RaporKelasController extends Controller
         'catatan_ok' => $catatanOk,
         'koku_ok' => $kokuOk,
         'ekskul' => $ekskul,
+        'ekskul_kurang' => $ekskulKurang,
         'naik_ok' => $naikOk,
         'siap' => $siap,
       ];
