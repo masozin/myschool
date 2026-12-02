@@ -542,24 +542,24 @@
           <td style="width: 55%; vertical-align: top;">
             <div style="font-size: 13pt; font-weight: bold;">{{ $d['toko']['nama'] ?? 'Nama Toko' }}</div>
             @if ($d['toko']['alamat'])
-              <div>{{ $d['toko']['alamat'] }}</div>
+              <div style="font-size: 8.5pt;">{{ $d['toko']['alamat'] }}</div>
             @endif
             @if ($d['toko']['no_hp'])
               <div>Telp. {{ $d['toko']['no_hp'] }}</div>
             @endif
-            <div style="margin-top: 12px;">No. Nota : ............................</div>
+            <div style="margin-top: 6px;">No. Nota : ............................</div>
           </td>
           <td style="vertical-align: top;">
-            <div>{{ $tglNotaPanjang }}</div>
+            <div style="font-size: 8.5pt;">{{ $tglNotaPanjang }}</div>
             <div>Yth.</div>
             <div style="font-weight: bold;">{{ $d['nama_sekolah'] }}</div>
             <div>Alamat</div>
-            <div>{{ $d['alamat_nota'] ?? $d['alamat_sekolah'] }}</div>
+            <div style="font-size: 8.5pt;">{{ $d['alamat_nota'] ?? $d['alamat_sekolah'] }}</div>
           </td>
         </tr>
       </table>
 
-      <table class="daftar" style="margin-top: 8px; width: 100%; font-size: 9pt;">
+      <table class="daftar" style="margin-top: 2px; width: 100%; font-size: 9pt;">
         <thead>
           <tr>
             <th class="tengah" style="width: 7%;">No</th>
