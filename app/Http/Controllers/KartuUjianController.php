@@ -18,7 +18,9 @@ use Illuminate\Support\Facades\Auth;
  * sekolah / Tut Wuri Handayani). Field kartu tetap — nomor,
  * rombel, TTL, NIS/NISN — dengan urutan yang bisa disusun
  * pengguna. Pengaturan diisi per cetakan lewat formulir, tidak
- * disimpan. Pola nomor memakai token {no}, {no:3}, {no:3:1}
+ * disimpan di basis data — halaman menyimpan isi terakhirnya
+ * di localStorage browser per sekolah. Pola nomor memakai
+ * token {no}, {no:3}, {no:3:1}
  * (angka terakhir = nomor mulai), dan {t} / {t:2} untuk tingkat;
  * penomoran bisa berurutan per tingkat atau menyeluruh, dengan
  * urutan di dalam kelas menurut nama atau NIS. Nomor peserta
