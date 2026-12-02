@@ -73,6 +73,43 @@ class RaporKelasController extends Controller
     return Ptk::where('user_id', Auth::id())->pluck('id')->all();
   }
 
+  /**
+   * Sekolah konteks pemantauan (pola yang sama dengan Kartu
+   * Ujian/SKHU): Admin memilih lewat ?sekolah_id= — tersimpan
+   * di sesi 'admin_sekolah_id' yang dipakai bersama halaman
+   * lain — peran lain memakai sekolah PTK-nya. Null hanya
+   * untuk Admin yang belum memilih di antara beberapa
+   * sekolah; daftar rombelnya dikosongkan + pemilih tampil.
+   */
+  private function sekolahKonteksIdNullable(): ?int
+  {
+    $user = Auth::user();
+
+    if ($user->hasRole('Admin')) {
+      if (request()->filled('sekolah_id')) {
+        session(['admin_sekolah_id' => request()->integer('sekolah_id')]);
+      }
+
+      $sekolahId = session('admin_sekolah_id') ?? $user->ptk?->sekolah_id;
+
+      if (!$sekolahId && Sekolah::count() === 1) {
+        $sekolahId = Sekolah::value('id');
+      }
+
+      return $sekolahId ? (int) $sekolahId : null;
+    }
+
+    return $user->ptk?->sekolah_id ? (int) $user->ptk->sekolah_id : null;
+  }
+
+  /** Daftar sekolah untuk pemilih Admin (kosong untuk peran lain). */
+  private function daftarSekolahAdmin()
+  {
+    return Auth::user()->hasRole('Admin')
+      ? Sekolah::with('detailTerbaru')->orderBy('id')->get()
+      : collect();
+  }
+
   private function rombelTerlihat(?Semester $semester)
   {
     if (!$semester) {
@@ -82,6 +119,15 @@ class RaporKelasController extends Controller
     $user = Auth::user();
     if ($user->hasRole('Guru') && !$user->hasAnyRole(['Admin', 'Operator Sekolah'])) {
       $q->whereIn('ptk_id', $this->ptkSaya());
+    } else {
+      // Admin/Operator/Kepala Sekolah memantau per sekolah
+      // konteks — rombel sekolah lain tidak ikut tampil.
+      $sekolahId = $this->sekolahKonteksIdNullable();
+      if ($sekolahId) {
+        $q->where('sekolah_id', $sekolahId);
+      } elseif ($user->hasRole('Admin')) {
+        return collect();
+      }
     }
 
     return $q->orderBy('tingkat')->orderBy('nama_rombel')->get();
@@ -130,7 +176,10 @@ class RaporKelasController extends Controller
 
     $semesterGenap = strtolower((string) ($semester->semester ?? '')) === 'genap';
 
-    return view('content.rapor.kelas-index', compact('semester', 'rombels', 'ringkasan', 'semesterGenap'));
+    return view('content.rapor.kelas-index', compact('semester', 'rombels', 'ringkasan', 'semesterGenap') + [
+      'daftarSekolah' => $this->daftarSekolahAdmin(),
+      'sekolahId' => $this->sekolahKonteksIdNullable(),
+    ]);
   }
 
   /** Konteks halaman lengkapi: semua data pelengkap satu rombel. */

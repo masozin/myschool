@@ -7,6 +7,7 @@ use App\Models\Ptk;
 use App\Models\RaporNilaiAkhir;
 use App\Models\Rombel;
 use App\Models\RombelAnggota;
+use App\Models\Sekolah;
 use App\Models\Semester;
 use Illuminate\Support\Facades\Auth;
 use Maatwebsite\Excel\Facades\Excel;
@@ -33,6 +34,43 @@ class RaporLegerController extends Controller
       ?? Semester::orderByDesc('id')->first();
   }
 
+  /**
+   * Sekolah konteks pemantauan (pola yang sama dengan Kartu
+   * Ujian/SKHU): Admin memilih lewat ?sekolah_id= — tersimpan
+   * di sesi 'admin_sekolah_id' yang dipakai bersama halaman
+   * lain — peran lain memakai sekolah PTK-nya. Null hanya
+   * untuk Admin yang belum memilih di antara beberapa
+   * sekolah; daftar rombelnya dikosongkan + pemilih tampil.
+   */
+  private function sekolahKonteksIdNullable(): ?int
+  {
+    $user = Auth::user();
+
+    if ($user->hasRole('Admin')) {
+      if (request()->filled('sekolah_id')) {
+        session(['admin_sekolah_id' => request()->integer('sekolah_id')]);
+      }
+
+      $sekolahId = session('admin_sekolah_id') ?? $user->ptk?->sekolah_id;
+
+      if (!$sekolahId && Sekolah::count() === 1) {
+        $sekolahId = Sekolah::value('id');
+      }
+
+      return $sekolahId ? (int) $sekolahId : null;
+    }
+
+    return $user->ptk?->sekolah_id ? (int) $user->ptk->sekolah_id : null;
+  }
+
+  /** Daftar sekolah untuk pemilih Admin (kosong untuk peran lain). */
+  private function daftarSekolahAdmin()
+  {
+    return Auth::user()->hasRole('Admin')
+      ? Sekolah::with('detailTerbaru')->orderBy('id')->get()
+      : collect();
+  }
+
   private function rombelTerlihat(?Semester $semester)
   {
     if (!$semester) {
@@ -43,6 +81,15 @@ class RaporLegerController extends Controller
     if ($user->hasRole('Guru') && !$user->hasAnyRole(['Admin', 'Operator Sekolah', 'Kepala Sekolah'])) {
       $ptkSaya = Ptk::where('user_id', $user->id)->pluck('id')->all();
       $q->whereIn('ptk_id', $ptkSaya);
+    } else {
+      // Admin/Operator/Kepala Sekolah memantau per sekolah
+      // konteks — rombel sekolah lain tidak ikut tampil.
+      $sekolahId = $this->sekolahKonteksIdNullable();
+      if ($sekolahId) {
+        $q->where('sekolah_id', $sekolahId);
+      } elseif ($user->hasRole('Admin')) {
+        return collect();
+      }
     }
 
     return $q->orderBy('tingkat')->orderBy('nama_rombel')->get();
@@ -125,7 +172,10 @@ class RaporLegerController extends Controller
     $semester = $this->semesterAktif();
     $rombels = $this->rombelTerlihat($semester);
 
-    return view('content.rapor.leger-index', compact('semester', 'rombels'));
+    return view('content.rapor.leger-index', compact('semester', 'rombels') + [
+      'daftarSekolah' => $this->daftarSekolahAdmin(),
+      'sekolahId' => $this->sekolahKonteksIdNullable(),
+    ]);
   }
 
   public function show(int $rombelId)
