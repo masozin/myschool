@@ -831,6 +831,19 @@ class RaporNilaiController extends Controller
    * Tambah satu penilaian sumatif: pilih target capaian yang ada,
    * atau buat target baru langsung dari modal yang sama.
    */
+  /**
+   * Satu target capaian hanya untuk SATU penilaian sumatif per
+   * pengampu/kelas (aturan pemilik 2026-12-03): true bila target
+   * sudah dipakai penilaian lain pada pengampu yang sama.
+   */
+  private function targetSudahDipakai(Pengampu $pengampu, int $targetId, ?int $kecualiPenilaianId = null): bool
+  {
+    return RaporPenilaian::where('pengampu_id', $pengampu->id)
+      ->where('target_id', $targetId)
+      ->when($kecualiPenilaianId, fn ($q) => $q->where('id', '!=', $kecualiPenilaianId))
+      ->exists();
+  }
+
   public function storePenilaian(Request $request, int $pengampuId)
   {
     $pengampu = $this->muatPengampu($pengampuId);
@@ -850,6 +863,9 @@ class RaporNilaiController extends Controller
       $target = $targets->firstWhere('id', (int) $data['target_id']);
       if (!$target) {
         return back()->with('error', 'Target capaian yang dipilih tidak ditemukan untuk mapel/kelas/semester ini.');
+      }
+      if ($this->targetSudahDipakai($pengampu, $target->id)) {
+        return back()->with('error', 'Target capaian ini sudah dipakai oleh penilaian sumatif lain di kelas ini. Satu target capaian hanya untuk satu penilaian sumatif per kelas.');
       }
     } elseif (!empty($data['target_baru_teks'])) {
       $target = RaporTargetCapaian::create([
@@ -895,6 +911,9 @@ class RaporNilaiController extends Controller
     $target = $targets->firstWhere('id', (int) $data['target_id']);
     if (!$target) {
       return back()->with('error', 'Target capaian yang dipilih tidak ditemukan untuk mapel/kelas/semester ini.');
+    }
+    if ($this->targetSudahDipakai($pengampu, $target->id, $penilaian->id)) {
+      return back()->with('error', 'Target capaian ini sudah dipakai oleh penilaian sumatif lain di kelas ini. Satu target capaian hanya untuk satu penilaian sumatif per kelas.');
     }
     $penilaian->update([
       'target_id' => $target->id,

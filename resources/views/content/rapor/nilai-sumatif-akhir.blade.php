@@ -18,7 +18,7 @@
   <style>
     /* Kisi melekat (Gelombang tampilan 1): kepala tabel serta
        kolom No & Nama tetap terlihat saat kisi digulir. */
-    .kisi-scroll { max-height: 68vh; overflow: auto; }
+    .kisi-scroll { overflow-x: auto; }
     .kisi-scroll thead th { position: sticky; top: 0; z-index: 3; background-color: var(--bs-body-bg); }
     .kisi-scroll .kolom-no { position: sticky; left: 0; z-index: 2; background-color: var(--bs-body-bg); }
     .kisi-scroll .kolom-nama { position: sticky; left: 3rem; z-index: 2; background-color: var(--bs-body-bg); box-shadow: 4px 0 6px -4px rgba(0, 0, 0, .25); }
