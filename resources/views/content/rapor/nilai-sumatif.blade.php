@@ -131,7 +131,7 @@
     @endforeach
   @endif
 
-  @php $targetTerpakai = $penilaians->pluck('target_id')->filter()->map(fn ($v) => (int) $v)->values()->all(); @endphp
+  @php($targetTerpakai = $penilaians->pluck('target_id')->filter()->map(fn ($v) => (int) $v)->values()->all())
 
   {{-- Modal tambah penilaian --}}
   <div class="modal fade" id="modal-tambah-penilaian" tabindex="-1" aria-hidden="true">
