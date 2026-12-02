@@ -88,8 +88,14 @@ class RaporCetakController extends Controller
     $nis = SiswaRegistrasi::where('siswa_id', $anggota->siswa_id)
       ->orderByDesc('id')->value('nis');
 
+    // GERBANG RESMI (audit kesiapan 2026-12-02): rapor yang
+    // dicetak HANYA memuat nilai akhir berstatus FINAL.
+    // Nilai yang masih draf (belum dikirim guru / belum
+    // difinalisasi wali kelas) tidak boleh tampil seolah
+    // rapor resmi — barisnya tidak diambil sama sekali.
     $nilaiMentah = RaporNilaiAkhir::with(['mapelMaster.kelompok'])
       ->where('anggota_rombel_id', $anggota->id)
+      ->where('status', 'final')
       ->get()
       ->sortBy(fn ($n) => ($n->mapelMaster?->kelompok?->urutan ?? 99) . ($n->mapelMaster?->nama ?? ''))
       ->values();

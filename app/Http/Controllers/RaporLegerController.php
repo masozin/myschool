@@ -120,6 +120,15 @@ class RaporLegerController extends Controller
     $statusFinal = [];
     foreach ($nilai as $n) {
       $matriks[$n->anggota_rombel_id][$n->mapel_master_id] = $n->nilai_akhir;
+      // Status hanya ditentukan baris yang BENAR-BENAR terisi
+      // (audit kesiapan 2026-12-02): baris kosong tidak boleh
+      // membuat siswa terbaca FINAL, dan tidak boleh menyeret
+      // siswa yang nilai terisinya sudah final semua menjadi
+      // Draf. Siswa tanpa nilai terisi tidak masuk peta ini
+      // (tampil "Belum ada nilai").
+      if ($n->nilai_akhir === null) {
+        continue;
+      }
       $statusFinal[$n->anggota_rombel_id] = ($statusFinal[$n->anggota_rombel_id] ?? true)
         && $n->status === 'final';
     }
@@ -204,7 +213,7 @@ class RaporLegerController extends Controller
     $headings = array_merge(
       ['No', 'Nama Siswa'],
       $data['kolom']->map(fn ($m) => $m->nama_singkat ?: $m->nama)->all(),
-      ['Jumlah', 'Rata-rata', 'Peringkat']
+      ['Jumlah', 'Rata-rata', 'Peringkat', 'Status']
     );
     $rows = [];
     $no = 0;
@@ -218,13 +227,19 @@ class RaporLegerController extends Controller
       $row[] = $data['jumlahSiswa'][$a->id] === null ? '' : (int) round($data['jumlahSiswa'][$a->id]);
       $row[] = $data['rataSiswa'][$a->id] === null ? '' : round($data['rataSiswa'][$a->id], 2);
       $row[] = $data['peringkat'][$a->id] ?? '';
+      // Status eksplisit di ekspor (audit kesiapan 2026-12-02):
+      // leger campuran Draf+Final tidak boleh beredar seolah
+      // hasil akhir tanpa penanda.
+      $row[] = !isset($data['statusFinal'][$a->id])
+        ? 'Belum ada nilai'
+        : ($data['statusFinal'][$a->id] ? 'FINAL' : 'Draf');
       $rows[] = $row;
     }
     $rataRow = ['', 'Rata-rata Kelas'];
     foreach ($data['kolom'] as $m) {
       $rataRow[] = $data['rataMapel'][$m->id] === null ? '' : round($data['rataMapel'][$m->id], 2);
     }
-    $rataRow = array_merge($rataRow, ['', '', '']);
+    $rataRow = array_merge($rataRow, ['', '', '', '']);
     $rows[] = $rataRow;
 
     $judul = 'Leger ' . $rombel->nama_rombel . ' — ' . ($semester?->semester ?? '')

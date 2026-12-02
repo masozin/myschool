@@ -163,7 +163,10 @@ class RaporKelasController extends Controller
     foreach ($rombels as $r) {
       $anggotaIds = RombelAnggota::where('rombel_id', $r->id)
         ->where('semester_id', $r->semester_id)->pluck('id');
+      // Hanya nilai yang terisi yang dihitung di kartu
+      // (konsisten dengan halaman Status & Leger).
       $na = RaporNilaiAkhir::whereIn('anggota_rombel_id', $anggotaIds)
+        ->whereNotNull('nilai_akhir')
         ->selectRaw('status, count(*) as jml')->groupBy('status')->pluck('jml', 'status');
       $ringkasan[$r->id] = [
         'siswa' => $anggotaIds->count(),
@@ -559,7 +562,14 @@ class RaporKelasController extends Controller
     return back()->with('success', 'Pelengkap rapor disimpan.');
   }
 
-  /** Finalisasi: kunci semua nilai akhir draf rombel ini (per semester rombel). */
+  /**
+   * Finalisasi: kunci nilai akhir draf rombel ini yang SUDAH
+   * terisi (per semester rombel). Baris draf bernilai kosong
+   * TIDAK ikut dikunci (audit kesiapan 2026-12-02): FINAL
+   * kosong akan memblokir guru mengisi nilainya dan terbaca
+   * tuntas padahal kosong. Sisa kosong dilaporkan di pesan
+   * hasil agar wali kelas menindaklanjutinya.
+   */
   public function finalisasi(int $rombelId)
   {
     $this->pastikanAkses();
@@ -571,13 +581,24 @@ class RaporKelasController extends Controller
 
     $jml = RaporNilaiAkhir::whereIn('anggota_rombel_id', $anggotaIds)
       ->where('status', 'draf')
+      ->whereNotNull('nilai_akhir')
       ->update([
         'status' => 'final',
         'difinalkan_oleh' => Auth::id(),
         'difinalkan_pada' => now(),
       ]);
 
-    return back()->with('success', "Finalisasi selesai: {$jml} nilai akhir dikunci untuk {$rombel->nama_rombel}.");
+    $sisaKosong = RaporNilaiAkhir::whereIn('anggota_rombel_id', $anggotaIds)
+      ->where('status', 'draf')
+      ->whereNull('nilai_akhir')
+      ->count();
+
+    $pesan = "Finalisasi selesai: {$jml} nilai akhir dikunci untuk {$rombel->nama_rombel}.";
+    if ($sisaKosong > 0) {
+      $pesan .= " Perhatian: {$sisaKosong} baris nilai masih kosong dan TIDAK ikut dikunci (tetap draf) — lengkapi dulu lewat guru pengampunya, lalu finalisasi lagi.";
+    }
+
+    return back()->with('success', $pesan);
   }
 
   /** Buka kunci finalisasi — hanya Admin/Operator. */

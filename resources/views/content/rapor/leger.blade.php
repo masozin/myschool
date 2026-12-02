@@ -51,10 +51,11 @@
                   <td>{{ $rataSiswa[$a->id] !== null ? number_format($rataSiswa[$a->id], 2) : '' }}</td>
                   <td>{{ $peringkat[$a->id] ?? '' }}</td>
                   <td>
-                    @if (($statusFinal[$a->id] ?? false) === true)
+                    @if (!isset($statusFinal[$a->id]))
+                      <span class="badge bg-label-secondary">Belum ada nilai</span>
+                    @elseif ($statusFinal[$a->id] === true)
                       <span class="badge bg-success">FINAL</span>
-                    @endif
-                    @if (($statusFinal[$a->id] ?? false) !== true)
+                    @else
                       <span class="badge bg-label-warning">Draf</span>
                     @endif
                   </td>

@@ -110,7 +110,11 @@ class RaporStatusController extends Controller
 
     $baris = [];
     foreach ($pengampu as $p) {
+      // Hanya baris yang BENAR-BENAR terisi yang dihitung
+      // (audit kesiapan 2026-12-02): baris NA kosong tidak
+      // boleh membuat mapel terbaca Lengkap/Final.
       $na = RaporNilaiAkhir::where('pengampu_id', $p->id)
+        ->whereNotNull('nilai_akhir')
         ->selectRaw('status, count(*) as jml')->groupBy('status')->pluck('jml', 'status');
       $draf = (int) ($na['draf'] ?? 0);
       $final = (int) ($na['final'] ?? 0);
@@ -142,6 +146,7 @@ class RaporStatusController extends Controller
       $naRows = RaporNilaiAkhir::with('mapelMaster')
         ->whereIn('anggota_rombel_id', $anggotaIds)
         ->where('semester_id', $rombel->semester_id)
+        ->whereNotNull('nilai_akhir')
         ->get();
       foreach ($naRows->groupBy('mapel_master_id') as $grup) {
         $draf = $grup->where('status', 'draf')->count();
