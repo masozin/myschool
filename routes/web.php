@@ -418,6 +418,9 @@ Route::controller(RaporNilaiController::class)
     Route::delete('/nilai/{pengampuId}/penilaian/{penilaianId}', 'destroyPenilaian')->name('rapor.nilai.penilaian.destroy');
     Route::get('/nilai/{pengampuId}/sumatif-akhir', 'gridSumatifAkhir')->name('rapor.nilai.sumatif_akhir');
     Route::post('/nilai/{pengampuId}/sumatif-akhir', 'simpanSumatifAkhir')->name('rapor.nilai.sumatif_akhir.simpan');
+    Route::post('/nilai/{pengampuId}/konversi/data', 'konversiData')->name('rapor.nilai.konversi.data');
+    Route::post('/nilai/{pengampuId}/konversi/pratinjau', 'konversiPratinjau')->name('rapor.nilai.konversi.pratinjau');
+    Route::post('/nilai/{pengampuId}/konversi/terapkan', 'konversiTerapkan')->name('rapor.nilai.konversi.terapkan');
     Route::post('/nilai/{pengampuId}/hitung', 'hitung')->name('rapor.nilai.hitung');
     Route::post('/nilai/{pengampuId}/akhir', 'simpanAkhir')->name('rapor.nilai.akhir');
   });

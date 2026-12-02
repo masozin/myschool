@@ -522,6 +522,204 @@ class RaporNilaiController extends Controller
     }
   }
 
+  // ── KONVERSI NILAI (interpolasi linier, 2026-12-03) ─────────
+  // Menyesuaikan sebaran nilai satu kolom (satu penilaian atau
+  // Sumatif Akhir) secara adil: rentang nilai saat ini dipetakan
+  // linier ke rentang baru — urutan dan jarak relatif siswa
+  // dipertahankan, hanya skalanya yang digeser/diregangkan.
+
+  /** Nilai satu kolom konversi: [anggota_id => nilai]. */
+  private function nilaiKolomKonversi(Pengampu $pengampu, string $target): array
+  {
+    $q = RaporNilai::where('pengampu_id', $pengampu->id);
+    if ($target === 'sa') {
+      $q->where('jenis', 'sumatif_akhir');
+    } else {
+      $q->where('jenis', 'sumatif')->where('penilaian_id', (int) $target);
+    }
+    $hasil = [];
+    foreach ($q->get() as $n) {
+      $hasil[$n->anggota_rombel_id] = (float) $n->nilai;
+    }
+
+    return $hasil;
+  }
+
+  /** Target konversi sah: 'sa' atau id penilaian milik pengampu ini. */
+  private function targetKonversiSah(Pengampu $pengampu, string $target): bool
+  {
+    if ($target === 'sa') {
+      return true;
+    }
+    if (!ctype_digit($target)) {
+      return false;
+    }
+
+    return RaporPenilaian::where('pengampu_id', $pengampu->id)->where('id', (int) $target)->exists();
+  }
+
+  /** Rumus interpolasi linier satu nilai (dijepit 0–100). */
+  private function nilaiKonversi(float $lama, float $bawahLama, float $atasLama, float $bawahBaru, float $atasBaru): float
+  {
+    if ($atasLama <= $bawahLama) {
+      // Semua nilai sama — petakan ke tengah rentang baru.
+      return round(($bawahBaru + $atasBaru) / 2, 2);
+    }
+    $baru = $bawahBaru + ($lama - $bawahLama) * ($atasBaru - $bawahBaru) / ($atasLama - $bawahLama);
+
+    return max(0, min(100, round($baru, 2)));
+  }
+
+  /** Parameter konversi dari request. */
+  private function parameterKonversi(Request $request): array
+  {
+    return [
+      'target' => (string) $request->input('target', ''),
+      'bawah_lama' => (float) $request->input('bawah_lama', 0),
+      'atas_lama' => (float) $request->input('atas_lama', 0),
+      'bawah_baru' => (float) $request->input('bawah_baru', 0),
+      'atas_baru' => (float) $request->input('atas_baru', 0),
+    ];
+  }
+
+  /** Pesan galat parameter konversi, atau null bila sah. */
+  private function validasiKonversi(Pengampu $pengampu, array $par): ?string
+  {
+    if (!$this->targetKonversiSah($pengampu, $par['target'])) {
+      return 'Kolom nilai yang dipilih tidak dikenal.';
+    }
+    foreach (['bawah_lama', 'atas_lama', 'bawah_baru', 'atas_baru'] as $k) {
+      if ($par[$k] < 0 || $par[$k] > 100) {
+        return 'Semua batas harus berada di antara 0 dan 100.';
+      }
+    }
+    if ($par['atas_lama'] < $par['bawah_lama']) {
+      return 'Nilai atas saat ini tidak boleh lebih kecil dari nilai bawah saat ini.';
+    }
+    if ($par['atas_baru'] < $par['bawah_baru']) {
+      return 'Batas atas baru tidak boleh lebih kecil dari batas bawah baru.';
+    }
+
+    return null;
+  }
+
+  /** Data awal modal konversi: jumlah + nilai terendah/tertinggi kolom terpilih. */
+  public function konversiData(Request $request, int $pengampuId)
+  {
+    $pengampu = $this->muatPengampu($pengampuId);
+    $target = (string) $request->input('target', '');
+    if (!$this->targetKonversiSah($pengampu, $target)) {
+      return response()->json(['ok' => false, 'pesan' => 'Kolom nilai tidak dikenal.'], 422);
+    }
+    $nilai = $this->nilaiKolomKonversi($pengampu, $target);
+    if ($nilai === []) {
+      return response()->json(['ok' => true, 'jumlah' => 0, 'min' => null, 'max' => null]);
+    }
+
+    return response()->json([
+      'ok' => true, 'jumlah' => count($nilai),
+      'min' => min($nilai), 'max' => max($nilai),
+    ]);
+  }
+
+  /** Pratinjau konversi: nilai baru per siswa + nilai akhir sesudahnya. Tanpa menyimpan. */
+  public function konversiPratinjau(Request $request, int $pengampuId)
+  {
+    $pengampu = $this->muatPengampu($pengampuId);
+    $par = $this->parameterKonversi($request);
+    $galat = $this->validasiKonversi($pengampu, $par);
+    if ($galat !== null) {
+      return response()->json(['ok' => false, 'pesan' => $galat], 422);
+    }
+    [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians, $bobotSet] =
+      $this->konteksKisi($pengampu);
+    $finalIds = $this->idFinal($mapelMasterId);
+    $blokir = $this->blokirAgama($pengampu);
+    $kolom = $this->nilaiKolomKonversi($pengampu, $par['target']);
+
+    $baris = [];
+    foreach ($anggota as $a) {
+      if (!isset($kolom[$a->id])) {
+        continue;
+      }
+      $lama = $kolom[$a->id];
+      $dilewati = in_array($a->id, $finalIds, true) ? 'Sudah FINAL'
+        : (isset($blokir[$a->id]) ? 'Agama berbeda' : null);
+      $baru = $dilewati !== null ? $lama
+        : $this->nilaiKonversi($lama, $par['bawah_lama'], $par['atas_lama'], $par['bawah_baru'], $par['atas_baru']);
+      $petaBaru = $nilai[$a->id] ?? [];
+      if ($dilewati === null) {
+        if ($par['target'] === 'sa') {
+          $petaBaru['SA'] = $baru;
+        } else {
+          $petaBaru['P'][(int) $par['target']] = $baru;
+        }
+      }
+      $kompBaru = $this->komponenSiswa($petaBaru, $penilaians, $bobotSet['sumatif'], $bobotSet['sumatif_akhir']);
+      $baris[] = [
+        'nama' => $a->siswa?->nama_siswa ?? '-',
+        'lama' => $lama,
+        'baru' => $baru,
+        'na_lama' => isset($akhir[$a->id]) && $akhir[$a->id]->nilai_akhir !== null ? (float) $akhir[$a->id]->nilai_akhir : null,
+        'na_baru' => $kompBaru['na'] !== null ? (float) round($kompBaru['na']) : null,
+        'dilewati' => $dilewati,
+      ];
+    }
+
+    return response()->json(['ok' => true, 'baris' => $baris]);
+  }
+
+  /** Terapkan konversi: hitung ulang dari parameter (bukan dari pratinjau) lalu simpan massal. */
+  public function konversiTerapkan(Request $request, int $pengampuId)
+  {
+    $pengampu = $this->muatPengampu($pengampuId);
+    $par = $this->parameterKonversi($request);
+    $galat = $this->validasiKonversi($pengampu, $par);
+    if ($galat !== null) {
+      return back()->with('error', 'Konversi dibatalkan: ' . $galat);
+    }
+    $mapelMasterId = $pengampu->mapping?->mapel_master_id;
+    $finalIds = $this->idFinal($mapelMasterId);
+    $kolom = $this->nilaiKolomKonversi($pengampu, $par['target']);
+    $penilaian = $par['target'] === 'sa' ? null
+      : RaporPenilaian::where('pengampu_id', $pengampu->id)->find((int) $par['target']);
+
+    $tersimpan = 0;
+    $terkunci = 0;
+    $terblokir = 0;
+    $berubah = [];
+    DB::transaction(function () use ($pengampu, $finalIds, $kolom, $par, $penilaian, &$tersimpan, &$terkunci, &$terblokir, &$berubah) {
+      $anggotaMap = $this->anggotaMap($pengampu);
+      $keranjang = $this->keranjangBaru($pengampu);
+      foreach ($kolom as $anggotaId => $lama) {
+        $baru = $this->nilaiKonversi($lama, $par['bawah_lama'], $par['atas_lama'], $par['bawah_baru'], $par['atas_baru']);
+        if ($par['target'] === 'sa') {
+          $this->catatSelMassal($keranjang, $pengampu, $anggotaMap, $finalIds, (int) $anggotaId,
+            'sumatif_akhir', null, null, null, $baru, $tersimpan, $terkunci, $terblokir);
+        } else {
+          $this->catatSelMassal($keranjang, $pengampu, $anggotaMap, $finalIds, (int) $anggotaId,
+            'sumatif', null, $penilaian?->target_id, (int) $par['target'], $baru, $tersimpan, $terkunci, $terblokir);
+        }
+      }
+      $this->eksekusiMassal($keranjang);
+      $berubah = array_keys($keranjang['berubah']);
+    });
+
+    if ($berubah !== []) {
+      $this->hitungSemua($pengampu, $berubah);
+    }
+
+    $pesan = "Konversi nilai diterapkan: {$tersimpan} nilai diubah dan nilai akhirnya dihitung ulang.";
+    if ($terkunci > 0) {
+      $pesan .= " {$terkunci} nilai dilewati karena sudah FINAL.";
+    }
+    if ($terblokir > 0) {
+      $pesan .= " {$terblokir} nilai dilewati karena agama siswa berbeda.";
+    }
+
+    return back()->with('success', $pesan);
+  }
+
   /** Halaman utama pengampu: PRATINJAU nilai (bukan tempat mengisi). */
   public function grid(int $pengampuId)
   {
