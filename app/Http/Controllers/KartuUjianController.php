@@ -21,7 +21,10 @@ use Illuminate\Support\Facades\Auth;
  * disimpan. Pola nomor memakai token {no}, {no:3}, {no:3:1}
  * (angka terakhir = nomor mulai), dan {t} / {t:2} untuk tingkat;
  * penomoran bisa berurutan per tingkat atau menyeluruh, dengan
- * urutan di dalam kelas menurut nama atau NIS.
+ * urutan di dalam kelas menurut nama atau NIS. Nomor peserta
+ * dihitung dari kedudukan siswa di antara SELURUH siswa aktif
+ * sekolah (populasi), bukan hanya yang ikut dicetak — mencetak
+ * satu rombel saja tetap memakai nomor lanjutannya.
  */
 class KartuUjianController extends Controller
 {
@@ -191,8 +194,9 @@ class KartuUjianController extends Controller
     }
 
     // Kelas acuan = rombel siswa pada semester sesi (jatuh ke rombel
-    // terakhirnya bila semester ini belum punya rombel).
-    foreach ($siswaList as $siswa) {
+    // terakhirnya bila semester ini belum punya rombel). Label yang
+    // sama dipakai daftar terpilih maupun populasi penomoran.
+    $beriLabel = function ($siswa) use ($semesterId, $data) {
       $rombelSesi = $siswa->rombels->firstWhere('semester_id', $semesterId)
         ?? $siswa->rombels->first();
       $siswa->kelas_label = $rombelSesi?->nama_rombel ?? '-';
@@ -211,26 +215,55 @@ class KartuUjianController extends Controller
             : '-')
       );
       $siswa->jk_label = $siswa->jenis_kelamin === 'L' ? 'Laki-laki' : 'Perempuan';
+    };
+    foreach ($siswaList as $siswa) {
+      $beriLabel($siswa);
     }
 
     // Urutan cetak: tingkat, lalu nama rombel, lalu kunci urut
     // dalam kelas (nama atau NIS, sesuai pilihan pengguna).
-    // Nomor peserta mengikuti urutan cetak ini.
-    $siswaList = $siswaList
-      ->sortBy(fn($s) => [$s->tingkat_acuan, $s->kelas_label, $s->kunci_urut])
-      ->values();
+    $urutCetak = fn($s) => [$s->tingkat_acuan, $s->kelas_label, $s->kunci_urut];
 
-    // Penomoran peserta sesuai pola.
+    // PENOMORAN DARI POPULASI: nomor peserta adalah kedudukan
+    // siswa dalam urutan cetak SELURUH siswa aktif sekolah ini,
+    // bukan hanya yang ikut dicetak. Mencetak satu rombel saja
+    // karenanya memakai nomor lanjutannya (mode 'semua'), dan
+    // mode 'per_tingkat' menghitung dari seluruh siswa tingkat
+    // itu. Mencetak semua siswa hasilnya sama seperti sebelumnya.
+    $populasi = Siswa::with([
+      'rombels' => fn($q) => $q->orderByDesc('tabel_rombel_anggota.id'),
+      'registrasiTerbaru',
+    ])
+      ->whereHas('registrasiTerbaru', fn($q) => $q->where('status', 'aktif')->where('sekolah_id', $sekolahId))
+      ->get();
+    foreach ($populasi as $siswa) {
+      $beriLabel($siswa);
+    }
+    $populasi = $populasi->sortBy($urutCetak)->values();
+
     $hitungSemua = 0;
     $hitungPerTingkat = [];
-    foreach ($siswaList as $siswa) {
+    $nomorBerikutnya = function ($siswa) use (&$hitungSemua, &$hitungPerTingkat, $data) {
       if ($data['penomoran'] === 'per_tingkat') {
         $hitungPerTingkat[$siswa->tingkat_acuan] = ($hitungPerTingkat[$siswa->tingkat_acuan] ?? 0) + 1;
-        $nomor = $hitungPerTingkat[$siswa->tingkat_acuan];
-      } else {
-        $nomor = ++$hitungSemua;
+
+        return $hitungPerTingkat[$siswa->tingkat_acuan];
       }
-      $siswa->nomor_peserta = $this->formatNomor($data['pola_nomor'], $nomor, $siswa->tingkat_acuan);
+
+      return ++$hitungSemua;
+    };
+    $nomorPerSiswa = [];
+    foreach ($populasi as $siswa) {
+      $nomorPerSiswa[$siswa->id] = $this->formatNomor($data['pola_nomor'], $nomorBerikutnya($siswa), $siswa->tingkat_acuan);
+    }
+
+    $siswaList = $siswaList->sortBy($urutCetak)->values();
+    foreach ($siswaList as $siswa) {
+      // Siswa terpilih yang tidak ada di populasi aktif (kasus
+      // tepi: status registrasinya berubah) menerima nomor
+      // lanjutan sesudah seluruh populasi.
+      $siswa->nomor_peserta = $nomorPerSiswa[$siswa->id]
+        ?? $this->formatNomor($data['pola_nomor'], $nomorBerikutnya($siswa), $siswa->tingkat_acuan);
       $siswa->nilai_field = [
         'nomor'    => $siswa->nomor_peserta,
         'rombel'   => $siswa->kelas_label,

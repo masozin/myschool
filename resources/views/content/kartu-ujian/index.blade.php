@@ -93,10 +93,11 @@
                   <select name="penomoran" class="form-select">
                     <option value="per_tingkat" {{ old('penomoran') === 'per_tingkat' ? 'selected' : '' }}>Per tingkat
                     </option>
-                    <option value="semua" {{ old('penomoran') === 'semua' ? 'selected' : '' }}>Semua siswa</option>
+                    <option value="semua" {{ old('penomoran', 'semua') === 'semua' ? 'selected' : '' }}>Semua siswa</option>
                   </select>
                   <label for="penomoran">Cara Penomoran</label>
                 </div>
+                <small class="text-muted d-block mt-1">Nomor mengikuti kedudukan siswa di antara semua siswa sekolah — mencetak satu kelas saja tetap memakai nomor lanjutannya.</small>
               </div>
               <div class="col-6">
                 <div class="form-floating form-floating-outline">
@@ -299,7 +300,7 @@
     document.addEventListener('DOMContentLoaded', function() {
 
       let allSiswa = [];
-      const selectedIds = new Set();
+      let selectedIds = new Set();
 
       const AVATAR_PALETTE = [
         '#696cff', '#03c3ec', '#71dd37', '#ff3e1d',
@@ -361,11 +362,18 @@
             throw new Error('Server menjawab ' + res.status + ' — muat ulang halaman, lalu coba lagi.');
           }
           allSiswa = await res.json();
+          // Pilihan mengikuti daftar yang tampil: setiap daftar
+          // dimuat, semua siswa yang tampil terpilih. Pilihan dari
+          // saringan sebelumnya TIDAK terbawa — dulu id kelas lain
+          // yang sudah tidak tampil tetap ikut tercetak.
+          selectedIds = new Set(allSiswa.map(s => String(s.id)));
           renderTabelSiswa(allSiswa);
         } catch (err) {
+          selectedIds = new Set();
           tbody.innerHTML = `<tr><td colspan="4" class="text-center py-4 text-danger">
             <i class="ri ri-error-warning-line me-1"></i> Gagal memuat data. ${err.message}</td></tr>`;
           document.getElementById('info-jumlah-siswa').textContent = 'gagal memuat';
+          syncPilihan();
         }
       }
 
