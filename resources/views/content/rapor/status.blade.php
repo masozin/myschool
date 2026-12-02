@@ -11,20 +11,31 @@
     </div>
     <div class="card-body">
       @if ($baris === [])
-        <p class="text-muted mb-0">Belum ada pengampu maupun nilai akhir untuk rombel ini pada semester ini.</p>
+        <p class="text-muted mb-0">Belum ada pengampu maupun nilai rapor untuk rombel ini pada semester ini.</p>
       @endif
       @if ($baris !== [])
         <div class="table-responsive">
           <table class="table table-sm align-middle">
             <thead>
-              <tr><th>Mapel</th><th>Guru Pengampu</th><th style="width:9rem">Siswa Terisi Nilai</th><th style="width:9rem">Nilai Akhir Draf</th><th style="width:9rem">Nilai Akhir Final</th><th style="width:12rem">Status</th></tr>
+              <tr><th>Mapel</th><th>Guru Pengampu</th><th style="width:16rem">Kelengkapan Isian</th><th style="width:9rem">Nilai Rapor Draf</th><th style="width:9rem">Nilai Rapor Final</th><th style="width:12rem">Status</th></tr>
             </thead>
             <tbody>
               @foreach ($baris as $b)
                 <tr>
                   <td>{{ $b['pengampu']->mapping?->masterMapel?->nama ?? '-' }}</td>
                   <td>{{ $b['pengampu']->ptk?->nama_ptk ?? '-' }}</td>
-                  <td>{{ $b['sudah_isi'] }} / {{ $jumlahSiswa }}</td>
+                  <td>
+                    @if (($b['persen_sel'] ?? null) !== null)
+                      <div class="d-flex align-items-center gap-2">
+                        <div class="progress flex-grow-1" style="height:6px">
+                          <div class="progress-bar" role="progressbar" style="width:{{ $b['persen_sel'] }}%"></div>
+                        </div>
+                        <span class="small text-muted text-nowrap">{{ $b['sel_terisi'] }}/{{ $b['sel_total'] }} sel ({{ $b['persen_sel'] }}%)</span>
+                      </div>
+                    @else
+                      <span class="text-muted">—</span>
+                    @endif
+                  </td>
                   <td>{{ $b['draf'] }}</td>
                   <td>{{ $b['final'] }}</td>
                   <td>
@@ -46,7 +57,7 @@
             </tbody>
           </table>
         </div>
-        <p class="text-muted mb-0">"Siswa Terisi Nilai" menghitung siswa yang sudah punya nilai formatif/sumatif apa pun; "Nilai Akhir" terisi sesudah guru menekan Hitung Nilai Akhir di halamannya.</p>
+        <p class="text-muted mb-0">"Kelengkapan Isian" menghitung sel nilai yang sudah terisi dari seluruh sel penilaian sumatif + sumatif akhir, hanya untuk siswa yang berhak atas mapel itu (siswa beda agama tidak dihitung pada varian agama lain). "Nilai Rapor" terbentuk sesudah guru mengisi nilai di halamannya.</p>
       @endif
     </div>
   </div>

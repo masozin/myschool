@@ -15,7 +15,7 @@ class MapelMaster extends Model
 
   protected $table = 'tabel_mapel_master';
 
-  protected $fillable = ['mapel_kelompok_id', 'kode', 'kode_dapodik', 'nama', 'nama_sub_mapel', 'nama_singkat', 'sekolah_id', 'is_aktif'];
+  protected $fillable = ['mapel_kelompok_id', 'kode', 'kode_dapodik', 'nama', 'nama_sub_mapel', 'grup_induk', 'nama_singkat', 'sekolah_id', 'is_aktif'];
 
   protected $casts = [
     'is_aktif' => 'boolean',

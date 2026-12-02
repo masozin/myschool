@@ -110,13 +110,64 @@ class Skl extends Model
       $b->mapelMapping?->urutan ?? 999,
     ]);
 
-    foreach ($nilais as $nilai) {
+    foreach ($this->saringGrupInduk($nilais, 'nilai_akhir') as $nilai) {
       $namaKelompok = $nilai->mapelMapping->kelompok->nama
         ?? $nilai->mapelMapping->masterMapel->kelompok->nama
         ?? 'Lainnya';
       $result[$namaKelompok][] = $nilai;
     }
     return $result;
+  }
+
+  /**
+   * Saringan grup induk untuk CETAK: master-master yang berbagi
+   * grup_induk (mis. AGAMA, SENI) adalah varian yang saling
+   * menggantikan. Bila satu varian dalam grup sudah terisi untuk
+   * siswa ini, varian kosong saudaranya dibuang dari daftar cetak.
+   * Bila satu grup seluruhnya kosong, satu baris pertama dipertahankan
+   * sebagai penanda belum diisi. Baris tanpa grup tidak berubah.
+   * Dipakai hanya oleh nilaiPerKelompok (jalur cetak) — daftar
+   * isian (nilaisLengkap) tetap menampilkan semua baris.
+   */
+  private function saringGrupInduk($nilais, string $kolomNilai)
+  {
+    $perGrup = [];
+    foreach ($nilais as $n) {
+      $grup = $n->mapelMapping?->masterMapel?->grup_induk ?? null;
+      if ($grup) {
+        $perGrup[$grup][] = $n;
+      }
+    }
+
+    $buang = [];
+    foreach ($perGrup as $anggota) {
+      if (count($anggota) < 2) {
+        continue;
+      }
+      $adaTerisi = false;
+      foreach ($anggota as $n) {
+        if ($n->{$kolomNilai} !== null) {
+          $adaTerisi = true;
+          break;
+        }
+      }
+      $pertama = true;
+      foreach ($anggota as $n) {
+        if ($adaTerisi) {
+          if ($n->{$kolomNilai} === null) {
+            $buang[spl_object_id($n)] = true;
+          }
+        } elseif (!$pertama) {
+          $buang[spl_object_id($n)] = true;
+        }
+        $pertama = false;
+      }
+    }
+
+    if (!$buang) {
+      return $nilais;
+    }
+    return $nilais->reject(fn($n) => isset($buang[spl_object_id($n)]))->values();
   }
 
   public function nilaiRataRata(): float
@@ -128,7 +179,31 @@ class Skl extends Model
 
   public function sudahLengkap(): bool
   {
-    return $this->nilais->every(fn($n) => $n->nilai_akhir !== null);
+    // Baris tanpa grup induk wajib terisi satu-satu. Baris dalam
+    // satu grup induk (varian yang saling menggantikan, mis. agama
+    // per agama / seni per cabang) cukup SATU yang terisi — siswa
+    // memang hanya mengambil satu varian dari grupnya.
+    $grupTerisi = [];
+    $grupAda = [];
+    foreach ($this->nilais as $n) {
+      $grup = $n->mapelMapping?->masterMapel?->grup_induk ?? null;
+      if ($grup) {
+        $grupAda[$grup] = true;
+        if ($n->nilai_akhir !== null) {
+          $grupTerisi[$grup] = true;
+        }
+        continue;
+      }
+      if ($n->nilai_akhir === null) {
+        return false;
+      }
+    }
+    foreach ($grupAda as $grup => $_) {
+      if (empty($grupTerisi[$grup])) {
+        return false;
+      }
+    }
+    return true;
   }
 
   public function aset(string $tipe): ?string

@@ -29,12 +29,57 @@
         <strong>{{ rtrim(rtrim(number_format($bobotSet['sumatif'], 2, '.', ''), '0'), '.') }} : {{ rtrim(rtrim(number_format($bobotSet['sumatif_akhir'], 2, '.', ''), '0'), '.') }}</strong>
         — ubah lewat tombol Atur Bobot.
       </p>
+      <div class="row g-3 mb-3">
+        <div class="col-md-4">
+          <div class="border rounded p-3 h-100">
+            <div class="d-flex align-items-center gap-2 mb-1">
+              <span class="badge bg-primary rounded-pill">1</span>
+              <strong>Nilai Sumatif</strong>
+              @if ($langkah['total'] > 0 && $langkah['sumatif'] >= $langkah['total'] && $langkah['penilaian_lengkap'])
+                <span class="badge bg-success ms-auto">Selesai</span>
+              @endif
+            </div>
+            <p class="text-muted small mb-2">{{ $langkah['sumatif'] }} dari {{ $langkah['total'] }} siswa sudah punya nilai sumatif.</p>
+            <div class="mb-2"><span class="badge bg-label-info">{{ $penilaians->count() }} Penilaian Sumatif</span></div>
+            @if (($langkah['sel_kosong'] ?? 0) > 0)
+              <p class="text-warning small mb-2">{{ $langkah['sel_kosong'] }} sel penilaian masih kosong.</p>
+            @endif
+            <a href="{{ route('rapor.nilai.sumatif', $pengampu->id) }}" class="btn btn-primary btn-sm"><i class="ri ri-edit-line me-1"></i>Isi Sumatif</a>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="border rounded p-3 h-100">
+            <div class="d-flex align-items-center gap-2 mb-1">
+              <span class="badge bg-primary rounded-pill">2</span>
+              <strong>Sumatif Akhir</strong>
+              @if ($langkah['total'] > 0 && $langkah['sa'] >= $langkah['total'])
+                <span class="badge bg-success ms-auto">Selesai</span>
+              @endif
+            </div>
+            <p class="text-muted small mb-2">{{ $langkah['sa'] }} dari {{ $langkah['total'] }} siswa sudah punya nilai sumatif akhir.</p>
+            <a href="{{ route('rapor.nilai.sumatif_akhir', $pengampu->id) }}" class="btn btn-primary btn-sm"><i class="ri ri-edit-line me-1"></i>Isi Sumatif Akhir</a>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="border rounded p-3 h-100">
+            <div class="d-flex align-items-center gap-2 mb-1">
+              <span class="badge bg-primary rounded-pill">3</span>
+              <strong>Deskripsi &amp; Kirim</strong>
+              @if ($langkah['total'] > 0 && $langkah['final'] >= $langkah['total'])
+                <span class="badge bg-success ms-auto">Sudah FINAL</span>
+              @elseif ($langkah['total'] > 0 && $langkah['na'] >= $langkah['total'] && $langkah['sa'] >= $langkah['total'] && $langkah['penilaian_lengkap'])
+                <span class="badge bg-label-primary ms-auto">Siap dikirim</span>
+              @endif
+            </div>
+            <p class="text-muted small mb-2">Nilai akhir terbentuk untuk {{ $langkah['na'] }} dari {{ $langkah['total'] }} siswa @if ($langkah['final'] > 0) — {{ $langkah['final'] }} sudah FINAL @endif. Periksa deskripsinya, lalu kunci dengan tombol Kirim di sana.</p>
+            <a href="{{ route('rapor.nilai.deskripsi', $pengampu->id) }}" class="btn btn-primary btn-sm"><i class="ri ri-file-text-line me-1"></i>Periksa &amp; Kirim</a>
+          </div>
+        </div>
+      </div>
       <div class="d-flex flex-wrap gap-2">
-        <a href="{{ route('rapor.nilai.sumatif', $pengampu->id) }}" class="btn btn-primary"><i class="ri ri-edit-line me-1"></i>Input Nilai Sumatif</a>
-        <a href="{{ route('rapor.nilai.sumatif_akhir', $pengampu->id) }}" class="btn btn-primary"><i class="ri ri-edit-line me-1"></i>Input Nilai Sumatif Akhir</a>
         <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modal-bobot"><i class="ri ri-scales-line me-1"></i>Atur Bobot</button>
-        <a href="{{ route('rapor.nilai.deskripsi', $pengampu->id) }}" class="btn btn-outline-primary"><i class="ri ri-file-text-line me-1"></i>Deskripsi &amp; Nilai Akhir</a>
         <a href="{{ route('rapor.nilai.impor', $pengampu->id) }}" class="btn btn-outline-primary"><i class="ri ri-upload-2-line me-1"></i>Impor Nilai</a>
+        <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modal-konversi"><i class="ri ri-exchange-line me-1"></i>Konversi Nilai</button>
       </div>
       @if ($penilaians->isEmpty())
         <div class="alert alert-warning mt-3 mb-0">
@@ -99,8 +144,8 @@
       <p class="text-muted mb-0">
         Nilai Sumatif adalah rata-rata tertimbang bobot dari semua penilaian sumatif siswa.
         Nilai Rapor tersimpan dan dihitung ulang otomatis setiap kali nilai atau bobot disimpan —
-        tanda "pratinjau" hanya muncul bila nilai akhir belum tersimpan. Kunci nilai dengan
-        tombol Kirim di halaman <strong>Deskripsi &amp; Nilai Akhir</strong>.
+        tanda "pratinjau" hanya muncul bila nilai rapor belum tersimpan. Kunci nilai dengan
+        tombol Kirim di halaman <strong>Deskripsi &amp; Nilai Rapor</strong>.
       </p>
     </div>
   </div>
@@ -137,5 +182,184 @@
       </form>
     </div>
   </div>
+
+  {{-- Modal konversi nilai (interpolasi linier) --}}
+  <div class="modal fade" id="modal-konversi" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Konversi Nilai — Interpolasi Linier</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <div class="modal-body">
+          <p class="text-muted small">
+            Menyesuaikan sebaran nilai satu kolom secara adil: nilai terendah saat ini dipetakan ke batas
+            bawah baru, nilai tertinggi ke batas atas baru, dan nilai di antaranya digeser sebanding.
+            Urutan siswa tidak berubah. Siswa yang nilainya sudah FINAL atau beda agama tidak diubah.
+          </p>
+          <div class="mb-3">
+            <label class="form-label" for="konv-target">Nilai yang dikonversi</label>
+            <select id="konv-target" class="form-select">
+              @foreach ($penilaians as $p)
+                <option value="{{ $p->id }}">Penilaian {{ $loop->iteration }} @if ($p->target_teks) — {{ $p->target_teks }} @endif</option>
+              @endforeach
+              <option value="sa">Sumatif Akhir</option>
+            </select>
+            <div class="form-text" id="konv-info">Memuat data kolom…</div>
+          </div>
+          <div class="row g-3">
+            <div class="col-md-3">
+              <label class="form-label" for="konv-bawah-lama">Nilai bawah saat ini</label>
+              <input type="number" step="0.01" min="0" max="100" class="form-control" id="konv-bawah-lama" readonly tabindex="-1">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label" for="konv-atas-lama">Nilai atas saat ini</label>
+              <input type="number" step="0.01" min="0" max="100" class="form-control" id="konv-atas-lama" readonly tabindex="-1">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label" for="konv-bawah-baru">Batas bawah baru</label>
+              <input type="number" step="0.01" min="0" max="100" class="form-control" id="konv-bawah-baru">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label" for="konv-atas-baru">Batas atas baru</label>
+              <input type="number" step="0.01" min="0" max="100" class="form-control" id="konv-atas-baru">
+            </div>
+          </div>
+          <p class="form-text mt-2 mb-0">Nilai bawah/atas saat ini terbaca otomatis dari nilai siswa dan tidak dapat diubah, agar konversi selalu berangkat dari data sebenarnya.</p>
+          <div class="alert alert-danger py-2 mt-3" id="konv-galat" style="display:none"></div>
+          <div id="konv-pratinjau" class="mt-3" style="display:none">
+            <h6 class="mb-2">Pratinjau — belum tersimpan</h6>
+            <div class="table-responsive">
+              <table class="table table-sm align-middle mb-0">
+                <thead>
+                  <tr>
+                    <th>Nama</th>
+                    <th class="text-end">Nilai Sekarang</th>
+                    <th class="text-end">Nilai Baru</th>
+                    <th class="text-end">Nilai Rapor Sekarang</th>
+                    <th class="text-end">Nilai Rapor Baru</th>
+                  </tr>
+                </thead>
+                <tbody id="konv-baris"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Tutup</button>
+          <button type="button" class="btn btn-outline-primary" id="konv-proses">Proses / Pratinjau</button>
+          <form method="POST" action="{{ route('rapor.nilai.konversi.terapkan', $pengampu->id) }}" class="d-inline" id="form-konv-terapkan">
+            @csrf
+            <input type="hidden" name="target" id="konv-h-target">
+            <input type="hidden" name="bawah_lama" id="konv-h-bawah-lama">
+            <input type="hidden" name="atas_lama" id="konv-h-atas-lama">
+            <input type="hidden" name="bawah_baru" id="konv-h-bawah-baru">
+            <input type="hidden" name="atas_baru" id="konv-h-atas-baru">
+            <button type="submit" class="btn btn-primary" id="konv-terapkan" disabled>Terapkan Konversi</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Konversi nilai (interpolasi linier): muat statistik kolom
+    // (min/maks terisi otomatis dan hanya-baca), buat pratinjau,
+    // lalu terapkan lewat formulir biasa — server menghitung
+    // ulang dari parameter yang sama, bukan dari angka pratinjau.
+    document.addEventListener('DOMContentLoaded', function () {
+      var modal = document.getElementById('modal-konversi');
+      if (!modal) return;
+      var token = document.querySelector('#form-konv-terapkan input[name="_token"]').value;
+      var urlData = @json(route('rapor.nilai.konversi.data', $pengampu->id));
+      var urlPratinjau = @json(route('rapor.nilai.konversi.pratinjau', $pengampu->id));
+      var target = document.getElementById('konv-target');
+      var info = document.getElementById('konv-info');
+      var galat = document.getElementById('konv-galat');
+      var btnProses = document.getElementById('konv-proses');
+      var btnTerapkan = document.getElementById('konv-terapkan');
+      var kotakPratinjau = document.getElementById('konv-pratinjau');
+      var tbody = document.getElementById('konv-baris');
+      var kolomAda = false;
+
+      function kirim(url, data) {
+        var fd = new FormData();
+        fd.append('_token', token);
+        Object.keys(data).forEach(function (k) { fd.append(k, data[k]); });
+        return fetch(url, { method: 'POST', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+          .then(function (r) { return r.json().then(function (j) { return { okHttp: r.ok, j: j }; }); });
+      }
+      function fmt(v) {
+        if (v === null || v === undefined) return '–';
+        return (Math.round(parseFloat(v) * 100) / 100).toString();
+      }
+      function tampilGalat(t) {
+        if (t) { galat.textContent = t; galat.style.display = ''; }
+        else { galat.style.display = 'none'; }
+      }
+      function parameter() {
+        return {
+          target: target.value,
+          bawah_lama: document.getElementById('konv-bawah-lama').value,
+          atas_lama: document.getElementById('konv-atas-lama').value,
+          bawah_baru: document.getElementById('konv-bawah-baru').value,
+          atas_baru: document.getElementById('konv-atas-baru').value
+        };
+      }
+      function muatData() {
+        tampilGalat(null);
+        btnTerapkan.disabled = true;
+        kotakPratinjau.style.display = 'none';
+        info.textContent = 'Memuat data kolom…';
+        kirim(urlData, { target: target.value }).then(function (h) {
+          if (!h.j.ok) { info.textContent = ''; tampilGalat(h.j.pesan || 'Gagal memuat data.'); kolomAda = false; return; }
+          if (!h.j.jumlah) { info.textContent = 'Kolom ini belum memiliki nilai — tidak ada yang dapat dikonversi.'; kolomAda = false; return; }
+          kolomAda = true;
+          info.textContent = 'Terisi ' + h.j.jumlah + ' nilai — terendah ' + fmt(h.j.min) + ', tertinggi ' + fmt(h.j.max) + '.';
+          document.getElementById('konv-bawah-lama').value = h.j.min;
+          document.getElementById('konv-atas-lama').value = h.j.max;
+          document.getElementById('konv-bawah-baru').value = h.j.min;
+          document.getElementById('konv-atas-baru').value = h.j.max;
+        }).catch(function () { tampilGalat('Gagal memuat data kolom.'); });
+      }
+      modal.addEventListener('shown.bs.modal', muatData);
+      target.addEventListener('change', muatData);
+      ['konv-bawah-baru', 'konv-atas-baru'].forEach(function (id) {
+        document.getElementById(id).addEventListener('input', function () { btnTerapkan.disabled = true; });
+      });
+      btnProses.addEventListener('click', function () {
+        if (!kolomAda) { tampilGalat('Kolom ini belum memiliki nilai.'); return; }
+        tampilGalat(null);
+        btnProses.disabled = true;
+        kirim(urlPratinjau, parameter()).then(function (h) {
+          btnProses.disabled = false;
+          if (!h.j.ok) { tampilGalat(h.j.pesan || 'Parameter tidak sah.'); return; }
+          tbody.innerHTML = '';
+          h.j.baris.forEach(function (b) {
+            var tr = document.createElement('tr');
+            if (b.dilewati) tr.className = 'table-secondary';
+            tr.innerHTML = '<td></td><td class="text-end"></td><td class="text-end fw-semibold"></td><td class="text-end"></td><td class="text-end fw-semibold"></td>';
+            tr.children[0].textContent = b.nama + (b.dilewati ? ' (' + b.dilewati + ' — tidak diubah)' : '');
+            tr.children[1].textContent = fmt(b.lama);
+            tr.children[2].textContent = fmt(b.baru);
+            tr.children[3].textContent = fmt(b.na_lama);
+            tr.children[4].textContent = fmt(b.na_baru);
+            tbody.appendChild(tr);
+          });
+          kotakPratinjau.style.display = '';
+          var par = parameter();
+          document.getElementById('konv-h-target').value = par.target;
+          document.getElementById('konv-h-bawah-lama').value = par.bawah_lama;
+          document.getElementById('konv-h-atas-lama').value = par.atas_lama;
+          document.getElementById('konv-h-bawah-baru').value = par.bawah_baru;
+          document.getElementById('konv-h-atas-baru').value = par.atas_baru;
+          btnTerapkan.disabled = false;
+        }).catch(function () {
+          btnProses.disabled = false;
+          tampilGalat('Gagal membuat pratinjau.');
+        });
+      });
+    });
+  </script>
 
 @endsection

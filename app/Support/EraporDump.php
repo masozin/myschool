@@ -13,8 +13,10 @@ namespace App\Support;
  */
 class EraporDump
 {
-  /** Kolom yang disimpan per tabel. */
-  private const KOLOM_PERLU = [
+  /** Kolom yang disimpan per tabel. (Public: dipakai bersama oleh
+   * pembaca backup eRapor SP — EraporRsp — supaya daftar kolom
+   * yang perlu hanya terdefinisi di satu tempat.) */
+  public const KOLOM_PERLU = [
     'tabel_siswa' => ['peserta_didik_id', 'nisn', 'nm_siswa'],
     'tabel_nilaiakhir' => ['anggota_rombel_id', 'mata_pelajaran_id', 'semester_id', 'nilai_peng', 'peserta_didik_id'],
     'tabel_deskripsi' => ['mata_pelajaran_id', 'peserta_didik_id', 'semester_id', 'anggota_rombel_id', 'deskripsi_peng_m'],
@@ -26,6 +28,14 @@ class EraporDump
     'tabel_kelas_ekskul' => ['id_kelas_ekskul', 'nm_ekskul'],
     'ref_mapeldapo' => ['mata_pelajaran_id', 'nm_mapel'],
     'refekstra_kurikuler' => ['id_ekskul', 'nm_ekskul'],
+    'projec_profil_project' => ['id_project', 'nama_project', 'fase', 'deskripsi_project'],
+    'projec_profil_dimensi' => ['id_dimensi', 'nama_dimensi', 'urut'],
+    'projec_profil_elemen' => ['id_elemen', 'id_dimensi', 'nama_elemen', 'urut'],
+    'projec_profil_subelemen' => ['id_subelemen', 'id_elemen', 'nama_subelemen'],
+    'projec_profil_capaian' => ['id_capaian', 'nama_capaian'],
+    'projec_project_capaianprofil' => ['id_profil_projek', 'id_project', 'id_subelemen', 'id_capaian'],
+    'projec_nilai_profil_projek' => ['peserta_didik_id', 'th_ajaran', 'id_profil_projek', 'nilai', 'nilai_angka'],
+    'projec_nilai_catatanprojek' => ['peserta_didik_id', 'id_project', 'deskripsi'],
   ];
 
   /** Urutan kolom cadangan bila INSERT tidak menuliskan daftar kolomnya. */
@@ -38,6 +48,14 @@ class EraporDump
     'projec_tabel_deskripsikurikuler' => ['nilai_id', 'peserta_didik_id', 'semester_id', 'deskripsi'],
     'tabel_nilai_ekstra' => ['kd_nilai_ekstra', 'semester_id', 'anggota_rombel_id', 'id_ekstra', 'nilai_ekstra', 'deskripsi', 'peserta_didik_id', 'id_kelas_ekskul', 'ekskul_rombel_id', 'id_ekskul_baru', 'semester'],
     'ref_mapeldapo' => ['mata_pelajaran_id', 'nm_mapel', 'jurusan_id'],
+    'projec_profil_project' => ['id_project', 'id_tema', 'nama_project', 'fase', 'deskripsi_project', 'status'],
+    'projec_profil_dimensi' => ['id_dimensi', 'nama_dimensi', 'urut'],
+    'projec_profil_elemen' => ['id_elemen', 'id_dimensi', 'nama_elemen', 'urut'],
+    'projec_profil_subelemen' => ['id_subelemen', 'id_elemen', 'nama_subelemen'],
+    'projec_profil_capaian' => ['id_capaian', 'id_subelemen', 'fase', 'nama_capaian'],
+    'projec_project_capaianprofil' => ['id_profil_projek', 'id_project', 'fase', 'jenjang', 'id_subelemen', 'id_capaian', 'status'],
+    'projec_nilai_profil_projek' => ['id_nil_projek', 'kelompok_id', 'anggota_kelompok_id', 'peserta_didik_id', 'th_ajaran', 'fase', 'id_profil_projek', 'nilai', 'nilai_angka'],
+    'projec_nilai_catatanprojek' => ['id_nilcatprojec', 'anggota_kelompok_id', 'peserta_didik_id', 'th_ajaran', 'fase', 'id_project', 'deskripsi', 'kelompok_id'],
   ];
 
   /**

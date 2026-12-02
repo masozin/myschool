@@ -33,7 +33,7 @@
           {{-- Kolase sampul: filmstrip hingga 4 foto pertama --}}
           <div class="d-flex position-relative" style="gap:2px;background:#f1f5f9">
             @forelse ($k->galeri->take(4) as $gf)
-              <img src="{{ route('web-sekolah.galeri.foto', $gf) }}" alt="{{ $gf->judul ?? $k->nama }}"
+              <img src="{{ asset('storage/' . $gf->foto) }}" alt="{{ $gf->judul ?? $k->nama }}"
                 style="flex:1 1 0;min-width:0;height:120px;object-fit:cover">
             @empty
               <div class="d-flex flex-column align-items-center justify-content-center text-muted w-100" style="height:120px">
@@ -88,7 +88,7 @@
       <div class="card h-100 shadow-sm overflow-hidden" style="border-style:dashed">
         <div class="d-flex position-relative" style="gap:2px;background:#f8fafc">
           @forelse ($fotoLainnya->take(4) as $gf)
-            <img src="{{ route('web-sekolah.galeri.foto', $gf) }}" alt="{{ $gf->judul ?? 'Foto lainnya' }}"
+            <img src="{{ asset('storage/' . $gf->foto) }}" alt="{{ $gf->judul ?? 'Foto lainnya' }}"
               style="flex:1 1 0;min-width:0;height:120px;object-fit:cover">
           @empty
             <div class="d-flex flex-column align-items-center justify-content-center text-muted w-100" style="height:120px">

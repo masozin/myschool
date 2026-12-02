@@ -68,7 +68,7 @@
                         @endforeach
                       </select>
                     </td>
-                    <td><textarea class="form-control form-control-sm" rows="2" name="keterangan[{{ $a->id }}]" placeholder="Terisi otomatis saat predikat dipilih — boleh diedit bebas.">{{ $nilai[$a->id]->keterangan ?? '' }}</textarea></td>
+                    <td><textarea class="form-control form-control-sm" rows="2" maxlength="500" name="keterangan[{{ $a->id }}]" placeholder="Terisi otomatis saat predikat dipilih — boleh diedit bebas.">{{ $nilai[$a->id]->keterangan ?? '' }}</textarea></td>
                   </tr>
                 @endforeach
               </tbody>

@@ -132,7 +132,7 @@
             <label for="koku-kegiatan-tema">Tema</label>
           </div>
           <div class="form-floating form-floating-outline mb-3">
-            <textarea name="tujuan" id="koku-kegiatan-tujuan" class="form-control" rows="2" placeholder="Tujuan Akhir Kegiatan" style="height:4.5rem"></textarea>
+            <textarea name="tujuan" id="koku-kegiatan-tujuan" class="form-control" rows="2" maxlength="500" placeholder="Tujuan Akhir Kegiatan" style="height:4.5rem"></textarea>
             <label for="koku-kegiatan-tujuan">Tujuan Akhir Kegiatan</label>
           </div>
         </div>
@@ -168,7 +168,7 @@
             <label for="ubah-tema">Tema</label>
           </div>
           <div class="form-floating form-floating-outline mb-3">
-            <textarea name="tujuan" id="ubah-tujuan" class="form-control" rows="2" placeholder="Tujuan Akhir Kegiatan" style="height:4.5rem"></textarea>
+            <textarea name="tujuan" id="ubah-tujuan" class="form-control" rows="2" maxlength="500" placeholder="Tujuan Akhir Kegiatan" style="height:4.5rem"></textarea>
             <label for="ubah-tujuan">Tujuan Akhir Kegiatan</label>
           </div>
         </div>

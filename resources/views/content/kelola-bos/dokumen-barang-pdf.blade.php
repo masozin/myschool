@@ -536,6 +536,118 @@
       </table>
     </div>
   @endif
+
+  @if (in_array($jenis, ['nota', 'paket'], true))
+    <div class="dokumen">
+      {{-- Nota kontan mengikuti bentuk buku nota (contoh
+           pemilik 2026-12-02): nama toko di kiri, tanggal +
+           Yth. sekolah pembeli di kanan, No. Nota di bawah
+           nama toko — DIKOSONGKAN (titik-titik) untuk diisi
+           tangan sesuai nomor buku nota toko; alamat sekolah
+           cukup nama desa + kecamatan (alamat_nota). Tabel
+           No | Banyak | Nama Barang | Harga | Jumlah dengan
+           kolom Nama Barang paling lebar; Total Rp; Tanda
+           Terima (kiri) dan Hormat Kami (kanan). Isi barang:
+           Banyak = volume + satuan dari kertas kerja, nama =
+           rantai nama BKU, Harga = harga satuan dari nominal
+           / volume. Rincian ini sejak 2026-12-02 tidak lagi
+           dicetak di badan kwitansi. Ukuran huruf diperkecil
+           agar pas di A5 portrait. --}}
+      @php
+        $tglNotaPanjang = '-';
+        if (!empty($d['tanggal_nota'])) {
+          try {
+            $tglNotaPanjang = \Carbon\Carbon::createFromFormat('d-m-Y', $d['tanggal_nota'])
+              ->locale('id')->translatedFormat('l, d F Y');
+          } catch (\Throwable $e) {
+            $tglNotaPanjang = $d['tanggal_nota'];
+          }
+        }
+      @endphp
+      <table class="plain" style="width: 100%; margin-left: 0; font-size: 9.5pt;">
+        <tr>
+          <td style="width: 55%; vertical-align: top;">
+            <div style="font-size: 13pt; font-weight: bold;">{{ $d['toko']['nama'] ?? 'Nama Toko' }}</div>
+            @if ($d['toko']['alamat'])
+              <div style="font-size: 8.5pt;">{{ $d['toko']['alamat'] }}</div>
+            @endif
+            @if ($d['toko']['no_hp'])
+              <div>Telp. {{ $d['toko']['no_hp'] }}</div>
+            @endif
+            <div style="margin-top: 6px;">No. Nota : ............................</div>
+          </td>
+          <td style="vertical-align: top;">
+            <div style="font-size: 8.5pt;">{{ $tglNotaPanjang }}</div>
+            <div>Yth.</div>
+            <div style="font-weight: bold;">{{ $d['nama_sekolah'] }}</div>
+            <div>Alamat</div>
+            <div style="font-size: 8.5pt;">{{ $d['alamat_nota'] ?? $d['alamat_sekolah'] }}</div>
+          </td>
+        </tr>
+      </table>
+
+      <table class="daftar" style="margin-top: 2px; width: 100%; font-size: 9pt;">
+        <thead>
+          <tr>
+            <th class="tengah" style="width: 7%;">No</th>
+            <th class="tengah" style="width: 15%;">Banyak</th>
+            <th style="width: 44%;">Nama Barang</th>
+            <th class="angka" style="width: 15%;">Harga</th>
+            <th class="angka" style="width: 19%;">Jumlah</th>
+          </tr>
+        </thead>
+        <tbody>
+          @foreach ($d['barang'] as $b)
+            <tr>
+              <td class="tengah">{{ $loop->iteration }}</td>
+              <td class="tengah">{{ $b['banyaknya'] ?: '-' }}</td>
+              <td>{{ $b['nama'] }}</td>
+              <td class="angka">{{ $rp($b['harga_satuan']) }}</td>
+              <td class="angka">{{ $rp($b['jumlah']) }}</td>
+            </tr>
+          @endforeach
+          @if (($d['ppn'] ?? 0) > 0)
+            <tr>
+              <td colspan="4" style="text-align: right;">Subtotal Rp</td>
+              <td class="angka">{{ $rp($d['total']) }}</td>
+            </tr>
+            <tr>
+              <td colspan="4" style="text-align: right;">PPN Rp</td>
+              <td class="angka">{{ $rp($d['ppn']) }}</td>
+            </tr>
+          @endif
+          <tr class="jumlah">
+            <td colspan="4" style="text-align: right;"><strong>Total Rp</strong></td>
+            <td class="angka"><strong>{{ $rp($d['total'] + ($d['ppn'] ?? 0)) }}</strong></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <table class="ttd" style="font-size: 9.5pt;">
+        <tr>
+          <td>Tanda Terima</td>
+          <td></td>
+          <td>Hormat Kami</td>
+        </tr>
+        <tr class="ruang-ttd">
+          <td></td>
+          <td></td>
+          <td></td>
+        </tr>
+        <tr>
+          <td>{{ $titik }}</td>
+          <td></td>
+          <td>
+            @if ($d['toko']['pemilik'])
+              <span class="nama-ttd">{{ $d['toko']['pemilik'] }}</span>
+            @else
+              {{ $titik }}
+            @endif
+          </td>
+        </tr>
+      </table>
+    </div>
+  @endif
 </body>
 
 </html>

@@ -6,6 +6,7 @@ use App\Models\Ptk;
 use App\Models\Siswa;
 use App\Models\Rombel;
 use App\Models\Sekolah;
+use App\Models\SekolahLogo;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -140,8 +141,34 @@ class DashboardController extends Controller
         $data['siswaLaki']       = (clone $siswaAktif)->where('jenis_kelamin', 'L')->count();
         $data['siswaPerempuan']  = (clone $siswaAktif)->where('jenis_kelamin', 'P')->count();
 
-        // Aset sekolah (logo dll)
-        $data['logo']            = $sekolah->aset('logo');
+        // Logo sekolah (tipe baku SekolahLogo — dulu tertulis
+        // 'logo' sehingga tidak pernah ketemu dan dashboard
+        // selalu menampilkan ikon).
+        $data['logo']            = $sekolah->aset(SekolahLogo::TIPE_LOGO_SEKOLAH);
+        // URL logo lewat symlink public/storage (asset 'storage/…')
+        // — pilihan pemilik: lebih ringan karena web server yang
+        // menyerahkan berkasnya langsung tanpa membangkitkan
+        // Laravel. Syaratnya symlink ada: lokal `php artisan
+        // storage:link`, di hosting dibuat sekali lewat kode PHP.
+        // (Rute /logo/lihat dipertahankan sebagai cadangan untuk
+        // pemasangan tanpa symlink.)
+        $data['logoUrl']         = $data['logo']?->url;
+
+        // Alamat web sekolah untuk kartu dashboard: web publik
+        // dari fitur Web Sekolah (aktif + fitur sekolahnya aktif)
+        // didahulukan; cadangan: kolom site di detail sekolah.
+        $web = $sekolah->webSekolah;
+        $site = $data['sekolahDetail']?->site;
+        if ($web && $web->tampilPublik()) {
+          $data['alamatWeb'] = route('web-sekolah.tampil', $web->slug);
+          $data['teksWeb']   = $data['alamatWeb'];
+        } elseif ($site) {
+          $data['teksWeb']   = $site;
+          $data['alamatWeb'] = str_starts_with($site, 'http') ? $site : 'https://' . $site;
+        } else {
+          $data['alamatWeb'] = null;
+          $data['teksWeb']   = null;
+        }
 
         // Statistik penyebaran gender per tingkat: anggota rombel pada
         // semester tampilan, SELALU hanya siswa aktif menurut definisi

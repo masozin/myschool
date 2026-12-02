@@ -21,14 +21,14 @@
   <meta property="og:type" content="website">
   @isset($web)
     @if ($web->foto_hero)
-      <meta property="og:image" content="{{ route('web-sekolah.foto-hero', $web->slug) }}">
+      <meta property="og:image" content="{{ asset('storage/' . $web->foto_hero) }}">
     @elseif ($punyaLogo ?? false)
-      <meta property="og:image" content="{{ route('web-sekolah.logo', $web->slug) }}">
+      <meta property="og:image" content="{{ $logoWeb->url }}">
     @endif
     {{-- Favicon: logo sekolah bila ada; bila tidak, favicon aplikasi. --}}
     @if ($punyaLogo ?? false)
-      <link rel="icon" href="{{ route('web-sekolah.logo', $web->slug) }}">
-      <link rel="apple-touch-icon" href="{{ route('web-sekolah.logo', $web->slug) }}">
+      <link rel="icon" href="{{ $logoWeb->url }}">
+      <link rel="apple-touch-icon" href="{{ $logoWeb->url }}">
     @else
       <link rel="icon" type="image/x-icon" href="{{ asset('assets/img/favicon/favicon.ico') }}">
     @endif
@@ -491,7 +491,7 @@
         @php $diLanding = request()->routeIs('web-sekolah.tampil'); @endphp
         <a class="ws-brand" href="{{ route('web-sekolah.tampil', $web->slug) }}">
           @if ($punyaLogo ?? false)
-            <img src="{{ route('web-sekolah.logo', $web->slug) }}" alt="Logo {{ $namaSekolah }}">
+            <img src="{{ $logoWeb->url }}" alt="Logo {{ $namaSekolah }}">
           @else
             <span class="ws-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 9.5 12 4 2 9.5l10 5.5 10-5.5z"/><path d="M6 11.8V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-4.2"/><path d="M22 9.5V16"/></svg></span>
           @endif
@@ -559,7 +559,7 @@
           <div>
             <span class="ws-brand">
               @if ($punyaLogo ?? false)
-                <img src="{{ route('web-sekolah.logo', $web->slug) }}" alt="Logo {{ $namaSekolah }}">
+                <img src="{{ $logoWeb->url }}" alt="Logo {{ $namaSekolah }}">
               @else
                 <span class="ws-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 9.5 12 4 2 9.5l10 5.5 10-5.5z"/><path d="M6 11.8V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-4.2"/><path d="M22 9.5V16"/></svg></span>
               @endif

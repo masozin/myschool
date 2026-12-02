@@ -1,0 +1,2132 @@
+{
+ "seni-rupa": [
+  {
+   "anggota": "a3afa396-2a7d-486b-ad42-12b4da61bc2c",
+   "peserta": "7324e2b2-2521-465e-b83e-f3639d33a6ad",
+   "semester": "20251",
+   "nilai": 88.0
+  },
+  {
+   "anggota": "ac364748-1628-482e-834e-a558293bc72e",
+   "peserta": "71a77de2-a063-47f0-b156-a95990764183",
+   "semester": "20251",
+   "nilai": 73.0
+  },
+  {
+   "anggota": "d7780944-dc9b-4511-858e-fe1cd26dc3a3",
+   "peserta": "ec401a15-def7-450a-bc73-42a9e306be9b",
+   "semester": "20252",
+   "nilai": 84.0
+  },
+  {
+   "anggota": "43a2f444-94f4-4ec8-bab3-c5bf243eae19",
+   "peserta": "4e4f3172-2f45-40ef-a151-7a9d35c5b9ad",
+   "semester": "20252",
+   "nilai": 80.0
+  },
+  {
+   "anggota": "a02c5429-e0b6-4700-af42-e92ee26b412a",
+   "peserta": "f28e7273-db1b-45ee-964d-c85f8153622a",
+   "semester": "20252",
+   "nilai": 89.0
+  },
+  {
+   "anggota": "fa1340bb-2c14-4daa-b202-acf4ffe47af9",
+   "peserta": "d0cb071a-6960-4bdc-a507-658b7b86aa91",
+   "semester": "20241",
+   "nilai": 61.0
+  },
+  {
+   "anggota": "7e89066f-5cbd-41ad-821f-bd5e68ee5270",
+   "peserta": "4ceef64a-8190-4d87-9a3c-6d411685e832",
+   "semester": "20251",
+   "nilai": 78.0
+  },
+  {
+   "anggota": "a1b58cf2-eca5-4369-8af2-b2d1547504e9",
+   "peserta": "de1a845f-9148-448b-8dca-d1570b446ee3",
+   "semester": "20242",
+   "nilai": 73.0
+  },
+  {
+   "anggota": "6188a9ef-68ab-49cc-89a3-86dfa62081c8",
+   "peserta": "54c08cfa-1bf0-4bb6-88ab-320f7a3de238",
+   "semester": "20251",
+   "nilai": 62.0
+  },
+  {
+   "anggota": "c5a982f1-9dda-4c9d-a262-875a8f88aaf6",
+   "peserta": "abfd2def-c347-4cd0-87e6-907d0f0f1b9d",
+   "semester": "20251",
+   "nilai": 84.0
+  },
+  {
+   "anggota": "e38290f7-34f4-449c-ac71-3312382da37f",
+   "peserta": "b756f079-4c84-413b-8bb6-ed4d93056ce7",
+   "semester": "20241",
+   "nilai": 61.0
+  },
+  {
+   "anggota": "5491dbea-2f63-4d8e-b52e-e5104a38ee7a",
+   "peserta": "15282633-01cb-4c8a-90da-f80af5338f14",
+   "semester": "20251",
+   "nilai": 91.0
+  },
+  {
+   "anggota": "9daf8966-11e5-482c-8fea-2d1040e88d53",
+   "peserta": "315fced1-0716-4e50-a454-d9fdbbfbae99",
+   "semester": "20241",
+   "nilai": 83.0
+  },
+  {
+   "anggota": "42a93722-f833-47aa-9467-56ebcf3ba83b",
+   "peserta": "11070d0f-a4a5-4735-b17b-2bdb3dd65c24",
+   "semester": "20251",
+   "nilai": 85.0
+  },
+  {
+   "anggota": "e227047c-1705-420e-94ef-49585e7855e7",
+   "peserta": "c43078bb-b185-42b6-82e7-cb3613b47f63",
+   "semester": "20252",
+   "nilai": 93.0
+  },
+  {
+   "anggota": "21b2c7ad-667d-4584-bf96-71196a845c89",
+   "peserta": "9c7efb75-f5f4-46f7-8e00-3a42deb3cdcb",
+   "semester": "20251",
+   "nilai": 77.0
+  },
+  {
+   "anggota": "4895b690-77d8-4dfd-8ab3-1d3fcdb04dd4",
+   "peserta": "14672d53-a4f8-4d2d-ba4f-1cdbf8e50e81",
+   "semester": "20252",
+   "nilai": 90.0
+  },
+  {
+   "anggota": "cd7639a3-32b4-4b05-a47a-87983ee8c7e4",
+   "peserta": "de912322-7850-4639-a6ba-67c796ea30a6",
+   "semester": "20251",
+   "nilai": 75.0
+  },
+  {
+   "anggota": "698c9e89-9053-431d-bd44-f9918e471e13",
+   "peserta": "07dfbd6d-01b4-497f-a4c6-c9dcfec42766",
+   "semester": "20251",
+   "nilai": 60.0
+  },
+  {
+   "anggota": "d8fed2b8-f701-4601-83ab-ed43b724b248",
+   "peserta": "2901291a-528c-4091-8d84-2458056bcb5d",
+   "semester": "20242",
+   "nilai": 84.0
+  },
+  {
+   "anggota": "a9f92204-d1af-4612-843d-d3a5e63b03c3",
+   "peserta": "5a684a88-300d-4e55-af38-a1a0460c8eec",
+   "semester": "20241",
+   "nilai": 88.0
+  },
+  {
+   "anggota": "6997cdfb-4874-4ca1-b3dd-095b5a8ff207",
+   "peserta": "9ce396b0-bff8-44e2-8481-b46a2895a713",
+   "semester": "20251",
+   "nilai": 75.0
+  },
+  {
+   "anggota": "d7de7144-0e9a-47d1-bc92-c0b5886cb645",
+   "peserta": "327c7588-c8b1-49ea-995f-14fb483d2d17",
+   "semester": "20251",
+   "nilai": 50.0
+  },
+  {
+   "anggota": "55729783-f04e-4ad2-8c15-e923705a6ffb",
+   "peserta": "4501226b-bf8f-42d9-8bd8-f50fed93a2a1",
+   "semester": "20252",
+   "nilai": 81.0
+  },
+  {
+   "anggota": "a8203859-7626-4211-b778-b265648edd9c",
+   "peserta": "e67c9e31-4fc6-4f85-a2cb-aa09c8aa01e8",
+   "semester": "20241",
+   "nilai": 82.0
+  },
+  {
+   "anggota": "28e51d16-9a80-47ee-8031-34cfc15078b2",
+   "peserta": "302064eb-2323-40e6-9925-ed067316cb87",
+   "semester": "20252",
+   "nilai": 93.0
+  },
+  {
+   "anggota": "62a426af-367c-4af4-942f-16b20c82776e",
+   "peserta": "4bfd3e0d-bae0-4a87-bdcc-6ecb493ecf8d",
+   "semester": "20252",
+   "nilai": 80.0
+  },
+  {
+   "anggota": "27673b8e-4bad-4e0a-adc2-29856e59317d",
+   "peserta": "a825c405-f721-4e15-b2e1-c75debcaaaba",
+   "semester": "20251",
+   "nilai": 51.0
+  },
+  {
+   "anggota": "bc743099-270d-4700-b577-fbf5060c3c5b",
+   "peserta": "cbc9dfc7-8979-4f67-bd1b-30f5aabd2dcd",
+   "semester": "20241",
+   "nilai": 86.0
+  },
+  {
+   "anggota": "a40614ee-b739-4c2e-a462-ef9ce779ff3d",
+   "peserta": "798f8024-e3b2-49fb-8de7-2667b18e0ec3",
+   "semester": "20252",
+   "nilai": 74.0
+  },
+  {
+   "anggota": "db3ea626-f3dd-465b-be47-6ec5176e379d",
+   "peserta": "a4ff4b4e-f8d1-4dd8-bbd0-79931ba05641",
+   "semester": "20242",
+   "nilai": 85.0
+  },
+  {
+   "anggota": "303fb967-f986-48bc-9e13-f33a05f23274",
+   "peserta": "d8e363d9-786b-4538-a3c5-51ce4ed80d78",
+   "semester": "20251",
+   "nilai": 81.0
+  },
+  {
+   "anggota": "d89f84d1-b9eb-4ac0-9528-d2df1ffcf4d2",
+   "peserta": "d3709a72-98d5-48cf-9ba7-d04e84c3f620",
+   "semester": "20251",
+   "nilai": 58.0
+  },
+  {
+   "anggota": "80aacb7c-3e4d-4483-afab-ddf37ccc8d11",
+   "peserta": "cbc368c2-9a8e-4817-8e69-7a4bfbbd079f",
+   "semester": "20251",
+   "nilai": 80.0
+  },
+  {
+   "anggota": "8bc3b85b-4bd8-4d26-ba43-dd475c503568",
+   "peserta": "e67c9e31-4fc6-4f85-a2cb-aa09c8aa01e8",
+   "semester": "20251",
+   "nilai": 76.0
+  },
+  {
+   "anggota": "59c43f7c-00cb-42bd-b9e2-1dbd94f40d84",
+   "peserta": "b62b343b-9f2c-497d-b5a7-3d3db5b5afc1",
+   "semester": "20242",
+   "nilai": 72.0
+  },
+  {
+   "anggota": "5e925ee0-1724-42cc-9366-3484cd830a06",
+   "peserta": "fab09fe1-08d9-4957-bbe1-6dc3e18bb138",
+   "semester": "20251",
+   "nilai": 72.0
+  },
+  {
+   "anggota": "8d6881c9-a302-4337-8d10-126302bf0186",
+   "peserta": "3a1e5fab-4d94-4993-a70d-05d28a4e9f85",
+   "semester": "20251",
+   "nilai": 74.0
+  },
+  {
+   "anggota": "6ddc2bc0-70a3-4b0a-af5c-59ff7b154bca",
+   "peserta": "dc908c8a-02cb-44e6-ab50-c672f1ed56f0",
+   "semester": "20251",
+   "nilai": 60.0
+  },
+  {
+   "anggota": "7e31be18-7708-4941-9e34-24e30a3dca7b",
+   "peserta": "04d7f511-cc92-49b1-b78f-2a4e147a726e",
+   "semester": "20251",
+   "nilai": 71.0
+  },
+  {
+   "anggota": "b89e3ec3-0fe1-4db7-ad58-25c436c77fd9",
+   "peserta": "9aacdac8-3f08-44da-aba5-567f7bd6ef81",
+   "semester": "20252",
+   "nilai": 79.0
+  },
+  {
+   "anggota": "6f8d8d0c-542b-43e2-84bd-48001662a988",
+   "peserta": "1c53183a-7d9e-461b-9260-5f3a5d28a193",
+   "semester": "20242",
+   "nilai": 77.0
+  },
+  {
+   "anggota": "41176714-bb46-42b2-a5a0-c50e8dd1d399",
+   "peserta": "ca3bc79d-a7d6-4869-940d-de351d098a65",
+   "semester": "20251",
+   "nilai": 80.0
+  },
+  {
+   "anggota": "237b263d-45ef-4c58-b133-a5c25c29b2c5",
+   "peserta": "d1f24a01-1b0a-47a6-95d9-184bafd9614e",
+   "semester": "20251",
+   "nilai": 88.0
+  },
+  {
+   "anggota": "4ad7b2e9-b6f7-4ad7-83f4-abe0ef9b7fd5",
+   "peserta": "b756f079-4c84-413b-8bb6-ed4d93056ce7",
+   "semester": "20251",
+   "nilai": 67.0
+  },
+  {
+   "anggota": "39dd7ab2-8af2-4e5c-aa23-547b1d7e4785",
+   "peserta": "4d411efa-c485-4b24-81a2-b9f60ec1bd90",
+   "semester": "20241",
+   "nilai": 89.0
+  },
+  {
+   "anggota": "a9ac8ba3-9e3e-4df4-b970-3dedce182617",
+   "peserta": "86f8689e-e727-47aa-ad73-e7b08751dad5",
+   "semester": "20251",
+   "nilai": 70.0
+  },
+  {
+   "anggota": "6afa49d7-9911-42bb-9b25-1ded3e82a589",
+   "peserta": "2b05e895-a264-41a2-984b-db256beb5c51",
+   "semester": "20242",
+   "nilai": 81.0
+  },
+  {
+   "anggota": "6a42044e-0ffb-48e3-8356-9c905602596f",
+   "peserta": "5a684a88-300d-4e55-af38-a1a0460c8eec",
+   "semester": "20242",
+   "nilai": 78.0
+  },
+  {
+   "anggota": "42b1dae3-2ca6-4e95-8752-66411cce3cb5",
+   "peserta": "17124695-6856-4e1c-ab45-9b56ffb6ea5b",
+   "semester": "20242",
+   "nilai": 78.0
+  },
+  {
+   "anggota": "ac2fe165-4065-4956-a40b-02d0039929ba",
+   "peserta": "b62b343b-9f2c-497d-b5a7-3d3db5b5afc1",
+   "semester": "20252",
+   "nilai": 83.0
+  },
+  {
+   "anggota": "ca4669de-7c18-45d6-a48f-3829a0de0843",
+   "peserta": "38895954-acef-4883-bca3-e5f7891ff498",
+   "semester": "20252",
+   "nilai": 75.0
+  },
+  {
+   "anggota": "fdd72174-beea-4fec-8199-9ce83ed0b1ba",
+   "peserta": "3d586fb0-ce88-4f72-9d1c-f4e004a4bf47",
+   "semester": "20252",
+   "nilai": 81.0
+  },
+  {
+   "anggota": "c0bd7ba1-9a9d-4d64-a461-9d6a14d75710",
+   "peserta": "4a44167c-79f8-44c3-9c64-2554508b9738",
+   "semester": "20251",
+   "nilai": 70.0
+  },
+  {
+   "anggota": "8a919807-6624-4412-af92-1a9e5061c9aa",
+   "peserta": "ea35f508-fd67-4713-9bdf-fbe49ff5a889",
+   "semester": "20241",
+   "nilai": 83.0
+  },
+  {
+   "anggota": "38ca3d2e-2a54-414c-8b1a-5f69e769fc09",
+   "peserta": "a88d31d8-e989-4d2f-8e1b-b32597f1ab68",
+   "semester": "20241",
+   "nilai": 61.0
+  },
+  {
+   "anggota": "140178a5-c122-4196-a486-d12e7e93729c",
+   "peserta": "ea35f508-fd67-4713-9bdf-fbe49ff5a889",
+   "semester": "20251",
+   "nilai": 88.0
+  },
+  {
+   "anggota": "0ed294db-a020-4569-b96c-95187fff8d85",
+   "peserta": "5c972a30-bff6-4128-a164-8acf648281da",
+   "semester": "20252",
+   "nilai": 67.0
+  },
+  {
+   "anggota": "63502e3e-a52a-4c5d-8421-a747c748f680",
+   "peserta": "f86ae77a-2d96-4f7b-bcd9-2a7f76358442",
+   "semester": "20252",
+   "nilai": 90.0
+  },
+  {
+   "anggota": "ea50611e-063f-468c-8238-fbd337652b51",
+   "peserta": "a13dd00c-082c-4b64-b12b-30689ee6e670",
+   "semester": "20252",
+   "nilai": 85.0
+  },
+  {
+   "anggota": "76096166-b9eb-496e-aee6-83256a9e6ac4",
+   "peserta": "464349f4-b63a-4db1-a3f2-26a1c8ab1200",
+   "semester": "20252",
+   "nilai": 65.0
+  },
+  {
+   "anggota": "5352eca8-8e84-4ddb-a808-14bd46e01242",
+   "peserta": "05ab7bde-45ab-49ff-a013-7b6b98711ce0",
+   "semester": "20251",
+   "nilai": 69.0
+  },
+  {
+   "anggota": "5e807955-d25d-4e3e-8d02-534bde2a7e80",
+   "peserta": "315fced1-0716-4e50-a454-d9fdbbfbae99",
+   "semester": "20242",
+   "nilai": 74.0
+  },
+  {
+   "anggota": "a5feb2df-aef3-436a-9258-da0219270612",
+   "peserta": "f28e7273-db1b-45ee-964d-c85f8153622a",
+   "semester": "20251",
+   "nilai": 76.0
+  },
+  {
+   "anggota": "2244ff15-d6e3-4c78-b867-7032fddab602",
+   "peserta": "08f5ebc4-36a7-4d27-8727-9021e38edc74",
+   "semester": "20242",
+   "nilai": 69.0
+  },
+  {
+   "anggota": "c2202f9f-78ec-43eb-b397-906fc5c498a2",
+   "peserta": "4ded894b-d543-4caa-b57c-eed57f0daf09",
+   "semester": "20241",
+   "nilai": 76.0
+  },
+  {
+   "anggota": "8064e229-7652-42a7-8a1f-43304fce0c4c",
+   "peserta": "10fb776a-fd48-4f80-aa5c-805a51955391",
+   "semester": "20251",
+   "nilai": 84.0
+  },
+  {
+   "anggota": "e964055e-5160-42af-b2cd-eb8e40497d99",
+   "peserta": "8d15c015-ad56-48dc-88cd-64248363e7da",
+   "semester": "20241",
+   "nilai": 84.0
+  },
+  {
+   "anggota": "e4e6839b-81ef-44e3-a03c-5f279d4cd3d8",
+   "peserta": "feb4b17a-83e1-4655-aebb-99a9c62ddb1b",
+   "semester": "20252",
+   "nilai": 64.0
+  },
+  {
+   "anggota": "0863806b-a7c6-451f-83f1-9f689ed3e45e",
+   "peserta": "32ab8a8a-e4cb-4684-9337-e468e599faf3",
+   "semester": "20251",
+   "nilai": 86.0
+  },
+  {
+   "anggota": "83f53300-e0b5-4478-b1de-18f87b25fa88",
+   "peserta": "83bd354b-a834-4111-81a9-3a3c526dd98f",
+   "semester": "20242",
+   "nilai": 68.0
+  },
+  {
+   "anggota": "f7a95aaf-e576-4e1f-9fee-c1ee360d59e6",
+   "peserta": "c579ffdb-7693-4c66-aac1-e53ac10a10a3",
+   "semester": "20252",
+   "nilai": 86.0
+  },
+  {
+   "anggota": "f4f76ea8-0efe-4998-8c54-0ce95fd5bd58",
+   "peserta": "fd0d5080-32fe-41bd-b21f-ff149efe6154",
+   "semester": "20251",
+   "nilai": 60.0
+  },
+  {
+   "anggota": "39d67fcf-fb4e-4245-a128-0edd4f3cc5e7",
+   "peserta": "b7d5969f-9148-43e7-ab1a-0493440f49e9",
+   "semester": "20251",
+   "nilai": 60.0
+  },
+  {
+   "anggota": "0c5646a2-7f90-47cc-8ae2-4e579f86f2cb",
+   "peserta": "7c27d743-4ca0-4a2e-832c-0f2059507466",
+   "semester": "20242",
+   "nilai": 85.0
+  },
+  {
+   "anggota": "47bb36bf-9e2d-4c1a-8cb1-33ecee3c84dd",
+   "peserta": "d19fffe7-94e2-40b8-844d-a1860b368b4d",
+   "semester": "20241",
+   "nilai": 79.0
+  },
+  {
+   "anggota": "5da7401b-3045-49c4-9c06-6f9e3137df8d",
+   "peserta": "f86ae77a-2d96-4f7b-bcd9-2a7f76358442",
+   "semester": "20251",
+   "nilai": 72.0
+  },
+  {
+   "anggota": "2287a4c3-8f58-47c4-82fe-dd56a6c8962a",
+   "peserta": "87c28de7-3377-41e7-bcbe-641c1579aa8c",
+   "semester": "20242",
+   "nilai": 78.0
+  },
+  {
+   "anggota": "3305451f-dbc0-45ba-af1e-8d235ebb3ca4",
+   "peserta": "83e990c4-da1f-4d51-b6e2-a615772e3b2c",
+   "semester": "20251",
+   "nilai": 66.0
+  },
+  {
+   "anggota": "0e7480c8-e636-4b5c-8bab-99114820be3d",
+   "peserta": "7bacacab-b73e-4bbf-8c02-31f42a1bd2ca",
+   "semester": "20251",
+   "nilai": 76.0
+  },
+  {
+   "anggota": "05373e6f-d72b-4f80-83b6-7d88c4bb4f6a",
+   "peserta": "29d25b40-e2a6-4dab-b6a0-18c88df769b9",
+   "semester": "20252",
+   "nilai": 78.0
+  },
+  {
+   "anggota": "e8b3c828-def7-4fe2-9295-2b7d52b7e6e2",
+   "peserta": "bcb5980b-3572-4e6c-b42e-012b756443a0",
+   "semester": "20242",
+   "nilai": 71.0
+  },
+  {
+   "anggota": "9c592c7a-7827-4cad-ae86-ce523b85ad1a",
+   "peserta": "e5193e48-3a6d-48e6-834e-c1d786d6feff",
+   "semester": "20241",
+   "nilai": 65.0
+  },
+  {
+   "anggota": "da327c4e-0daf-40da-a986-0310a3247cf1",
+   "peserta": "4cc7978b-d98c-4f38-8d90-5c2709e25dca",
+   "semester": "20252",
+   "nilai": 85.0
+  },
+  {
+   "anggota": "d8d63ffd-3cbf-4fe0-a10c-fd4fffd0a941",
+   "peserta": "a43c5887-b76d-4d12-89d5-ab882417fa38",
+   "semester": "20251",
+   "nilai": 90.0
+  },
+  {
+   "anggota": "c8be4657-5ded-4a8c-ad4e-a3367429f474",
+   "peserta": "1ad3f0e0-65fe-4e64-8a9a-63bf2de02b7e",
+   "semester": "20251",
+   "nilai": 92.0
+  },
+  {
+   "anggota": "4eda3d0e-70d8-4ed4-a348-4c3fcbb7a2db",
+   "peserta": "9db23994-e31b-416a-93b7-d3359ce337cb",
+   "semester": "20251",
+   "nilai": 67.0
+  },
+  {
+   "anggota": "20c219a1-122d-4b7a-9a85-f7f7765deb4a",
+   "peserta": "ecdfc700-a1ca-45d3-9329-d0c0a30d4738",
+   "semester": "20242",
+   "nilai": 72.0
+  },
+  {
+   "anggota": "390d1e7b-80b0-472d-a98e-5bd717c5aa09",
+   "peserta": "a825c405-f721-4e15-b2e1-c75debcaaaba",
+   "semester": "20242",
+   "nilai": 63.0
+  },
+  {
+   "anggota": "c68b445d-8d35-4caa-bfd3-df5757a0cb3a",
+   "peserta": "86f8689e-e727-47aa-ad73-e7b08751dad5",
+   "semester": "20252",
+   "nilai": 63.0
+  },
+  {
+   "anggota": "58ce0b57-e5f7-4ea3-8389-4583a9180786",
+   "peserta": "a13dd00c-082c-4b64-b12b-30689ee6e670",
+   "semester": "20251",
+   "nilai": 75.0
+  },
+  {
+   "anggota": "8250c378-6144-4505-80c5-351f13776e90",
+   "peserta": "bcb5980b-3572-4e6c-b42e-012b756443a0",
+   "semester": "20241",
+   "nilai": 85.0
+  },
+  {
+   "anggota": "d9f12c5e-982d-4a64-93b9-b2a800d02cf3",
+   "peserta": "9b51a658-a9e5-4caf-ba76-44b57c1d9f47",
+   "semester": "20251",
+   "nilai": 77.0
+  },
+  {
+   "anggota": "5e8d1bd6-e50b-42f8-8c6d-3210e4b21153",
+   "peserta": "d0cb071a-6960-4bdc-a507-658b7b86aa91",
+   "semester": "20251",
+   "nilai": 86.0
+  },
+  {
+   "anggota": "e591efd2-c634-410d-b200-47400d8c2c1f",
+   "peserta": "23d093f9-86af-42b9-80c0-4c21fa5c5906",
+   "semester": "20251",
+   "nilai": 82.0
+  },
+  {
+   "anggota": "e5ed94d9-a8bd-48c6-b973-78a86c7de9b1",
+   "peserta": "c66d9ac3-bdf2-4521-9d4b-f5fa154a8df9",
+   "semester": "20241",
+   "nilai": 66.0
+  },
+  {
+   "anggota": "2bffef7d-124b-4a98-bd0d-eb85740dec95",
+   "peserta": "166b86d3-29d4-11ec-a3a1-42010aba8125",
+   "semester": "20251",
+   "nilai": 87.0
+  },
+  {
+   "anggota": "e11af1e9-31ad-4b90-bd55-9ab8a8159439",
+   "peserta": "41bad735-7ab1-496d-a653-a445460f7b85",
+   "semester": "20242",
+   "nilai": 66.0
+  },
+  {
+   "anggota": "2c52190d-47f7-4fb3-9f5d-af605ab28e8d",
+   "peserta": "9aacdac8-3f08-44da-aba5-567f7bd6ef81",
+   "semester": "20241",
+   "nilai": 62.0
+  },
+  {
+   "anggota": "36b33482-0d44-4618-a238-4beed8e96e92",
+   "peserta": "338882e1-68ac-4aa9-b11d-858b1773465a",
+   "semester": "20251",
+   "nilai": 52.0
+  },
+  {
+   "anggota": "9a02093e-17c4-4f92-82a9-32174a0cf082",
+   "peserta": "c579ffdb-7693-4c66-aac1-e53ac10a10a3",
+   "semester": "20241",
+   "nilai": 64.0
+  },
+  {
+   "anggota": "884653de-1653-4404-8902-df506d6fbe65",
+   "peserta": "bc087b1d-fad9-4018-953c-85473fa5231c",
+   "semester": "20242",
+   "nilai": 86.0
+  },
+  {
+   "anggota": "4c3c226d-5ed8-4928-9108-50a151a56a63",
+   "peserta": "abfd2def-c347-4cd0-87e6-907d0f0f1b9d",
+   "semester": "20252",
+   "nilai": 82.0
+  },
+  {
+   "anggota": "601a3d98-831d-4d7d-ad2d-df8866f2f905",
+   "peserta": "e617b1ee-e369-4ab6-930c-363fe9fd5099",
+   "semester": "20242",
+   "nilai": 72.0
+  },
+  {
+   "anggota": "2d8c4c1a-8602-4aa2-9fe5-bc3bfd1d8966",
+   "peserta": "bb264a80-4082-4f54-8eaf-60353b30735b",
+   "semester": "20251",
+   "nilai": 80.0
+  },
+  {
+   "anggota": "729efaee-db52-4272-ae06-46a060439bf9",
+   "peserta": "464349f4-b63a-4db1-a3f2-26a1c8ab1200",
+   "semester": "20251",
+   "nilai": 65.0
+  },
+  {
+   "anggota": "19635546-57ef-4243-be1f-85d0e727216a",
+   "peserta": "9a89d00d-3317-4c85-ab03-63012b9fbacb",
+   "semester": "20252",
+   "nilai": 76.0
+  },
+  {
+   "anggota": "0394280a-d44a-42ba-930e-ac78f9221029",
+   "peserta": "6ad62f9d-a458-4265-8c6a-ac830aaa2805",
+   "semester": "20242",
+   "nilai": 77.0
+  },
+  {
+   "anggota": "cf805e71-3548-4b8c-bc54-5799d23d7046",
+   "peserta": "4a44167c-79f8-44c3-9c64-2554508b9738",
+   "semester": "20252",
+   "nilai": 69.0
+  },
+  {
+   "anggota": "e7efe777-c7d5-4343-bfb5-9375e8a8a41d",
+   "peserta": "abfd2def-c347-4cd0-87e6-907d0f0f1b9d",
+   "semester": "20242",
+   "nilai": 81.0
+  },
+  {
+   "anggota": "e92e4f88-f3bc-480f-a642-fc764d35d689",
+   "peserta": "16493ff5-9f8c-4aa3-a3da-701154cfa71d",
+   "semester": "20242",
+   "nilai": 82.0
+  },
+  {
+   "anggota": "52e895a7-17ba-4bf0-be91-6adfa7ff1f2f",
+   "peserta": "d0cb071a-6960-4bdc-a507-658b7b86aa91",
+   "semester": "20242",
+   "nilai": 77.0
+  },
+  {
+   "anggota": "2074a97d-2acb-49c9-9447-4c9828157631",
+   "peserta": "4f91a413-6f17-4070-823b-49370f832d49",
+   "semester": "20251",
+   "nilai": 71.0
+  },
+  {
+   "anggota": "6367b9ae-7312-488b-9cd7-22de52b0cc57",
+   "peserta": "e617b1ee-e369-4ab6-930c-363fe9fd5099",
+   "semester": "20241",
+   "nilai": 86.0
+  },
+  {
+   "anggota": "caca229e-38d3-4f01-b986-22bbb5aa4bb9",
+   "peserta": "88ee2a9e-cc1d-417a-97b3-b445c53006e5",
+   "semester": "20251",
+   "nilai": 79.0
+  },
+  {
+   "anggota": "93698649-a73a-4a33-bb72-ab832205a9bd",
+   "peserta": "1ad3f0e0-65fe-4e64-8a9a-63bf2de02b7e",
+   "semester": "20242",
+   "nilai": 88.0
+  },
+  {
+   "anggota": "31bb306c-1393-4447-9f57-d28241cb59c6",
+   "peserta": "7c27d743-4ca0-4a2e-832c-0f2059507466",
+   "semester": "20251",
+   "nilai": 87.0
+  },
+  {
+   "anggota": "33216d45-9464-4ec7-bd8e-76532a0c857c",
+   "peserta": "95c119b1-4348-412e-ac16-3bf646252f87",
+   "semester": "20252",
+   "nilai": 77.0
+  },
+  {
+   "anggota": "2806b7b4-8bd6-4f2c-ac22-854c1604719b",
+   "peserta": "11070d0f-a4a5-4735-b17b-2bdb3dd65c24",
+   "semester": "20241",
+   "nilai": 81.0
+  },
+  {
+   "anggota": "33c18230-3f65-4dc7-a049-0bebb2147778",
+   "peserta": "3a1e5fab-4d94-4993-a70d-05d28a4e9f85",
+   "semester": "20252",
+   "nilai": 77.0
+  },
+  {
+   "anggota": "f2a9ccaf-9c82-496e-8ecd-e09a661abef7",
+   "peserta": "feb4b17a-83e1-4655-aebb-99a9c62ddb1b",
+   "semester": "20242",
+   "nilai": 65.0
+  },
+  {
+   "anggota": "7a6eea43-ce95-40ce-b0ec-6a49707d717e",
+   "peserta": "a3868fb5-8de5-410d-925c-ee6b1ee71d56",
+   "semester": "20251",
+   "nilai": 87.0
+  },
+  {
+   "anggota": "2e5b68c9-6661-45d0-b52c-7196db5d1175",
+   "peserta": "9db23994-e31b-416a-93b7-d3359ce337cb",
+   "semester": "20252",
+   "nilai": 73.0
+  },
+  {
+   "anggota": "3cda8b79-149e-4ac3-9404-cf88b23c3551",
+   "peserta": "7b200aaf-16e2-478f-841a-91a2f6e0649f",
+   "semester": "20241",
+   "nilai": 80.0
+  },
+  {
+   "anggota": "5f5b7bab-715b-4025-b80e-8b495358d5fa",
+   "peserta": "b62b343b-9f2c-497d-b5a7-3d3db5b5afc1",
+   "semester": "20251",
+   "nilai": 80.0
+  },
+  {
+   "anggota": "5289e5a1-ecb8-454f-8c3d-4e52e460089f",
+   "peserta": "15282633-01cb-4c8a-90da-f80af5338f14",
+   "semester": "20242",
+   "nilai": 86.0
+  },
+  {
+   "anggota": "a19beece-9a1b-4e18-b836-fbfc27305093",
+   "peserta": "f65f82cc-aea2-48b3-a70c-bc0492da7dbb",
+   "semester": "20251",
+   "nilai": 86.0
+  },
+  {
+   "anggota": "0af3f18d-7473-4f0e-b7da-690b0090bba7",
+   "peserta": "95c119b1-4348-412e-ac16-3bf646252f87",
+   "semester": "20251",
+   "nilai": 65.0
+  },
+  {
+   "anggota": "9e05b2b0-e6ca-4bae-997e-5e9eec00e7dd",
+   "peserta": "87c28de7-3377-41e7-bcbe-641c1579aa8c",
+   "semester": "20241",
+   "nilai": 75.0
+  },
+  {
+   "anggota": "f6bd2143-f916-476b-9c13-66b3fa304c82",
+   "peserta": "41bad735-7ab1-496d-a653-a445460f7b85",
+   "semester": "20241",
+   "nilai": 63.0
+  },
+  {
+   "anggota": "c8dd3ee0-7e9c-466d-858f-21eee1121101",
+   "peserta": "cbc9dfc7-8979-4f67-bd1b-30f5aabd2dcd",
+   "semester": "20251",
+   "nilai": 83.0
+  },
+  {
+   "anggota": "da5bb475-7a9e-4df4-888c-a139b8e0f19d",
+   "peserta": "c66d9ac3-bdf2-4521-9d4b-f5fa154a8df9",
+   "semester": "20251",
+   "nilai": 83.0
+  },
+  {
+   "anggota": "14d7c6a2-12b7-422e-8dcf-6b752c0fe609",
+   "peserta": "24edd8a2-2fb1-4432-9dc7-6f24f5872752",
+   "semester": "20252",
+   "nilai": 72.0
+  },
+  {
+   "anggota": "46f8c39c-d333-431f-9f40-31b177c0b3b9",
+   "peserta": "a2974fd8-5070-4a8c-b44f-327236fd6423",
+   "semester": "20251",
+   "nilai": 77.0
+  },
+  {
+   "anggota": "29fff258-5814-4518-9843-8b6fc7844ad4",
+   "peserta": "f2a6599a-1670-4341-8fb8-4e8bd1d9469a",
+   "semester": "20251",
+   "nilai": 82.0
+  },
+  {
+   "anggota": "5c0aacae-3064-4307-bd63-e52120aa376a",
+   "peserta": "abfd2def-c347-4cd0-87e6-907d0f0f1b9d",
+   "semester": "20241",
+   "nilai": 80.0
+  },
+  {
+   "anggota": "1ba0e182-e0e0-4f33-b1a4-be8fc8ef4913",
+   "peserta": "23a0024d-d2f1-4488-8a41-a971d6d638b5",
+   "semester": "20242",
+   "nilai": 77.0
+  },
+  {
+   "anggota": "9ea4f1d3-5546-45af-bb9b-bfa49fc8e638",
+   "peserta": "c579ffdb-7693-4c66-aac1-e53ac10a10a3",
+   "semester": "20242",
+   "nilai": 68.0
+  },
+  {
+   "anggota": "a22c2d6f-6f43-4f0f-866e-cc732c934916",
+   "peserta": "9ddc8696-9e48-4e2d-9c52-113daabc082a",
+   "semester": "20242",
+   "nilai": 80.0
+  },
+  {
+   "anggota": "0463907e-325a-4b59-9c33-6c81d09da1f1",
+   "peserta": "295598b2-b09c-473a-a2b6-afa161ca833d",
+   "semester": "20251",
+   "nilai": 85.0
+  },
+  {
+   "anggota": "c541db21-d1e0-47fb-8a29-53c83e3761b6",
+   "peserta": "70139b62-4a6e-42bc-8503-50b37b2f17b1",
+   "semester": "20252",
+   "nilai": 72.0
+  },
+  {
+   "anggota": "39935e7e-3b57-424e-aff5-9846a0ba4f1b",
+   "peserta": "52d04863-70dd-46f7-bfd6-c20f3ec0452a",
+   "semester": "20251",
+   "nilai": 71.0
+  },
+  {
+   "anggota": "534ee949-73aa-414f-b711-ccf854fa80b6",
+   "peserta": "71a77de2-a063-47f0-b156-a95990764183",
+   "semester": "20252",
+   "nilai": 65.0
+  },
+  {
+   "anggota": "8a84574e-d143-4130-9951-ee496943d908",
+   "peserta": "a825c405-f721-4e15-b2e1-c75debcaaaba",
+   "semester": "20252",
+   "nilai": 70.0
+  },
+  {
+   "anggota": "426f158f-7433-4880-8d21-b7cda631ce4c",
+   "peserta": "9a89d00d-3317-4c85-ab03-63012b9fbacb",
+   "semester": "20251",
+   "nilai": 62.0
+  },
+  {
+   "anggota": "5606aee8-3a6e-43e1-bee2-40bcbddea7ef",
+   "peserta": "2e23ee60-0585-4cd6-8aa1-4d9ca831ff7c",
+   "semester": "20251",
+   "nilai": 78.0
+  },
+  {
+   "anggota": "022f5df1-efa1-4f1f-bd16-30d49720b47d",
+   "peserta": "76ce0ec0-228c-4693-82fd-19cfe6605131",
+   "semester": "20242",
+   "nilai": 73.0
+  },
+  {
+   "anggota": "c4b8265a-6777-426b-816a-e08612fb946d",
+   "peserta": "a9c04965-06e8-4fb5-b7ea-f2fe12e2e374",
+   "semester": "20242",
+   "nilai": 82.0
+  },
+  {
+   "anggota": "b19dfdbc-b8bd-4871-9bd6-a0e0e054a91e",
+   "peserta": "7bacacab-b73e-4bbf-8c02-31f42a1bd2ca",
+   "semester": "20252",
+   "nilai": 78.0
+  },
+  {
+   "anggota": "caa14a34-bc71-465e-9f07-84df644fbe6d",
+   "peserta": "c66d9ac3-bdf2-4521-9d4b-f5fa154a8df9",
+   "semester": "20252",
+   "nilai": 80.0
+  },
+  {
+   "anggota": "876f468e-1705-4620-8259-8c969db34c30",
+   "peserta": "78fc6405-abee-492e-8454-9d3d2572cb34",
+   "semester": "20251",
+   "nilai": 75.0
+  },
+  {
+   "anggota": "0e5ce879-4134-49a9-bb10-f387af1d4cb6",
+   "peserta": "85684a79-f5db-482f-9964-02c7053d4ac5",
+   "semester": "20242",
+   "nilai": 78.0
+  },
+  {
+   "anggota": "86e98261-b85b-49ce-83f1-2595300d47c6",
+   "peserta": "f65f82cc-aea2-48b3-a70c-bc0492da7dbb",
+   "semester": "20241",
+   "nilai": 89.0
+  },
+  {
+   "anggota": "54d461f7-b450-4a75-bc92-c6e188dda7c5",
+   "peserta": "a13dd00c-082c-4b64-b12b-30689ee6e670",
+   "semester": "20241",
+   "nilai": 72.0
+  },
+  {
+   "anggota": "c4e2ae50-bc9f-4e9c-8363-3df8b1e5f305",
+   "peserta": "c66d9ac3-bdf2-4521-9d4b-f5fa154a8df9",
+   "semester": "20242",
+   "nilai": 74.0
+  },
+  {
+   "anggota": "0749b5bb-d054-476c-9caf-3c878b63571d",
+   "peserta": "eb1bc56a-623a-4150-8d7b-9851fb40ace8",
+   "semester": "20251",
+   "nilai": 65.0
+  },
+  {
+   "anggota": "603f023e-1982-42d4-aafe-335772bce18a",
+   "peserta": "54c08cfa-1bf0-4bb6-88ab-320f7a3de238",
+   "semester": "20241",
+   "nilai": 61.0
+  },
+  {
+   "anggota": "f1fd47e8-24d3-462b-a626-83a7a1726874",
+   "peserta": "38895954-acef-4883-bca3-e5f7891ff498",
+   "semester": "20251",
+   "nilai": 74.0
+  },
+  {
+   "anggota": "6c243651-b372-4c39-a627-e0f4dba0de1e",
+   "peserta": "54b3cf2a-671e-48a7-b5aa-b4e7f5969b61",
+   "semester": "20252",
+   "nilai": 83.0
+  },
+  {
+   "anggota": "ed12b60c-70b5-49fa-b477-b8ce880c6725",
+   "peserta": "d27b5ac2-6211-4065-a4e4-1cf936bad997",
+   "semester": "20251",
+   "nilai": 79.0
+  },
+  {
+   "anggota": "a2ad95fd-7d80-4993-8190-4ba00b8b19e2",
+   "peserta": "a9c04965-06e8-4fb5-b7ea-f2fe12e2e374",
+   "semester": "20252",
+   "nilai": 80.0
+  },
+  {
+   "anggota": "21c85b15-c668-4f47-be98-cb482b64bbb3",
+   "peserta": "17124695-6856-4e1c-ab45-9b56ffb6ea5b",
+   "semester": "20241",
+   "nilai": 81.0
+  },
+  {
+   "anggota": "b3923263-4244-4333-a31f-90b023187c1e",
+   "peserta": "a4c7a50a-cd39-4147-9073-3cff22b6c15b",
+   "semester": "20252",
+   "nilai": 88.0
+  },
+  {
+   "anggota": "7ccc4d96-70a6-4ac4-9a8a-a4951cc88991",
+   "peserta": "fab09fe1-08d9-4957-bbe1-6dc3e18bb138",
+   "semester": "20252",
+   "nilai": 72.0
+  },
+  {
+   "anggota": "8b1d493c-b781-4f09-a71f-74de21a42460",
+   "peserta": "af7f478d-2b92-42bb-878f-96ff4bcde000",
+   "semester": "20242",
+   "nilai": 75.0
+  },
+  {
+   "anggota": "f1d1a33c-56e2-4c48-9751-3c6b3d83a297",
+   "peserta": "d19fffe7-94e2-40b8-844d-a1860b368b4d",
+   "semester": "20242",
+   "nilai": 82.0
+  },
+  {
+   "anggota": "a1f14abd-4237-4d14-9de6-1bd86597a919",
+   "peserta": "4230af53-7f73-44c8-b0b8-16bbcb615628",
+   "semester": "20251",
+   "nilai": 71.0
+  },
+  {
+   "anggota": "a24d7d28-2c0b-4c43-8f45-af5cff81b563",
+   "peserta": "4ded894b-d543-4caa-b57c-eed57f0daf09",
+   "semester": "20242",
+   "nilai": 66.0
+  },
+  {
+   "anggota": "24b710b3-8114-4328-a60f-839b5ba5a990",
+   "peserta": "56d5db8b-4688-48c8-a1be-4debe94bf41d",
+   "semester": "20251",
+   "nilai": 66.0
+  },
+  {
+   "anggota": "a5ffb9b3-687a-43ee-a78a-11c69b054460",
+   "peserta": "a77c6d52-1444-4993-bfdd-836621388964",
+   "semester": "20251",
+   "nilai": 73.0
+  },
+  {
+   "anggota": "314c1090-79a5-4636-b810-c6d766eea0be",
+   "peserta": "eb1bc56a-623a-4150-8d7b-9851fb40ace8",
+   "semester": "20252",
+   "nilai": 65.0
+  },
+  {
+   "anggota": "a6cc2181-d8b6-47fd-8199-d2b466f518d5",
+   "peserta": "6f6e4682-f8d9-4b70-9b5d-07e5502c1f0c",
+   "semester": "20251",
+   "nilai": 77.0
+  },
+  {
+   "anggota": "cf1f8598-f67d-4de6-8390-5141c16c85c7",
+   "peserta": "58a49188-4773-4104-86b7-c1fa192de736",
+   "semester": "20241",
+   "nilai": 84.0
+  },
+  {
+   "anggota": "4b54f784-dec7-479a-be4e-947a3a7f218e",
+   "peserta": "3d586fb0-ce88-4f72-9d1c-f4e004a4bf47",
+   "semester": "20242",
+   "nilai": 83.0
+  },
+  {
+   "anggota": "5d8d55b8-c406-45ba-8437-ec2a2c2afb9d",
+   "peserta": "109c550e-0517-424c-bd54-14d438256356",
+   "semester": "20251",
+   "nilai": 66.0
+  },
+  {
+   "anggota": "5e69563a-ef4c-46fb-a6e0-76e7ba28aa9e",
+   "peserta": "70139b62-4a6e-42bc-8503-50b37b2f17b1",
+   "semester": "20241",
+   "nilai": 65.0
+  },
+  {
+   "anggota": "f80f2967-e727-404e-bd60-55b191266c2e",
+   "peserta": "3ddac09a-6471-49e9-873c-8b1c39060c0b",
+   "semester": "20251",
+   "nilai": 72.0
+  },
+  {
+   "anggota": "28a57671-1e32-4d6e-b46f-707f6af04ac7",
+   "peserta": "a825c405-f721-4e15-b2e1-c75debcaaaba",
+   "semester": "20241",
+   "nilai": 57.0
+  },
+  {
+   "anggota": "e3777782-b058-40a0-b05f-d345b546dece",
+   "peserta": "b756f079-4c84-413b-8bb6-ed4d93056ce7",
+   "semester": "20242",
+   "nilai": 68.0
+  },
+  {
+   "anggota": "8d7dc090-fc00-45af-a9b9-ad94fd33502d",
+   "peserta": "a13dd00c-082c-4b64-b12b-30689ee6e670",
+   "semester": "20242",
+   "nilai": 78.0
+  },
+  {
+   "anggota": "c5179e9d-d60b-4efd-ab6e-be463ccbd685",
+   "peserta": "6fabdd89-4a87-4642-a2eb-29efcf93c965",
+   "semester": "20251",
+   "nilai": 81.0
+  },
+  {
+   "anggota": "b7a48e0e-c2cf-4820-9c5e-cc2044cfb427",
+   "peserta": "6ad62f9d-a458-4265-8c6a-ac830aaa2805",
+   "semester": "20251",
+   "nilai": 86.0
+  },
+  {
+   "anggota": "5c40bfb0-2133-4680-868d-02dd4b7b9773",
+   "peserta": "16493ff5-9f8c-4aa3-a3da-701154cfa71d",
+   "semester": "20241",
+   "nilai": 87.0
+  },
+  {
+   "anggota": "d7fdfeed-c1e5-4864-8230-a68078fdd64b",
+   "peserta": "f51fbb19-864e-43e0-a9cd-e49922c1eed1",
+   "semester": "20251",
+   "nilai": 75.0
+  },
+  {
+   "anggota": "46e06cd7-8270-4c3a-94b8-228ed8a9fc0a",
+   "peserta": "15282633-01cb-4c8a-90da-f80af5338f14",
+   "semester": "20241",
+   "nilai": 89.0
+  },
+  {
+   "anggota": "1f98337d-ca92-4630-8959-92f918ccf9b6",
+   "peserta": "29d25b40-e2a6-4dab-b6a0-18c88df769b9",
+   "semester": "20251",
+   "nilai": 63.0
+  },
+  {
+   "anggota": "005db0d1-7775-445c-950a-f9d98c7cfbcc",
+   "peserta": "2901291a-528c-4091-8d84-2458056bcb5d",
+   "semester": "20251",
+   "nilai": 80.0
+  },
+  {
+   "anggota": "3f1dcff6-4caa-4c7b-90cf-037815df3845",
+   "peserta": "d27b5ac2-6211-4065-a4e4-1cf936bad997",
+   "semester": "20252",
+   "nilai": 73.0
+  },
+  {
+   "anggota": "88a3f629-923a-4474-8499-a5ba279ebb3c",
+   "peserta": "1de6e169-ff75-45c2-a2d1-b656fca40e73",
+   "semester": "20251",
+   "nilai": 79.0
+  },
+  {
+   "anggota": "386219a5-c747-46cd-82c6-9f711c7663a2",
+   "peserta": "5a90207e-e8ad-46d3-8f4f-2850bed230c4",
+   "semester": "20252",
+   "nilai": 85.0
+  },
+  {
+   "anggota": "6cb79a54-6df1-4db8-bf5e-66895eb6bf43",
+   "peserta": "1c53183a-7d9e-461b-9260-5f3a5d28a193",
+   "semester": "20241",
+   "nilai": 79.0
+  },
+  {
+   "anggota": "3cd82c85-ec4c-4573-9357-0b43a1240b6c",
+   "peserta": "6ad62f9d-a458-4265-8c6a-ac830aaa2805",
+   "semester": "20252",
+   "nilai": 78.0
+  },
+  {
+   "anggota": "4e17ff21-6e47-44de-9041-c9288291628f",
+   "peserta": "14672d53-a4f8-4d2d-ba4f-1cdbf8e50e81",
+   "semester": "20242",
+   "nilai": 89.0
+  },
+  {
+   "anggota": "b4d866d5-6fae-4030-86be-1685c2430503",
+   "peserta": "29d25b40-e2a6-4dab-b6a0-18c88df769b9",
+   "semester": "20242",
+   "nilai": 64.0
+  },
+  {
+   "anggota": "b6f94cfc-c079-4a92-ac66-2f5c804ecd55",
+   "peserta": "de1a845f-9148-448b-8dca-d1570b446ee3",
+   "semester": "20252",
+   "nilai": 74.0
+  },
+  {
+   "anggota": "7b3eccad-d90e-4259-8e5e-2983f9c25272",
+   "peserta": "295598b2-b09c-473a-a2b6-afa161ca833d",
+   "semester": "20242",
+   "nilai": 80.0
+  },
+  {
+   "anggota": "b4176d9e-3a49-4658-9d6c-700f51a47533",
+   "peserta": "babbebcc-7d06-4f6d-8caf-7ec5dbfda496",
+   "semester": "20251",
+   "nilai": 53.0
+  },
+  {
+   "anggota": "284b8547-283c-41c9-9131-0008e0883b7c",
+   "peserta": "de912322-7850-4639-a6ba-67c796ea30a6",
+   "semester": "20252",
+   "nilai": 84.0
+  },
+  {
+   "anggota": "bed138df-b4a0-4156-911f-9ef650d12d12",
+   "peserta": "7c27d743-4ca0-4a2e-832c-0f2059507466",
+   "semester": "20241",
+   "nilai": 88.0
+  },
+  {
+   "anggota": "3add9fa2-b2e8-4e0b-8770-0c52ac0411c2",
+   "peserta": "a88d31d8-e989-4d2f-8e1b-b32597f1ab68",
+   "semester": "20252",
+   "nilai": 80.0
+  },
+  {
+   "anggota": "a804f493-76fe-470e-a485-d1910885d742",
+   "peserta": "5a90207e-e8ad-46d3-8f4f-2850bed230c4",
+   "semester": "20241",
+   "nilai": 78.0
+  },
+  {
+   "anggota": "383dcbb0-57a3-4156-8528-36a6f0fc6697",
+   "peserta": "6fabdd89-4a87-4642-a2eb-29efcf93c965",
+   "semester": "20252",
+   "nilai": 88.0
+  },
+  {
+   "anggota": "76ac2607-8a51-4c7a-b7cd-fb64afb8a64e",
+   "peserta": "b620cfaa-f7fd-4595-ac6b-040bc9d5b346",
+   "semester": "20242",
+   "nilai": 66.0
+  },
+  {
+   "anggota": "25e6ddb6-997c-425c-8fa1-79f8bd21a039",
+   "peserta": "95c119b1-4348-412e-ac16-3bf646252f87",
+   "semester": "20241",
+   "nilai": 75.0
+  },
+  {
+   "anggota": "6cf24193-5481-49a2-aaac-e6973eaf4085",
+   "peserta": "d3e5aa66-2032-4fc9-90da-1e1a63fdde3e",
+   "semester": "20251",
+   "nilai": 55.0
+  },
+  {
+   "anggota": "f24f4e26-b53c-4142-a733-3f7fc194e151",
+   "peserta": "a43c5887-b76d-4d12-89d5-ab882417fa38",
+   "semester": "20242",
+   "nilai": 77.0
+  },
+  {
+   "anggota": "e6e47f00-9564-419f-9515-a01c64276de6",
+   "peserta": "2901291a-528c-4091-8d84-2458056bcb5d",
+   "semester": "20252",
+   "nilai": 85.0
+  },
+  {
+   "anggota": "e4c5db68-5eee-40fc-ae20-9d0af608708b",
+   "peserta": "95a62269-6a4a-46c2-940a-ee1efa700a1a",
+   "semester": "20251",
+   "nilai": 70.0
+  },
+  {
+   "anggota": "a452c347-1e71-4a0f-ac6f-155393d5284f",
+   "peserta": "3b9d7492-7d92-4e30-b4bf-2bbff403c185",
+   "semester": "20251",
+   "nilai": 94.0
+  },
+  {
+   "anggota": "6cb16037-389c-4f5f-93bb-1adf84d2bc3a",
+   "peserta": "bc087b1d-fad9-4018-953c-85473fa5231c",
+   "semester": "20241",
+   "nilai": 87.0
+  },
+  {
+   "anggota": "cf3f5948-cf5b-409f-9464-ef5e053871c4",
+   "peserta": "4e4f3172-2f45-40ef-a151-7a9d35c5b9ad",
+   "semester": "20251",
+   "nilai": 80.0
+  },
+  {
+   "anggota": "9262ced8-00b4-4cf4-827a-a754cebb9b41",
+   "peserta": "b62b343b-9f2c-497d-b5a7-3d3db5b5afc1",
+   "semester": "20241",
+   "nilai": 74.0
+  },
+  {
+   "anggota": "3590c3a1-ce6a-4ebc-bb1a-a1adad5aa878",
+   "peserta": "2b05e895-a264-41a2-984b-db256beb5c51",
+   "semester": "20241",
+   "nilai": 79.0
+  },
+  {
+   "anggota": "3bc968b4-c1bd-4883-b419-f63f90f3e178",
+   "peserta": "2b05e895-a264-41a2-984b-db256beb5c51",
+   "semester": "20251",
+   "nilai": 83.0
+  },
+  {
+   "anggota": "91d1e142-d7c8-4907-a2ba-a59e68210ebb",
+   "peserta": "1de6e169-ff75-45c2-a2d1-b656fca40e73",
+   "semester": "20252",
+   "nilai": 80.0
+  },
+  {
+   "anggota": "68e8641e-25f6-43b2-bb37-b6d02e290e3e",
+   "peserta": "babbebcc-7d06-4f6d-8caf-7ec5dbfda496",
+   "semester": "20242",
+   "nilai": 63.0
+  },
+  {
+   "anggota": "ffc6915d-818b-4704-b930-5b6adb6e2884",
+   "peserta": "de1a845f-9148-448b-8dca-d1570b446ee3",
+   "semester": "20251",
+   "nilai": 84.0
+  },
+  {
+   "anggota": "3c369428-ab1b-444c-85cf-62ce225e65bd",
+   "peserta": "773bfca9-6f85-4bf5-b05d-97cb16cd11a8",
+   "semester": "20251",
+   "nilai": 63.0
+  },
+  {
+   "anggota": "8192f4ff-cba7-49b2-9d85-d15cc97196ed",
+   "peserta": "8d15c015-ad56-48dc-88cd-64248363e7da",
+   "semester": "20242",
+   "nilai": 83.0
+  },
+  {
+   "anggota": "4ec5e888-44a7-4124-accf-9ab84c3c0ec6",
+   "peserta": "a77c6d52-1444-4993-bfdd-836621388964",
+   "semester": "20252",
+   "nilai": 79.0
+  },
+  {
+   "anggota": "69cb9ad2-bf0d-461e-bf1e-1a93dd33c56b",
+   "peserta": "e67c9e31-4fc6-4f85-a2cb-aa09c8aa01e8",
+   "semester": "20242",
+   "nilai": 71.0
+  },
+  {
+   "anggota": "62973666-08ba-4d72-8949-bf123c2007de",
+   "peserta": "295598b2-b09c-473a-a2b6-afa161ca833d",
+   "semester": "20252",
+   "nilai": 80.0
+  },
+  {
+   "anggota": "7e21fadb-6040-4832-8255-0190bd07b36d",
+   "peserta": "54b3cf2a-671e-48a7-b5aa-b4e7f5969b61",
+   "semester": "20251",
+   "nilai": 84.0
+  },
+  {
+   "anggota": "4da92f28-bb3a-40f5-abd5-e9358827ff65",
+   "peserta": "a4ff4b4e-f8d1-4dd8-bbd0-79931ba05641",
+   "semester": "20241",
+   "nilai": 88.0
+  },
+  {
+   "anggota": "52ad076b-6b55-4ab2-80a9-2f5b9acede20",
+   "peserta": "8d967bcb-a44d-4a12-8649-0115af71cafa",
+   "semester": "20251",
+   "nilai": 87.0
+  },
+  {
+   "anggota": "89214ab0-7f25-44d2-94fa-01eaf5f00174",
+   "peserta": "d0cb071a-6960-4bdc-a507-658b7b86aa91",
+   "semester": "20252",
+   "nilai": 78.0
+  },
+  {
+   "anggota": "00adcf0c-6e85-4aff-85ce-34170d415184",
+   "peserta": "ec401a15-def7-450a-bc73-42a9e306be9b",
+   "semester": "20251",
+   "nilai": 79.0
+  },
+  {
+   "anggota": "8364ed6a-c789-4a8c-9238-fb09d8ed6a3c",
+   "peserta": "b620cfaa-f7fd-4595-ac6b-040bc9d5b346",
+   "semester": "20251",
+   "nilai": 71.0
+  },
+  {
+   "anggota": "54c50793-442d-4b05-af89-3a5f4b5170fa",
+   "peserta": "a88d31d8-e989-4d2f-8e1b-b32597f1ab68",
+   "semester": "20251",
+   "nilai": 75.0
+  },
+  {
+   "anggota": "a82ba177-e5be-4dc1-a044-27052ae89ba6",
+   "peserta": "4501226b-bf8f-42d9-8bd8-f50fed93a2a1",
+   "semester": "20241",
+   "nilai": 72.0
+  },
+  {
+   "anggota": "36b4b8f4-7424-4528-a059-db0a2b13cb91",
+   "peserta": "9db23994-e31b-416a-93b7-d3359ce337cb",
+   "semester": "20242",
+   "nilai": 63.0
+  },
+  {
+   "anggota": "931b43c6-d30c-4229-a7a7-5a5d861fa386",
+   "peserta": "f51fbb19-864e-43e0-a9cd-e49922c1eed1",
+   "semester": "20241",
+   "nilai": 85.0
+  },
+  {
+   "anggota": "f954b921-29d4-43ba-a955-8c2402ffa2a1",
+   "peserta": "464349f4-b63a-4db1-a3f2-26a1c8ab1200",
+   "semester": "20241",
+   "nilai": 64.0
+  },
+  {
+   "anggota": "7357c261-a4fe-4643-99d5-2f6aae5c931f",
+   "peserta": "4f91a413-6f17-4070-823b-49370f832d49",
+   "semester": "20252",
+   "nilai": 71.0
+  },
+  {
+   "anggota": "ff680332-6aca-4464-95d0-5ed3b1b62c22",
+   "peserta": "1ad3f0e0-65fe-4e64-8a9a-63bf2de02b7e",
+   "semester": "20241",
+   "nilai": 89.0
+  },
+  {
+   "anggota": "45154cb8-3b25-48f2-b527-faee92ce6751",
+   "peserta": "7b200aaf-16e2-478f-841a-91a2f6e0649f",
+   "semester": "20242",
+   "nilai": 82.0
+  },
+  {
+   "anggota": "c4755d01-ed51-46bc-9b69-8a50eedc4fa8",
+   "peserta": "96151f47-b1ba-4afb-bd33-bbda651edef4",
+   "semester": "20251",
+   "nilai": 78.0
+  },
+  {
+   "anggota": "18105ebb-b3ea-47b8-a8c0-6a1081c2bd68",
+   "peserta": "de1a845f-9148-448b-8dca-d1570b446ee3",
+   "semester": "20241",
+   "nilai": 80.0
+  },
+  {
+   "anggota": "d27bdd8b-de82-45dc-bc16-05a2cc846a25",
+   "peserta": "4bfd3e0d-bae0-4a87-bdcc-6ecb493ecf8d",
+   "semester": "20251",
+   "nilai": 70.0
+  },
+  {
+   "anggota": "f40448e3-852c-4539-9a1b-c36ff61c3c5d",
+   "peserta": "5c972a30-bff6-4128-a164-8acf648281da",
+   "semester": "20251",
+   "nilai": 78.0
+  },
+  {
+   "anggota": "fe69a412-610f-40e7-8017-d1936dfa489f",
+   "peserta": "cbc9dfc7-8979-4f67-bd1b-30f5aabd2dcd",
+   "semester": "20242",
+   "nilai": 78.0
+  },
+  {
+   "anggota": "19e43aa4-5e8d-4ad8-8645-f505abacb507",
+   "peserta": "5a90207e-e8ad-46d3-8f4f-2850bed230c4",
+   "semester": "20251",
+   "nilai": 82.0
+  },
+  {
+   "anggota": "ff6f1d1a-6980-4f35-8555-fdbb442094be",
+   "peserta": "ecdfc700-a1ca-45d3-9329-d0c0a30d4738",
+   "semester": "20241",
+   "nilai": 72.0
+  },
+  {
+   "anggota": "9e3bf808-d280-4cd3-80f9-536db5625a37",
+   "peserta": "9aacdac8-3f08-44da-aba5-567f7bd6ef81",
+   "semester": "20242",
+   "nilai": 63.0
+  },
+  {
+   "anggota": "5158f78c-18af-408c-8a76-5f560315c26f",
+   "peserta": "de98fa39-d893-4843-86a0-d5e6d3486df4",
+   "semester": "20251",
+   "nilai": 78.0
+  },
+  {
+   "anggota": "8c856795-7db3-471a-85bb-ea4560454dde",
+   "peserta": "828f4951-3302-437f-b194-acb5d467025e",
+   "semester": "20252",
+   "nilai": 85.0
+  },
+  {
+   "anggota": "44ea6c0c-273f-4c44-87dd-94beb50c79c9",
+   "peserta": "464349f4-b63a-4db1-a3f2-26a1c8ab1200",
+   "semester": "20242",
+   "nilai": 63.0
+  },
+  {
+   "anggota": "0bf133cf-b734-4621-a405-a76cfe68c92c",
+   "peserta": "c6064077-66ec-43b2-ac0e-932cdf34d6cd",
+   "semester": "20251",
+   "nilai": 80.0
+  },
+  {
+   "anggota": "e3c301d9-e9ed-4d2c-a590-2bc0d4150188",
+   "peserta": "29d25b40-e2a6-4dab-b6a0-18c88df769b9",
+   "semester": "20241",
+   "nilai": 68.0
+  },
+  {
+   "anggota": "a480835a-eae9-44e6-a3dc-71337cdc666f",
+   "peserta": "24edd8a2-2fb1-4432-9dc7-6f24f5872752",
+   "semester": "20251",
+   "nilai": 70.0
+  },
+  {
+   "anggota": "33bc630b-93f5-4141-ba8b-ceb3f9a9b125",
+   "peserta": "6fabdd89-4a87-4642-a2eb-29efcf93c965",
+   "semester": "20242",
+   "nilai": 80.0
+  },
+  {
+   "anggota": "b368c0ff-510e-4d1c-8cee-76124744aa0f",
+   "peserta": "8806c1ea-3db3-4dd2-b7ec-99c52cc72f6e",
+   "semester": "20251",
+   "nilai": 70.0
+  },
+  {
+   "anggota": "d08e3078-f790-40db-9bac-92bdeda85a15",
+   "peserta": "95c119b1-4348-412e-ac16-3bf646252f87",
+   "semester": "20242",
+   "nilai": 64.0
+  },
+  {
+   "anggota": "eca0b3df-c142-4587-99cd-dc832812f0d9",
+   "peserta": "b756f079-4c84-413b-8bb6-ed4d93056ce7",
+   "semester": "20252",
+   "nilai": 77.0
+  },
+  {
+   "anggota": "c13dc355-4ff8-4428-84bc-e588cc6a3dad",
+   "peserta": "9db23994-e31b-416a-93b7-d3359ce337cb",
+   "semester": "20241",
+   "nilai": 67.0
+  },
+  {
+   "anggota": "8a891645-9c6b-4ef4-b601-8ebfdf077c8c",
+   "peserta": "a9c04965-06e8-4fb5-b7ea-f2fe12e2e374",
+   "semester": "20251",
+   "nilai": 84.0
+  },
+  {
+   "anggota": "c8046a7d-a736-40d7-89a2-4a030174f7e1",
+   "peserta": "41f79ce5-319d-46a0-b572-b9554c84a07c",
+   "semester": "20251",
+   "nilai": 77.0
+  },
+  {
+   "anggota": "e12cfc5d-c700-440d-abff-09921a0bb1af",
+   "peserta": "9aacdac8-3f08-44da-aba5-567f7bd6ef81",
+   "semester": "20251",
+   "nilai": 53.0
+  },
+  {
+   "anggota": "e712d273-8aff-4800-9b6b-30d4af94c0e4",
+   "peserta": "a43c5887-b76d-4d12-89d5-ab882417fa38",
+   "semester": "20241",
+   "nilai": 88.0
+  },
+  {
+   "anggota": "5c004355-82b1-4726-b65c-10f2f68d4efc",
+   "peserta": "babbebcc-7d06-4f6d-8caf-7ec5dbfda496",
+   "semester": "20241",
+   "nilai": 62.0
+  },
+  {
+   "anggota": "1679d1d3-a716-418d-9184-e27a6c5ed654",
+   "peserta": "06c12cec-f76d-43ca-ac50-51b52af1f5bd",
+   "semester": "20242",
+   "nilai": 73.0
+  },
+  {
+   "anggota": "002f40ce-4e3f-4b2e-bd53-e569987bebd4",
+   "peserta": "798f8024-e3b2-49fb-8de7-2667b18e0ec3",
+   "semester": "20251",
+   "nilai": 69.0
+  },
+  {
+   "anggota": "e7297709-f5c4-4db1-807f-656c2555f2c2",
+   "peserta": "11070d0f-a4a5-4735-b17b-2bdb3dd65c24",
+   "semester": "20252",
+   "nilai": 92.0
+  },
+  {
+   "anggota": "56c357da-f559-46f1-a213-5d2a18095dc8",
+   "peserta": "543dcb48-35d1-4ee7-aae2-8af4b0b2fc93",
+   "semester": "20251",
+   "nilai": 65.0
+  },
+  {
+   "anggota": "b70082e8-397b-46bf-83b2-6ccfebbbc334",
+   "peserta": "4ceef64a-8190-4d87-9a3c-6d411685e832",
+   "semester": "20252",
+   "nilai": 89.0
+  },
+  {
+   "anggota": "ca9af1b2-cf28-4904-b041-8acef4986dbf",
+   "peserta": "6af2c97f-9669-4b03-a76a-f2dedc0f2cb4",
+   "semester": "20242",
+   "nilai": 82.0
+  },
+  {
+   "anggota": "83f9beb8-fd5c-4ab9-ada6-05b8664cf613",
+   "peserta": "a77c6d52-1444-4993-bfdd-836621388964",
+   "semester": "20241",
+   "nilai": 72.0
+  },
+  {
+   "anggota": "193f152d-c583-429c-b2d9-3d86d2550f7a",
+   "peserta": "d6a3452f-12de-4ace-98ee-7484f3147f52",
+   "semester": "20251",
+   "nilai": 81.0
+  },
+  {
+   "anggota": "28b92edf-e79c-48a3-ac7e-768d487b0a91",
+   "peserta": "88ee2a9e-cc1d-417a-97b3-b445c53006e5",
+   "semester": "20252",
+   "nilai": 84.0
+  },
+  {
+   "anggota": "d9a4be2c-c6e7-4832-81c7-feb4d751614d",
+   "peserta": "f65f82cc-aea2-48b3-a70c-bc0492da7dbb",
+   "semester": "20252",
+   "nilai": 94.0
+  },
+  {
+   "anggota": "19af79a3-3853-4cfa-964c-f5350a67edd4",
+   "peserta": "4f91a413-6f17-4070-823b-49370f832d49",
+   "semester": "20241",
+   "nilai": 69.0
+  },
+  {
+   "anggota": "74d3c141-f027-4fb8-8ee2-ead360f79016",
+   "peserta": "15282633-01cb-4c8a-90da-f80af5338f14",
+   "semester": "20252",
+   "nilai": 85.0
+  },
+  {
+   "anggota": "03f838a9-91b7-4c30-aef9-fb27c734cf7f",
+   "peserta": "85b72da6-2684-43f2-9a34-f246d1a2fe6f",
+   "semester": "20251",
+   "nilai": 78.0
+  },
+  {
+   "anggota": "bfd4d4b0-ce1f-48d3-a6b7-741a79f084c1",
+   "peserta": "70139b62-4a6e-42bc-8503-50b37b2f17b1",
+   "semester": "20251",
+   "nilai": 74.0
+  },
+  {
+   "anggota": "c8d5b1cd-d937-417c-982b-d10e0c45123f",
+   "peserta": "3ddac09a-6471-49e9-873c-8b1c39060c0b",
+   "semester": "20252",
+   "nilai": 58.0
+  },
+  {
+   "anggota": "b925dabd-96f0-443d-91bf-34eb840cc93f",
+   "peserta": "b620cfaa-f7fd-4595-ac6b-040bc9d5b346",
+   "semester": "20241",
+   "nilai": 64.0
+  },
+  {
+   "anggota": "9f0a16d1-4342-4c68-b06a-210d831e6de5",
+   "peserta": "76ce0ec0-228c-4693-82fd-19cfe6605131",
+   "semester": "20241",
+   "nilai": 75.0
+  },
+  {
+   "anggota": "a8fd5df2-9e90-4802-8e68-577acc955963",
+   "peserta": "87c28de7-3377-41e7-bcbe-641c1579aa8c",
+   "semester": "20251",
+   "nilai": 83.0
+  },
+  {
+   "anggota": "8ea4f64c-be7d-4f3c-82ce-b8dfa2c3e76a",
+   "peserta": "a77c6d52-1444-4993-bfdd-836621388964",
+   "semester": "20242",
+   "nilai": 78.0
+  },
+  {
+   "anggota": "6e0004d5-8cec-4d1b-a6d9-d9b6d4abb73d",
+   "peserta": "4cc7978b-d98c-4f38-8d90-5c2709e25dca",
+   "semester": "20251",
+   "nilai": 89.0
+  },
+  {
+   "anggota": "668a2b8d-e4ae-4f58-bf9a-d38035feeda9",
+   "peserta": "ea35f508-fd67-4713-9bdf-fbe49ff5a889",
+   "semester": "20242",
+   "nilai": 81.0
+  },
+  {
+   "anggota": "e5c7c857-1f70-4e9a-9a7f-460e8edcc124",
+   "peserta": "23a0024d-d2f1-4488-8a41-a971d6d638b5",
+   "semester": "20241",
+   "nilai": 76.0
+  },
+  {
+   "anggota": "a9509865-32f7-4b3f-9c77-9f3d30dfa20b",
+   "peserta": "feb4b17a-83e1-4655-aebb-99a9c62ddb1b",
+   "semester": "20241",
+   "nilai": 66.0
+  },
+  {
+   "anggota": "835063a3-c164-45e9-afc3-337085cb0c09",
+   "peserta": "4ded894b-d543-4caa-b57c-eed57f0daf09",
+   "semester": "20251",
+   "nilai": 68.0
+  },
+  {
+   "anggota": "45d008fd-7c70-45e1-bd02-8f9aa601a7b2",
+   "peserta": "5a90207e-e8ad-46d3-8f4f-2850bed230c4",
+   "semester": "20242",
+   "nilai": 83.0
+  },
+  {
+   "anggota": "1b6fa4e1-4e6f-4248-b8db-e8f901069d19",
+   "peserta": "d6a3452f-12de-4ace-98ee-7484f3147f52",
+   "semester": "20252",
+   "nilai": 85.0
+  },
+  {
+   "anggota": "6dd18e3f-624f-4bec-86c2-21ec433c14b4",
+   "peserta": "2901291a-528c-4091-8d84-2458056bcb5d",
+   "semester": "20241",
+   "nilai": 89.0
+  },
+  {
+   "anggota": "60d0ee7e-4da2-4099-915b-d05683610b37",
+   "peserta": "85684a79-f5db-482f-9964-02c7053d4ac5",
+   "semester": "20241",
+   "nilai": 72.0
+  },
+  {
+   "anggota": "75b4feac-616a-41d8-93ac-40c1f6afe904",
+   "peserta": "a4c7a50a-cd39-4147-9073-3cff22b6c15b",
+   "semester": "20251",
+   "nilai": 75.0
+  },
+  {
+   "anggota": "bf11d2d6-faf4-4b6e-88c5-0f6bfb9d26e9",
+   "peserta": "4501226b-bf8f-42d9-8bd8-f50fed93a2a1",
+   "semester": "20251",
+   "nilai": 85.0
+  },
+  {
+   "anggota": "cff5b70e-a7e6-43ff-826b-9a78da3863ee",
+   "peserta": "b620cfaa-f7fd-4595-ac6b-040bc9d5b346",
+   "semester": "20252",
+   "nilai": 87.0
+  },
+  {
+   "anggota": "d3dad6a6-cc58-4f12-9b1f-3c7e2001de92",
+   "peserta": "c43078bb-b185-42b6-82e7-cb3613b47f63",
+   "semester": "20251",
+   "nilai": 84.0
+  },
+  {
+   "anggota": "e0d73d59-ce23-49fe-9c50-90c0bbbc5abf",
+   "peserta": "1342badd-ae09-4a02-b65f-ac810cc7633c",
+   "semester": "20251",
+   "nilai": 73.0
+  },
+  {
+   "anggota": "194c596e-e629-4f13-9ed5-085123f5a355",
+   "peserta": "4501226b-bf8f-42d9-8bd8-f50fed93a2a1",
+   "semester": "20242",
+   "nilai": 74.0
+  },
+  {
+   "anggota": "219647f7-307e-4894-9a0c-d7241c6587f1",
+   "peserta": "1aa57294-b973-46ce-9a8e-3a3067f20d0a",
+   "semester": "20251",
+   "nilai": 83.0
+  },
+  {
+   "anggota": "82c79eec-8655-483c-a29e-48be65f567c2",
+   "peserta": "06c12cec-f76d-43ca-ac50-51b52af1f5bd",
+   "semester": "20241",
+   "nilai": 88.0
+  },
+  {
+   "anggota": "b7bae656-920e-4b9c-b782-e87b29773617",
+   "peserta": "9a89d00d-3317-4c85-ab03-63012b9fbacb",
+   "semester": "20241",
+   "nilai": 60.0
+  },
+  {
+   "anggota": "3473cf2a-5a50-407e-a559-e72636067706",
+   "peserta": "f51fbb19-864e-43e0-a9cd-e49922c1eed1",
+   "semester": "20242",
+   "nilai": 78.0
+  },
+  {
+   "anggota": "6d67cdc6-dbe3-4d99-a333-5ff9561b9e67",
+   "peserta": "828f4951-3302-437f-b194-acb5d467025e",
+   "semester": "20251",
+   "nilai": 77.0
+  },
+  {
+   "anggota": "9617c9d2-3cd2-4b6b-ad4c-2e761366a111",
+   "peserta": "3d586fb0-ce88-4f72-9d1c-f4e004a4bf47",
+   "semester": "20241",
+   "nilai": 76.0
+  },
+  {
+   "anggota": "f5f32964-6064-46a9-97fc-b4a417891923",
+   "peserta": "6f6e4682-f8d9-4b70-9b5d-07e5502c1f0c",
+   "semester": "20252",
+   "nilai": 63.0
+  },
+  {
+   "anggota": "39743f2c-2583-4608-9f46-7d54385be367",
+   "peserta": "af7f478d-2b92-42bb-878f-96ff4bcde000",
+   "semester": "20241",
+   "nilai": 79.0
+  },
+  {
+   "anggota": "fefb58f1-f60f-4fe6-b8fe-aef16e76f72d",
+   "peserta": "7324e2b2-2521-465e-b83e-f3639d33a6ad",
+   "semester": "20252",
+   "nilai": 88.0
+  },
+  {
+   "anggota": "3966966f-8634-4ac3-a3cc-31960f86aefe",
+   "peserta": "a2974fd8-5070-4a8c-b44f-327236fd6423",
+   "semester": "20252",
+   "nilai": 80.0
+  },
+  {
+   "anggota": "ef04d802-4bff-4571-802d-649140863bd5",
+   "peserta": "8d967bcb-a44d-4a12-8649-0115af71cafa",
+   "semester": "20252",
+   "nilai": 82.0
+  },
+  {
+   "anggota": "b260549b-cdc4-47af-8b5e-95d27ea613c6",
+   "peserta": "1ad3f0e0-65fe-4e64-8a9a-63bf2de02b7e",
+   "semester": "20252",
+   "nilai": 92.0
+  },
+  {
+   "anggota": "64688fca-e5cc-4094-9a42-dfbe1b97636b",
+   "peserta": "41bad735-7ab1-496d-a653-a445460f7b85",
+   "semester": "20251",
+   "nilai": 70.0
+  },
+  {
+   "anggota": "3455fbb6-2f4c-4701-8e30-016588f25fbf",
+   "peserta": "9a89d00d-3317-4c85-ab03-63012b9fbacb",
+   "semester": "20242",
+   "nilai": 66.0
+  },
+  {
+   "anggota": "6a244b21-9c1f-48f2-bb5d-6972b2cc72c9",
+   "peserta": "14672d53-a4f8-4d2d-ba4f-1cdbf8e50e81",
+   "semester": "20251",
+   "nilai": 90.0
+  },
+  {
+   "anggota": "3996f8d3-ed6e-48bd-b97b-9427fdab445a",
+   "peserta": "4ded894b-d543-4caa-b57c-eed57f0daf09",
+   "semester": "20252",
+   "nilai": 65.0
+  },
+  {
+   "anggota": "9f01470e-31f6-4251-bdaa-8f0936c1cc2b",
+   "peserta": "babbebcc-7d06-4f6d-8caf-7ec5dbfda496",
+   "semester": "20252",
+   "nilai": 70.0
+  },
+  {
+   "anggota": "b1dc61b7-4c89-4aa1-9d3a-f0405d3092e0",
+   "peserta": "a9c04965-06e8-4fb5-b7ea-f2fe12e2e374",
+   "semester": "20241",
+   "nilai": 75.0
+  },
+  {
+   "anggota": "39e535ff-64bf-4ef9-afb3-19524936e6ce",
+   "peserta": "6fabdd89-4a87-4642-a2eb-29efcf93c965",
+   "semester": "20241",
+   "nilai": 85.0
+  },
+  {
+   "anggota": "265c07e8-6534-43be-bd29-f23167e84584",
+   "peserta": "302064eb-2323-40e6-9925-ed067316cb87",
+   "semester": "20251",
+   "nilai": 79.0
+  },
+  {
+   "anggota": "d266ea11-e08d-4f07-ba38-6eb5a8cdf40b",
+   "peserta": "1342badd-ae09-4a02-b65f-ac810cc7633c",
+   "semester": "20252",
+   "nilai": 83.0
+  },
+  {
+   "anggota": "462b09c7-7c55-44cf-89bc-6b3b4ec9bccb",
+   "peserta": "5a684a88-300d-4e55-af38-a1a0460c8eec",
+   "semester": "20251",
+   "nilai": 85.0
+  },
+  {
+   "anggota": "e47d5830-e116-4a83-991b-5c6699e9e109",
+   "peserta": "eeb68dc0-49de-4571-bd39-6389badb0324",
+   "semester": "20251",
+   "nilai": 60.0
+  },
+  {
+   "anggota": "498ef8f0-c021-446c-833a-78508d709626",
+   "peserta": "3d586fb0-ce88-4f72-9d1c-f4e004a4bf47",
+   "semester": "20251",
+   "nilai": 85.0
+  },
+  {
+   "anggota": "a966bdf4-5336-42fd-afc2-84cd11bed712",
+   "peserta": "f65f82cc-aea2-48b3-a70c-bc0492da7dbb",
+   "semester": "20242",
+   "nilai": 82.0
+  },
+  {
+   "anggota": "650751ba-59cb-4a34-a64e-334292909f29",
+   "peserta": "9ddc8696-9e48-4e2d-9c52-113daabc082a",
+   "semester": "20241",
+   "nilai": 81.0
+  },
+  {
+   "anggota": "177ad9ef-1ab6-450d-bf7c-2c4a7cb472ac",
+   "peserta": "14672d53-a4f8-4d2d-ba4f-1cdbf8e50e81",
+   "semester": "20241",
+   "nilai": 90.0
+  },
+  {
+   "anggota": "553f1be6-8056-483d-bb2c-18affbed6e4d",
+   "peserta": "a88d31d8-e989-4d2f-8e1b-b32597f1ab68",
+   "semester": "20242",
+   "nilai": 65.0
+  },
+  {
+   "anggota": "c8da136e-fbb0-4c0c-95c9-2477f9ff2afe",
+   "peserta": "4d411efa-c485-4b24-81a2-b9f60ec1bd90",
+   "semester": "20242",
+   "nilai": 77.0
+  },
+  {
+   "anggota": "bd332d12-0414-498f-9fba-9d0c6263a3de",
+   "peserta": "54c08cfa-1bf0-4bb6-88ab-320f7a3de238",
+   "semester": "20242",
+   "nilai": 52.0
+  },
+  {
+   "anggota": "7ce96369-7a50-4f32-9851-e47ba75b40b9",
+   "peserta": "11070d0f-a4a5-4735-b17b-2bdb3dd65c24",
+   "semester": "20242",
+   "nilai": 86.0
+  },
+  {
+   "anggota": "ccf77c2d-1292-4e0c-9935-a92d167bbc53",
+   "peserta": "e5193e48-3a6d-48e6-834e-c1d786d6feff",
+   "semester": "20242",
+   "nilai": 60.0
+  },
+  {
+   "anggota": "f8e221dc-a39e-4142-aae5-c8752f4d1398",
+   "peserta": "feb4b17a-83e1-4655-aebb-99a9c62ddb1b",
+   "semester": "20251",
+   "nilai": 63.0
+  },
+  {
+   "anggota": "a56cfce8-7d4d-4669-a49f-74c3a847bd43",
+   "peserta": "83bd354b-a834-4111-81a9-3a3c526dd98f",
+   "semester": "20241",
+   "nilai": 72.0
+  },
+  {
+   "anggota": "86327582-459d-4014-a47f-94ea3eabb933",
+   "peserta": "6af2c97f-9669-4b03-a76a-f2dedc0f2cb4",
+   "semester": "20241",
+   "nilai": 82.0
+  },
+  {
+   "anggota": "5771b5bf-4fb5-43ec-8a22-be77e1d6e1e5",
+   "peserta": "70139b62-4a6e-42bc-8503-50b37b2f17b1",
+   "semester": "20242",
+   "nilai": 64.0
+  },
+  {
+   "anggota": "9b919c6b-2614-4974-a867-ca4a1d58d460",
+   "peserta": "c579ffdb-7693-4c66-aac1-e53ac10a10a3",
+   "semester": "20251",
+   "nilai": 83.0
+  },
+  {
+   "anggota": "35083b04-e5af-4ce8-9323-84abbc70ab99",
+   "peserta": "a3868fb5-8de5-410d-925c-ee6b1ee71d56",
+   "semester": "20252",
+   "nilai": 90.0
+  },
+  {
+   "anggota": "6ef22bc5-0e07-4aff-85e6-8bcf4f83d05c",
+   "peserta": "aa9e2182-af72-4116-95ed-6c8ce9887b9d",
+   "semester": "20251",
+   "nilai": 88.0
+  },
+  {
+   "anggota": "ebd87a95-8685-4bc2-9299-f0fc48178803",
+   "peserta": "6ad62f9d-a458-4265-8c6a-ac830aaa2805",
+   "semester": "20241",
+   "nilai": 77.0
+  },
+  {
+   "anggota": "1a6f4113-39f4-415c-b7ce-2de7bffd9ab6",
+   "peserta": "4f91a413-6f17-4070-823b-49370f832d49",
+   "semester": "20242",
+   "nilai": 66.0
+  },
+  {
+   "anggota": "deacf90c-04db-455e-a98e-ba8bb1a63277",
+   "peserta": "85684a79-f5db-482f-9964-02c7053d4ac5",
+   "semester": "20251",
+   "nilai": 72.0
+  },
+  {
+   "anggota": "4d6bb7f0-47c8-4840-bbe7-d086b43b377e",
+   "peserta": "8d15c015-ad56-48dc-88cd-64248363e7da",
+   "semester": "20251",
+   "nilai": 87.0
+  },
+  {
+   "anggota": "b265a112-5ea6-4cb7-bf25-cfb7d896ec05",
+   "peserta": "6af2c97f-9669-4b03-a76a-f2dedc0f2cb4",
+   "semester": "20251",
+   "nilai": 78.0
+  },
+  {
+   "anggota": "f97125db-ba44-4760-ab4f-b89ab1b5e46c",
+   "peserta": "295598b2-b09c-473a-a2b6-afa161ca833d",
+   "semester": "20241",
+   "nilai": 73.0
+  },
+  {
+   "anggota": "3de03eaf-94c7-4122-b479-e969c2bfcb3d",
+   "peserta": "58a49188-4773-4104-86b7-c1fa192de736",
+   "semester": "20242",
+   "nilai": 83.0
+  }
+ ],
+ "kristen": [
+  {
+   "anggota": "73c0e464-c91d-4cce-a082-e0ee7f599a8c",
+   "peserta": "52d04863-70dd-46f7-bfd6-c20f3ec0452a",
+   "semester": "20252",
+   "nilai": 74.0
+  },
+  {
+   "anggota": "03f838a9-91b7-4c30-aef9-fb27c734cf7f",
+   "peserta": "85b72da6-2684-43f2-9a34-f246d1a2fe6f",
+   "semester": "20251",
+   "nilai": 83.0
+  },
+  {
+   "anggota": "39935e7e-3b57-424e-aff5-9846a0ba4f1b",
+   "peserta": "52d04863-70dd-46f7-bfd6-c20f3ec0452a",
+   "semester": "20251",
+   "nilai": 75.0
+  },
+  {
+   "anggota": "54a4248d-f3de-4d34-a5e1-fc57a8430742",
+   "peserta": "85b72da6-2684-43f2-9a34-f246d1a2fe6f",
+   "semester": "20252",
+   "nilai": 79.0
+  }
+ ],
+ "katholik": [
+  {
+   "anggota": "8634be86-507a-4627-a9e0-a0f77c984d9b",
+   "peserta": "efdc201f-decc-4d14-b349-aa42a703257a",
+   "semester": "20241",
+   "nilai": 78.0
+  },
+  {
+   "anggota": "955ea636-e2b8-4372-b07e-09cf7255ea51",
+   "peserta": "c162c6e4-8001-4b05-ac3d-8f9b0202a7b7",
+   "semester": "20241",
+   "nilai": 79.0
+  },
+  {
+   "anggota": "be8a6f6d-2d69-4534-a82a-1a846e16d24e",
+   "peserta": "327c7588-c8b1-49ea-995f-14fb483d2d17",
+   "semester": "20252",
+   "nilai": 68.0
+  },
+  {
+   "anggota": "96fdf39f-32fe-45e5-99b0-af2e302d355f",
+   "peserta": "efdc201f-decc-4d14-b349-aa42a703257a",
+   "semester": "20242",
+   "nilai": 82.0
+  },
+  {
+   "anggota": "e7d4894a-e41a-4996-9e91-4dc08c8c2b45",
+   "peserta": "bc087b1d-fad9-4018-953c-85473fa5231c",
+   "semester": "20252",
+   "nilai": 82.0
+  },
+  {
+   "anggota": "d7de7144-0e9a-47d1-bc92-c0b5886cb645",
+   "peserta": "327c7588-c8b1-49ea-995f-14fb483d2d17",
+   "semester": "20251",
+   "nilai": 75.0
+  },
+  {
+   "anggota": "6cb16037-389c-4f5f-93bb-1adf84d2bc3a",
+   "peserta": "bc087b1d-fad9-4018-953c-85473fa5231c",
+   "semester": "20241",
+   "nilai": 79.0
+  },
+  {
+   "anggota": "884653de-1653-4404-8902-df506d6fbe65",
+   "peserta": "bc087b1d-fad9-4018-953c-85473fa5231c",
+   "semester": "20242",
+   "nilai": 89.0
+  },
+  {
+   "anggota": "37c5f9ed-686a-4f18-ab07-bfa8485adb94",
+   "peserta": "bc087b1d-fad9-4018-953c-85473fa5231c",
+   "semester": "20251",
+   "nilai": 83.0
+  },
+  {
+   "anggota": "dafcfbc9-c88b-4c14-9b13-ac56eeda4737",
+   "peserta": "c162c6e4-8001-4b05-ac3d-8f9b0202a7b7",
+   "semester": "20242",
+   "nilai": 83.0
+  }
+ ]
+}

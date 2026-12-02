@@ -21,7 +21,7 @@
     </div>
     <div class="card-body">
       @if ($kolom->isEmpty())
-        <p class="text-muted mb-0">Belum ada nilai akhir untuk rombel ini. Leger terisi sesudah guru menghitung nilai akhir di Input Nilai Rapor.</p>
+        <p class="text-muted mb-0">Belum ada nilai rapor untuk rombel ini. Leger terisi sesudah guru menghitung nilai rapor di Input Nilai Rapor.</p>
       @endif
       @if ($kolom->isNotEmpty())
         <div class="table-responsive">
@@ -51,10 +51,11 @@
                   <td>{{ $rataSiswa[$a->id] !== null ? number_format($rataSiswa[$a->id], 2) : '' }}</td>
                   <td>{{ $peringkat[$a->id] ?? '' }}</td>
                   <td>
-                    @if (($statusFinal[$a->id] ?? false) === true)
+                    @if (!isset($statusFinal[$a->id]))
+                      <span class="badge bg-label-secondary">Belum ada nilai</span>
+                    @elseif ($statusFinal[$a->id] === true)
                       <span class="badge bg-success">FINAL</span>
-                    @endif
-                    @if (($statusFinal[$a->id] ?? false) !== true)
+                    @else
                       <span class="badge bg-label-warning">Draf</span>
                     @endif
                   </td>
@@ -70,7 +71,7 @@
             </tbody>
           </table>
         </div>
-        <p class="text-muted mb-0">Status FINAL berarti seluruh nilai akhir siswa itu sudah dikunci lewat finalisasi Rapor Kelas; Draf berarti masih ada yang belum final.</p>
+        <p class="text-muted mb-0">Status FINAL berarti seluruh nilai rapor siswa itu sudah dikunci lewat finalisasi Rapor Kelas; Draf berarti masih ada yang belum final.</p>
       @endif
     </div>
   </div>

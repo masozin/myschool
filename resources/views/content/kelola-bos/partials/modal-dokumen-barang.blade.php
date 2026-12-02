@@ -31,6 +31,8 @@
             <i class="ri ri-discuss-line me-1"></i>Berita Acara Negosiasi</a>
           <a href="#" target="_blank" class="btn btn-outline-primary" data-tautan-dokumen="bast">
             <i class="ri ri-handshake-line me-1"></i>Berita Acara Serah Terima</a>
+          <a href="#" target="_blank" class="btn btn-outline-primary" data-tautan-dokumen="nota">
+            <i class="ri ri-receipt-line me-1"></i>Nota</a>
           <a href="#" target="_blank" class="btn btn-primary" data-tautan-dokumen="paket">
             <i class="ri ri-file-copy-line me-1"></i>Paket Semua Dokumen</a>
         </div>

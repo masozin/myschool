@@ -1,6 +1,6 @@
 @extends('layouts/layoutMaster')
 
-@section('title', 'Deskripsi & Nilai Akhir')
+@section('title', 'Deskripsi & Nilai Rapor')
 
 @section('content')
 
@@ -19,7 +19,7 @@
     <strong>{{ $pengampu->mapping?->masterMapel?->nama }}</strong>, kelas
     <strong>{{ $pengampu->rombel?->nama_rombel }}</strong>,
     {{ $semester?->semester }} {{ $semester?->tahun_pelajaran }}.
-    Halaman ini hanya mengatur deskripsi — <strong>nilai akhir tidak diubah di sini</strong>.
+    Halaman ini hanya mengatur deskripsi — <strong>nilai rapor tidak diubah di sini</strong>.
   </div>
 
   <div class="card mb-4">
@@ -30,7 +30,7 @@
     <div class="card-body">
       <form method="POST" action="{{ route('rapor.nilai.hitung', $pengampu->id) }}" class="d-flex flex-wrap gap-3 align-items-center mb-4">
         @csrf
-        <button type="submit" class="btn btn-success">Hitung Nilai Akhir &amp; Susun Deskripsi</button>
+        <button type="submit" class="btn btn-success">Hitung Nilai Rapor &amp; Susun Deskripsi</button>
         <span class="text-muted">Nilai akhir &amp; deskripsi sebenarnya terhitung otomatis setiap kali nilai disimpan — tombol ini hanya untuk menghitung ulang secara manual. Deskripsi bertanda <span class="badge bg-info">Disunting</span> tidak ditimpa hitung otomatis; kembalikan ke susunan otomatis dengan tombol Reset per siswa.</span>
       </form>
 
@@ -48,7 +48,7 @@
       </p>
 
       @if ($akhir === [])
-        <p class="text-muted mb-0">Belum ada nilai akhir. Isi nilai sumatif dulu lewat halaman pratinjau — nilai akhir &amp; deskripsi tersusun otomatis saat nilai disimpan.</p>
+        <p class="text-muted mb-0">Belum ada nilai rapor. Isi nilai sumatif dulu lewat halaman pratinjau — nilai rapor &amp; deskripsi tersusun otomatis saat nilai disimpan.</p>
       @endif
       @if ($akhir !== [])
         <form method="POST" action="{{ route('rapor.nilai.akhir', $pengampu->id) }}">
@@ -58,7 +58,7 @@
               <thead>
                 <tr>
                   <th>Siswa</th>
-                  <th style="width:5.5rem">Nilai Akhir</th>
+                  <th style="width:5.5rem">Nilai Rapor</th>
                   <th style="min-width:19rem">Deskripsi Capaian Tertinggi</th>
                   <th style="min-width:19rem">Deskripsi Capaian Terendah</th>
                   <th style="width:3.5rem">Reset</th>
@@ -85,7 +85,7 @@
                       <td><strong>{{ $akhir[$a->id]->nilai_akhir !== null ? rtrim(rtrim(number_format((float) $akhir[$a->id]->nilai_akhir, 2, '.', ''), '0'), '.') : '-' }}</strong></td>
                       <td>
                         @if ($akhir[$a->id]->status !== 'final')
-                          <textarea class="form-control form-control-sm" rows="3" name="akhir[{{ $a->id }}][tertinggi]">{{ $deskripsiTampil[$a->id]['tertinggi'] }}</textarea>
+                          <textarea class="form-control form-control-sm" rows="3" maxlength="500" name="akhir[{{ $a->id }}][tertinggi]">{{ $deskripsiTampil[$a->id]['tertinggi'] }}</textarea>
                         @endif
                         @if ($akhir[$a->id]->status === 'final')
                           <div style="font-size:.85rem">{{ $deskripsiTampil[$a->id]['tertinggi'] ?? '-' }}</div>
@@ -93,7 +93,7 @@
                       </td>
                       <td>
                         @if ($akhir[$a->id]->status !== 'final')
-                          <textarea class="form-control form-control-sm" rows="4" name="akhir[{{ $a->id }}][terendah]">{{ $deskripsiTampil[$a->id]['terendah'] }}</textarea>
+                          <textarea class="form-control form-control-sm" rows="4" maxlength="500" name="akhir[{{ $a->id }}][terendah]">{{ $deskripsiTampil[$a->id]['terendah'] }}</textarea>
                         @endif
                         @if ($akhir[$a->id]->status === 'final')
                           <div style="font-size:.85rem">{{ $deskripsiTampil[$a->id]['terendah'] ?? '-' }}</div>
@@ -124,18 +124,33 @@
         @endforeach
 
         <hr>
+        @php($adaFinal = collect($akhir)->contains(fn ($x) => $x && $x->status === 'final'))
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
           <p class="text-muted mb-0" style="max-width:38rem">
-            Tombol <strong>Kirim</strong> mengunci salinan nilai akhir pengampu ini: semua nilai berstatus
-            Draf menjadi FINAL dan tidak dapat diubah lagi. Pembukaan kunci dilakukan admin/operator
-            lewat halaman Rapor Kelas.
+            Tombol <strong>Kirim</strong> mengunci salinan nilai rapor pengampu ini: semua nilai berstatus
+            Draf menjadi FINAL dan tidak dapat diubah lagi. Kirim akan ditolak selama masih ada penilaian
+            sumatif atau sumatif akhir yang kosong. Selama rombel belum difinalisasi wali kelas,
+            kirim masih dapat dibatalkan dengan tombol <strong>Batalkan Kirim</strong>; sesudah finalisasi,
+            pembukaan kunci hanya lewat admin/operator di halaman Rapor Kelas.
           </p>
-          <form method="POST" action="{{ route('rapor.nilai.kirim', $pengampu->id) }}"
-            onsubmit="return confirm('Kirim dan kunci nilai akhir pengampu ini? Nilai berstatus Draf akan menjadi FINAL dan tidak dapat diubah lagi.')">
-            @csrf
-            <button type="submit" class="btn btn-warning"><i class="ri ri-send-plane-line me-1"></i>Kirim &amp; Kunci Nilai</button>
-          </form>
+          <div class="d-flex flex-wrap gap-2">
+            @if ($adaFinal && !$sudahFinalisasi)
+              <form method="POST" action="{{ route('rapor.nilai.batal_kirim', $pengampu->id) }}"
+                onsubmit="return confirm('Batalkan kirim pengampu ini? Nilai FINAL kembali menjadi Draf dan dapat diubah lagi.')">
+                @csrf
+                <button type="submit" class="btn btn-outline-warning"><i class="ri ri-arrow-go-back-line me-1"></i>Batalkan Kirim</button>
+              </form>
+            @endif
+            <form method="POST" action="{{ route('rapor.nilai.kirim', $pengampu->id) }}"
+              onsubmit="return confirm('Kirim dan kunci nilai rapor pengampu ini? Nilai berstatus Draf akan menjadi FINAL dan tidak dapat diubah lagi.')">
+              @csrf
+              <button type="submit" class="btn btn-warning"><i class="ri ri-send-plane-line me-1"></i>Kirim &amp; Kunci Nilai</button>
+            </form>
+          </div>
         </div>
+        @if ($adaFinal && $sudahFinalisasi)
+          <p class="text-muted small mt-2 mb-0">Rombel ini sudah difinalisasi wali kelas — kirim tidak dapat dibatalkan lagi dari halaman ini.</p>
+        @endif
       @endif
     </div>
   </div>

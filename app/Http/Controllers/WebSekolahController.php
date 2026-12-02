@@ -543,6 +543,7 @@ class WebSekolahController extends Controller
         'rombel' => $jumlahRombel,
       ],
       'punyaLogo' => $sekolah->asets->where('tipe', SekolahLogo::TIPE_LOGO_SEKOLAH)->isNotEmpty(),
+      'logoWeb' => $sekolah->asets->where('tipe', SekolahLogo::TIPE_LOGO_SEKOLAH)->first(),
     ];
   }
 }

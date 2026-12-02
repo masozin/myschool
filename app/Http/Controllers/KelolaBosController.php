@@ -1681,7 +1681,7 @@ class KelolaBosController extends Controller
         'daftarSumberDana' => collect(),
         'daftarTahun' => [],
         'urut' => 'tanggal',
-        'arah' => 'desc',
+        'arah' => 'asc',
         'petaAlias' => [],
         'petaNamaBaris' => [],
         'bisaTulisAlias' => false,
@@ -1837,6 +1837,17 @@ class KelolaBosController extends Controller
     $urutKunci = $urut ? $request->input('urut') : 'tanggal';
     $arah = $this->arah($request);
 
+    // Bawaan halaman (pengguna belum memilih urutan apa
+    // pun): kronologis menaik seperti buku kas — tanggal
+    // naik, seri tanggal sama menurut id naik (keputusan
+    // pemilik 2026-12-02). Bawaan lama tanggal menurun +
+    // id menurun terasa acak: id cermin adalah urutan
+    // masuk sinkron, bukan urutan catat di BKU.
+    $bawaanKronologis = !$request->has('urut') && !$request->has('dir');
+    if ($bawaanKronologis) {
+      $arah = 'asc';
+    }
+
     // Nama rekening dipilih per tahun transaksi lewat subquery
     // (satu kode rekening punya nama per tahun di ref ARKAS).
     $tahunTransaksi = $driver === 'mysql'
@@ -1865,8 +1876,8 @@ class KelolaBosController extends Controller
         WHERE r.kode_rekening = bos_kas_umum.kode_rekening
         ORDER BY (r.tahun = {$tahunTransaksi}) DESC
         LIMIT 1) as nama_rekening")
-      ->orderBy($urut ?? 'bos_kas_umum.tanggal_transaksi', $urut ? $arah : 'desc')
-      ->orderByDesc('bos_kas_umum.id')
+      ->orderBy($urut ?? 'bos_kas_umum.tanggal_transaksi', $arah)
+      ->orderBy('bos_kas_umum.id', $urut ? 'desc' : $arah)
       ->paginate(25)
       ->withQueryString();
 
@@ -2450,6 +2461,28 @@ class KelolaBosController extends Controller
       ? $rekeningUnik->first()
       : ($nota->kode_rekening ?? null);
 
+    // Uraian cadangan grup banyak baris yang tidak punya
+    // nama apa pun (bukan grup manual, tanpa nama tampilan
+    // grup, tanpa alias): pakai nama rekening grupnya —
+    // "Pembayaran <nama rekening>" — menggantikan teks
+    // generik (keputusan pemilik 2026-12-02). Nama rekening
+    // dari cermin ref_rekening global, varian tahun
+    // transaksi diutamakan (pola yang sama dengan nama
+    // rekening di daftar BKU).
+    $uraianCadanganGrup = 'Pembayaran belanja barang/jasa';
+    if (count($grup) > 1 && !$grupManual && !$namaTampilGrup
+      && !$aliasGrup && $kodeRekening) {
+      $tahunGrup = $pertama->tanggal_transaksi
+        ? (int) \Carbon\Carbon::parse($pertama->tanggal_transaksi)->format('Y')
+        : (int) now()->format('Y');
+      $namaRekeningGrup = BosRefRekening::where('kode_rekening', $kodeRekening)
+        ->orderByRaw('(tahun = ?) DESC', [$tahunGrup])
+        ->value('nama_rekening');
+      if ($namaRekeningGrup) {
+        $uraianCadanganGrup = 'Pembayaran ' . $namaRekeningGrup;
+      }
+    }
+
     $fmtVolume = function ($v) {
       if ($v === null) {
         return null;
@@ -2470,7 +2503,7 @@ class KelolaBosController extends Controller
         : (count($grup) === 1
           ? ($petaNamaBarisKw[$pertama->id] ?? $namaTampilGrup ?? $aliasGrup ?? $pertama->uraian)
           : ($namaTampilGrup ?? $aliasGrup
-            ?? 'Pembayaran belanja barang/jasa dengan rincian sebagai berikut')),
+            ?? $uraianCadanganGrup)),
       'grup_manual' => (bool) $grupManual,
       'nama_alias' => $grupManual?->nama,
       'nama_grup' => $namaTampilGrup,
@@ -2504,6 +2537,17 @@ class KelolaBosController extends Controller
     if ($penerima->isEmpty()) {
       return [$dasar];
     }
+
+    // Nama penerima di kwitansi untuk penerima jenis toko:
+    // nama PEMILIK tokonya bila induk Penerima-nya punya
+    // (keputusan pemilik 2026-12-02) — yang menandatangani
+    // kwitansi adalah orangnya, bukan nama tokonya.
+    $idTokoGrup = $penerima->where('jenis', 'toko')
+      ->pluck('penerima_id')->filter()->unique()->values();
+    $petaPemilikToko = $idTokoGrup->isEmpty() ? collect()
+      : Penerima::where('sekolah_id', $sekolahId)
+        ->whereIn('id', $idTokoGrup)
+        ->pluck('pemilik', 'id');
 
     $fmtVolume = function ($v) {
       if ($v === null) {
@@ -2554,7 +2598,10 @@ class KelolaBosController extends Controller
         'rincian' => $rincian,
         'total' => (float) $p->diterima,
         'terbilang' => Terbilang::rupiah((float) $p->diterima),
-        'penerima' => $p->nama,
+        'penerima' => ($p->jenis === 'toko' && $p->penerima_id
+            && !empty($petaPemilikToko[$p->penerima_id]))
+          ? $petaPemilikToko[$p->penerima_id]
+          : $p->nama,
         'tampil_rincian' => true,
       ]);
     }
@@ -2801,9 +2848,13 @@ class KelolaBosController extends Controller
    * pengguna 2026-11-29.)
    * - Barang dari item grup: nama mengikuti rantai nama
    *   tampilan kwitansi; harga satuan diturunkan dari
-   *   nominal / volume (ARKAS tidak menyimpannya).
-   *   Satuan teks (rim/pak/dll) tidak tersimpan di BKU,
-   *   jadi Banyaknya hanya menampilkan angka volume.
+   *   nominal / volume (kas_umum ARKAS tidak menyimpannya).
+   *   Satuan teks (rim/pak/dll) juga tidak ada di kas_umum —
+   *   ia tinggal di kertas kerja: diambil dari jadwal
+   *   bos_rapbs_periode baris itu (cadangan: satuan
+   *   bos_rapbs induknya), rantai yang sama seperti kode
+   *   kegiatan. Baris tanpa tautan jadwal tampil tanpa
+   *   satuan.
    * - Harga Penawaran = Harga Negosiasi = harga BKU.
    * - Identitas toko: nama dari nota; pemilik, alamat,
    *   dan no. HP dari induk Penerima jenis toko yang
@@ -2831,14 +2882,44 @@ class KelolaBosController extends Controller
       return str_contains($s, ',') ? rtrim(rtrim($s, '0'), ',') : $s;
     };
 
+    // Satuan per baris dari jadwal kertas kerjanya.
+    $idPeriodeGrup = collect($grup)->pluck('id_rapbs_periode')
+      ->filter()->unique()->values();
+    $periodeGrup = $idPeriodeGrup->isEmpty() ? collect()
+      : BosRapbsPeriode::where('sekolah_id', $sekolahId)
+        ->whereIn('id_arkas', $idPeriodeGrup)
+        ->where('soft_delete', false)
+        ->get(['id_arkas', 'id_rapbs_arkas', 'satuan'])
+        ->keyBy('id_arkas');
+    $idRapbsKurang = $periodeGrup
+      ->filter(fn($p) => !$p->satuan)
+      ->pluck('id_rapbs_arkas')->filter()->unique()->values();
+    $petaSatuanRapbs = $idRapbsKurang->isEmpty() ? collect()
+      : BosRapbs::where('sekolah_id', $sekolahId)
+        ->whereIn('id_arkas', $idRapbsKurang)
+        ->where('soft_delete', false)
+        ->pluck('satuan', 'id_arkas');
+    $satuanBaris = function ($b) use ($periodeGrup, $petaSatuanRapbs) {
+      $p = $b->id_rapbs_periode
+        ? $periodeGrup->get($b->id_rapbs_periode)
+        : null;
+      if (!$p) {
+        return null;
+      }
+      return $p->satuan ?: ($petaSatuanRapbs[$p->id_rapbs_arkas] ?? null);
+    };
+
     $barang = [];
     foreach ($grup as $i => $b) {
       $volume = (float) ($b->volume ?? 0);
       $jumlah = (float) $b->saldo;
+      $satuan = $satuanBaris($b);
       $barang[] = [
         'nama' => $dasar['rincian'][$i]['uraian'] ?? $b->uraian,
         'volume' => $volume,
         'volume_fmt' => $fmtVolume($volume),
+        'satuan' => $satuan,
+        'banyaknya' => trim(($fmtVolume($volume) ?? '') . ' ' . ($satuan ?? '')),
         'harga_satuan' => $volume > 0 ? round($jumlah / $volume, 2) : 0.0,
         'jumlah' => $jumlah,
       ];
@@ -2912,6 +2993,16 @@ class KelolaBosController extends Controller
       'tempat' => Str::title(strtolower((string) ($detail?->village?->name ?? $detail?->district?->name ?? ''))),
       'ttd' => $dasar['ttd'],
       'no_bukti' => $dasar['no_bukti'],
+      'no_nota' => $this->nomorNotaGrup($sekolahId, $grup) ?: $dasar['no_bukti'],
+      // Alamat ringkas kepala nota (keputusan pemilik
+      // 2026-12-02): cukup nama desa + kecamatan dari
+      // wilayah detail sekolah; cadangan alamat jalan
+      // bila wilayah belum diisi.
+      'alamat_nota' => collect([
+        $detail?->village?->name,
+        $detail?->district?->name ? 'Kec. ' . $detail->district->name : null,
+      ])->filter()->implode(', ') ?: trim((string) ($detail?->alamat_sekolah ?? '')),
+      'tanggal_nota' => $dasar['tanggal'],
       'barang' => $barang,
       'total' => (float) $dasar['total'],
       'ppn' => $ppn,
@@ -2924,6 +3015,23 @@ class KelolaBosController extends Controller
       'nomor_pesanan' => $nomorPesanan ?: null,
       'nomor_bast' => $nomorBast ?: null,
     ];
+  }
+
+  /** Nomor nota ARKAS satu grup (no_nota di kas_umum_nota
+   *  baris pertamanya); null bila grupnya tanpa nota atau
+   *  nomornya memang kosong di ARKAS. */
+  private function nomorNotaGrup(int $sekolahId, array $grup): ?string
+  {
+    $idNota = $grup[0]->id_kas_nota ?? null;
+    if (!$idNota) {
+      return null;
+    }
+    $nota = BosKasNota::where('id_arkas', $idNota)
+      ->where('sekolah_id', $sekolahId)
+      ->where('soft_delete', false)
+      ->first();
+
+    return $nota?->no_nota ?: null;
   }
 
   /**
@@ -3017,7 +3125,11 @@ class KelolaBosController extends Controller
   /**
    * Cetak Dokumen Pembelian Barang untuk satu grup BKU
    * berkategori barang: jenis pesanan | negosiasi | bast
-   * | paket (ketiganya dalam satu PDF).
+   * | nota | paket (keempatnya dalam satu PDF). Nota
+   * adalah nota kontan dari toko berisi rincian barang
+   * (Banyaknya + satuan, nama, harga satuan, jumlah) —
+   * rincian yang sejak 2026-12-02 tidak lagi dicetak di
+   * badan kwitansi.
    * Nomor Pesanan & nomor BAST dari parameter
    * nomor_pesanan & nomor_bast (kosong = bertitik di
    * dokumen); nomor yang sudah diterbitkan resmi lewat
@@ -3025,7 +3137,7 @@ class KelolaBosController extends Controller
    */
   public function cetakDokumenBarang(Request $request, int $id, string $jenis)
   {
-    if (!in_array($jenis, ['pesanan', 'negosiasi', 'bast', 'paket'], true)) {
+    if (!in_array($jenis, ['pesanan', 'negosiasi', 'bast', 'nota', 'paket'], true)) {
       abort(404);
     }
     $k = $this->konteksDokumenBarang($request, $id);
@@ -3042,11 +3154,21 @@ class KelolaBosController extends Controller
       $tersimpan['bast'] ?? (trim((string) $request->query('nomor_bast', '')) ?: null)
     );
 
-    return Pdf::loadView('content.kelola-bos.dokumen-barang-pdf', [
+    // Nota kontan dicetak di kertas A5 portrait (bentuk
+    // buku nota); jenis lain — termasuk Paket — tetap A4
+    // portrait (satu PDF hanya bisa satu ukuran kertas,
+    // jadi nota di dalam Paket ikut A4).
+    $pdf = Pdf::loadView('content.kelola-bos.dokumen-barang-pdf', [
       'd' => $data,
       'jenis' => $jenis,
-    ])->setPaper('a4', 'portrait')
-      ->stream('dokumen-barang-' . $jenis . '-' . ($data['no_bukti'] ?? $id) . '.pdf');
+    ]);
+    if ($jenis === 'nota') {
+      $pdf->setPaper('a5', 'portrait');
+    } else {
+      $pdf->setPaper('a4', 'portrait');
+    }
+
+    return $pdf->stream('dokumen-barang-' . $jenis . '-' . ($data['no_bukti'] ?? $id) . '.pdf');
   }
 
   /**

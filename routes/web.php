@@ -19,6 +19,7 @@ use App\Http\Controllers\MapelMappingController;
 use App\Http\Controllers\MapelDapodikController;
 use App\Http\Controllers\RaporCetakController;
 use App\Http\Controllers\RaporLegerController;
+use App\Http\Controllers\RaporKirimDapodikController;
 use App\Http\Controllers\RaporMigrasiController;
 use App\Http\Controllers\RaporStatusController;
 use App\Http\Controllers\RaporTargetController;
@@ -405,6 +406,7 @@ Route::controller(RaporNilaiController::class)
     Route::post('/nilai/{pengampuId}/bobot', 'simpanBobot')->name('rapor.nilai.bobot');
     Route::get('/nilai/{pengampuId}/deskripsi', 'gridDeskripsi')->name('rapor.nilai.deskripsi');
     Route::post('/nilai/{pengampuId}/kirim', 'kirim')->name('rapor.nilai.kirim');
+    Route::post('/nilai/{pengampuId}/batal-kirim', 'batalKirim')->name('rapor.nilai.batal_kirim');
     Route::post('/nilai/{pengampuId}/deskripsi/reset', 'resetDeskripsi')->name('rapor.nilai.deskripsi.reset');
     Route::get('/nilai/{pengampuId}/impor', 'impor')->name('rapor.nilai.impor');
     Route::get('/nilai/{pengampuId}/impor/template', 'templateImpor')->name('rapor.nilai.impor.template');
@@ -417,6 +419,9 @@ Route::controller(RaporNilaiController::class)
     Route::delete('/nilai/{pengampuId}/penilaian/{penilaianId}', 'destroyPenilaian')->name('rapor.nilai.penilaian.destroy');
     Route::get('/nilai/{pengampuId}/sumatif-akhir', 'gridSumatifAkhir')->name('rapor.nilai.sumatif_akhir');
     Route::post('/nilai/{pengampuId}/sumatif-akhir', 'simpanSumatifAkhir')->name('rapor.nilai.sumatif_akhir.simpan');
+    Route::post('/nilai/{pengampuId}/konversi/data', 'konversiData')->name('rapor.nilai.konversi.data');
+    Route::post('/nilai/{pengampuId}/konversi/pratinjau', 'konversiPratinjau')->name('rapor.nilai.konversi.pratinjau');
+    Route::post('/nilai/{pengampuId}/konversi/terapkan', 'konversiTerapkan')->name('rapor.nilai.konversi.terapkan');
     Route::post('/nilai/{pengampuId}/hitung', 'hitung')->name('rapor.nilai.hitung');
     Route::post('/nilai/{pengampuId}/akhir', 'simpanAkhir')->name('rapor.nilai.akhir');
   });
@@ -437,6 +442,7 @@ Route::controller(RaporKelasController::class)
     Route::post('/kelas/{rombelId}/kehadiran/impor/pratinjau', 'pratinjauImporKehadiran')->name('rapor.kelas.kehadiran.impor.pratinjau');
     Route::post('/kelas/{rombelId}/kehadiran/impor/terapkan', 'terapkanImporKehadiran')->name('rapor.kelas.kehadiran.impor.terapkan');
     Route::get('/kelas/{rombelId}/catatan', 'catatan')->name('rapor.kelas.catatan');
+    Route::get('/kelas/{rombelId}/cek-kelengkapan', 'cekKelengkapan')->name('rapor.kelas.cek');
     Route::get('/kelas/{rombelId}/kenaikan', 'kenaikan')->name('rapor.kelas.kenaikan');
     Route::get('/kelas/{rombelId}/kelulusan', 'kelulusan')->name('rapor.kelas.kelulusan');
     Route::post('/kelas/{rombelId}/pelengkap', 'simpanPelengkap')->name('rapor.kelas.pelengkap');
@@ -526,10 +532,12 @@ Route::controller(RaporCetakController::class)
   ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah|Guru|Kepala Sekolah'])
   ->group(function () {
     Route::get('/kelas/{rombelId}/cetak', 'cetakRombel')->name('rapor.kelas.cetak');
+    Route::get('/kelas/{rombelId}/cetak-p5', 'cetakP5Rombel')->name('rapor.kelas.cetak.p5');
     Route::get('/kelas/{rombelId}/halaman-cetak', 'halamanCetak')->name('rapor.kelas.cetak.halaman');
     Route::get('/cetak/{anggotaId}', 'cetakSiswa')->name('rapor.cetak.siswa');
     Route::get('/cetak/{anggotaId}/sampul', 'cetakSampul')->name('rapor.cetak.sampul');
     Route::get('/cetak/{anggotaId}/identitas', 'cetakIdentitas')->name('rapor.cetak.identitas');
+    Route::get('/cetak/{anggotaId}/p5', 'cetakP5')->name('rapor.cetak.p5');
   });
 
 /*
@@ -575,6 +583,13 @@ Route::controller(RaporMigrasiController::class)
     Route::get('/migrasi/pratinjau', 'pratinjau')->name('rapor.migrasi.pratinjau');
     Route::post('/migrasi/terapkan', 'terapkan')->name('rapor.migrasi.terapkan');
     Route::post('/migrasi/batal', 'batal')->name('rapor.migrasi.batal');
+  });
+
+Route::controller(RaporKirimDapodikController::class)
+  ->prefix('rapor')
+  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah'])
+  ->group(function () {
+    Route::get('/kirim-dapodik', 'index')->name('rapor.kirim-dapodik');
   });
 
 /*
@@ -697,10 +712,16 @@ Route::controller(SekolahLogoController::class)
   ->middleware(['auth:sanctum', 'role:Operator Sekolah'])
   ->group(function () {
     Route::get('/', 'index')->name('logo');
-    Route::get('/lihat/{tipe}', 'lihat');
     Route::post('/upload', 'upload');
     Route::post('/hapus', 'hapus');
   });
+
+// Lihat aset dibuka untuk semua pengguna yang masuk: controller
+// membatasinya ke sekolah pengguna sendiri, dan dashboard semua
+// peran memakainya untuk menampilkan logo sekolah. Pengelolaan
+// (unggah/hapus/halaman) tetap khusus Operator Sekolah di atas.
+Route::get('/logo/lihat/{tipe}', [SekolahLogoController::class, 'lihat'])
+  ->middleware('auth:sanctum');
 
 
 /*

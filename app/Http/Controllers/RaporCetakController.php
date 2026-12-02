@@ -4,9 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\Presensi;
 use App\Models\Ptk;
+use App\Models\RaporFinalisasiRombel;
 use App\Models\RaporKokurikulerNarasi;
 use App\Models\RaporNilaiAkhir;
 use App\Models\RaporNilaiEkskul;
+use App\Models\RaporP5Peserta;
 use App\Models\RaporPelengkap;
 use App\Models\RaporPengaturan;
 use App\Models\Rombel;
@@ -49,6 +51,23 @@ class RaporCetakController extends Controller
     return in_array($rombel->ptk_id, $ptkSaya, true);
   }
 
+  private array $cacheFinalisasi = [];
+
+  /**
+   * Apakah rombel sudah difinalisasi wali kelas (penanda
+   * rapor_finalisasi_rombel). Selama belum, hasil cetak rapor
+   * diberi cap DRAF — BELUM FINAL (permintaan pemilik
+   * 2026-12-03).
+   */
+  private function sudahFinalisasi(Rombel $rombel): bool
+  {
+    $kunci = $rombel->id . ':' . $rombel->semester_id;
+
+    return $this->cacheFinalisasi[$kunci] ??= RaporFinalisasiRombel::where('rombel_id', $rombel->id)
+      ->where('semester_id', $rombel->semester_id)
+      ->exists();
+  }
+
   private function faseDariTingkat(int $tingkat): string
   {
     return match (true) {
@@ -77,19 +96,75 @@ class RaporCetakController extends Controller
     return $map[$n] ?? (string) $n;
   }
 
+  /**
+   * Muat massal data cetak SATU rombel sekali jalan
+   * (Optimalisasi B, 2026-12-02): jalur per-siswa di
+   * dataRapor() menelan ±7 query per siswa; untuk cetak
+   * rombel semua ditarik dalam beberapa query besar lalu
+   * dibagikan per anggota lewat bundel ini.
+   */
+  private function muatMassal(Rombel $rombel, $anggota): array
+  {
+    $anggotaIds = $anggota->pluck('id')->all();
+    $siswaIds = $anggota->pluck('siswa_id')->all();
+
+    $nis = [];
+    foreach (SiswaRegistrasi::whereIn('siswa_id', $siswaIds)->orderByDesc('id')->get(['siswa_id', 'nis']) as $r) {
+      $nis[$r->siswa_id] ??= $r->nis;
+    }
+
+    $presensi = [];
+    foreach (Presensi::whereIn('siswa_id', $siswaIds)
+      ->where('semester_id', $rombel->semester_id)
+      ->selectRaw('siswa_id, status, count(*) as jml')->groupBy('siswa_id', 'status')->get() as $p) {
+      $presensi[$p->siswa_id][$p->status] = $p->jml;
+    }
+
+    return [
+      'nis' => $nis,
+      'na' => RaporNilaiAkhir::with(['mapelMaster.kelompok'])
+        ->whereIn('anggota_rombel_id', $anggotaIds)
+        ->where('status', 'final')
+        ->get()->groupBy('anggota_rombel_id')->all(),
+      'koku' => RaporKokurikulerNarasi::whereIn('anggota_rombel_id', $anggotaIds)
+        ->where('semester_id', $rombel->semester_id)
+        ->pluck('narasi', 'anggota_rombel_id')->all(),
+      'ekskul' => RaporNilaiEkskul::with(['ekskul', 'kelasEkskul'])
+        ->whereIn('anggota_rombel_id', $anggotaIds)
+        ->where('semester_id', $rombel->semester_id)
+        ->get()->groupBy('anggota_rombel_id')->all(),
+      'pelengkap' => RaporPelengkap::whereIn('anggota_rombel_id', $anggotaIds)
+        ->where('semester_id', $rombel->semester_id)
+        ->get()->keyBy('anggota_rombel_id')->all(),
+      'presensi' => $presensi,
+      'pengaturan' => RaporPengaturan::where('sekolah_id', $rombel->sekolah_id)
+        ->where('semester_id', $rombel->semester_id)->first(),
+    ];
+  }
+
   /** Rangkai semua data cetak satu siswa. */
-  private function dataRapor(RombelAnggota $anggota, Rombel $rombel, ?Semester $semester): array
+  private function dataRapor(RombelAnggota $anggota, Rombel $rombel, ?Semester $semester, ?array $massal = null): array
   {
     $siswa = $anggota->siswa;
     $detail = $rombel->sekolah?->detailTerbaru;
     $semesterKe = ($semester && $semester->semester === 'Genap') ? 2 : 1;
 
-    $nis = SiswaRegistrasi::where('siswa_id', $anggota->siswa_id)
-      ->orderByDesc('id')->value('nis');
+    $nis = $massal !== null
+      ? ($massal['nis'][$anggota->siswa_id] ?? null)
+      : SiswaRegistrasi::where('siswa_id', $anggota->siswa_id)
+        ->orderByDesc('id')->value('nis');
 
-    $nilaiMentah = RaporNilaiAkhir::with(['mapelMaster.kelompok'])
-      ->where('anggota_rombel_id', $anggota->id)
-      ->get()
+    // GERBANG RESMI (audit kesiapan 2026-12-02): rapor yang
+    // dicetak HANYA memuat nilai akhir berstatus FINAL.
+    // Nilai yang masih draf (belum dikirim guru / belum
+    // difinalisasi wali kelas) tidak boleh tampil seolah
+    // rapor resmi — barisnya tidak diambil sama sekali.
+    $nilaiMentah = ($massal !== null
+      ? collect($massal['na'][$anggota->id] ?? [])
+      : RaporNilaiAkhir::with(['mapelMaster.kelompok'])
+        ->where('anggota_rombel_id', $anggota->id)
+        ->where('status', 'final')
+        ->get())
       ->sortBy(fn ($n) => ($n->mapelMaster?->kelompok?->urutan ?? 99) . ($n->mapelMaster?->nama ?? ''))
       ->values();
     // Kelompokkan untuk cetak (baris judul kelompok seperti printout),
@@ -107,22 +182,30 @@ class RaporCetakController extends Controller
       ];
     }
 
-    $narasiKoku = RaporKokurikulerNarasi::where('anggota_rombel_id', $anggota->id)
-      ->where('semester_id', $rombel->semester_id)
-      ->value('narasi');
+    $narasiKoku = $massal !== null
+      ? ($massal['koku'][$anggota->id] ?? null)
+      : RaporKokurikulerNarasi::where('anggota_rombel_id', $anggota->id)
+        ->where('semester_id', $rombel->semester_id)
+        ->value('narasi');
 
-    $ekskul = RaporNilaiEkskul::with(['ekskul', 'kelasEkskul'])
-      ->where('anggota_rombel_id', $anggota->id)
-      ->where('semester_id', $rombel->semester_id)
-      ->get();
+    $ekskul = $massal !== null
+      ? collect($massal['ekskul'][$anggota->id] ?? [])
+      : RaporNilaiEkskul::with(['ekskul', 'kelasEkskul'])
+        ->where('anggota_rombel_id', $anggota->id)
+        ->where('semester_id', $rombel->semester_id)
+        ->get();
 
-    $lengkap = RaporPelengkap::where('anggota_rombel_id', $anggota->id)
-      ->where('semester_id', $rombel->semester_id)
-      ->first();
+    $lengkap = $massal !== null
+      ? ($massal['pelengkap'][$anggota->id] ?? null)
+      : RaporPelengkap::where('anggota_rombel_id', $anggota->id)
+        ->where('semester_id', $rombel->semester_id)
+        ->first();
 
-    $hitung = Presensi::where('siswa_id', $anggota->siswa_id)
-      ->where('semester_id', $rombel->semester_id)
-      ->selectRaw('status, count(*) as jml')->groupBy('status')->pluck('jml', 'status');
+    $hitung = $massal !== null
+      ? ($massal['presensi'][$anggota->siswa_id] ?? [])
+      : Presensi::where('siswa_id', $anggota->siswa_id)
+        ->where('semester_id', $rombel->semester_id)
+        ->selectRaw('status, count(*) as jml')->groupBy('status')->pluck('jml', 'status');
     $hadir = [
       'sakit' => $lengkap?->hadir_sakit ?? (int) ($hitung['sakit'] ?? 0),
       'izin' => $lengkap?->hadir_izin ?? (int) ($hitung['izin'] ?? 0),
@@ -145,8 +228,10 @@ class RaporCetakController extends Controller
       }
     }
 
-    $pengaturan = RaporPengaturan::where('sekolah_id', $rombel->sekolah_id)
-      ->where('semester_id', $rombel->semester_id)->first();
+    $pengaturan = $massal !== null
+      ? $massal['pengaturan']
+      : RaporPengaturan::where('sekolah_id', $rombel->sekolah_id)
+        ->where('semester_id', $rombel->semester_id)->first();
 
     $bulan = [1 => 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli',
       'Agustus', 'September', 'Oktober', 'November', 'Desember'];
@@ -174,6 +259,7 @@ class RaporCetakController extends Controller
       'kenaikanTeks' => $kenaikanTeks,
       'tempat' => $pengaturan?->tempat ?? '',
       'tanggalTeks' => $tanggalTeks,
+      'draf' => !$this->sudahFinalisasi($rombel),
       'waliNama' => $this->namaBergelar($rombel->ptk),
       'waliNip' => $rombel->ptk?->nip,
       'kepsekNama' => $detail?->kepala_sekolah ?? '-',
@@ -264,8 +350,139 @@ class RaporCetakController extends Controller
       ->get()
       ->sortBy(fn ($a) => $a->siswa?->nama_siswa ?? '')
       ->values();
+    $p5Anggota = RaporP5Peserta::where('semester_id', $rombel->semester_id)
+      ->whereIn('anggota_rombel_id', $anggota->pluck('id')->all())
+      ->pluck('anggota_rombel_id')->all();
 
-    return view('content.rapor.kelas-cetak', compact('semester', 'rombel', 'anggota'));
+    // Penanda final per siswa untuk halaman cetak: berapa
+    // nilai rapornya yang sudah FINAL dan yang masih Draf.
+    $naStatus = [];
+    foreach (RaporNilaiAkhir::whereIn('anggota_rombel_id', $anggota->pluck('id')->all())
+      ->where('semester_id', $rombel->semester_id)
+      ->whereNotNull('nilai_akhir')
+      ->selectRaw('anggota_rombel_id, status, count(*) as jml')
+      ->groupBy('anggota_rombel_id', 'status')->get() as $r) {
+      $naStatus[$r->anggota_rombel_id][$r->status] = (int) $r->jml;
+    }
+    $sudahFinalisasi = $this->sudahFinalisasi($rombel);
+
+    return view('content.rapor.kelas-cetak', compact('semester', 'rombel', 'anggota', 'p5Anggota', 'naStatus', 'sudahFinalisasi'));
+  }
+
+  /**
+   * Lembar-lembar P5 satu siswa (satu lembar per projek) dari
+   * data migrasi eRapor. Kosong bila siswa tak punya data P5
+   * pada semester rombelnya.
+   */
+  private function lembarP5(RombelAnggota $anggota, Rombel $rombel, ?Semester $semester, ?array $massal = null): array
+  {
+    $peserta = RaporP5Peserta::with(['projek', 'nilai'])
+      ->where('anggota_rombel_id', $anggota->id)
+      ->where('semester_id', $rombel->semester_id)
+      ->get()
+      ->sortBy(fn ($p) => $p->projek?->nama ?? '')
+      ->values();
+    if ($peserta->isEmpty()) {
+      return [];
+    }
+    $dasar = $this->dataRapor($anggota, $rombel, $semester, $massal);
+    $lembar = [];
+    foreach ($peserta as $i => $p) {
+      $baris = [];
+      $dimensiAktif = null;
+      $nomor = 0;
+      foreach ($p->nilai as $n) {
+        if ($n->dimensi !== $dimensiAktif) {
+          $dimensiAktif = $n->dimensi;
+          $baris[] = ['tipe' => 'dimensi', 'teks' => $n->dimensi];
+        }
+        $baris[] = [
+          'tipe' => 'capaian', 'nomor' => ++$nomor,
+          'subelemen' => $n->subelemen, 'capaian' => $n->capaian,
+          'tingkat' => (int) $n->tingkat,
+        ];
+      }
+      $lembar[] = [
+        'nama' => $dasar['nama'],
+        'nis' => $dasar['nis'],
+        'nisn' => $dasar['nisn'],
+        'namaSekolah' => $dasar['namaSekolah'],
+        'alamatSekolah' => $dasar['alamatSekolah'],
+        'kelas' => $dasar['kelas'],
+        'fase' => $dasar['fase'],
+        'tahunPelajaran' => $dasar['tahunPelajaran'],
+        'draf' => $dasar['draf'] ?? false,
+        'projekNomor' => $i + 1,
+        'projekNama' => $p->projek?->nama ?? '-',
+        'projekDeskripsi' => $p->projek?->deskripsi,
+        'baris' => $baris,
+        'catatan' => $p->catatan,
+        'tempat' => $dasar['tempat'],
+        'tanggalTeks' => $dasar['tanggalTeks'],
+        'waliNama' => $dasar['waliNama'],
+        'waliNip' => $dasar['waliNip'],
+        'kepsekNama' => $dasar['kepsekNama'],
+        'kepsekNip' => $dasar['kepsekNip'],
+      ];
+    }
+
+    return $lembar;
+  }
+
+  /** Cetak lembar P5 satu siswa (semua projeknya). */
+  public function cetakP5(int $anggotaId)
+  {
+    $this->pastikanAkses();
+    $anggota = RombelAnggota::with(['siswa', 'rombel.ptk', 'rombel.sekolah.detailTerbaru'])
+      ->findOrFail($anggotaId);
+    $rombel = $anggota->rombel;
+    if (!$rombel || !$this->bolehCetak($rombel)) {
+      abort(403, 'Anda tidak berhak mencetak rapor rombel ini.');
+    }
+    $semester = Semester::find($rombel->semester_id) ?? $this->semesterAktif();
+    $daftar = $this->lembarP5($anggota, $rombel, $semester);
+    if ($daftar === []) {
+      abort(404, 'Siswa ini tidak memiliki data P5 pada semester rombelnya.');
+    }
+
+    return $this->buatPdfView(
+      'templates.rapor-template.p5',
+      $daftar,
+      'p5-' . $anggota->id . '.pdf'
+    );
+  }
+
+  /** Cetak lembar P5 seluruh rombel (hanya siswa yang punya data P5). */
+  public function cetakP5Rombel(int $rombelId)
+  {
+    $this->pastikanAkses();
+    $rombel = Rombel::with(['ptk', 'sekolah.detailTerbaru'])->findOrFail($rombelId);
+    if (!$this->bolehCetak($rombel)) {
+      abort(403, 'Anda tidak berhak mencetak rapor rombel ini.');
+    }
+    $semester = Semester::find($rombel->semester_id) ?? $this->semesterAktif();
+    $anggota = RombelAnggota::with('siswa')
+      ->where('rombel_id', $rombel->id)
+      ->where('semester_id', $rombel->semester_id)
+      ->get()
+      ->sortBy(fn ($a) => $a->siswa?->nama_siswa ?? '')
+      ->values();
+    $massal = $this->muatMassal($rombel, $anggota);
+    $daftar = [];
+    foreach ($anggota as $a) {
+      foreach ($this->lembarP5($a, $rombel, $semester, $massal) as $lembar) {
+        $daftar[] = $lembar;
+      }
+    }
+    if ($daftar === []) {
+      abort(404, 'Tidak ada data P5 untuk rombel ini pada semesternya.');
+    }
+
+    return $this->buatPdfView(
+      'templates.rapor-template.p5',
+      $daftar,
+      'p5-rombel-' . $rombel->id . '.pdf'
+    );
   }
 
   /** Cetak sampul rapor satu siswa. */
@@ -336,9 +553,10 @@ class RaporCetakController extends Controller
       ->sortBy(fn ($a) => $a->siswa?->nama_siswa ?? '')
       ->values();
 
+    $massal = $this->muatMassal($rombel, $anggota);
     $daftar = [];
     foreach ($anggota as $a) {
-      $daftar[] = $this->dataRapor($a, $rombel, $semester);
+      $daftar[] = $this->dataRapor($a, $rombel, $semester, $massal);
     }
 
     return $this->buatPdf($daftar, 'rapor-' . $rombel->id . '.pdf');

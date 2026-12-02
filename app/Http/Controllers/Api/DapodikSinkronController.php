@@ -95,7 +95,9 @@ class DapodikSinkronController extends Controller
         'siswa_diadopsi'   => 0,
         'siswa_diperbarui' => 0,
         'siswa_tetap'      => 0,
+        'siswa_menunggu'   => 0,
         'rombel_baru'      => 0,
+        'rombel_menunggu'  => 0,
         'rombel_diadopsi'  => 0,
         'anggota_baru'     => 0,
         'anggota_diperbarui' => 0,
@@ -108,9 +110,24 @@ class DapodikSinkronController extends Controller
         'catatan'          => [],
       ];
 
-      $this->adopsiGtk($data['gtk'] ?? [], $sekolahId, $rekap);
-      $this->sinkronSiswa($data['peserta_didik'] ?? [], $sekolahId, $semester, $rekap);
-      $this->sinkronRombel($data['rombel'] ?? [], $sekolahId, $semester, $rekap);
+      // Rincian untuk panel penyelesaian di UI agen: entitas yang
+      // tak cocok beserta kandidat pasangannya di MySchool, supaya
+      // operator bisa memasangkan manual (endpoint /pasangkan).
+      $rinci = ['ptk' => [], 'siswa' => [], 'rombel' => [], 'pengampu' => []];
+
+      // Daftar sebaliknya: record MySchool yang tidak ada di data
+      // Dapodik kiriman ini (diisi daftarSebaliknya() sesudah semua
+      // lintasan — dari keadaan DB di dalam transaksi ini, jadi
+      // adopsi barusan sudah terhitung tercakup).
+      $sebaliknya = ['ptk' => [], 'siswa' => [], 'rombel' => []];
+
+      $this->adopsiGtk($data['gtk'] ?? [], $sekolahId, $rekap, $rinci);
+      $this->sinkronSiswa($data['peserta_didik'] ?? [], $sekolahId, $semester, $rekap, $rinci);
+      $this->sinkronRombel($data['rombel'] ?? [], $sekolahId, $semester, $rekap, $rinci);
+      $this->daftarSebaliknya($data, $sekolahId, $semester, $sebaliknya);
+      $rekap['ptk_hanya_myschool'] = count($sebaliknya['ptk']);
+      $rekap['siswa_hanya_myschool'] = count($sebaliknya['siswa']);
+      $rekap['rombel_hanya_myschool'] = count($sebaliknya['rombel']);
       if (($rekap['pengampu_dilewati'] ?? 0) > 0) {
         $rekap['catatan'][] = $rekap['pengampu_dilewati']
           . ' pembelajaran Guru Kelas dilewati: bukan mapel di MySchool'
@@ -129,14 +146,317 @@ class DapodikSinkronController extends Controller
 
     $rekap['mapel_ref_diperbarui'] = $jmlRefMapel;
 
-    return response()->json(['ok' => true, 'pratinjau' => $pratinjau, 'semester_id' => $semester->id, 'rekap' => $rekap]);
+    return response()->json(['ok' => true, 'pratinjau' => $pratinjau, 'semester_id' => $semester->id, 'rekap' => $rekap, 'rinci' => $rinci, 'sebaliknya' => $sebaliknya]);
+  }
+
+  /**
+   * DAFTAR SEBALIKNYA: PTK / siswa / rombel yang ada di MySchool
+   * tetapi TIDAK ada di data Dapodik kiriman sinkron ini. Sifatnya
+   * daftar informasi untuk operator (tab 'Hanya di MySchool' di UI
+   * agen) — tidak ada tindakan apa pun dari daftar ini; sinkron
+   * tidak pernah menghapus data.
+   *
+   * Dua status:
+   *  - 'hilang': dapodik_id terisi tetapi GUID-nya tidak ada di
+   *    kiriman — kemungkinan terhapus/berubah di Dapodik.
+   *  - 'belum': dapodik_id kosong — belum pernah terhubung; bisa
+   *    jadi memang data lokal yang sah (mis. PTK honorer yang
+   *    belum masuk Dapodik).
+   *
+   * Dihitung dari keadaan DB di dalam transaksi sinkron (sesudah
+   * semua lintasan), jadi record yang baru teradopsi pada sinkron
+   * ini sudah terhitung tercakup — termasuk pada mode pratinjau.
+   * Jenis yang kirimannya kosong dilewati seluruhnya, supaya
+   * kiriman sebagian tidak memicu daftar palsu.
+   */
+  private function daftarSebaliknya(array $data, int $sekolahId, Semester $semester, array &$sebaliknya): void
+  {
+    // ── PTK sekolah ini ──
+    $gtkGuid = [];
+    foreach ($data['gtk'] ?? [] as $g) {
+      $guid = $this->ambil($g, ['ptk_id']);
+      if ($guid) {
+        $gtkGuid[$guid] = true;
+      }
+    }
+    if ($gtkGuid) {
+      foreach (Ptk::where('sekolah_id', $sekolahId)->orderBy('nama_ptk')->get() as $p) {
+        if ($p->dapodik_id && isset($gtkGuid[$p->dapodik_id])) {
+          continue;
+        }
+        $sebaliknya['ptk'][] = [
+          'label'  => $p->nama_ptk,
+          'info'   => 'NIK ' . ($p->nik ?: '—') . ', NIP ' . ($p->nip ?: '—'),
+          'status' => $p->dapodik_id ? 'hilang' : 'belum',
+        ];
+      }
+    }
+
+    // ── Siswa terdaftar di sekolah ini (registrasi terbarunya) ──
+    $pdGuid = [];
+    foreach ($data['peserta_didik'] ?? [] as $pd) {
+      $guid = $this->ambil($pd, ['peserta_didik_id']);
+      if ($guid) {
+        $pdGuid[$guid] = true;
+      }
+    }
+    if ($pdGuid) {
+      $regPerSiswa = [];
+      foreach (SiswaRegistrasi::where('sekolah_id', $sekolahId)->orderBy('id')->get() as $reg) {
+        $regPerSiswa[$reg->siswa_id] = $reg;
+      }
+      $daftarSiswa = Siswa::whereIn('id', array_keys($regPerSiswa))
+        ->orderBy('nama_siswa')->get();
+      foreach ($daftarSiswa as $s) {
+        if ($s->dapodik_id && isset($pdGuid[$s->dapodik_id])) {
+          continue;
+        }
+        $info = 'NISN ' . ($s->nisn ?: '—');
+        $statusReg = $regPerSiswa[$s->id]->status ?? null;
+        if ($statusReg && $statusReg !== 'aktif') {
+          $info .= ', registrasi: ' . $statusReg;
+        }
+        $sebaliknya['siswa'][] = [
+          'label'  => $s->nama_siswa,
+          'info'   => $info,
+          'status' => $s->dapodik_id ? 'hilang' : 'belum',
+        ];
+      }
+    }
+
+    // ── Rombel sekolah ini pada semester sinkron (reguler saja,
+    //    menyamai saringan lintasan rombel) ──
+    $rbGuid = [];
+    foreach ($data['rombel'] ?? [] as $rb) {
+      $jenis = $this->ambil($rb, ['jenis_rombel_id', 'jenis_rombel']);
+      if ($jenis !== null && (string) $jenis !== '1') {
+        continue;
+      }
+      $guid = $this->ambil($rb, ['rombongan_belajar_id']);
+      if ($guid) {
+        $rbGuid[$guid] = true;
+      }
+    }
+    if ($rbGuid) {
+      $daftarRombel = Rombel::where('sekolah_id', $sekolahId)
+        ->where('semester_id', $semester->id)
+        ->orderBy('nama_rombel')->get();
+      foreach ($daftarRombel as $r) {
+        if ($r->dapodik_id && isset($rbGuid[$r->dapodik_id])) {
+          continue;
+        }
+        $sebaliknya['rombel'][] = [
+          'label'  => $r->nama_rombel,
+          'info'   => 'Tingkat ' . ($r->tingkat ?: '—'),
+          'status' => $r->dapodik_id ? 'hilang' : 'belum',
+        ];
+      }
+    }
+  }
+
+  /**
+   * Terapkan keputusan operator dari panel penyelesaian UI agen.
+   * Dua aksi per entitas:
+   *  - 'pasang' (bawaan): operator memilih record MySchool untuk
+   *    entitas Dapodik yang tak cocok otomatis. Menerapkan = mengisi
+   *    dapodik_id record pilihan dengan GUID Dapodik — persis
+   *    adopsi otomatis, hanya keputusannya dari operator. Pengaman:
+   *    record yang sudah terikat GUID lain ditolak, dan GUID yang
+   *    sudah dipakai record lain ditolak; tidak ada data yang
+   *    dihapus/ditimpa selain dapodik_id yang masih kosong.
+   *  - 'baru': buat record baru dari data Dapodik yang dikirim
+   *    panel (bahan 'data' dari rincian sinkron). Isi pembuatannya
+   *    sama dengan pembuatan otomatis yang lama; yang berubah
+   *    hanya pemicunya — keputusan operator, bukan sinkron.
+   */
+  public function pasangkan(Request $request): JsonResponse
+  {
+    $sekolahId = (int) $request->attributes->get('bos_sekolah_id');
+    abort_unless($sekolahId, 401);
+
+    $data = $request->validate([
+      'pasangan'               => 'required|array|min:1',
+      'pasangan.*.jenis'       => 'required|in:ptk,siswa,rombel,pengampu',
+      'pasangan.*.dapodik_id'  => 'required|string',
+      'pasangan.*.aksi'        => 'sometimes|in:pasang,baru',
+      'pasangan.*.target_id'   => 'sometimes|integer',
+      'pasangan.*.data'        => 'sometimes|array',
+    ]);
+
+    $hasil = [];
+    foreach ($data['pasangan'] as $p) {
+      $jenis = $p['jenis'];
+      $guid = $p['dapodik_id'];
+
+      if (($p['aksi'] ?? 'pasang') === 'baru') {
+        $hasil[] = $this->buatBaruDariPanel($jenis, $guid, $p['data'] ?? [], $sekolahId);
+        continue;
+      }
+
+      $targetId = (int) ($p['target_id'] ?? 0);
+      $baris = ['jenis' => $jenis, 'dapodik_id' => $guid, 'target_id' => $targetId];
+      if (!$targetId) {
+        $hasil[] = $baris + ['status' => 'gagal', 'pesan' => 'Record tujuan tidak dipilih.'];
+        continue;
+      }
+
+      $model = match ($jenis) {
+        'ptk'      => Ptk::where('sekolah_id', $sekolahId)->find($targetId),
+        'siswa'    => Siswa::find($targetId),
+        'rombel'   => Rombel::where('sekolah_id', $sekolahId)->find($targetId),
+        'pengampu' => Pengampu::where('sekolah_id', $sekolahId)->find($targetId),
+      };
+      if (!$model) {
+        $hasil[] = $baris + ['status' => 'gagal', 'pesan' => 'Record tujuan tidak ditemukan di sekolah ini.'];
+        continue;
+      }
+      if ($model->dapodik_id && $model->dapodik_id !== $guid) {
+        $hasil[] = $baris + ['status' => 'gagal', 'pesan' => 'Record tujuan sudah terikat data Dapodik lain.'];
+        continue;
+      }
+      if ($model->dapodik_id === $guid) {
+        $hasil[] = $baris + ['status' => 'ok', 'pesan' => 'Sudah terpasang sebelumnya.'];
+        continue;
+      }
+      $kelas = $model::class;
+      if ($kelas::where('dapodik_id', $guid)->where('id', '!=', $targetId)->exists()) {
+        $hasil[] = $baris + ['status' => 'gagal', 'pesan' => 'Data Dapodik ini sudah terpasang ke record lain.'];
+        continue;
+      }
+      $model->update(['dapodik_id' => $guid]);
+      $hasil[] = $baris + ['status' => 'ok', 'pesan' => 'Terpasang.'];
+    }
+
+    return response()->json(['ok' => true, 'hasil' => $hasil]);
+  }
+
+  /**
+   * Aksi 'baru' dari panel: buat record MySchool dari data Dapodik.
+   * Idempoten — GUID yang sudah punya record dianggap selesai.
+   * Kegagalan basis data (unik NIP/NISN dsb.) dilaporkan per item,
+   * tidak menggagalkan item lain.
+   */
+  private function buatBaruDariPanel(string $jenis, string $guid, array $data, int $sekolahId): array
+  {
+    $baris = ['jenis' => $jenis, 'dapodik_id' => $guid, 'aksi' => 'baru'];
+
+    try {
+      if ($jenis === 'ptk') {
+        if (Ptk::where('sekolah_id', $sekolahId)->where('dapodik_id', $guid)->exists()) {
+          return $baris + ['status' => 'ok', 'pesan' => 'PTK ini sudah ada di MySchool.'];
+        }
+        $nama = trim((string) ($data['nama_ptk'] ?? ''));
+        $jk = $data['jenis_kelamin'] ?? null;
+        if ($nama === '') {
+          return $baris + ['status' => 'gagal', 'pesan' => 'Nama PTK dari Dapodik kosong.'];
+        }
+        if (!in_array($jk, ['L', 'P'], true)) {
+          return $baris + ['status' => 'gagal', 'pesan' => 'Jenis kelamin dari Dapodik tidak terbaca (L/P) — buat PTK ini manual di modul PTK.'];
+        }
+        $ptk = Ptk::create(array_filter([
+          'dapodik_id'    => $guid,
+          'nama_ptk'      => $nama,
+          'nik'           => $data['nik'] ?? null,
+          'nip'           => $data['nip'] ?? null,
+          'tempat_lahir'  => $data['tempat_lahir'] ?? null,
+          'tanggal_lahir' => $data['tanggal_lahir'] ?? null,
+          'jenis_kelamin' => $jk,
+          'jabatan'       => trim((string) ($data['jabatan'] ?? '')) ?: 'Guru',
+          'sekolah_id'    => $sekolahId,
+        ], fn ($v) => $v !== null && $v !== ''));
+        return $baris + ['status' => 'ok', 'pesan' => 'PTK baru dibuat: ' . $ptk->nama_ptk . '. Atur jabatan/akunnya di modul PTK bila perlu.'];
+      }
+
+      if ($jenis === 'siswa') {
+        if (Siswa::where('dapodik_id', $guid)->exists()) {
+          return $baris + ['status' => 'ok', 'pesan' => 'Siswa ini sudah ada di MySchool.'];
+        }
+        $f = is_array($data['siswa'] ?? null) ? $data['siswa'] : [];
+        $kurang = [];
+        if (empty($f['nama_siswa'])) {
+          $kurang[] = 'nama';
+        }
+        if (empty($f['tgl_lahir'])) {
+          $kurang[] = 'tanggal lahir';
+        }
+        if (empty($f['tempat_lahir'])) {
+          $kurang[] = 'tempat lahir';
+        }
+        if (!in_array($f['jenis_kelamin'] ?? null, ['L', 'P'], true)) {
+          $kurang[] = 'jenis kelamin';
+        }
+        if (empty($f['agama'])) {
+          $kurang[] = 'agama';
+        }
+        if ($kurang) {
+          return $baris + ['status' => 'gagal', 'pesan' => 'Data wajib siswa kurang (' . implode(', ', $kurang) . ') — tidak bisa dibuat baru.'];
+        }
+        $reg = is_array($data['registrasi'] ?? null) ? $data['registrasi'] : [];
+        $siswaBaru = DB::transaction(function () use ($f, $reg, $guid, $sekolahId) {
+          $siswa = Siswa::create(array_merge(
+            array_filter($f, fn ($v) => $v !== null && $v !== ''),
+            ['dapodik_id' => $guid, 'status' => 'aktif']
+          ));
+          SiswaRegistrasi::create([
+            'siswa_id'          => $siswa->id,
+            'sekolah_id'        => $sekolahId,
+            'nis'               => $reg['nis'] ?? null,
+            'jenis_pendaftaran' => $reg['jenis_pendaftaran'] ?? 'Baru',
+            'tingkat'           => 1,
+            'tanggal_diterima'  => $reg['tanggal_diterima'] ?? now()->format('Y-m-d'),
+            'sekolah_asal'      => $reg['sekolah_asal'] ?? null,
+            'status'            => 'aktif',
+          ]);
+          return $siswa;
+        });
+        return $baris + ['status' => 'ok', 'pesan' => 'Siswa baru dibuat: ' . $siswaBaru->nama_siswa . '. Keanggotaannya masuk pada sinkron berikutnya.'];
+      }
+
+      if ($jenis === 'rombel') {
+        $semesterId = (int) ($data['semester_id'] ?? 0);
+        if ($semesterId && Rombel::where('sekolah_id', $sekolahId)
+          ->where('semester_id', $semesterId)->where('dapodik_id', $guid)->exists()) {
+          return $baris + ['status' => 'ok', 'pesan' => 'Rombel ini sudah ada di MySchool.'];
+        }
+        $nama = trim((string) ($data['nama_rombel'] ?? ''));
+        $kurikulumId = (int) ($data['kurikulum_id'] ?? 0);
+        if ($nama === '' || !$semesterId || !Semester::find($semesterId)) {
+          return $baris + ['status' => 'gagal', 'pesan' => 'Data rombel tidak lengkap (nama/semester) — sinkron ulang untuk menyegarkan daftar.'];
+        }
+        if (!$kurikulumId || !\App\Models\Kurikulum::find($kurikulumId)) {
+          return $baris + ['status' => 'gagal', 'pesan' => 'Kurikulum bawaan tidak ditemukan — buat rombel ini manual di MySchool.'];
+        }
+        $rombel = Rombel::create([
+          'dapodik_id'   => $guid,
+          'nama_rombel'  => $nama,
+          'tingkat'      => max(1, min(12, (int) ($data['tingkat'] ?? 1))),
+          'kurikulum_id' => $kurikulumId,
+          'semester_id'  => $semesterId,
+          'sekolah_id'   => $sekolahId,
+        ]);
+        return $baris + ['status' => 'ok', 'pesan' => 'Rombel baru dibuat: ' . $rombel->nama_rombel . '. Anggota + pengampunya menyusul pada sinkron berikutnya.'];
+      }
+    } catch (\Throwable $e) {
+      return $baris + ['status' => 'gagal', 'pesan' => 'Gagal membuat baru (kemungkinan data unik seperti NIP/NISN sudah dipakai record lain).'];
+    }
+
+    return $baris + ['status' => 'gagal', 'pesan' => 'Pengampu tidak dibuat dari panel — selesaikan pasangan PTK/mapelnya, lalu sinkron ulang.'];
   }
 
   // ─────────────────────────────────────────────────────────────────
   // GTK: adopsi dapodik_id saja (NIK -> NIP), tanpa membuat/menimpa
   // ─────────────────────────────────────────────────────────────────
-  private function adopsiGtk(array $gtkList, int $sekolahId, array &$rekap): void
+  private function adopsiGtk(array $gtkList, int $sekolahId, array &$rekap, array &$rinci): void
   {
+    // Kandidat pasangan manual: PTK sekolah ini yang belum punya
+    // dapodik_id (dihitung sekali, dipakai semua baris tak cocok).
+    $kandidatPtk = Ptk::where('sekolah_id', $sekolahId)->whereNull('dapodik_id')
+      ->orderBy('nama_ptk')->get()
+      ->map(fn ($p) => [
+        'id'    => $p->id,
+        'label' => $p->nama_ptk . ' (NIK ' . ($p->nik ?: '—') . ', lahir ' . ($p->tanggal_lahir?->format('Y-m-d') ?? '—') . ')',
+      ])->all();
+
     foreach ($gtkList as $g) {
       $ptkIdDapodik = $this->ambil($g, ['ptk_id']);
       if (!$ptkIdDapodik) {
@@ -181,8 +501,30 @@ class DapodikSinkronController extends Controller
         $rekap['ptk_diadopsi']++;
       } elseif (!$ptk) {
         $rekap['ptk_tak_cocok']++;
-        $rekap['catatan'][] = 'PTK ' . ($this->ambil($g, ['nama', 'nama_ptk']) ?? $ptkIdDapodik)
+        $namaGtk = $this->ambil($g, ['nama', 'nama_ptk']) ?? $ptkIdDapodik;
+        $rekap['catatan'][] = 'PTK ' . $namaGtk
           . ' belum cocok dengan PTK mana pun di MySchool (NIK/NIP/nama+tanggal lahir).';
+        $rinci['ptk'][] = [
+          'dapodik_id' => $ptkIdDapodik,
+          'label'      => $namaGtk,
+          'info'       => 'NIK ' . ($this->ambil($g, ['nik']) ?? '—')
+            . ', NIP ' . ($this->ambil($g, ['nip']) ?? '—')
+            . ', lahir ' . ($this->tanggalPd($this->ambil($g, ['tanggal_lahir'])) ?? '—'),
+          'status'     => 'tak_cocok',
+          'kandidat'   => $kandidatPtk,
+          // Bahan "Buat baru" dari panel: data GTK Dapodik yang
+          // cukup untuk membuat record PTK (jabatan bawaan 'Guru',
+          // dibetulkan operator di modul PTK bila perlu).
+          'data'       => [
+            'nama_ptk'      => $namaGtk,
+            'nik'           => $this->ambil($g, ['nik']),
+            'nip'           => $this->ambil($g, ['nip']),
+            'tempat_lahir'  => $this->ambil($g, ['tempat_lahir']),
+            'tanggal_lahir' => $this->tanggalPd($this->ambil($g, ['tanggal_lahir'])),
+            'jenis_kelamin' => $this->ambil($g, ['jenis_kelamin']),
+            'jabatan'       => $this->ambil($g, ['jabatan', 'jenis_ptk']) ?: 'Guru',
+          ],
+        ];
       }
     }
   }
@@ -190,13 +532,22 @@ class DapodikSinkronController extends Controller
   // ─────────────────────────────────────────────────────────────────
   // SISWA: cocok GUID -> NISN -> NIK -> baru; adopsi + perbarui aman
   // ─────────────────────────────────────────────────────────────────
-  private function sinkronSiswa(array $pdList, int $sekolahId, Semester $semester, array &$rekap): void
+  private function sinkronSiswa(array $pdList, int $sekolahId, Semester $semester, array &$rekap, array &$rinci): void
   {
     // Registrasi terbaru per siswa di sekolah ini.
     $regPerSiswa = [];
     foreach (SiswaRegistrasi::where('sekolah_id', $sekolahId)->orderBy('id')->get() as $reg) {
       $regPerSiswa[$reg->siswa_id] = $reg;
     }
+
+    // Kandidat pasangan manual: siswa terdaftar di sekolah ini
+    // yang belum punya dapodik_id.
+    $kandidatSiswa = Siswa::whereIn('id', array_keys($regPerSiswa))
+      ->whereNull('dapodik_id')->orderBy('nama_siswa')->get()
+      ->map(fn ($s) => [
+        'id'    => $s->id,
+        'label' => $s->nama_siswa . ' (NISN ' . ($s->nisn ?: '—') . ')',
+      ])->all();
 
     foreach ($pdList as $pd) {
       $guid = $this->ambil($pd, ['peserta_didik_id']);
@@ -239,30 +590,45 @@ class DapodikSinkronController extends Controller
         }
         if ($kurang) {
           $rekap['catatan'][] = ($fields['nama_siswa'] ?? $guid) . ': siswa baru dilewati, data wajib kurang (' . implode(', ', $kurang) . ').';
+          $rinci['siswa'][] = [
+            'dapodik_id' => $guid,
+            'label'      => $fields['nama_siswa'] ?? $guid,
+            'info'       => 'Siswa baru — data wajib kurang: ' . implode(', ', $kurang)
+              . '. Tidak bisa dibuat baru; pasangkan ke siswa yang sudah ada bila sebenarnya orang yang sama, atau lewati.',
+            'status'     => 'kurang',
+            'kandidat'   => $kandidatSiswa,
+          ];
           continue;
         }
 
-        $siswa = Siswa::create(array_merge(
-          array_filter($fields, fn($v) => $v !== null && $v !== ''),
-          ['dapodik_id' => $guid, 'status' => 'aktif']
-        ));
-
+        // Model daftar penuh (keputusan operator 2026-12-01): siswa
+        // baru TIDAK dibuat otomatis. Ia masuk daftar rinci sebagai
+        // 'baru' beserta bahan pembuatannya; operator memilih Buat
+        // baru / Pasangkan / Lewati di panel, dan pembuatannya
+        // terjadi di endpoint /pasangkan (aksi 'baru') — isinya
+        // persis pembuatan otomatis yang lama (record + registrasi).
         $nis = $this->ambil($pd, ['nipd']);
         if ($nis && SiswaRegistrasi::where('sekolah_id', $sekolahId)->where('nis', $nis)->exists()) {
           $nis = null;
         }
-
-        SiswaRegistrasi::create([
-          'siswa_id'          => $siswa->id,
-          'sekolah_id'        => $sekolahId,
-          'nis'               => $nis,
-          'jenis_pendaftaran' => $this->ambil($pd, ['sekolah_asal']) ? 'Pindahan' : 'Baru',
-          'tingkat'           => 1,
-          'tanggal_diterima'  => $semester->tanggal_mulai?->format('Y-m-d') ?? now()->format('Y-m-d'),
-          'sekolah_asal'      => $this->ambil($pd, ['sekolah_asal']),
-          'status'            => 'aktif',
-        ]);
-        $rekap['siswa_baru']++;
+        $rekap['siswa_menunggu']++;
+        $rinci['siswa'][] = [
+          'dapodik_id' => $guid,
+          'label'      => $fields['nama_siswa'] ?? $guid,
+          'info'       => 'Siswa baru dari Dapodik — belum ada di MySchool (NISN '
+            . ($fields['nisn'] ?? '—') . ').',
+          'status'     => 'baru',
+          'kandidat'   => $kandidatSiswa,
+          'data'       => [
+            'siswa'      => array_filter($fields, fn($v) => $v !== null && $v !== ''),
+            'registrasi' => [
+              'nis'               => $nis,
+              'jenis_pendaftaran' => $this->ambil($pd, ['sekolah_asal']) ? 'Pindahan' : 'Baru',
+              'sekolah_asal'      => $this->ambil($pd, ['sekolah_asal']),
+              'tanggal_diterima'  => $semester->tanggal_mulai?->format('Y-m-d') ?? now()->format('Y-m-d'),
+            ],
+          ],
+        ];
         continue;
       }
 
@@ -316,7 +682,7 @@ class DapodikSinkronController extends Controller
   // ─────────────────────────────────────────────────────────────────
   // ROMBEL + ANGGOTA: hanya rombel reguler; upsert per semester
   // ─────────────────────────────────────────────────────────────────
-  private function sinkronRombel(array $rombelList, int $sekolahId, Semester $semester, array &$rekap): void
+  private function sinkronRombel(array $rombelList, int $sekolahId, Semester $semester, array &$rekap, array &$rinci): void
   {
     $kurikulumBawaan = Rombel::where('sekolah_id', $sekolahId)
       ->where('semester_id', $semester->id)
@@ -338,6 +704,7 @@ class DapodikSinkronController extends Controller
       }
       $tingkat = (int) ($this->ambil($rb, ['tingkat_pendidikan_id', 'tingkat']) ?? 0);
 
+      $statusRombel = 'tetap';
       $rombel = Rombel::where('sekolah_id', $sekolahId)
         ->where('semester_id', $semester->id)
         ->where('dapodik_id', $guid)->first();
@@ -353,32 +720,65 @@ class DapodikSinkronController extends Controller
           $rombel->dapodik_id = $guid;
           $rombel->save();
           $rekap['rombel_diadopsi']++;
+          $statusRombel = 'diadopsi';
         }
       }
       if (!$rombel) {
         if (!$kurikulumBawaan) {
           $rekap['catatan'][] = 'Rombel ' . $nama . ' dilewati: belum ada kurikulum di MySchool.';
+          $rinci['rombel'][] = [
+            'dapodik_id' => $guid,
+            'label'      => $nama,
+            'info'       => 'Tidak dibuat otomatis: belum ada kurikulum di MySchool. Pasangkan ke rombel yang sudah ada bila sebenarnya rombel yang sama.',
+            'status'     => 'dilewati',
+            'kandidat'   => Rombel::where('sekolah_id', $sekolahId)
+              ->where('semester_id', $semester->id)->whereNull('dapodik_id')
+              ->orderBy('nama_rombel')->get()
+              ->map(fn ($r) => ['id' => $r->id, 'label' => $r->nama_rombel])->all(),
+          ];
           continue;
         }
-        $rombel = Rombel::create([
-          'dapodik_id'   => $guid,
-          'nama_rombel'  => $nama,
-          'tingkat'      => $tingkat >= 1 && $tingkat <= 12 ? $tingkat : 1,
-          'kurikulum_id' => $kurikulumBawaan,
-          'semester_id'  => $semester->id,
-          'sekolah_id'   => $sekolahId,
-        ]);
-        $rekap['rombel_baru']++;
+        // Model daftar penuh: rombel baru TIDAK dibuat otomatis —
+        // masuk daftar sebagai 'baru' beserta bahan pembuatannya
+        // (kurikulum bawaan sama seperti aturan lama). Anggota dan
+        // pengampunya menyusul pada sinkron berikutnya sesudah
+        // rombel dibuat lewat panel.
+        $rekap['rombel_menunggu']++;
+        $rinci['rombel'][] = [
+          'dapodik_id' => $guid,
+          'label'      => $nama,
+          'info'       => 'Rombel baru dari Dapodik — belum ada di MySchool semester ini.',
+          'status'     => 'baru',
+          'kandidat'   => [],
+          'data'       => [
+            'nama_rombel'  => $nama,
+            'tingkat'      => $tingkat >= 1 && $tingkat <= 12 ? $tingkat : 1,
+            'kurikulum_id' => (int) $kurikulumBawaan,
+            'semester_id'  => $semester->id,
+          ],
+        ];
+        continue;
       }
 
       // Wali kelas dari PTK Dapodik bila PTK-nya sudah teradopsi.
+      $waliBelum = false;
       $ptkGuid = $this->ambil($rb, ['ptk_id']);
       if ($ptkGuid) {
         $wali = Ptk::where('sekolah_id', $sekolahId)->where('dapodik_id', $ptkGuid)->first();
         if ($wali && (int) $rombel->ptk_id !== (int) $wali->id) {
           $rombel->update(['ptk_id' => $wali->id]);
         }
+        $waliBelum = !$wali;
       }
+      $rinci['rombel'][] = [
+        'dapodik_id' => $guid,
+        'label'      => $nama,
+        'info'       => $waliBelum
+          ? 'Wali kelasnya belum teradopsi dari Dapodik — selesaikan pasangannya di tab PTK, lalu sinkron ulang.'
+          : '',
+        'status'     => $statusRombel,
+        'kandidat'   => [],
+      ];
 
       // ── Anggota rombel ──
       $anggotaList = $rb['anggota_rombel'] ?? $rb['anggota'] ?? [];
@@ -430,7 +830,17 @@ class DapodikSinkronController extends Controller
       if (is_array($pembelajaranList)) {
         foreach ($pembelajaranList as $pb) {
           if (is_array($pb)) {
-            $this->adopsiPembelajaran($pb, $rombel, $sekolahId, $semester, $rekap);
+            // Pembelajaran Guru Kelas (400200000): bukan pengampu,
+            // tetapi GUID-nya disimpan di rombel sebagai
+            // pembelajaran_id untuk kirim nilai mapel wali kelas.
+            if ((string) $this->ambil($pb, ['mata_pelajaran_id']) === '400200000') {
+              $gkPb = $this->ambil($pb, ['pembelajaran_id']);
+              $gkPtk = $this->ambil($pb, ['ptk_id']);
+              if ($gkPb && ($rombel->gk_pembelajaran_id !== $gkPb || $rombel->gk_ptk_id !== $gkPtk)) {
+                $rombel->update(['gk_pembelajaran_id' => $gkPb, 'gk_ptk_id' => $gkPtk]);
+              }
+            }
+            $this->adopsiPembelajaran($pb, $rombel, $sekolahId, $semester, $rekap, $rinci);
           }
         }
       }
@@ -504,7 +914,7 @@ class DapodikSinkronController extends Controller
    * dapodik_id pengampu - pengampu TIDAK dibuat otomatis dan
    * target_jam tidak diubah.
    */
-  private function adopsiPembelajaran(array $pb, Rombel $rombel, int $sekolahId, Semester $semester, array &$rekap): void
+  private function adopsiPembelajaran(array $pb, Rombel $rombel, int $sekolahId, Semester $semester, array &$rekap, array &$rinci): void
   {
     $pbGuid = $this->ambil($pb, ['pembelajaran_id']);
     if (!$pbGuid) {
@@ -524,6 +934,20 @@ class DapodikSinkronController extends Controller
       return;
     }
 
+    // Kandidat pasangan manual untuk pengampu: pengampu di rombel
+    // ini yang belum punya dapodik_id (label: mapel — guru).
+    $kandidatPengampu = fn () => Pengampu::where('sekolah_id', $sekolahId)
+      ->where('semester_id', $semester->id)
+      ->where('rombel_id', $rombel->id)
+      ->whereNull('dapodik_id')
+      ->with(['ptk', 'mapping.masterMapel'])
+      ->get()
+      ->map(fn ($p) => [
+        'id'    => $p->id,
+        'label' => ($p->mapping?->masterMapel?->nama ?? 'Mapel ?')
+          . ' — ' . ($p->ptk?->nama_ptk ?? 'Guru ?'),
+      ])->all();
+
     $ptkGuid = $this->ambil($pb, ['ptk_id']);
     $guru = $ptkGuid
       ? Ptk::where('sekolah_id', $sekolahId)->where('dapodik_id', $ptkGuid)->first()
@@ -532,6 +956,12 @@ class DapodikSinkronController extends Controller
       $rekap['pengampu_tak_cocok']++;
       $rekap['catatan'][] = 'Pembelajaran ' . $namaMapel . ' di ' . $rombel->nama_rombel
         . ' dilewati: gurunya belum teradopsi dari Dapodik.';
+      $rinci['pengampu'][] = [
+        'dapodik_id' => $pbGuid,
+        'label'      => $namaMapel . ' @ ' . $rombel->nama_rombel,
+        'info'       => 'Gurunya belum teradopsi dari Dapodik. Bisa diselesaikan lewat tab PTK, atau pasangkan langsung ke pengampu tujuannya di sini.',
+        'kandidat'   => $kandidatPengampu(),
+      ];
       return;
     }
 
@@ -563,6 +993,13 @@ class DapodikSinkronController extends Controller
       $rekap['catatan'][] = 'Pembelajaran ' . $namaMapel . ' di ' . $rombel->nama_rombel
         . ' dilewati: mapelnya belum terpetakan ke master MySchool (kode Dapodik '
         . ($kodeDapodik ?? '?') . ').';
+      $rinci['pengampu'][] = [
+        'dapodik_id' => $pbGuid,
+        'label'      => $namaMapel . ' @ ' . $rombel->nama_rombel,
+        'info'       => 'Mapelnya belum terpetakan ke master MySchool (kode Dapodik '
+          . ($kodeDapodik ?? '?') . ') — petakan dulu lewat menu Pemetaan Mapel Dapodik, lalu sinkron ulang. Tidak bisa dipasangkan dari sini.',
+        'kandidat'   => [],
+      ];
       return;
     }
 
@@ -576,6 +1013,15 @@ class DapodikSinkronController extends Controller
       $rekap['pengampu_tak_cocok']++;
       $rekap['catatan'][] = 'Pembelajaran ' . $namaMapel . ' di ' . $rombel->nama_rombel
         . ' dilewati: ditemukan ' . $kandidat->count() . ' pengampu yang cocok (perlu tepat 1).';
+      $rinci['pengampu'][] = [
+        'dapodik_id' => $pbGuid,
+        'label'      => $namaMapel . ' @ ' . $rombel->nama_rombel,
+        'info'       => 'Ditemukan ' . $kandidat->count() . ' pengampu yang cocok otomatis (perlu tepat 1). '
+          . ($kandidat->count() > 1
+            ? 'Pasangkan manual ke pengampu yang benar.'
+            : 'Belum ada pengampunya di MySchool — buat dulu pengampunya, lalu sinkron ulang.'),
+        'kandidat'   => $kandidat->count() > 1 ? $kandidatPengampu() : [],
+      ];
       return;
     }
     $pengampu = $kandidat->first();
@@ -583,6 +1029,12 @@ class DapodikSinkronController extends Controller
       $rekap['pengampu_tak_cocok']++;
       $rekap['catatan'][] = 'Pembelajaran ' . $namaMapel . ' di ' . $rombel->nama_rombel
         . ' dilewati: pengampunya sudah terikat pembelajaran Dapodik lain.';
+      $rinci['pengampu'][] = [
+        'dapodik_id' => $pbGuid,
+        'label'      => $namaMapel . ' @ ' . $rombel->nama_rombel,
+        'info'       => 'Pengampu yang cocok sudah terikat pembelajaran Dapodik lain — periksa data pengampu di MySchool. Tidak bisa dipasangkan dari sini.',
+        'kandidat'   => [],
+      ];
       return;
     }
     $pengampu->update(['dapodik_id' => $pbGuid]);

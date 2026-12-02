@@ -29,7 +29,7 @@
         <li><strong>Unggah</strong> berkasnya di sini, periksa pratinjau per sel, lalu tekan <strong>Terapkan Impor</strong>.</li>
       </ol>
       <p class="text-muted">
-        Aturan: sel yang dikosongkan <strong>tidak mengubah</strong> nilai tersimpan; siswa yang nilai akhirnya sudah FINAL dilewati;
+        Aturan: sel yang dikosongkan <strong>tidak mengubah</strong> nilai tersimpan; siswa yang nilai rapornya sudah FINAL dilewati;
         nilai harus angka 0–100. Siswa dicocokkan lewat NISN (cadangan: nama persis).
       </p>
       <div class="d-flex flex-wrap gap-2">

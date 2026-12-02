@@ -93,10 +93,11 @@
                   <select name="penomoran" class="form-select">
                     <option value="per_tingkat" {{ old('penomoran') === 'per_tingkat' ? 'selected' : '' }}>Per tingkat
                     </option>
-                    <option value="semua" {{ old('penomoran') === 'semua' ? 'selected' : '' }}>Semua siswa</option>
+                    <option value="semua" {{ old('penomoran', 'semua') === 'semua' ? 'selected' : '' }}>Semua siswa</option>
                   </select>
                   <label for="penomoran">Cara Penomoran</label>
                 </div>
+                <small class="text-muted d-block mt-1">Per tingkat: nomor mulai dari 1 per tingkat. Semua siswa: nomor melanjutkan.</small>
               </div>
               <div class="col-6">
                 <div class="form-floating form-floating-outline">
@@ -299,7 +300,7 @@
     document.addEventListener('DOMContentLoaded', function() {
 
       let allSiswa = [];
-      const selectedIds = new Set();
+      let selectedIds = new Set();
 
       const AVATAR_PALETTE = [
         '#696cff', '#03c3ec', '#71dd37', '#ff3e1d',
@@ -361,11 +362,18 @@
             throw new Error('Server menjawab ' + res.status + ' — muat ulang halaman, lalu coba lagi.');
           }
           allSiswa = await res.json();
+          // Pilihan mengikuti daftar yang tampil: setiap daftar
+          // dimuat, semua siswa yang tampil terpilih. Pilihan dari
+          // saringan sebelumnya TIDAK terbawa — dulu id kelas lain
+          // yang sudah tidak tampil tetap ikut tercetak.
+          selectedIds = new Set(allSiswa.map(s => String(s.id)));
           renderTabelSiswa(allSiswa);
         } catch (err) {
+          selectedIds = new Set();
           tbody.innerHTML = `<tr><td colspan="4" class="text-center py-4 text-danger">
             <i class="ri ri-error-warning-line me-1"></i> Gagal memuat data. ${err.message}</td></tr>`;
           document.getElementById('info-jumlah-siswa').textContent = 'gagal memuat';
+          syncPilihan();
         }
       }
 
@@ -489,6 +497,70 @@
       });
 
       segarkanUrutan();
+
+      // ── Pengaturan tersimpan di browser (per sekolah) ─────────
+      // Isi formulir terakhir yang dipakai tersimpan di
+      // localStorage mesin ini, jadi cetakan berikutnya tidak
+      // mengisi ulang dari nol. Pilihan siswa tidak ikut disimpan.
+      const kunciPengaturan = 'kartuUjianPengaturan-{{ $sekolahId ?? 0 }}';
+      const formCetak = document.getElementById('form-cetak');
+      const fieldTeks = ['judul', 'tahun_pelajaran', 'penomoran', 'pola_nomor',
+        'urutan_kelas', 'logo_kiri', 'logo_kanan', 'titimangsa_tempat',
+        'titimangsa_tanggal', 'penanda_tangan', 'nip_penanda'
+      ];
+      const fieldCentang = ['pakai_foto', 'pakai_ttd', 'pakai_stempel'];
+      const fieldUrutan = ['nomor', 'rombel', 'ttl', 'nis_nisn'];
+
+      function simpanPengaturan() {
+        const data = {};
+        fieldTeks.forEach(n => {
+          const el = formCetak.querySelector(`[name="${n}"]`);
+          if (el) data[n] = el.value;
+        });
+        fieldCentang.forEach(n => {
+          const el = formCetak.querySelector(`[name="${n}"]`);
+          if (el) data[n] = el.checked;
+        });
+        fieldUrutan.forEach(f => {
+          data['urutan_' + f] = document.getElementById('urutan_' + f).value;
+        });
+        try {
+          localStorage.setItem(kunciPengaturan, JSON.stringify(data));
+        } catch (e) {
+          /* penyimpanan tidak tersedia — abaikan */
+        }
+      }
+
+      function pulihkanPengaturan() {
+        let data = null;
+        try {
+          data = JSON.parse(localStorage.getItem(kunciPengaturan) || 'null');
+        } catch (e) {
+          /* abaikan */
+        }
+        if (!data) return;
+        fieldTeks.forEach(n => {
+          const el = formCetak.querySelector(`[name="${n}"]`);
+          if (el && typeof data[n] === 'string') el.value = data[n];
+        });
+        fieldCentang.forEach(n => {
+          const el = formCetak.querySelector(`[name="${n}"]`);
+          if (el && typeof data[n] === 'boolean') el.checked = data[n];
+        });
+        // Urutan field: susun ulang daftar sesuai urutan tersimpan,
+        // lalu segarkan nomor urut + isian tersembunyinya.
+        const items = [...daftarUrutan.querySelectorAll('li')];
+        items.sort((a, b) => (parseInt(data['urutan_' + a.dataset.field] || '99', 10) -
+          parseInt(data['urutan_' + b.dataset.field] || '99', 10)));
+        items.forEach(li => daftarUrutan.appendChild(li));
+        segarkanUrutan();
+        syncRingkasan();
+      }
+
+      pulihkanPengaturan();
+      formCetak.addEventListener('input', simpanPengaturan);
+      formCetak.addEventListener('change', simpanPengaturan);
+      daftarUrutan.addEventListener('click', simpanPengaturan);
 
       // ── Kirim: sisipkan id siswa terpilih ke formulir ───────────
       document.getElementById('form-cetak').addEventListener('submit', function(e) {

@@ -21,7 +21,7 @@
           @php $logoW = $w->sekolah->asets->where('tipe', \App\Models\SekolahLogo::TIPE_LOGO_SEKOLAH)->first(); @endphp
           <article class="ws-card ws-dir-card" data-reveal>
             @if ($logoW)
-              <img src="{{ route('web-sekolah.logo', $w->slug) }}" alt="Logo {{ $w->sekolah->detailTerbaru->nama_sekolah ?? 'sekolah' }}" loading="lazy">
+              <img src="{{ $logoW->url }}" alt="Logo {{ $w->sekolah->detailTerbaru->nama_sekolah ?? 'sekolah' }}" loading="lazy">
             @endif
             <div>
               <h3>{{ $w->sekolah->detailTerbaru->nama_sekolah ?? 'Sekolah #' . $w->sekolah_id }}</h3>

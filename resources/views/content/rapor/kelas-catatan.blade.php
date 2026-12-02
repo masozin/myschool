@@ -37,7 +37,7 @@
                   <td>{{ $loop->iteration }}</td>
                   <td>{{ $a->siswa?->nama_siswa ?? '-' }}</td>
                   <td>
-                    <textarea class="form-control form-control-sm" rows="2" name="lengkap[{{ $a->id }}][catatan]"
+                    <textarea class="form-control form-control-sm" rows="2" maxlength="1000" name="lengkap[{{ $a->id }}][catatan]"
                       placeholder="Catatan untuk {{ $a->siswa?->nama_siswa ?? 'siswa' }}…" @if (!$bolehUbah) disabled @endif>{{ $pelengkap[$a->id]->catatan_wali ?? '' }}</textarea>
                   </td>
                 </tr>

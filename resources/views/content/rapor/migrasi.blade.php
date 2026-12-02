@@ -26,6 +26,17 @@
           kenaikan: <strong>{{ number_format(session('hasil_migrasi')['kenaikan']) }}</strong>;
           narasi kokurikuler: <strong>{{ number_format(session('hasil_migrasi')['koku']) }}</strong>;
           ekskul: <strong>{{ number_format(session('hasil_migrasi')['ekskul']) }}</strong>.</li>
+        @if (!empty(session('hasil_migrasi')['fondasi']))
+          <li>Fondasi dari backup: <strong>{{ number_format(session('hasil_migrasi')['fondasi']['semester_dibuat']) }}</strong> semester dibuat,
+            <strong>{{ number_format(session('hasil_migrasi')['fondasi']['rombel_dibuat']) }}</strong> rombel dibuat,
+            <strong>{{ number_format(session('hasil_migrasi')['fondasi']['anggota_dibuat']) }}</strong> anggota dibuat
+            ({{ number_format(session('hasil_migrasi')['fondasi']['anggota_diadopsi']) }} anggota lama dilengkapi GUID-nya).</li>
+        @endif
+        @if ((session('hasil_migrasi')['p5_peserta'] ?? 0) > 0)
+          <li>P5: <strong>{{ number_format(session('hasil_migrasi')['p5_peserta']) }}</strong> peserta projek,
+            <strong>{{ number_format(session('hasil_migrasi')['p5_nilai']) }}</strong> baris nilai capaian
+            (ditempel ke semester Genap tahun ajarannya).</li>
+        @endif
         @if (session('hasil_migrasi')['kode_terisi'] !== [])
           <li>Kode Dapodik mapel yang kini tersimpan: {{ implode('; ', session('hasil_migrasi')['kode_terisi']) }}.</li>
         @endif
@@ -69,6 +80,7 @@
             <li>Keputusan kenaikan / kelulusan (semester genap)</li>
             <li>Narasi kokurikuler per siswa</li>
             <li>Nilai ekstrakurikuler (predikat + keterangan)</li>
+            <li>Nilai &amp; catatan P5 (lembar projek, ditempel ke semester Genap)</li>
           </ul>
         </div>
         <div class="col-md-6">
@@ -90,21 +102,22 @@
 
   <div class="card">
     <div class="card-header">
-      <h5 class="card-title mb-0">Unggah Dump eRapor</h5>
+      <h5 class="card-title mb-0">Unggah Berkas eRapor</h5>
     </div>
     <div class="card-body">
       <ol class="mb-3">
-        <li>Di aplikasi eRapor lama / phpMyAdmin, ekspor database eRapor sebagai berkas <strong>.sql</strong>.</li>
+        <li>Siapkan salah satu berkas sumber: ekspor database eRapor (AIO) sebagai <strong>.sql</strong> dari phpMyAdmin, atau berkas backup <strong>.rsp</strong> dari menu backup aplikasi <strong>eRapor SP</strong>.</li>
         <li>Unggah berkasnya di sini (maksimal 30 MB), lalu periksa <strong>pratinjau</strong>: berapa baris yang terhubung, berapa yang dilewati, dan pemetaan mata pelajarannya.</li>
-        <li>Tekan <strong>Terapkan Migrasi</strong> di halaman pratinjau. Sesudah itu ada cek otomatis: nilai Pendidikan Agama Aisyah Noor Al Khummayro semester 2025/2026 Genap harus terbaca 85.</li>
+        <li>Khusus berkas .rsp dari tahun lama: semester, rombel, dan anggota rombel yang belum ada di MySchool akan <strong>dibuat dari data backup itu sendiri</strong> saat Terapkan (di pratinjau ditampilkan sebagai angka rencana, belum disimpan).</li>
+        <li>Tekan <strong>Terapkan Migrasi</strong> di halaman pratinjau. Untuk berkas .sql ada cek otomatis sesudahnya: nilai Pendidikan Agama Aisyah Noor Al Khummayro semester 2025/2026 Genap harus terbaca 85.</li>
       </ol>
       <form method="POST" action="{{ route('rapor.migrasi.unggah') }}" enctype="multipart/form-data">
         @csrf
         <div class="mb-3">
-          <label class="form-label" for="berkas">Berkas dump (.sql)</label>
-          <input type="file" class="form-control" id="berkas" name="berkas" accept=".sql" required>
+          <label class="form-label" for="berkas">Berkas sumber (.sql atau .rsp)</label>
+          <input type="file" class="form-control" id="berkas" name="berkas" accept=".sql,.rsp" required>
         </div>
-        <button type="submit" class="btn btn-primary">Unggah &amp; Baca Dump</button>
+        <button type="submit" class="btn btn-primary">Unggah &amp; Baca Berkas</button>
       </form>
     </div>
   </div>

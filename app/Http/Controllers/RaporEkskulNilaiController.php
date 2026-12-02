@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Ptk;
+use App\Models\RaporFinalisasiRombel;
 use App\Models\RaporKelasEkskul;
 use App\Models\RaporNilaiEkskul;
 use App\Models\Rombel;
@@ -187,15 +188,45 @@ class RaporEkskulNilaiController extends Controller
     return view('content.rapor.ekskul-nilai-grid', compact('kelas', 'peserta', 'nilai', 'predikatList', 'peran'));
   }
 
+  /**
+   * Peta peserta (id anggota => true) yang rombelnya SUDAH
+   * difinalisasi wali kelas — nilai ekskul mereka terkunci
+   * (aturan pemilik 2026-12-03). Kelas ekskul dapat lintas
+   * rombel, jadi kuncinya per siswa.
+   */
+  private function pesertaTerkunciFinalisasi($peserta): array
+  {
+    $final = RaporFinalisasiRombel::whereIn(
+      'rombel_id',
+      $peserta->pluck('rombel_id')->unique()->all()
+    )->get();
+    $setFinal = $final->map(fn ($x) => $x->rombel_id . ':' . $x->semester_id)->flip()->all();
+    $terkunci = [];
+    foreach ($peserta as $a) {
+      if (isset($setFinal[$a->rombel_id . ':' . $a->semester_id])) {
+        $terkunci[$a->id] = true;
+      }
+    }
+
+    return $terkunci;
+  }
+
   public function simpan(Request $request, int $kelasId)
   {
     $kelas = $this->muatKelas($kelasId);
     $peserta = $this->pesertaKelas($kelas);
     $isianPredikat = (array) $request->input('predikat', []);
     $isianKet = (array) $request->input('keterangan', []);
+    $terkunci = $this->pesertaTerkunciFinalisasi($peserta);
+    if ($peserta->isNotEmpty() && count($terkunci) >= $peserta->count()) {
+      return back()->with('error', 'Semua peserta kelas ekskul ini berasal dari rombel yang sudah difinalisasi — nilai ekskul tidak dapat diubah lagi.');
+    }
 
-    DB::transaction(function () use ($kelas, $peserta, $isianPredikat, $isianKet) {
+    DB::transaction(function () use ($kelas, $peserta, $isianPredikat, $isianKet, $terkunci) {
       foreach ($peserta as $a) {
+        if (isset($terkunci[$a->id])) {
+          continue;
+        }
         $p = $isianPredikat[$a->id] ?? '';
         $ket = trim((string) ($isianKet[$a->id] ?? ''));
         if (!array_key_exists($p, RaporNilaiEkskul::PREDIKAT) && $ket === '') {
@@ -221,7 +252,12 @@ class RaporEkskulNilaiController extends Controller
       }
     });
 
-    return back()->with('success', 'Nilai ekskul disimpan. Keterangan inilah yang tampil di rapor siswa.');
+    $pesan = 'Nilai ekskul disimpan. Keterangan inilah yang tampil di rapor siswa.';
+    if ($terkunci !== []) {
+      $pesan .= ' ' . count($terkunci) . ' siswa dilewati karena rombelnya sudah difinalisasi.';
+    }
+
+    return back()->with('success', $pesan);
   }
 
   // ── IMPOR NILAI EKSKUL (Perbaikan #27) ───────────────────────

@@ -70,33 +70,6 @@
       width: 12px;
     }
 
-    table.rincian {
-      width: 100%;
-      border-collapse: collapse;
-      margin: 8px 0 4px 0;
-      font-size: 10pt;
-    }
-
-    table.rincian th,
-    table.rincian td {
-      border: 1px solid #000;
-      padding: 4px 6px;
-      text-align: left;
-    }
-
-    table.rincian th {
-      text-align: center;
-    }
-
-    table.rincian td.angka,
-    table.rincian th.angka {
-      text-align: right;
-    }
-
-    table.rincian td.tengah {
-      text-align: center;
-    }
-
     .baris-bawah {
       width: 100%;
       border-collapse: collapse;
@@ -185,34 +158,10 @@
               </tr>
             </table>
 
-            @if (count($k['rincian']) > 1 || !empty($k['tampil_rincian']))
-              <table class="rincian">
-                <thead>
-                  <tr>
-                    <th style="width: 30px;">No</th>
-                    <th>Uraian</th>
-                    <th style="width: 110px;">Kode Rekening</th>
-                    <th style="width: 50px;">Vol</th>
-                    <th class="angka" style="width: 120px;">Jumlah (Rp)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @foreach ($k['rincian'] as $r)
-                    <tr>
-                      <td class="tengah">{{ $loop->iteration }}</td>
-                      <td>{{ $r['uraian'] }}</td>
-                      <td class="tengah">{{ $r['kode_rekening'] ?? '-' }}</td>
-                      <td class="tengah">{{ $r['volume'] ?? '-' }}</td>
-                      <td class="angka">{{ $rp($r['saldo']) }}</td>
-                    </tr>
-                  @endforeach
-                  <tr>
-                    <td colspan="4" style="text-align: right;"><strong>Total</strong></td>
-                    <td class="angka"><strong>{{ $rp($k['total']) }}</strong></td>
-                  </tr>
-                </tbody>
-              </table>
-            @endif
+            {{-- Rincian item tidak lagi dicetak di kwitansi
+                 (keputusan pemilik 2026-12-02): rincian barang
+                 pindah ke dokumen Nota pada Dokumen Pembelian
+                 Barang. Kwitansi cukup uraian + total. --}}
 
             <table class="baris-bawah">
               <tr>

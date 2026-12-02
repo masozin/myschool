@@ -11,6 +11,28 @@
     <div class="alert alert-danger">{{ session('error') }}</div>
   @endif
 
+  {{-- Pemilih konteks sekolah untuk Admin --}}
+  @hasanyrole('Admin')
+    <div class="card mb-4">
+      <div class="card-body py-3 d-flex align-items-center gap-3 flex-wrap">
+        <span class="text-muted"><i class="icon-base ri ri-school-line me-1"></i>Anda masuk sebagai Admin — konteks
+          sekolah:</span>
+        <form method="GET" action="{{ url('/rapor/kelas') }}">
+          <select name="sekolah_id" class="form-select form-select-sm" onchange="this.form.submit()">
+            @foreach ($daftarSekolah as $ds)
+              <option value="{{ $ds->id }}" {{ $ds->id === $sekolahId ? 'selected' : '' }}>
+                {{ $ds->detailTerbaru->nama_sekolah ?? 'Sekolah #' . $ds->id }}</option>
+            @endforeach
+          </select>
+        </form>
+      </div>
+    </div>
+    @if (!$sekolahId)
+      <div class="alert alert-warning">Pilih sekolah dulu lewat pemilih di atas — daftar rombel mengikuti sekolah yang
+        dipilih.</div>
+    @endif
+  @endhasanyrole
+
   <div class="d-flex justify-content-between align-items-center mb-2">
     <h4 class="mb-0">Rapor Kelas — {{ $semester ? $semester->semester . ' ' . $semester->tahun_pelajaran : 'Tidak ada semester' }}</h4>
   </div>
@@ -37,8 +59,8 @@
             </div>
             <div class="d-flex flex-wrap gap-1">
               <span class="badge bg-label-primary">{{ $ringkasan[$r->id]['siswa'] ?? 0 }} Siswa</span>
-              <span class="badge bg-label-info">Nilai Akhir Draf {{ $ringkasan[$r->id]['draf'] ?? 0 }}</span>
-              <span class="badge bg-label-success">Nilai Akhir Final {{ $ringkasan[$r->id]['final'] ?? 0 }}</span>
+              <span class="badge bg-label-info">Nilai Rapor Draf {{ $ringkasan[$r->id]['draf'] ?? 0 }}</span>
+              <span class="badge bg-label-success">Nilai Rapor Final {{ $ringkasan[$r->id]['final'] ?? 0 }}</span>
             </div>
           </div>
           <div class="card-footer">
@@ -46,6 +68,7 @@
               <a href="{{ route('rapor.kelas.status', $r->id) }}" class="btn btn-outline-info btn-sm"><i class="ri ri-pulse-line me-1"></i>Status</a>
               <a href="{{ route('rapor.kelas.kehadiran', $r->id) }}" class="btn btn-outline-primary btn-sm"><i class="ri ri-calendar-check-line me-1"></i>Kehadiran</a>
               <a href="{{ route('rapor.kelas.catatan', $r->id) }}" class="btn btn-outline-primary btn-sm"><i class="ri ri-sticky-note-line me-1"></i>Catatan Wali Kelas</a>
+              <a href="{{ route('rapor.kelas.cek', $r->id) }}" class="btn btn-outline-dark btn-sm"><i class="ri ri-list-check me-1"></i>Cek Kelengkapan</a>
               @if ($semesterGenap && !($ringkasan[$r->id]['kelas_akhir'] ?? false))
                 <a href="{{ route('rapor.kelas.kenaikan', $r->id) }}" class="btn btn-outline-success btn-sm"><i class="ri ri-arrow-up-circle-line me-1"></i>Kenaikan Kelas</a>
               @endif
@@ -54,7 +77,7 @@
               @endif
               <a href="{{ route('rapor.kelas.cetak.halaman', $r->id) }}" class="btn btn-outline-secondary btn-sm"><i class="ri ri-printer-line me-1"></i>Cetak</a>
               @if ($ringkasan[$r->id]['bisa_isi'] ?? false)
-                <form method="POST" action="{{ route('rapor.kelas.finalisasi', $r->id) }}" class="d-inline" onsubmit="return confirm('Kunci semua nilai akhir draf rombel ini? Sesudah final, guru tidak bisa mengubahnya lagi.')">
+                <form method="POST" action="{{ route('rapor.kelas.finalisasi', $r->id) }}" class="d-inline" onsubmit="return confirm('Kunci semua nilai rapor draf rombel ini? Sesudah final, guru tidak bisa mengubahnya lagi.')">
                   @csrf
                   <button type="submit" class="btn btn-success btn-sm"><i class="ri ri-lock-line me-1"></i>Finalisasi</button>
                 </form>

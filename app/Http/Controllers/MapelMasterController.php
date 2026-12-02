@@ -43,6 +43,7 @@ class MapelMasterController extends Controller
         'nama'           => $item->nama,
         'nama_singkat'   => $item->nama_singkat,
         'nama_sub_mapel' => $item->nama_sub_mapel,
+        'grup_induk'     => $item->grup_induk,
         'is_aktif'       => $item->is_aktif,
         'kelompok_id'    => $item->kelompok?->id,
         'kelompok_kode'  => $item->kelompok?->kode,
@@ -73,6 +74,7 @@ class MapelMasterController extends Controller
       'nama'                    => 'required|string|max:100',
       'nama_singkat'            => 'nullable|string|max:20',
       'nama_sub_mapel'          => 'nullable|string|max:100',
+      'grup_induk'              => 'nullable|string|max:30',
       'is_aktif'                => 'boolean',
       'jenjang'                 => 'required|array|min:1',
       'jenjang.*.jenjang'       => 'required|string|in:SD,SMP,SMA,SMK',
@@ -88,6 +90,7 @@ class MapelMasterController extends Controller
         'nama'              => $request->nama,
         'nama_singkat'      => $request->nama_singkat,
         'nama_sub_mapel'    => $request->nama_sub_mapel,
+        'grup_induk'        => $request->grup_induk,
         'is_aktif'          => $request->boolean('is_aktif', true),
       ]);
 
@@ -116,6 +119,7 @@ class MapelMasterController extends Controller
       'nama'                    => 'required|string|max:100',
       'nama_singkat'            => 'nullable|string|max:20',
       'nama_sub_mapel'          => 'nullable|string|max:100',
+      'grup_induk'              => 'nullable|string|max:30',
       'is_aktif'                => 'boolean',
       'jenjang'                 => 'required|array|min:1',
       'jenjang.*.jenjang'       => 'required|string|in:SD,SMP,SMA,SMK',
@@ -128,6 +132,7 @@ class MapelMasterController extends Controller
       'nama'              => $request->nama,
       'nama_singkat'      => $request->nama_singkat,
       'nama_sub_mapel'    => $request->nama_sub_mapel,
+      'grup_induk'        => $request->grup_induk,
       'is_aktif'          => $request->boolean('is_aktif'),
     ]);
 
