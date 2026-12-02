@@ -2760,6 +2760,14 @@ class KelolaBosController extends Controller
       'ttd' => $dasar['ttd'],
       'no_bukti' => $dasar['no_bukti'],
       'no_nota' => $this->nomorNotaGrup($sekolahId, $grup) ?: $dasar['no_bukti'],
+      // Alamat ringkas kepala nota (keputusan pemilik
+      // 2026-12-02): cukup nama desa + kecamatan dari
+      // wilayah detail sekolah; cadangan alamat jalan
+      // bila wilayah belum diisi.
+      'alamat_nota' => collect([
+        $detail?->village?->name,
+        $detail?->district?->name ? 'Kec. ' . $detail->district->name : null,
+      ])->filter()->implode(', ') ?: trim((string) ($detail?->alamat_sekolah ?? '')),
       'tanggal_nota' => $dasar['tanggal'],
       'barang' => $barang,
       'total' => (float) $dasar['total'],
@@ -2898,7 +2906,7 @@ class KelolaBosController extends Controller
       $tersimpan['bast'] ?? (trim((string) $request->query('nomor_bast', '')) ?: null)
     );
 
-    // Nota kontan dicetak di kertas A5 landscape (bentuk
+    // Nota kontan dicetak di kertas A5 portrait (bentuk
     // buku nota); jenis lain — termasuk Paket — tetap A4
     // portrait (satu PDF hanya bisa satu ukuran kertas,
     // jadi nota di dalam Paket ikut A4).
@@ -2907,7 +2915,7 @@ class KelolaBosController extends Controller
       'jenis' => $jenis,
     ]);
     if ($jenis === 'nota') {
-      $pdf->setPaper('a5', 'landscape');
+      $pdf->setPaper('a5', 'portrait');
     } else {
       $pdf->setPaper('a4', 'portrait');
     }
