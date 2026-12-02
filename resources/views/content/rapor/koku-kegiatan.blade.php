@@ -3,6 +3,7 @@
 @section('title', 'Tema & Kegiatan Kokurikuler')
 
 @section('content')
+  @include('content.rapor.partials.konfirmasi-ajax')
 
   @if (session('success'))
     <div class="alert alert-success">{{ session('success') }}</div>
@@ -42,7 +43,7 @@
           @foreach ($temas as $t)
             <span class="badge bg-light text-dark border d-inline-flex align-items-center gap-1">
               {{ $t->nama }}
-              <form method="POST" action="{{ route('rapor.koku.nilai.tema.destroy', [$kelompok->id, $t->id]) }}" onsubmit="return confirm('Hapus tema ini?')">
+              <form class="form-konfirmasi-ajax" method="POST" action="{{ route('rapor.koku.nilai.tema.destroy', [$kelompok->id, $t->id]) }}" data-judul="Hapus Tema" data-pesan="Hapus tema ini?" data-tombol="Ya, Hapus" data-bahaya="1">
                 @csrf
                 @method('DELETE')
                 <button type="submit" class="btn btn-sm btn-icon p-0" title="Hapus tema"><i class="ri ri-close-line"></i></button>
@@ -93,7 +94,7 @@
                       <a href="{{ route('rapor.koku.nilai.grid', $g->id) }}" class="btn btn-primary btn-sm text-nowrap">Input Nilai</a>
                       <button type="button" class="btn btn-outline-secondary btn-sm btn-ubah-kegiatan" title="Ubah kegiatan"
                         data-id="{{ $g->id }}" data-nama="{{ $g->nama }}" data-tema="{{ $g->tema_id ?? '' }}" data-tujuan="{{ $g->tujuan ?? '' }}"><i class="ri ri-pencil-line"></i></button>
-                      <form method="POST" action="{{ route('rapor.koku.nilai.kegiatan.destroy', $g->id) }}" onsubmit="return confirm('Hapus kegiatan ini beserta target & nilainya?')">
+                      <form class="form-konfirmasi-ajax" method="POST" action="{{ route('rapor.koku.nilai.kegiatan.destroy', $g->id) }}" data-judul="Hapus Kegiatan" data-pesan="Hapus kegiatan ini beserta target & nilainya?" data-tombol="Ya, Hapus" data-bahaya="1">
                         @csrf
                         @method('DELETE')
                         <button type="submit" class="btn btn-outline-danger btn-sm" title="Hapus kegiatan"><i class="ri ri-delete-bin-line"></i></button>

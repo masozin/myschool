@@ -3,6 +3,7 @@
 @section('title', 'Rapor Kelas')
 
 @section('content')
+  @include('content.rapor.partials.konfirmasi-ajax')
 
   @if (session('success'))
     <div class="alert alert-success">{{ session('success') }}</div>
@@ -77,13 +78,13 @@
               @endif
               <a href="{{ route('rapor.kelas.cetak.halaman', $r->id) }}" class="btn btn-outline-secondary btn-sm"><i class="ri ri-printer-line me-1"></i>Cetak</a>
               @if ($ringkasan[$r->id]['bisa_isi'] ?? false)
-                <form method="POST" action="{{ route('rapor.kelas.finalisasi', $r->id) }}" class="d-inline" onsubmit="return confirm('Kunci semua nilai rapor draf rombel ini? Sesudah final, guru tidak bisa mengubahnya lagi.')">
+                <form method="POST" action="{{ route('rapor.kelas.finalisasi', $r->id) }}" class="form-konfirmasi-ajax d-inline" data-judul="Finalisasi Rombel" data-pesan="Kunci semua nilai rapor draf rombel ini? Sesudah final, guru tidak bisa mengubahnya lagi." data-tombol="Ya, Finalisasi" data-bahaya="1">
                   @csrf
                   <button type="submit" class="btn btn-success btn-sm"><i class="ri ri-lock-line me-1"></i>Finalisasi</button>
                 </form>
               @endif
               @if (auth()->user()->hasAnyRole(['Admin', 'Operator Sekolah']))
-                <form method="POST" action="{{ route('rapor.kelas.buka-kunci', $r->id) }}" class="d-inline" onsubmit="return confirm('Buka kunci finalisasi rombel ini?')">
+                <form method="POST" action="{{ route('rapor.kelas.buka-kunci', $r->id) }}" class="form-konfirmasi-ajax d-inline" data-judul="Buka Kunci Finalisasi" data-pesan="Buka kunci finalisasi rombel ini?" data-tombol="Ya, Buka Kunci" data-bahaya="1">
                   @csrf
                   <button type="submit" class="btn btn-outline-warning btn-sm"><i class="ri ri-lock-unlock-line me-1"></i>Buka Kunci</button>
                 </form>

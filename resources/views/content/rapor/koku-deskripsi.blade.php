@@ -3,6 +3,7 @@
 @section('title', 'Deskripsi Kokurikuler')
 
 @section('content')
+  @include('content.rapor.partials.konfirmasi-ajax')
 
   @if (session('success'))
     <div class="alert alert-success">{{ session('success') }}</div>
@@ -26,7 +27,7 @@
   <div class="card">
     <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
       <h5 class="card-title mb-0">Deskripsi Kokurikuler per Siswa</h5>
-      <form method="POST" action="{{ route('rapor.koku.nilai.deskripsi.generate', $kelompok->id) }}" onsubmit="return confirm('Susun ulang deskripsi semua siswa kelompok ini dari nilai terkininya? Suntingan manual akan tertimpa.')">
+      <form class="form-konfirmasi-ajax" method="POST" action="{{ route('rapor.koku.nilai.deskripsi.generate', $kelompok->id) }}" data-judul="Susun Ulang Deskripsi" data-pesan="Susun ulang deskripsi semua siswa kelompok ini dari nilai terkininya? Suntingan manual akan tertimpa." data-tombol="Ya, Susun Ulang" data-bahaya="1">
         @csrf
         <button type="submit" class="btn btn-success btn-sm"><i class="ri ri-magic-line me-1"></i>Generate Otomatis dari Nilai</button>
       </form>

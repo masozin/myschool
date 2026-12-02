@@ -3,6 +3,7 @@
 @section('title', 'Kelas Ekskul')
 
 @section('content')
+  @include('content.rapor.partials.konfirmasi-ajax')
 
   @if (session('success'))
     <div class="alert alert-success">{{ session('success') }}</div>
@@ -75,7 +76,7 @@
                       <a href="{{ route('rapor.ekskul.kelas.peserta', $k->id) }}" class="btn btn-outline-primary btn-sm text-nowrap"><i class="ri ri-group-line me-1"></i>Anggota</a>
                       <button type="button" class="btn btn-outline-secondary btn-sm btn-ubah-kelas" title="Ubah kelas ekskul"
                         data-id="{{ $k->id }}" data-nama="{{ $k->nama }}" data-pembina="{{ $k->pembina_ptk_id ?? '' }}" data-sk="{{ $k->sk ?? '' }}" data-jam="{{ $k->jam_per_minggu ?? '' }}"><i class="ri ri-pencil-line"></i></button>
-                      <form method="POST" action="{{ route('rapor.ekskul.kelas.destroy', $k->id) }}" onsubmit="return confirm('Hapus kelas ekskul ini beserta pesertanya?')">
+                      <form class="form-konfirmasi-ajax" method="POST" action="{{ route('rapor.ekskul.kelas.destroy', $k->id) }}" data-judul="Hapus Kelas Ekskul" data-pesan="Hapus kelas ekskul ini beserta pesertanya?" data-tombol="Ya, Hapus" data-bahaya="1">
                         @csrf
                         @method('DELETE')
                         <button type="submit" class="btn btn-outline-danger btn-sm" title="Hapus kelas ekskul"><i class="ri ri-delete-bin-line"></i></button>

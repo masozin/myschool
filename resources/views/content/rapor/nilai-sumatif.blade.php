@@ -3,6 +3,7 @@
 @section('title', 'Input Nilai Sumatif')
 
 @section('content')
+  @include('content.rapor.partials.konfirmasi-ajax')
 
   @if (session('success'))
     <div class="alert alert-success">{{ session('success') }}</div>
@@ -123,8 +124,7 @@
     </form>
 
     @foreach ($penilaians as $p)
-      <form method="POST" id="form-hapus-penilaian-{{ $p->id }}" action="{{ route('rapor.nilai.penilaian.destroy', [$pengampu->id, $p->id]) }}"
-        onsubmit="return confirm('Hapus penilaian ini beserta semua nilainya?')">
+      <form class="form-konfirmasi-ajax" method="POST" id="form-hapus-penilaian-{{ $p->id }}" action="{{ route('rapor.nilai.penilaian.destroy', [$pengampu->id, $p->id]) }}" data-judul="Hapus Penilaian" data-pesan="Hapus penilaian ini beserta semua nilainya?" data-tombol="Ya, Hapus" data-bahaya="1">
         @csrf
         @method('DELETE')
       </form>

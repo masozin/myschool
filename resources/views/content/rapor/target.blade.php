@@ -3,6 +3,7 @@
 @section('title', 'Target Capaian')
 
 @section('content')
+  @include('content.rapor.partials.konfirmasi-ajax')
 
   @if (session('success'))
     <div class="alert alert-success">{{ session('success') }}</div>
@@ -50,7 +51,7 @@
                     <td><div class="d-flex gap-1"><button type="button" class="btn btn-icon btn-outline-primary btn-sm btn-ubah-target" title="Ubah"
                         data-id="{{ $t->id }}" data-urutan="{{ $t->urutan }}" data-kode="{{ $t->kode ?? '' }}"
                         data-teks="{{ $t->teks }}"><i class="ri ri-pencil-line"></i></button>
-                      <form method="POST" action="{{ route('rapor.target.destroy', $t->id) }}" class="d-inline" onsubmit="return confirm('Hapus target capaian ini?')">
+                      <form method="POST" action="{{ route('rapor.target.destroy', $t->id) }}" class="form-konfirmasi-ajax d-inline" data-judul="Hapus Target Capaian" data-pesan="Hapus target capaian ini?" data-tombol="Ya, Hapus" data-bahaya="1">
                         @csrf
                         @method('DELETE')
                         <button type="submit" class="btn btn-icon btn-outline-danger btn-sm" title="Hapus"><i class="ri ri-delete-bin-line"></i></button>

@@ -3,6 +3,7 @@
 @section('title', 'Pengaturan Rapor')
 
 @section('content')
+  @include('content.rapor.partials.konfirmasi-ajax')
 
   @if (session('success'))
     <div class="alert alert-success">{{ session('success') }}</div>
@@ -73,7 +74,7 @@
         <div class="border rounded p-3 mb-3">
           <div class="d-flex justify-content-between align-items-center">
             <strong>{{ $d->urutan }}. {{ $d->nama }}</strong>
-            <form method="POST" action="{{ route('rapor.pengaturan.dimensi.destroy', $d->id) }}" onsubmit="return confirm('Hapus dimensi ini beserta subdimensinya?')">
+            <form class="form-konfirmasi-ajax" method="POST" action="{{ route('rapor.pengaturan.dimensi.destroy', $d->id) }}" data-judul="Hapus Dimensi" data-pesan="Hapus dimensi ini beserta subdimensinya?" data-tombol="Ya, Hapus" data-bahaya="1">
               @csrf
               @method('DELETE')
               <button type="submit" class="btn btn-outline-danger btn-sm">Hapus Dimensi</button>
@@ -83,7 +84,7 @@
             @foreach ($d->subdimensi as $sub)
               <li>
                 {{ $sub->nama }}
-                <form method="POST" action="{{ route('rapor.pengaturan.subdimensi.destroy', $sub->id) }}" class="d-inline" onsubmit="return confirm('Hapus subdimensi ini?')">
+                <form method="POST" action="{{ route('rapor.pengaturan.subdimensi.destroy', $sub->id) }}" class="form-konfirmasi-ajax d-inline" data-judul="Hapus Subdimensi" data-pesan="Hapus subdimensi ini?" data-tombol="Ya, Hapus" data-bahaya="1">
                   @csrf
                   @method('DELETE')
                   <button type="submit" class="btn btn-link btn-sm text-danger p-0 ms-1">hapus</button>
@@ -122,7 +123,7 @@
           @foreach ($ekskul as $e)
             <li>
               {{ $e->nama }}
-              <form method="POST" action="{{ route('rapor.pengaturan.ekskul.destroy', $e->id) }}" class="d-inline" onsubmit="return confirm('Hapus ekstrakurikuler ini?')">
+              <form method="POST" action="{{ route('rapor.pengaturan.ekskul.destroy', $e->id) }}" class="form-konfirmasi-ajax d-inline" data-judul="Hapus Ekstrakurikuler" data-pesan="Hapus ekstrakurikuler ini?" data-tombol="Ya, Hapus" data-bahaya="1">
                 @csrf
                 @method('DELETE')
                 <button type="submit" class="btn btn-link btn-sm text-danger p-0 ms-1">hapus</button>

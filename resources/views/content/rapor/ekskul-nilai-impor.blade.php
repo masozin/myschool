@@ -3,6 +3,7 @@
 @section('title', 'Impor Nilai Ekskul')
 
 @section('content')
+  @include('content.rapor.partials.konfirmasi-ajax')
 
   @if (session('success'))
     <div class="alert alert-success">{{ session('success') }}</div>
@@ -56,7 +57,7 @@
     <div class="card">
       <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
         <h5 class="card-title mb-0">Pratinjau Impor</h5>
-        <form method="POST" action="{{ route('rapor.ekskul.nilai.impor.terapkan', $kelas->id) }}" onsubmit="return confirm('Terapkan nilai ekskul sesuai pratinjau ini?')">
+        <form class="form-konfirmasi-ajax" method="POST" action="{{ route('rapor.ekskul.nilai.impor.terapkan', $kelas->id) }}" data-judul="Terapkan Nilai Ekskul" data-pesan="Terapkan nilai ekskul sesuai pratinjau ini?" data-tombol="Ya, Terapkan">
           @csrf
           <button type="submit" class="btn btn-success btn-sm"><i class="ri ri-check-line me-1"></i>Terapkan Impor</button>
         </form>
