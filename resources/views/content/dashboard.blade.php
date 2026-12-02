@@ -373,10 +373,10 @@
                     <span class="db-tile bg-label-primary text-primary">
                       <i class="ri ri-global-line"></i>
                     </span>
-                    <div>
+                    <div class="min-w-0">
                       <small class="text-muted d-block">Website</small>
                       <a href="{{ $alamatWeb }}" target="_blank" rel="noopener"
-                        class="fw-medium">{{ $teksWeb }}</a>
+                        class="fw-medium text-break">{{ $teksWeb }}</a>
                     </div>
                   </li>
                 @else
@@ -497,10 +497,10 @@
                       <span class="db-tile bg-label-primary text-primary">
                         <i class="ri ri-global-line"></i>
                       </span>
-                      <div>
+                      <div class="min-w-0">
                         <small class="text-muted d-block">Website</small>
                         <a href="{{ $alamatWeb }}" target="_blank" rel="noopener"
-                          class="fw-medium">{{ $teksWeb }}</a>
+                          class="fw-medium text-break">{{ $teksWeb }}</a>
                       </div>
                     </li>
                   @endif
