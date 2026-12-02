@@ -6,6 +6,7 @@ use App\Models\Presensi;
 use App\Models\PresensiPengaturan;
 use App\Models\Rombel;
 use App\Models\RombelAnggota;
+use App\Models\Sekolah;
 use App\Models\Semester;
 use App\Models\SiswaRegistrasi;
 use App\Models\KalenderPendidikan;
@@ -438,9 +439,47 @@ class PresensiController extends Controller
    * aktif siswa di sekolahnya. "Belum absen" = hari efektif
    * siswa itu dikurangi hari yang sudah tercatat presensinya.
    */
+  /**
+   * Sekolah konteks pemantauan (pola yang sama dengan Kartu
+   * Ujian/SKHU): Admin memilih lewat ?sekolah_id= — tersimpan
+   * di sesi 'admin_sekolah_id' yang dipakai bersama halaman
+   * lain — peran lain memakai sekolah PTK-nya. Null hanya
+   * untuk Admin yang belum memilih di antara beberapa
+   * sekolah; cakupan rekapnya dikosongkan + pemilih tampil.
+   */
+  private function sekolahKonteksIdNullable(): ?int
+  {
+    $user = Auth::user();
+
+    if ($user->hasRole('Admin')) {
+      if (request()->filled('sekolah_id')) {
+        session(['admin_sekolah_id' => request()->integer('sekolah_id')]);
+      }
+
+      $sekolahId = session('admin_sekolah_id') ?? $user->ptk?->sekolah_id;
+
+      if (!$sekolahId && Sekolah::count() === 1) {
+        $sekolahId = Sekolah::value('id');
+      }
+
+      return $sekolahId ? (int) $sekolahId : null;
+    }
+
+    return $user->ptk?->sekolah_id ? (int) $user->ptk->sekolah_id : null;
+  }
+
+  /** Daftar sekolah untuk pemilih Admin (kosong untuk peran lain). */
+  private function daftarSekolahAdmin()
+  {
+    return Auth::user()->hasRole('Admin')
+      ? Sekolah::with('detailTerbaru')->orderBy('id')->get()
+      : collect();
+  }
+
   private function kumpulkanRekap(Request $request): array
   {
     $user = Auth::user();
+    $sekolahId = $this->sekolahKonteksIdNullable();
 
     // ── Periode: per semester atau per tahun pelajaran ──────────
     $mode = $request->get('mode') === 'tahun' ? 'tahun' : 'semester';
@@ -465,11 +504,19 @@ class PresensiController extends Controller
     }
 
     // ── Cakupan rombel mengikuti peran (sama seperti halaman isi) ─
+    // Admin kini per sekolah konteks (pemilih sekolah), bukan
+    // lagi semua sekolah tercampur (keputusan pemilik 2026-12-02).
     $rombelCakupan = Rombel::with(['sekolah.detailTerbaru', 'semester'])
       ->whereIn('semester_id', $semesters->pluck('id'))
       ->when(
         $user->hasAnyRole(['Operator Sekolah', 'Kepala Sekolah']),
         fn($q) => $q->where('sekolah_id', $user->ptk?->sekolah_id)
+      )
+      ->when(
+        $user->hasRole('Admin'),
+        fn($q) => $sekolahId
+          ? $q->where('sekolah_id', $sekolahId)
+          : $q->whereRaw('1 = 0')
       )
       ->when(
         $user->hasRole('Guru') && !$user->hasAnyRole(['Operator Sekolah', 'Admin']),
@@ -667,6 +714,8 @@ class PresensiController extends Controller
       'perSiswa'        => $perSiswa,
       'perKelas'        => $perKelas,
       'total'           => $total,
+      'daftarSekolah'   => $this->daftarSekolahAdmin(),
+      'sekolahId'       => $sekolahId,
     ];
   }
 
