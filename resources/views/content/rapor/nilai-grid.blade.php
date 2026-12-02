@@ -63,11 +63,11 @@
               <strong>Deskripsi &amp; Kirim</strong>
               @if ($langkah['total'] > 0 && $langkah['final'] >= $langkah['total'])
                 <span class="badge bg-success ms-auto">Sudah FINAL</span>
-              @elseif ($langkah['total'] > 0 && $langkah['na'] >= $langkah['total'])
+              @elseif ($langkah['total'] > 0 && $langkah['na'] >= $langkah['total'] && $langkah['sa'] >= $langkah['total'])
                 <span class="badge bg-label-primary ms-auto">Siap dikirim</span>
               @endif
             </div>
-            <p class="text-muted small mb-2">Nilai akhir terbentuk untuk {{ $langkah['na'] }} dari {{ $langkah['total'] }} siswa@if ($langkah['final'] > 0) — {{ $langkah['final'] }} sudah FINAL @endif. Periksa deskripsinya, lalu kunci dengan tombol Kirim di sana.</p>
+            <p class="text-muted small mb-2">Nilai akhir terbentuk untuk {{ $langkah['na'] }} dari {{ $langkah['total'] }} siswa @if ($langkah['final'] > 0) — {{ $langkah['final'] }} sudah FINAL @endif. Periksa deskripsinya, lalu kunci dengan tombol Kirim di sana.</p>
             <a href="{{ route('rapor.nilai.deskripsi', $pengampu->id) }}" class="btn btn-primary btn-sm"><i class="ri ri-file-text-line me-1"></i>Periksa &amp; Kirim</a>
           </div>
         </div>

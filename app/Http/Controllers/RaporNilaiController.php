@@ -132,20 +132,35 @@ class RaporNilaiController extends Controller
         ->groupBy('pengampu_id', 'status')->get() as $r) {
         $naPerPengampu[$r->pengampu_id][$r->status] = (int) $r->jml;
       }
+      // Sumatif akhir terisi per pengampu: nilai akhir SUDAH
+      // bisa terbentuk dari sumatif saja, jadi status Lengkap
+      // tidak boleh tercapai sebelum sumatif akhir terisi
+      // untuk semua siswa (koreksi 2026-12-03).
+      $saPerPengampu = [];
+      foreach (RaporNilai::whereIn('pengampu_id', $pengampu->pluck('id')->all())
+        ->where('jenis', 'sumatif_akhir')
+        ->selectRaw('pengampu_id, count(distinct anggota_rombel_id) as jml')
+        ->groupBy('pengampu_id')->get() as $r) {
+        $saPerPengampu[$r->pengampu_id] = (int) $r->jml;
+      }
       foreach ($pengampu as $p) {
         $total = $siswaPerRombel[$p->rombel_id] ?? 0;
         $na = $naPerPengampu[$p->id] ?? [];
         $draf = (int) ($na['draf'] ?? 0);
         $final = (int) ($na['final'] ?? 0);
         $terisi = $draf + $final;
+        $saTerisi = $saPerPengampu[$p->id] ?? 0;
         $status = 'Belum diisi';
         $kelas = 'bg-label-secondary';
         if ($total > 0 && $final >= $total) {
           $status = 'FINAL';
           $kelas = 'bg-success';
-        } elseif ($total > 0 && $terisi >= $total) {
+        } elseif ($total > 0 && $terisi >= $total && $saTerisi >= $total) {
           $status = 'Lengkap, belum final';
           $kelas = 'bg-label-primary';
+        } elseif ($total > 0 && $terisi >= $total) {
+          $status = 'NA terbentuk, SA belum lengkap';
+          $kelas = 'bg-label-warning';
         } elseif ($terisi > 0) {
           $status = 'Sedang diisi';
           $kelas = 'bg-label-warning';
