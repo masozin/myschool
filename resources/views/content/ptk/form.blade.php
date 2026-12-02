@@ -43,7 +43,7 @@
           <label class="form-label" for="photo">Foto PTK (opsional — bisa dipotong 2×3 / 3×4 / 4×6, otomatis dikompresi)</label>
           <div class="d-flex align-items-start gap-3 flex-wrap">
             <img id="photo-preview"
-              src="{{ $modeUbah && $ptk->photo ? route('ptk.foto', $ptk->id) : asset('assets/img/avatars/1.png') }}"
+              src="{{ $modeUbah && $ptk->photo ? asset('storage/' . $ptk->photo) : asset('assets/img/avatars/1.png') }}"
               class="rounded object-fit-cover" width="96" height="96" alt="Pratinjau foto PTK" />
             <div class="flex-grow-1" style="min-width: 220px">
               <input type="file" class="form-control crop-foto" id="photo" name="photo" accept="image/png,image/jpeg" data-preview="#photo-preview" />

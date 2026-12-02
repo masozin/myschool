@@ -101,7 +101,7 @@
     @forelse ($foto as $g)
       <div class="col-12 col-sm-6 col-lg-4">
         <div class="card h-100">
-          <img src="{{ route('web-sekolah.galeri.foto', $g) }}" alt="{{ $g->judul ?? 'Foto galeri' }}"
+          <img src="{{ asset('storage/' . $g->foto) }}" alt="{{ $g->judul ?? 'Foto galeri' }}"
             style="height:190px;object-fit:cover" class="card-img-top">
           <div class="card-body">
             <form method="POST" action="{{ route('web-sekolah.kelola.galeri.update', $g) }}" class="row g-2">

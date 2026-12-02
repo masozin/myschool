@@ -28,7 +28,7 @@
         <div class="ws-galeri">
           @foreach ($fotoAlbum as $g)
             <figure>
-              <img src="{{ route('web-sekolah.galeri.foto', $g) }}" alt="{{ $g->judul ?? $kegiatan->nama }}" loading="lazy">
+              <img src="{{ asset('storage/' . $g->foto) }}" alt="{{ $g->judul ?? $kegiatan->nama }}" loading="lazy">
               @if ($g->judul)
                 <figcaption>{{ $g->judul }}@if ($g->keterangan) — {{ $g->keterangan }} @endif</figcaption>
               @endif

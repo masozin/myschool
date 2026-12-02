@@ -63,7 +63,7 @@ class SekolahLogoController extends Controller
       $asets[$tipe] = array_merge($info, [
         'tipe'      => $tipe,
         'aset'      => $asetAda,
-        'url'       => $asetAda ? url('/logo/lihat/' . $tipe) : null,
+        'url'       => $asetAda?->url,
       ]);
     }
 
@@ -98,24 +98,23 @@ class SekolahLogoController extends Controller
     );
 
     // Upsert record
-    SekolahLogo::updateOrCreate(
+    $aset = SekolahLogo::updateOrCreate(
       ['sekolah_id' => $sekolahId, 'tipe' => $tipe],
       ['path_file'  => $path, 'keterangan' => $this->tipeAset[$tipe]['label']]
     );
 
     return response()->json([
       'message' => $this->tipeAset[$tipe]['label'] . ' berhasil diupload.',
-      'url'     => url('/logo/lihat/' . $tipe),
+      'url'     => $aset->url,
     ]);
   }
 
   // ── Tampilkan berkas aset (dialirkan dari disk public) ──────────
-  // Pratinjau di halaman SENGAJA tidak memakai Storage::url():
-  // URL /storage/... butuh symlink public/storage yang di
-  // sebagian pemasangan (Laragon lokal / shared hosting) tidak
-  // ada, sehingga gambar tampak pecah padahal berkasnya tersimpan
-  // dan terbaca normal saat mencetak dokumen (dibaca dari path
-  // disk). Method ini mengalirkan berkasnya langsung.
+  // Pratinjau halaman kini memakai URL symlink /storage/... atas
+  // pilihan pemilik (lebih ringan: web server yang menyerahkan
+  // berkasnya). Method ini dipertahankan sebagai jalan cadangan
+  // untuk pemasangan tanpa symlink: ia mengalirkan berkasnya
+  // langsung dari disk, tanpa bergantung symlink public/storage.
   public function lihat(string $tipe)
   {
     abort_unless(array_key_exists($tipe, $this->tipeAset), 404);

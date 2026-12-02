@@ -7,7 +7,7 @@
   {{-- ── Hero ─────────────────────────────────────────────────────── --}}
   <header class="ws-hero" id="beranda">
     @if ($web->foto_hero)
-      <div class="ws-hero-bg"><img src="{{ route('web-sekolah.foto-hero', $web->slug) }}" alt="" aria-hidden="true"></div>
+      <div class="ws-hero-bg"><img src="{{ asset('storage/' . $web->foto_hero) }}" alt="" aria-hidden="true"></div>
     @endif
     <div class="ws-hero-glow"></div>
     <div class="ws-container">
@@ -117,7 +117,7 @@
             <article class="ws-card" data-reveal>
               <div class="ws-card-media">
                 @if ($b->foto)
-                  <img src="{{ route('web-sekolah.berita.foto', $b) }}" alt="{{ $b->judul }}" loading="lazy">
+                  <img src="{{ asset('storage/' . $b->foto) }}" alt="{{ $b->judul }}" loading="lazy">
                 @else
                   <span class="ws-nofoto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.6-4.6a2 2 0 0 0-2.8 0L6 18"/></svg></span>
                 @endif
@@ -151,7 +151,7 @@
               @if ($sampul)
                 <a class="ws-album-kartu" href="{{ route('web-sekolah.galeri.album', [$web->slug, $album]) }}" data-reveal
                   aria-label="Lihat album {{ $album->nama }}">
-                  <img src="{{ route('web-sekolah.galeri.foto', $sampul) }}" alt="{{ $album->nama }}" loading="lazy">
+                  <img src="{{ asset('storage/' . $sampul->foto) }}" alt="{{ $album->nama }}" loading="lazy">
                   <span class="ws-album-lencana">Album</span>
                   <span class="ws-album-info">
                     <strong>{{ $album->nama }}</strong>
@@ -169,7 +169,7 @@
           <div class="ws-galeri">
             @foreach ($galeri as $g)
               <figure data-reveal>
-                <img src="{{ route('web-sekolah.galeri.foto', $g) }}" alt="{{ $g->judul ?? 'Galeri ' . $namaSekolah }}" loading="lazy">
+                <img src="{{ asset('storage/' . $g->foto) }}" alt="{{ $g->judul ?? 'Galeri ' . $namaSekolah }}" loading="lazy">
                 @if ($g->judul)
                   <figcaption>{{ $g->judul }}@if ($g->keterangan) — {{ $g->keterangan }} @endif</figcaption>
                 @endif
@@ -370,7 +370,7 @@
           @foreach ($dewanGuru as $p)
             <div class="ws-guru-card" data-reveal>
               @if ($p->photo)
-                <img src="{{ route('web-sekolah.ptk.foto', $p) }}" alt="Foto {{ $p->nama_lengkap }}" loading="lazy" onerror="this.outerHTML = '<span class=&quot;ws-inisial&quot;>{{ strtoupper(substr($p->nama_ptk, 0, 1)) }}</span>'">
+                <img src="{{ asset('storage/' . $p->photo) }}" alt="Foto {{ $p->nama_lengkap }}" loading="lazy" onerror="this.outerHTML = '<span class=&quot;ws-inisial&quot;>{{ strtoupper(substr($p->nama_ptk, 0, 1)) }}</span>'">
               @else
                 <span class="ws-inisial">{{ strtoupper(substr($p->nama_ptk, 0, 1)) }}</span>
               @endif

@@ -25,7 +25,7 @@
           @endif
         </div>
         @if ($berita->foto)
-          <img class="ws-cover" src="{{ route('web-sekolah.berita.foto', $berita) }}" alt="{{ $berita->judul }}">
+          <img class="ws-cover" src="{{ asset('storage/' . $berita->foto) }}" alt="{{ $berita->judul }}">
         @endif
         <div class="ws-isi ws-kaya">{!! \App\Support\TeksKaya::tampil($berita->isi) !!}</div>
       </article>
@@ -42,7 +42,7 @@
             <article class="ws-card" data-reveal>
               <div class="ws-card-media">
                 @if ($b->foto)
-                  <img src="{{ route('web-sekolah.berita.foto', $b) }}" alt="{{ $b->judul }}" loading="lazy">
+                  <img src="{{ asset('storage/' . $b->foto) }}" alt="{{ $b->judul }}" loading="lazy">
                 @else
                   <span class="ws-nofoto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.6-4.6a2 2 0 0 0-2.8 0L6 18"/></svg></span>
                 @endif

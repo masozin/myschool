@@ -150,7 +150,8 @@ class DashboardController extends Controller
         // menyerahkan berkasnya langsung tanpa membangkitkan
         // Laravel. Syaratnya symlink ada: lokal `php artisan
         // storage:link`, di hosting dibuat sekali lewat kode PHP.
-        // (Rute /logo/lihat tetap dipakai halaman unggah logo.)
+        // (Rute /logo/lihat dipertahankan sebagai cadangan untuk
+        // pemasangan tanpa symlink.)
         $data['logoUrl']         = $data['logo']?->url;
 
         // Alamat web sekolah untuk kartu dashboard: web publik

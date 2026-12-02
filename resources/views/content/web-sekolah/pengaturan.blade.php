@@ -104,7 +104,7 @@
           <small class="text-muted">Maks 10 MB, otomatis dikompresi saat tersimpan. Foto gedung / kegiatan sekolah, orientasi melebar lebih bagus.</small>
           @if ($web?->foto_hero && $web->is_aktif)
             <div class="mt-3">
-              <img src="{{ route('web-sekolah.foto-hero', $web->slug) }}" alt="Foto hero saat ini"
+              <img src="{{ asset('storage/' . $web->foto_hero) }}" alt="Foto hero saat ini"
                 style="max-width:420px;width:100%;border-radius:10px">
               <div class="form-check mt-2">
                 <input class="form-check-input" type="checkbox" id="hapus_foto_hero" name="hapus_foto_hero" value="1">

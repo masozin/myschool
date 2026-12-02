@@ -40,7 +40,7 @@
           <input type="file" id="foto" name="foto" class="form-control kompres-foto" data-maks="1600" accept=".png,.jpg,.jpeg,.webp">
           <small class="text-muted">Maks 10 MB, otomatis dikompresi saat tersimpan. Kosongkan bila tidak mengganti foto.</small>
           @if ($berita->foto && $berita->status === 'terbit')
-            <div class="mt-2"><img src="{{ route('web-sekolah.berita.foto', $berita) }}" alt="Foto berita"
+            <div class="mt-2"><img src="{{ asset('storage/' . $berita->foto) }}" alt="Foto berita"
               style="max-width:320px;width:100%;border-radius:10px"></div>
           @elseif ($berita->foto)
             <div class="mt-2"><small class="text-muted">Foto sudah tersimpan — tampil di web setelah berita diterbitkan.</small></div>
