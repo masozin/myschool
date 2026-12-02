@@ -219,7 +219,7 @@ class RaporTpController extends Controller
       'mapel_master_id' => ['required', 'integer'],
       'tingkat' => ['required', 'integer', 'min:1', 'max:6'],
       'semester_ke' => ['required', 'in:1,2'],
-      'teks' => ['required', 'string'],
+      'teks' => ['required', 'string', 'max:500'],
       'ringkasan' => ['required', 'string', 'max:500'],
     ]);
     $this->pastikanKelola((int) $data['mapel_master_id']);
@@ -239,7 +239,7 @@ class RaporTpController extends Controller
     $tp = RaporTp::findOrFail($id);
     $this->pastikanKelola((int) $tp->mapel_master_id);
     $data = $request->validate([
-      'teks' => ['required', 'string'],
+      'teks' => ['required', 'string', 'max:500'],
       'ringkasan' => ['required', 'string', 'max:500'],
       'urutan' => ['required', 'integer', 'min:0'],
     ]);

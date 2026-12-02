@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Auth;
  * Status Nilai Rapor (Perbaikan Rapor #1) — halaman PANTAU untuk
  * admin/operator/kepala sekolah (semua rombel) dan wali kelas
  * (rombel bimbingannya): per rombel terlihat mapel mana yang
- * gurunya sudah mengisi nilai, sudah menghitung nilai akhir,
+ * gurunya sudah mengisi nilai, sudah menghitung nilai rapor,
  * dan sudah final — tanpa bisa mengubah apa pun di sini.
  */
 class RaporStatusController extends Controller
@@ -156,7 +156,7 @@ class RaporStatusController extends Controller
     }
 
     // Semester lama (mis. hasil Migrasi eRapor) belum tentu punya
-    // baris pengampu — susun daftar mapel dari nilai akhir yang ada
+    // baris pengampu — susun daftar mapel dari nilai rapor yang ada
     // supaya status tetap terbaca.
     if ($baris === [] && $anggotaIds->isNotEmpty()) {
       $naRows = RaporNilaiAkhir::with('mapelMaster')

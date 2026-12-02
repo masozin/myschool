@@ -151,7 +151,7 @@ class RaporKokuNilaiController extends Controller
     $data = $request->validate([
       'nama' => ['required', 'string', 'max:250'],
       'tema_id' => ['nullable', 'integer'],
-      'tujuan' => ['nullable', 'string'],
+      'tujuan' => ['nullable', 'string', 'max:500'],
     ]);
     RaporKokuKegiatan::create([
       'kelompok_id' => $kelompok->id,
@@ -170,7 +170,7 @@ class RaporKokuNilaiController extends Controller
     $data = $request->validate([
       'nama' => ['required', 'string', 'max:250'],
       'tema_id' => ['nullable', 'integer'],
-      'tujuan' => ['nullable', 'string'],
+      'tujuan' => ['nullable', 'string', 'max:500'],
     ]);
     $kegiatan->update([
       'tema_id' => $data['tema_id'] ?: null,

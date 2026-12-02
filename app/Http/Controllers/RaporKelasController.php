@@ -585,7 +585,7 @@ class RaporKelasController extends Controller
   }
 
   /**
-   * Finalisasi: kunci nilai akhir draf rombel ini yang SUDAH
+   * Finalisasi: kunci nilai rapor draf rombel ini yang SUDAH
    * terisi (per semester rombel). Baris draf bernilai kosong
    * TIDAK ikut dikunci (audit kesiapan 2026-12-02): FINAL
    * kosong akan memblokir guru mengisi nilainya dan terbaca
@@ -615,7 +615,7 @@ class RaporKelasController extends Controller
       ->whereNull('nilai_akhir')
       ->count();
 
-    $pesan = "Finalisasi selesai: {$jml} nilai akhir dikunci untuk {$rombel->nama_rombel}.";
+    $pesan = "Finalisasi selesai: {$jml} nilai rapor dikunci untuk {$rombel->nama_rombel}.";
     if ($sisaKosong > 0) {
       $pesan .= " Perhatian: {$sisaKosong} baris nilai masih kosong dan TIDAK ikut dikunci (tetap draf) — lengkapi dulu lewat guru pengampunya, lalu finalisasi lagi.";
     }
@@ -643,6 +643,6 @@ class RaporKelasController extends Controller
         'difinalkan_pada' => null,
       ]);
 
-    return back()->with('success', "Kunci dibuka: {$jml} nilai akhir kembali berstatus draf.");
+    return back()->with('success', "Kunci dibuka: {$jml} nilai rapor kembali berstatus draf.");
   }
 }

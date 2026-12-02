@@ -35,12 +35,15 @@
             <div class="d-flex align-items-center gap-2 mb-1">
               <span class="badge bg-primary rounded-pill">1</span>
               <strong>Nilai Sumatif</strong>
-              @if ($langkah['total'] > 0 && $langkah['sumatif'] >= $langkah['total'])
+              @if ($langkah['total'] > 0 && $langkah['sumatif'] >= $langkah['total'] && $langkah['penilaian_lengkap'])
                 <span class="badge bg-success ms-auto">Selesai</span>
               @endif
             </div>
             <p class="text-muted small mb-2">{{ $langkah['sumatif'] }} dari {{ $langkah['total'] }} siswa sudah punya nilai sumatif.</p>
             <div class="mb-2"><span class="badge bg-label-info">{{ $penilaians->count() }} Penilaian Sumatif</span></div>
+            @if (($langkah['sel_kosong'] ?? 0) > 0)
+              <p class="text-warning small mb-2">{{ $langkah['sel_kosong'] }} sel penilaian masih kosong.</p>
+            @endif
             <a href="{{ route('rapor.nilai.sumatif', $pengampu->id) }}" class="btn btn-primary btn-sm"><i class="ri ri-edit-line me-1"></i>Isi Sumatif</a>
           </div>
         </div>
@@ -64,7 +67,7 @@
               <strong>Deskripsi &amp; Kirim</strong>
               @if ($langkah['total'] > 0 && $langkah['final'] >= $langkah['total'])
                 <span class="badge bg-success ms-auto">Sudah FINAL</span>
-              @elseif ($langkah['total'] > 0 && $langkah['na'] >= $langkah['total'] && $langkah['sa'] >= $langkah['total'])
+              @elseif ($langkah['total'] > 0 && $langkah['na'] >= $langkah['total'] && $langkah['sa'] >= $langkah['total'] && $langkah['penilaian_lengkap'])
                 <span class="badge bg-label-primary ms-auto">Siap dikirim</span>
               @endif
             </div>
@@ -141,8 +144,8 @@
       <p class="text-muted mb-0">
         Nilai Sumatif adalah rata-rata tertimbang bobot dari semua penilaian sumatif siswa.
         Nilai Rapor tersimpan dan dihitung ulang otomatis setiap kali nilai atau bobot disimpan —
-        tanda "pratinjau" hanya muncul bila nilai akhir belum tersimpan. Kunci nilai dengan
-        tombol Kirim di halaman <strong>Deskripsi &amp; Nilai Akhir</strong>.
+        tanda "pratinjau" hanya muncul bila nilai rapor belum tersimpan. Kunci nilai dengan
+        tombol Kirim di halaman <strong>Deskripsi &amp; Nilai Rapor</strong>.
       </p>
     </div>
   </div>
@@ -233,8 +236,8 @@
                     <th>Nama</th>
                     <th class="text-end">Nilai Sekarang</th>
                     <th class="text-end">Nilai Baru</th>
-                    <th class="text-end">Nilai Akhir Sekarang</th>
-                    <th class="text-end">Nilai Akhir Baru</th>
+                    <th class="text-end">Nilai Rapor Sekarang</th>
+                    <th class="text-end">Nilai Rapor Baru</th>
                   </tr>
                 </thead>
                 <tbody id="konv-baris"></tbody>

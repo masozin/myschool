@@ -11,13 +11,13 @@
     </div>
     <div class="card-body">
       @if ($baris === [])
-        <p class="text-muted mb-0">Belum ada pengampu maupun nilai akhir untuk rombel ini pada semester ini.</p>
+        <p class="text-muted mb-0">Belum ada pengampu maupun nilai rapor untuk rombel ini pada semester ini.</p>
       @endif
       @if ($baris !== [])
         <div class="table-responsive">
           <table class="table table-sm align-middle">
             <thead>
-              <tr><th>Mapel</th><th>Guru Pengampu</th><th style="width:9rem">Siswa Terisi Nilai</th><th style="width:9rem">Nilai Akhir Draf</th><th style="width:9rem">Nilai Akhir Final</th><th style="width:12rem">Status</th></tr>
+              <tr><th>Mapel</th><th>Guru Pengampu</th><th style="width:9rem">Siswa Terisi Nilai</th><th style="width:9rem">Nilai Rapor Draf</th><th style="width:9rem">Nilai Rapor Final</th><th style="width:12rem">Status</th></tr>
             </thead>
             <tbody>
               @foreach ($baris as $b)
@@ -46,7 +46,7 @@
             </tbody>
           </table>
         </div>
-        <p class="text-muted mb-0">"Siswa Terisi Nilai" menghitung siswa yang sudah punya nilai formatif/sumatif apa pun; "Nilai Akhir" terisi sesudah guru menekan Hitung Nilai Akhir di halamannya.</p>
+        <p class="text-muted mb-0">"Siswa Terisi Nilai" menghitung siswa yang sudah punya nilai formatif/sumatif apa pun; "Nilai Rapor" terisi sesudah guru menekan Hitung Nilai Rapor di halamannya.</p>
       @endif
     </div>
   </div>

@@ -41,7 +41,7 @@
           @foreach ($anggota as $a)
             <div class="mb-3">
               <label class="form-label fw-semibold">{{ $loop->iteration }}. {{ $a->siswa?->nama_siswa ?? '-' }}</label>
-              <textarea class="form-control" rows="3" name="narasi[{{ $a->id }}]" placeholder="Belum ada deskripsi — isi nilai lalu tekan Generate, atau tulis di sini.">{{ $narasi[$a->id] ?? '' }}</textarea>
+              <textarea class="form-control" rows="3" maxlength="1000" name="narasi[{{ $a->id }}]" placeholder="Belum ada deskripsi — isi nilai lalu tekan Generate, atau tulis di sini.">{{ $narasi[$a->id] ?? '' }}</textarea>
             </div>
           @endforeach
           <button type="submit" class="btn btn-primary">Simpan Deskripsi</button>

@@ -116,7 +116,7 @@
               </div>
               <div class="mb-3">
                 <label class="form-label">Teks TP</label>
-                <textarea name="teks" id="tp-teks" class="form-control" rows="3" required placeholder="Peserta didik mampu ..."></textarea>
+                <textarea name="teks" id="tp-teks" class="form-control" rows="3" maxlength="500" required placeholder="Peserta didik mampu ..."></textarea>
               </div>
               <div class="mb-3">
                 <label class="form-label">Ringkasan (bahan deskripsi rapor)</label>

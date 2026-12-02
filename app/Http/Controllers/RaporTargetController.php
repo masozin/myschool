@@ -194,7 +194,7 @@ class RaporTargetController extends Controller
       'tingkat' => ['required', 'integer', 'min:1', 'max:6'],
       'semester_ke' => ['required', 'in:1,2'],
       'kode' => ['nullable', 'string', 'max:20'],
-      'teks' => ['required', 'string'],
+      'teks' => ['required', 'string', 'max:500'],
     ]);
     $this->pastikanKelola((int) $data['mapel_master_id']);
     $data['urutan'] = RaporTargetCapaian::where('sekolah_id', $data['sekolah_id'])
@@ -213,7 +213,7 @@ class RaporTargetController extends Controller
     $this->pastikanKelola((int) $target->mapel_master_id);
     $data = $request->validate([
       'kode' => ['nullable', 'string', 'max:20'],
-      'teks' => ['required', 'string'],
+      'teks' => ['required', 'string', 'max:500'],
       'urutan' => ['required', 'integer', 'min:0'],
     ]);
     $target->update($data);

@@ -28,7 +28,7 @@
                 <th style="width:3.5rem">No</th>
                 <th>Mata Pelajaran</th>
                 <th>Kelas</th>
-                <th style="width:15rem">Progres Nilai Akhir</th>
+                <th style="width:15rem">Progres Nilai Rapor</th>
                 <th style="width:11rem">Status</th>
                 <th style="width:10rem">Aksi</th>
               </tr>

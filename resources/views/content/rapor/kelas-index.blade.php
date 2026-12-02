@@ -59,8 +59,8 @@
             </div>
             <div class="d-flex flex-wrap gap-1">
               <span class="badge bg-label-primary">{{ $ringkasan[$r->id]['siswa'] ?? 0 }} Siswa</span>
-              <span class="badge bg-label-info">Nilai Akhir Draf {{ $ringkasan[$r->id]['draf'] ?? 0 }}</span>
-              <span class="badge bg-label-success">Nilai Akhir Final {{ $ringkasan[$r->id]['final'] ?? 0 }}</span>
+              <span class="badge bg-label-info">Nilai Rapor Draf {{ $ringkasan[$r->id]['draf'] ?? 0 }}</span>
+              <span class="badge bg-label-success">Nilai Rapor Final {{ $ringkasan[$r->id]['final'] ?? 0 }}</span>
             </div>
           </div>
           <div class="card-footer">
@@ -76,7 +76,7 @@
               @endif
               <a href="{{ route('rapor.kelas.cetak.halaman', $r->id) }}" class="btn btn-outline-secondary btn-sm"><i class="ri ri-printer-line me-1"></i>Cetak</a>
               @if ($ringkasan[$r->id]['bisa_isi'] ?? false)
-                <form method="POST" action="{{ route('rapor.kelas.finalisasi', $r->id) }}" class="d-inline" onsubmit="return confirm('Kunci semua nilai akhir draf rombel ini? Sesudah final, guru tidak bisa mengubahnya lagi.')">
+                <form method="POST" action="{{ route('rapor.kelas.finalisasi', $r->id) }}" class="d-inline" onsubmit="return confirm('Kunci semua nilai rapor draf rombel ini? Sesudah final, guru tidak bisa mengubahnya lagi.')">
                   @csrf
                   <button type="submit" class="btn btn-success btn-sm"><i class="ri ri-lock-line me-1"></i>Finalisasi</button>
                 </form>

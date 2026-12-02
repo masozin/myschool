@@ -38,7 +38,7 @@
       <h5 class="card-title mb-0">Leger Rapor — {{ $semester ? $semester->semester . ' ' . $semester->tahun_pelajaran : 'Tidak ada semester' }}</h5>
     </div>
     <div class="card-body">
-      <p class="text-muted">Pilih rombel untuk melihat rekap nilai akhir semua mapel dalam satu tabel. Guru hanya melihat rombel bimbingannya.</p>
+      <p class="text-muted">Pilih rombel untuk melihat rekap nilai rapor semua mapel dalam satu tabel. Guru hanya melihat rombel bimbingannya.</p>
       @if ($rombels->isEmpty())
         <p class="text-muted mb-0">Tidak ada rombel untuk tampilan ini pada semester aktif.</p>
       @endif

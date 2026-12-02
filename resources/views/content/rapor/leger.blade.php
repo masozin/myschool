@@ -21,7 +21,7 @@
     </div>
     <div class="card-body">
       @if ($kolom->isEmpty())
-        <p class="text-muted mb-0">Belum ada nilai akhir untuk rombel ini. Leger terisi sesudah guru menghitung nilai akhir di Input Nilai Rapor.</p>
+        <p class="text-muted mb-0">Belum ada nilai rapor untuk rombel ini. Leger terisi sesudah guru menghitung nilai rapor di Input Nilai Rapor.</p>
       @endif
       @if ($kolom->isNotEmpty())
         <div class="table-responsive">
@@ -71,7 +71,7 @@
             </tbody>
           </table>
         </div>
-        <p class="text-muted mb-0">Status FINAL berarti seluruh nilai akhir siswa itu sudah dikunci lewat finalisasi Rapor Kelas; Draf berarti masih ada yang belum final.</p>
+        <p class="text-muted mb-0">Status FINAL berarti seluruh nilai rapor siswa itu sudah dikunci lewat finalisasi Rapor Kelas; Draf berarti masih ada yang belum final.</p>
       @endif
     </div>
   </div>

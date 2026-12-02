@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Auth;
 use Maatwebsite\Excel\Facades\Excel;
 
 /**
- * Leger Rapor (eRapor Fase 1D) — rekap nilai akhir satu rombel
+ * Leger Rapor (eRapor Fase 1D) — rekap nilai rapor satu rombel
  * untuk semua mapel dalam satu matriks: baris siswa, kolom mapel,
  * plus jumlah, rata-rata, dan peringkat per siswa serta rata-rata
  * per mapel. Dapat diunduh sebagai Excel.

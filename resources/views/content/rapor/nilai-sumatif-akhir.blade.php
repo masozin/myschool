@@ -62,7 +62,7 @@
                 <th class="kolom-no" style="width:3rem">No</th>
                 <th class="kolom-nama">Nama</th>
                 <th style="width:12rem">Nilai Sumatif Akhir</th>
-                <th class="text-end" style="width:7rem">Nilai Akhir</th>
+                <th class="text-end" style="width:7rem">Nilai Rapor</th>
               </tr>
             </thead>
             <tbody>
@@ -128,6 +128,31 @@
         }).catch(function () {
           form.submit();
         });
+      });
+
+      // Tombol panah = pindah kotak isian, BUKAN menaikkan /
+      // menurunkan angka: atas/bawah pindah baris pada kolom
+      // yang sama, kiri/kanan pindah kolom pada baris yang
+      // sama; kotak yang nonaktif (FINAL / beda agama) dilewati.
+      form.addEventListener('keydown', function (e) {
+        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].indexOf(e.key) === -1) return;
+        var inp = e.target;
+        if (!inp || inp.tagName !== 'INPUT') return;
+        e.preventDefault();
+        var td = inp.closest('td');
+        var tr = inp.closest('tr');
+        var tbody = tr ? tr.closest('tbody') : null;
+        if (!td || !tr || !tbody) return;
+        var dr = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+        var dc = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+        var r = Array.prototype.indexOf.call(tbody.rows, tr) + dr;
+        var c = Array.prototype.indexOf.call(tr.cells, td) + dc;
+        while (tbody.rows[r] && tbody.rows[r].cells[c]) {
+          var tujuan = tbody.rows[r].cells[c].querySelector('input');
+          if (tujuan && !tujuan.disabled && !tujuan.readOnly) { tujuan.focus(); tujuan.select(); return; }
+          r += dr;
+          c += dc;
+        }
       });
     });
   </script>

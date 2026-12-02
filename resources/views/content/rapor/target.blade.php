@@ -113,7 +113,7 @@
               </div>
               <div class="mb-3">
                 <label class="form-label">Teks Target Capaian</label>
-                <textarea name="teks" id="target-teks" class="form-control" rows="3" required placeholder="memahami pesan dalam teks narasi"></textarea>
+                <textarea name="teks" id="target-teks" class="form-control" rows="3" maxlength="500" required placeholder="memahami pesan dalam teks narasi"></textarea>
               </div>
               </div>
               <div class="mb-0" id="target-urutan-wrap" style="display:none">
