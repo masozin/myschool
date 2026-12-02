@@ -48,7 +48,7 @@
   </div>
 
   @if ($penilaians->isNotEmpty())
-    <form method="POST" action="{{ route('rapor.nilai.sumatif.simpan', $pengampu->id) }}">
+    <form method="POST" id="form-kisi-ajax" action="{{ route('rapor.nilai.sumatif.simpan', $pengampu->id) }}">
       @csrf
       <div class="card mb-4">
         <div class="card-body">
@@ -102,7 +102,8 @@
           @if (!empty($blokirAgama))
             <div class="alert alert-info py-2">Baris kelabu adalah siswa yang agamanya berbeda dengan mapel ini — selnya dikunci supaya tidak salah isi. Bila agama siswa itu yang keliru, perbaiki dulu data agamanya di menu Siswa.</div>
           @endif
-          <button type="submit" class="btn btn-primary">Simpan Nilai Sumatif</button>
+          <button type="submit" class="btn btn-primary" id="btn-simpan-kisi">Simpan Nilai Sumatif</button>
+          <span id="status-simpan-kisi" class="ms-2 small text-muted" role="status"></span>
         </div>
       </div>
     </form>
@@ -224,6 +225,36 @@
           document.getElementById('ubah-batas').value = btn.dataset.batas;
           document.getElementById('ubah-bobot').value = btn.dataset.bobot;
           bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-ubah-penilaian')).show();
+        });
+      });
+    });
+  </script>
+
+  <script>
+    // Simpan kisi TANPA muat ulang halaman (Optimalisasi A):
+    // posisi dan fokus guru tidak hilang setiap kali menyimpan.
+    // Bila jalur cepat ini gagal, formulir dikirim cara biasa.
+    document.addEventListener('DOMContentLoaded', function () {
+      var form = document.getElementById('form-kisi-ajax');
+      if (!form) return;
+      var btn = document.getElementById('btn-simpan-kisi');
+      var status = document.getElementById('status-simpan-kisi');
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (btn) btn.disabled = true;
+        if (status) status.textContent = 'Menyimpan…';
+        fetch(form.action, {
+          method: 'POST',
+          body: new FormData(form),
+          headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        }).then(function (r) {
+          if (!r.ok) throw new Error('gagal');
+          return r.json();
+        }).then(function (j) {
+          if (status) status.textContent = '✓ ' + (j.pesan || 'Tersimpan.');
+          if (btn) btn.disabled = false;
+        }).catch(function () {
+          form.submit();
         });
       });
     });

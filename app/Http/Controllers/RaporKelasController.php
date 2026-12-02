@@ -159,21 +159,43 @@ class RaporKelasController extends Controller
     $semester = $this->semesterAktif();
     $rombels = $this->rombelTerlihat($semester);
 
+    // Ringkasan semua rombel dalam beberapa query besar
+    // (Optimalisasi C, 2026-12-02): sebelumnya dua query
+    // terpisah per rombel. Hanya nilai yang terisi yang
+    // dihitung di kartu (konsisten dengan Status & Leger).
+    $rombelIds = $rombels->pluck('id')->all();
+    $anggotaPerRombel = [];
+    $anggotaKeRombel = [];
+    if ($rombelIds !== []) {
+      foreach (RombelAnggota::whereIn('rombel_id', $rombelIds)
+        ->where('semester_id', $semester->id)
+        ->get(['id', 'rombel_id']) as $ag) {
+        $anggotaPerRombel[$ag->rombel_id] = ($anggotaPerRombel[$ag->rombel_id] ?? 0) + 1;
+        $anggotaKeRombel[$ag->id] = $ag->rombel_id;
+      }
+    }
+    $naPerRombel = [];
+    if ($anggotaKeRombel !== []) {
+      foreach (RaporNilaiAkhir::whereIn('anggota_rombel_id', array_keys($anggotaKeRombel))
+        ->whereNotNull('nilai_akhir')
+        ->selectRaw('anggota_rombel_id, status, count(*) as jml')
+        ->groupBy('anggota_rombel_id', 'status')->get() as $row) {
+        $rid = $anggotaKeRombel[$row->anggota_rombel_id];
+        $naPerRombel[$rid][$row->status] = ($naPerRombel[$rid][$row->status] ?? 0) + (int) $row->jml;
+      }
+    }
+    $jenjangPerSekolah = $rombelIds === [] ? collect()
+      : Sekolah::whereIn('id', $rombels->pluck('sekolah_id')->unique()->all())->pluck('jenjang', 'id');
+
     $ringkasan = [];
     foreach ($rombels as $r) {
-      $anggotaIds = RombelAnggota::where('rombel_id', $r->id)
-        ->where('semester_id', $r->semester_id)->pluck('id');
-      // Hanya nilai yang terisi yang dihitung di kartu
-      // (konsisten dengan halaman Status & Leger).
-      $na = RaporNilaiAkhir::whereIn('anggota_rombel_id', $anggotaIds)
-        ->whereNotNull('nilai_akhir')
-        ->selectRaw('status, count(*) as jml')->groupBy('status')->pluck('jml', 'status');
+      $na = $naPerRombel[$r->id] ?? [];
       $ringkasan[$r->id] = [
-        'siswa' => $anggotaIds->count(),
+        'siswa' => $anggotaPerRombel[$r->id] ?? 0,
         'draf' => (int) ($na['draf'] ?? 0),
         'final' => (int) ($na['final'] ?? 0),
         'bisa_isi' => $this->adalahWali($r),
-        'kelas_akhir' => $this->kelasAkhir($r),
+        'kelas_akhir' => $this->kelasAkhir($r, $jenjangPerSekolah[$r->sekolah_id] ?? null),
       ];
     }
 
@@ -187,9 +209,9 @@ class RaporKelasController extends Controller
 
   /** Konteks halaman lengkapi: semua data pelengkap satu rombel. */
   /** Rombel ini kelas akhir jenjangnya? (SD/MI 6, SMP/MTs 9, SMA/MA/SMK 12). */
-  private function kelasAkhir(Rombel $rombel): bool
+  private function kelasAkhir(Rombel $rombel, ?string $jenjangDiketahui = null): bool
   {
-    $jenjang = strtoupper(trim((string) (Sekolah::find($rombel->sekolah_id)->jenjang ?? '')));
+    $jenjang = strtoupper(trim((string) ($jenjangDiketahui ?? (Sekolah::find($rombel->sekolah_id)->jenjang ?? ''))));
     $akhir = ['SD' => 6, 'MI' => 6, 'SMP' => 9, 'MTS' => 9, 'SMA' => 12, 'MA' => 12, 'SMK' => 12, 'MAK' => 12][$jenjang] ?? 6;
 
     return (int) $rombel->tingkat === $akhir;

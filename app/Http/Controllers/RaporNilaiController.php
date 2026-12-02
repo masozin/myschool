@@ -362,6 +362,107 @@ class RaporNilaiController extends Controller
     $tersimpan++;
   }
 
+  // ── SIMPAN MASSAL KISI (Optimalisasi A, 2026-12-02) ─────────
+  // Jalur lama menyimpan tiap sel dengan updateOrCreate (2 query
+  // per sel) lalu menghitung ulang sekelas. Jalur massal ini:
+  // memuat nilai tersimpan sekali, melewati sel yang TIDAK
+  // berubah, menghapus/menyisipkan dalam query massal, dan
+  // mengembalikan daftar siswa yang berubah agar hitung ulang
+  // hanya menyentuh mereka. Penjagaannya sama persis dengan
+  // upsertSel (anggota sah, FINAL dilewati, agama diblokir);
+  // upsertSel sendiri tetap dipakai jalur impor.
+
+  /** Peta nilai tersimpan satu pengampu: kunci sel => baris. */
+  private function petaNilaiTersimpan(Pengampu $pengampu): array
+  {
+    $peta = [];
+    foreach (RaporNilai::where('pengampu_id', $pengampu->id)->get() as $n) {
+      $kunci = implode('|', [$n->jenis, $n->anggota_rombel_id, $n->tp_id ?? 0, $n->target_id ?? 0, $n->penilaian_id ?? 0]);
+      $peta[$kunci] = $n;
+    }
+
+    return $peta;
+  }
+
+  /** Keranjang kosong untuk satu putaran simpan massal. */
+  private function keranjangBaru(Pengampu $pengampu): array
+  {
+    return [
+      'peta' => $this->petaNilaiTersimpan($pengampu),
+      'sisip' => [], 'ubah' => [], 'hapus' => [], 'berubah' => [],
+    ];
+  }
+
+  /** Catat satu sel ke keranjang (tanpa query — lihat catatan di atas). */
+  private function catatSelMassal(
+    array &$keranjang, Pengampu $pengampu, $anggotaMap, array $finalIds, int $anggotaId,
+    string $jenis, ?int $tpId, ?int $targetId, ?int $penilaianId,
+    $mentah, int &$tersimpan, int &$terkunci, int &$terblokir
+  ): void {
+    if (!isset($anggotaMap[$anggotaId])) {
+      return;
+    }
+    if (in_array($anggotaId, $finalIds, true)) {
+      $terkunci++;
+      return;
+    }
+    if (isset($this->blokirAgama($pengampu)[$anggotaId])) {
+      $terblokir++;
+      return;
+    }
+    $kunciSel = implode('|', [$jenis, $anggotaId, $tpId ?? 0, $targetId ?? 0, $penilaianId ?? 0]);
+    $lama = $keranjang['peta'][$kunciSel] ?? null;
+    if ($mentah === null || $mentah === '') {
+      if ($lama && $lama->id !== null) {
+        $keranjang['hapus'][] = $lama->id;
+        $keranjang['berubah'][$anggotaId] = true;
+        unset($keranjang['peta'][$kunciSel]);
+      }
+      return;
+    }
+    $nilaiBaru = max(0, min(100, (float) $mentah));
+    if ($lama && (float) $lama->nilai === $nilaiBaru) {
+      return; // tidak berubah — tidak ditulis ulang
+    }
+    if ($lama && $lama->id !== null) {
+      $keranjang['ubah'][] = ['id' => $lama->id, 'nilai' => $nilaiBaru];
+    } else {
+      $keranjang['sisip'][] = [
+        'sekolah_id' => $pengampu->sekolah_id,
+        'semester_id' => $pengampu->semester_id,
+        'pengampu_id' => $pengampu->id,
+        'anggota_rombel_id' => $anggotaId,
+        'siswa_id' => $anggotaMap[$anggotaId],
+        'tp_id' => $tpId,
+        'target_id' => $targetId,
+        'penilaian_id' => $penilaianId,
+        'jenis' => $jenis,
+        'penilaian_ke' => 1,
+        'nilai' => $nilaiBaru,
+        'created_at' => now(),
+        'updated_at' => now(),
+      ];
+      // Cerminkan ke peta: sel yang sama tidak tersisip dua kali.
+      $keranjang['peta'][$kunciSel] = (object) ['id' => null, 'nilai' => $nilaiBaru];
+    }
+    $keranjang['berubah'][$anggotaId] = true;
+    $tersimpan++;
+  }
+
+  /** Jalankan keranjang: hapus massal, sisip per potongan, ubah seperlunya. */
+  private function eksekusiMassal(array $keranjang): void
+  {
+    if ($keranjang['hapus'] !== []) {
+      RaporNilai::whereIn('id', $keranjang['hapus'])->delete();
+    }
+    foreach (array_chunk($keranjang['sisip'], 200) as $potongan) {
+      RaporNilai::insert($potongan);
+    }
+    foreach ($keranjang['ubah'] as $u) {
+      RaporNilai::where('id', $u['id'])->update(['nilai' => $u['nilai']]);
+    }
+  }
+
   /** Halaman utama pengampu: PRATINJAU nilai (bukan tempat mengisi). */
   public function grid(int $pengampuId)
   {
@@ -404,28 +505,39 @@ class RaporNilaiController extends Controller
     $tersimpan = 0;
     $terkunci = 0;
     $terblokir = 0;
-    DB::transaction(function () use ($request, $pengampu, $finalIds, $penilaians, &$tersimpan, &$terkunci, &$terblokir) {
+    $berubah = [];
+    DB::transaction(function () use ($request, $pengampu, $finalIds, $penilaians, &$tersimpan, &$terkunci, &$terblokir, &$berubah) {
       $anggotaMap = $this->anggotaMap($pengampu);
+      $keranjang = $this->keranjangBaru($pengampu);
       foreach ((array) $request->input('nilai', []) as $anggotaId => $perPenilaian) {
         foreach ((array) $perPenilaian as $penilaianId => $mentah) {
           $p = $penilaians[(int) $penilaianId] ?? null;
           if (!$p) {
             continue;
           }
-          $this->upsertSel($pengampu, $anggotaMap, $finalIds, (int) $anggotaId,
+          $this->catatSelMassal($keranjang, $pengampu, $anggotaMap, $finalIds, (int) $anggotaId,
             'sumatif', null, $p->target_id, (int) $penilaianId, $mentah, $tersimpan, $terkunci, $terblokir);
         }
       }
+      $this->eksekusiMassal($keranjang);
+      $berubah = array_keys($keranjang['berubah']);
     });
 
-    $this->hitungSemua($pengampu);
+    // Hitung ulang HANYA siswa yang selnya berubah.
+    if ($berubah !== []) {
+      $this->hitungSemua($pengampu, $berubah);
+    }
 
-    $pesan = "Nilai sumatif tersimpan ({$tersimpan} sel). Nilai akhir & deskripsi diperbarui otomatis.";
+    $pesan = "Nilai sumatif tersimpan ({$tersimpan} sel berubah). Nilai akhir & deskripsi diperbarui otomatis.";
     if ($terkunci > 0) {
       $pesan .= " {$terkunci} sel dilewati karena nilai akhirnya sudah FINAL.";
     }
     if ($terblokir > 0) {
       $pesan .= " {$terblokir} sel dilewati karena agama siswa berbeda dengan mapel ini.";
+    }
+
+    if ($request->ajax()) {
+      return response()->json(['ok' => true, 'pesan' => $pesan]);
     }
 
     return back()->with('success', $pesan);
@@ -547,22 +659,33 @@ class RaporNilaiController extends Controller
     $tersimpan = 0;
     $terkunci = 0;
     $terblokir = 0;
-    DB::transaction(function () use ($request, $pengampu, $finalIds, &$tersimpan, &$terkunci, &$terblokir) {
+    $berubah = [];
+    DB::transaction(function () use ($request, $pengampu, $finalIds, &$tersimpan, &$terkunci, &$terblokir, &$berubah) {
       $anggotaMap = $this->anggotaMap($pengampu);
+      $keranjang = $this->keranjangBaru($pengampu);
       foreach ((array) $request->input('sumatif_akhir', []) as $anggotaId => $mentah) {
-        $this->upsertSel($pengampu, $anggotaMap, $finalIds, (int) $anggotaId,
+        $this->catatSelMassal($keranjang, $pengampu, $anggotaMap, $finalIds, (int) $anggotaId,
           'sumatif_akhir', null, null, null, $mentah, $tersimpan, $terkunci, $terblokir);
       }
+      $this->eksekusiMassal($keranjang);
+      $berubah = array_keys($keranjang['berubah']);
     });
 
-    $this->hitungSemua($pengampu);
+    // Hitung ulang HANYA siswa yang selnya berubah.
+    if ($berubah !== []) {
+      $this->hitungSemua($pengampu, $berubah);
+    }
 
-    $pesan = "Nilai sumatif akhir tersimpan ({$tersimpan} sel). Nilai akhir & deskripsi diperbarui otomatis.";
+    $pesan = "Nilai sumatif akhir tersimpan ({$tersimpan} sel berubah). Nilai akhir & deskripsi diperbarui otomatis.";
     if ($terkunci > 0) {
       $pesan .= " {$terkunci} sel dilewati karena nilai akhirnya sudah FINAL.";
     }
     if ($terblokir > 0) {
       $pesan .= " {$terblokir} sel dilewati karena agama siswa berbeda dengan mapel ini.";
+    }
+
+    if ($request->ajax()) {
+      return response()->json(['ok' => true, 'pesan' => $pesan]);
     }
 
     return back()->with('success', $pesan);
@@ -1071,7 +1194,13 @@ class RaporNilaiController extends Controller
    * nilainya habis terhapus, nilai akhir & deskripsinya
    * dikosongkan kembali.
    */
-  private function hitungSemua(Pengampu $pengampu): int
+  /**
+   * Hitung ulang nilai akhir + deskripsi. Tanpa $hanyaAnggota
+   * seluruh rombel dihitung (tombol Hitung, Kirim, impor);
+   * dengan daftar id, hanya siswa itu (jalur simpan kisi —
+   * Optimalisasi A) agar simpan tidak memproses sekelas.
+   */
+  private function hitungSemua(Pengampu $pengampu, ?array $hanyaAnggota = null): int
   {
     [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians, $bobotSet] =
       $this->konteksKisi($pengampu);
@@ -1079,9 +1208,12 @@ class RaporNilaiController extends Controller
     $blokir = $this->blokirAgama($pengampu);
     $terhitung = 0;
     DB::transaction(function () use (
-      $pengampu, $anggota, $nilai, $tps, $targets, $penilaians, $bobotSet, $mapelMasterId, $blokir, &$terhitung
+      $pengampu, $anggota, $nilai, $tps, $targets, $penilaians, $bobotSet, $mapelMasterId, $blokir, $hanyaAnggota, &$terhitung
     ) {
       foreach ($anggota as $a) {
+        if ($hanyaAnggota !== null && !in_array($a->id, $hanyaAnggota, true)) {
+          continue;
+        }
         // Penjaga agama: siswa beda agama diperlakukan seperti
         // tanpa nilai — nilai akhirnya tidak pernah terbentuk,
         // dan draf salah lama (belum FINAL) dikosongkan oleh

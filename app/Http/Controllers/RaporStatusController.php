@@ -108,18 +108,34 @@ class RaporStatusController extends Controller
       ->sortBy(fn ($p) => $p->mapping?->masterMapel?->nama ?? '')
       ->values();
 
+    // Hitungan semua pengampu dalam dua query besar
+    // (Optimalisasi C, 2026-12-02): sebelumnya dua query
+    // terpisah per pengampu. Hanya baris yang BENAR-BENAR
+    // terisi yang dihitung (audit kesiapan): baris NA
+    // kosong tidak boleh membuat mapel terbaca Lengkap/Final.
+    $pengampuIds = $pengampu->pluck('id')->all();
+    $naPerPengampu = [];
+    $isiPerPengampu = [];
+    if ($pengampuIds !== []) {
+      foreach (RaporNilaiAkhir::whereIn('pengampu_id', $pengampuIds)
+        ->whereNotNull('nilai_akhir')
+        ->selectRaw('pengampu_id, status, count(*) as jml')
+        ->groupBy('pengampu_id', 'status')->get() as $row) {
+        $naPerPengampu[$row->pengampu_id][$row->status] = (int) $row->jml;
+      }
+      foreach (RaporNilai::whereIn('pengampu_id', $pengampuIds)
+        ->selectRaw('pengampu_id, count(distinct anggota_rombel_id) as jml')
+        ->groupBy('pengampu_id')->get() as $row) {
+        $isiPerPengampu[$row->pengampu_id] = (int) $row->jml;
+      }
+    }
+
     $baris = [];
     foreach ($pengampu as $p) {
-      // Hanya baris yang BENAR-BENAR terisi yang dihitung
-      // (audit kesiapan 2026-12-02): baris NA kosong tidak
-      // boleh membuat mapel terbaca Lengkap/Final.
-      $na = RaporNilaiAkhir::where('pengampu_id', $p->id)
-        ->whereNotNull('nilai_akhir')
-        ->selectRaw('status, count(*) as jml')->groupBy('status')->pluck('jml', 'status');
+      $na = $naPerPengampu[$p->id] ?? [];
       $draf = (int) ($na['draf'] ?? 0);
       $final = (int) ($na['final'] ?? 0);
-      $sudahIsi = RaporNilai::where('pengampu_id', $p->id)
-        ->distinct()->count('anggota_rombel_id');
+      $sudahIsi = $isiPerPengampu[$p->id] ?? 0;
 
       $status = 'Belum diisi';
       if ($jumlahSiswa > 0 && $final >= $jumlahSiswa) {

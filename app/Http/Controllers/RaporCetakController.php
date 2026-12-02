@@ -78,25 +78,75 @@ class RaporCetakController extends Controller
     return $map[$n] ?? (string) $n;
   }
 
+  /**
+   * Muat massal data cetak SATU rombel sekali jalan
+   * (Optimalisasi B, 2026-12-02): jalur per-siswa di
+   * dataRapor() menelan ±7 query per siswa; untuk cetak
+   * rombel semua ditarik dalam beberapa query besar lalu
+   * dibagikan per anggota lewat bundel ini.
+   */
+  private function muatMassal(Rombel $rombel, $anggota): array
+  {
+    $anggotaIds = $anggota->pluck('id')->all();
+    $siswaIds = $anggota->pluck('siswa_id')->all();
+
+    $nis = [];
+    foreach (SiswaRegistrasi::whereIn('siswa_id', $siswaIds)->orderByDesc('id')->get(['siswa_id', 'nis']) as $r) {
+      $nis[$r->siswa_id] ??= $r->nis;
+    }
+
+    $presensi = [];
+    foreach (Presensi::whereIn('siswa_id', $siswaIds)
+      ->where('semester_id', $rombel->semester_id)
+      ->selectRaw('siswa_id, status, count(*) as jml')->groupBy('siswa_id', 'status')->get() as $p) {
+      $presensi[$p->siswa_id][$p->status] = $p->jml;
+    }
+
+    return [
+      'nis' => $nis,
+      'na' => RaporNilaiAkhir::with(['mapelMaster.kelompok'])
+        ->whereIn('anggota_rombel_id', $anggotaIds)
+        ->where('status', 'final')
+        ->get()->groupBy('anggota_rombel_id')->all(),
+      'koku' => RaporKokurikulerNarasi::whereIn('anggota_rombel_id', $anggotaIds)
+        ->where('semester_id', $rombel->semester_id)
+        ->pluck('narasi', 'anggota_rombel_id')->all(),
+      'ekskul' => RaporNilaiEkskul::with(['ekskul', 'kelasEkskul'])
+        ->whereIn('anggota_rombel_id', $anggotaIds)
+        ->where('semester_id', $rombel->semester_id)
+        ->get()->groupBy('anggota_rombel_id')->all(),
+      'pelengkap' => RaporPelengkap::whereIn('anggota_rombel_id', $anggotaIds)
+        ->where('semester_id', $rombel->semester_id)
+        ->get()->keyBy('anggota_rombel_id')->all(),
+      'presensi' => $presensi,
+      'pengaturan' => RaporPengaturan::where('sekolah_id', $rombel->sekolah_id)
+        ->where('semester_id', $rombel->semester_id)->first(),
+    ];
+  }
+
   /** Rangkai semua data cetak satu siswa. */
-  private function dataRapor(RombelAnggota $anggota, Rombel $rombel, ?Semester $semester): array
+  private function dataRapor(RombelAnggota $anggota, Rombel $rombel, ?Semester $semester, ?array $massal = null): array
   {
     $siswa = $anggota->siswa;
     $detail = $rombel->sekolah?->detailTerbaru;
     $semesterKe = ($semester && $semester->semester === 'Genap') ? 2 : 1;
 
-    $nis = SiswaRegistrasi::where('siswa_id', $anggota->siswa_id)
-      ->orderByDesc('id')->value('nis');
+    $nis = $massal !== null
+      ? ($massal['nis'][$anggota->siswa_id] ?? null)
+      : SiswaRegistrasi::where('siswa_id', $anggota->siswa_id)
+        ->orderByDesc('id')->value('nis');
 
     // GERBANG RESMI (audit kesiapan 2026-12-02): rapor yang
     // dicetak HANYA memuat nilai akhir berstatus FINAL.
     // Nilai yang masih draf (belum dikirim guru / belum
     // difinalisasi wali kelas) tidak boleh tampil seolah
     // rapor resmi — barisnya tidak diambil sama sekali.
-    $nilaiMentah = RaporNilaiAkhir::with(['mapelMaster.kelompok'])
-      ->where('anggota_rombel_id', $anggota->id)
-      ->where('status', 'final')
-      ->get()
+    $nilaiMentah = ($massal !== null
+      ? collect($massal['na'][$anggota->id] ?? [])
+      : RaporNilaiAkhir::with(['mapelMaster.kelompok'])
+        ->where('anggota_rombel_id', $anggota->id)
+        ->where('status', 'final')
+        ->get())
       ->sortBy(fn ($n) => ($n->mapelMaster?->kelompok?->urutan ?? 99) . ($n->mapelMaster?->nama ?? ''))
       ->values();
     // Kelompokkan untuk cetak (baris judul kelompok seperti printout),
@@ -114,22 +164,30 @@ class RaporCetakController extends Controller
       ];
     }
 
-    $narasiKoku = RaporKokurikulerNarasi::where('anggota_rombel_id', $anggota->id)
-      ->where('semester_id', $rombel->semester_id)
-      ->value('narasi');
+    $narasiKoku = $massal !== null
+      ? ($massal['koku'][$anggota->id] ?? null)
+      : RaporKokurikulerNarasi::where('anggota_rombel_id', $anggota->id)
+        ->where('semester_id', $rombel->semester_id)
+        ->value('narasi');
 
-    $ekskul = RaporNilaiEkskul::with(['ekskul', 'kelasEkskul'])
-      ->where('anggota_rombel_id', $anggota->id)
-      ->where('semester_id', $rombel->semester_id)
-      ->get();
+    $ekskul = $massal !== null
+      ? collect($massal['ekskul'][$anggota->id] ?? [])
+      : RaporNilaiEkskul::with(['ekskul', 'kelasEkskul'])
+        ->where('anggota_rombel_id', $anggota->id)
+        ->where('semester_id', $rombel->semester_id)
+        ->get();
 
-    $lengkap = RaporPelengkap::where('anggota_rombel_id', $anggota->id)
-      ->where('semester_id', $rombel->semester_id)
-      ->first();
+    $lengkap = $massal !== null
+      ? ($massal['pelengkap'][$anggota->id] ?? null)
+      : RaporPelengkap::where('anggota_rombel_id', $anggota->id)
+        ->where('semester_id', $rombel->semester_id)
+        ->first();
 
-    $hitung = Presensi::where('siswa_id', $anggota->siswa_id)
-      ->where('semester_id', $rombel->semester_id)
-      ->selectRaw('status, count(*) as jml')->groupBy('status')->pluck('jml', 'status');
+    $hitung = $massal !== null
+      ? ($massal['presensi'][$anggota->siswa_id] ?? [])
+      : Presensi::where('siswa_id', $anggota->siswa_id)
+        ->where('semester_id', $rombel->semester_id)
+        ->selectRaw('status, count(*) as jml')->groupBy('status')->pluck('jml', 'status');
     $hadir = [
       'sakit' => $lengkap?->hadir_sakit ?? (int) ($hitung['sakit'] ?? 0),
       'izin' => $lengkap?->hadir_izin ?? (int) ($hitung['izin'] ?? 0),
@@ -152,8 +210,10 @@ class RaporCetakController extends Controller
       }
     }
 
-    $pengaturan = RaporPengaturan::where('sekolah_id', $rombel->sekolah_id)
-      ->where('semester_id', $rombel->semester_id)->first();
+    $pengaturan = $massal !== null
+      ? $massal['pengaturan']
+      : RaporPengaturan::where('sekolah_id', $rombel->sekolah_id)
+        ->where('semester_id', $rombel->semester_id)->first();
 
     $bulan = [1 => 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli',
       'Agustus', 'September', 'Oktober', 'November', 'Desember'];
@@ -283,7 +343,7 @@ class RaporCetakController extends Controller
    * data migrasi eRapor. Kosong bila siswa tak punya data P5
    * pada semester rombelnya.
    */
-  private function lembarP5(RombelAnggota $anggota, Rombel $rombel, ?Semester $semester): array
+  private function lembarP5(RombelAnggota $anggota, Rombel $rombel, ?Semester $semester, ?array $massal = null): array
   {
     $peserta = RaporP5Peserta::with(['projek', 'nilai'])
       ->where('anggota_rombel_id', $anggota->id)
@@ -294,7 +354,7 @@ class RaporCetakController extends Controller
     if ($peserta->isEmpty()) {
       return [];
     }
-    $dasar = $this->dataRapor($anggota, $rombel, $semester);
+    $dasar = $this->dataRapor($anggota, $rombel, $semester, $massal);
     $lembar = [];
     foreach ($peserta as $i => $p) {
       $baris = [];
@@ -375,9 +435,10 @@ class RaporCetakController extends Controller
       ->get()
       ->sortBy(fn ($a) => $a->siswa?->nama_siswa ?? '')
       ->values();
+    $massal = $this->muatMassal($rombel, $anggota);
     $daftar = [];
     foreach ($anggota as $a) {
-      foreach ($this->lembarP5($a, $rombel, $semester) as $lembar) {
+      foreach ($this->lembarP5($a, $rombel, $semester, $massal) as $lembar) {
         $daftar[] = $lembar;
       }
     }
@@ -460,9 +521,10 @@ class RaporCetakController extends Controller
       ->sortBy(fn ($a) => $a->siswa?->nama_siswa ?? '')
       ->values();
 
+    $massal = $this->muatMassal($rombel, $anggota);
     $daftar = [];
     foreach ($anggota as $a) {
-      $daftar[] = $this->dataRapor($a, $rombel, $semester);
+      $daftar[] = $this->dataRapor($a, $rombel, $semester, $massal);
     }
 
     return $this->buatPdf($daftar, 'rapor-' . $rombel->id . '.pdf');
