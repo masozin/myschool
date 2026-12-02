@@ -512,42 +512,54 @@
 
   @if (in_array($jenis, ['nota', 'paket'], true))
     <div class="dokumen">
-      {{-- Nota kontan dari toko: kepala toko, rincian barang
-           (Banyaknya + satuan dari kertas kerja, nama barang
-           rantai nama BKU, harga satuan, jumlah), total, dan
-           tanda tangan toko. Rincian ini sejak 2026-12-02
-           tidak lagi dicetak di badan kwitansi. --}}
-      <div style="text-align: center;">
-        <div style="font-size: 15pt; font-weight: bold;">{{ $d['toko']['nama'] ?? 'Toko' }}</div>
-        @if ($d['toko']['alamat'])
-          <div>{{ $d['toko']['alamat'] }}</div>
-        @endif
-        @if ($d['toko']['no_hp'])
-          <div>Telp. {{ $d['toko']['no_hp'] }}</div>
-        @endif
-      </div>
-
-      <div class="judul" style="margin-top: 14px;">NOTA KONTAN</div>
-
-      <table class="meta" style="margin-top: 10px;">
+      {{-- Nota kontan mengikuti bentuk buku nota (contoh
+           pemilik 2026-12-02): nama toko di kiri, tanggal +
+           Yth. sekolah pembeli di kanan, No. Nota di bawah
+           nama toko; tabel No | Banyak | Nama Barang |
+           Harga | Jumlah; Total Rp; Tanda Terima (kiri) dan
+           Hormat Kami (kanan). Isi barang: Banyak = volume +
+           satuan dari kertas kerja, nama = rantai nama BKU,
+           Harga = harga satuan dari nominal / volume.
+           Rincian ini sejak 2026-12-02 tidak lagi dicetak
+           di badan kwitansi. --}}
+      @php
+        $tglNotaPanjang = '-';
+        if (!empty($d['tanggal_nota'])) {
+          try {
+            $tglNotaPanjang = \Carbon\Carbon::createFromFormat('d-m-Y', $d['tanggal_nota'])
+              ->locale('id')->translatedFormat('l, d F Y');
+          } catch (\Throwable $e) {
+            $tglNotaPanjang = $d['tanggal_nota'];
+          }
+        }
+      @endphp
+      <table class="plain" style="width: 100%;">
         <tr>
-          <td style="width: 110px;">No. Bukti</td>
-          <td style="width: 12px;">:</td>
-          <td>{{ $d['no_bukti'] ?? '-' }}</td>
-          <td style="text-align: right;">Tanggal : {{ $d['tanggal_nota'] ?? '-' }}</td>
-        </tr>
-        <tr>
-          <td>Kepada Yth</td>
-          <td>:</td>
-          <td colspan="2">{{ $d['nama_sekolah'] }}</td>
+          <td style="width: 52%; vertical-align: top;">
+            <div style="font-size: 16pt; font-weight: bold;">{{ $d['toko']['nama'] ?? 'Nama Toko' }}</div>
+            @if ($d['toko']['alamat'])
+              <div>{{ $d['toko']['alamat'] }}</div>
+            @endif
+            @if ($d['toko']['no_hp'])
+              <div>Telp. {{ $d['toko']['no_hp'] }}</div>
+            @endif
+            <div style="margin-top: 14px;">No. Nota : {{ $d['no_nota'] ?? '-' }}</div>
+          </td>
+          <td style="vertical-align: top;">
+            <div>{{ $tglNotaPanjang }}</div>
+            <div>Yth.</div>
+            <div style="font-weight: bold;">{{ $d['nama_sekolah'] }}</div>
+            <div>Alamat</div>
+            <div>{{ $d['alamat_sekolah'] }}</div>
+          </td>
         </tr>
       </table>
 
-      <table class="daftar">
+      <table class="daftar" style="margin-top: 10px;">
         <thead>
           <tr>
             <th class="tengah" style="width: 36px;">No</th>
-            <th class="tengah" style="width: 110px;">Banyaknya</th>
+            <th class="tengah" style="width: 110px;">Banyak</th>
             <th>Nama Barang</th>
             <th class="angka" style="width: 120px;">Harga</th>
             <th class="angka" style="width: 130px;">Jumlah</th>
@@ -565,16 +577,16 @@
           @endforeach
           @if (($d['ppn'] ?? 0) > 0)
             <tr>
-              <td colspan="4" style="text-align: right;">Subtotal</td>
+              <td colspan="4" style="text-align: right;">Subtotal Rp</td>
               <td class="angka">{{ $rp($d['total']) }}</td>
             </tr>
             <tr>
-              <td colspan="4" style="text-align: right;">PPN</td>
+              <td colspan="4" style="text-align: right;">PPN Rp</td>
               <td class="angka">{{ $rp($d['ppn']) }}</td>
             </tr>
           @endif
           <tr class="jumlah">
-            <td colspan="4" style="text-align: right;"><strong>Total</strong></td>
+            <td colspan="4" style="text-align: right;"><strong>Total Rp</strong></td>
             <td class="angka"><strong>{{ $rp($d['total'] + ($d['ppn'] ?? 0)) }}</strong></td>
           </tr>
         </tbody>
@@ -582,9 +594,9 @@
 
       <table class="ttd">
         <tr>
-          <td style="text-align: left;">Lunas dibayar</td>
+          <td>Tanda Terima</td>
           <td></td>
-          <td>Hormat Kami,</td>
+          <td>Hormat Kami</td>
         </tr>
         <tr class="ruang-ttd">
           <td></td>
@@ -592,7 +604,7 @@
           <td></td>
         </tr>
         <tr>
-          <td></td>
+          <td>{{ $titik }}</td>
           <td></td>
           <td>
             @if ($d['toko']['pemilik'])
