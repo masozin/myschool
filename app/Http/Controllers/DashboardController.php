@@ -145,14 +145,13 @@ class DashboardController extends Controller
         // 'logo' sehingga tidak pernah ketemu dan dashboard
         // selalu menampilkan ikon).
         $data['logo']            = $sekolah->aset(SekolahLogo::TIPE_LOGO_SEKOLAH);
-        // URL logo lewat rute /logo/lihat (berkas dialirkan dari
-        // disk) — BUKAN asset('storage/...'): URL /storage butuh
-        // symlink public/storage yang di sebagian pemasangan
-        // (Laragon lokal / shared hosting) tidak ada, sehingga
-        // gambarnya pecah lalu disembunyikan onerror di blade.
-        $data['logoUrl']         = $data['logo']
-          ? url('/logo/lihat/' . SekolahLogo::TIPE_LOGO_SEKOLAH)
-          : null;
+        // URL logo lewat symlink public/storage (asset 'storage/…')
+        // — pilihan pemilik: lebih ringan karena web server yang
+        // menyerahkan berkasnya langsung tanpa membangkitkan
+        // Laravel. Syaratnya symlink ada: lokal `php artisan
+        // storage:link`, di hosting dibuat sekali lewat kode PHP.
+        // (Rute /logo/lihat tetap dipakai halaman unggah logo.)
+        $data['logoUrl']         = $data['logo']?->url;
 
         // Alamat web sekolah untuk kartu dashboard: web publik
         // dari fitur Web Sekolah (aktif + fitur sekolahnya aktif)
