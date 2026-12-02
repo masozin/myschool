@@ -9,6 +9,8 @@ use App\Models\RaporEkskul;
 use App\Models\RaporKokurikuler;
 use App\Models\RaporKokurikulerNarasi;
 use App\Models\RaporNilaiAkhir;
+use App\Models\RaporKelasEkskulPeserta;
+use App\Models\RaporFinalisasiRombel;
 use App\Models\RaporNilaiEkskul;
 use App\Models\RaporNilaiKokurikuler;
 use App\Models\RaporPelengkap;
@@ -592,6 +594,150 @@ class RaporKelasController extends Controller
    * tuntas padahal kosong. Sisa kosong dilaporkan di pesan
    * hasil agar wali kelas menindaklanjutinya.
    */
+  // Cermin dua helper penjaga agama dari RaporNilaiController —
+  // untuk menentukan mapel agama mana yang wajib bagi siswa.
+  private function normAgama(?string $agama): ?string
+  {
+    $s = strtolower(trim((string) $agama));
+    if ($s === '') {
+      return null;
+    }
+
+    return [
+      'katholik' => 'katolik',
+      'protestan' => 'kristen',
+      'budha' => 'buddha',
+      'konghucu' => 'khonghucu',
+    ][$s] ?? $s;
+  }
+
+  private function varianAgamaMaster($master): ?string
+  {
+    if ($master === null || ($master->grup_induk ?? null) !== 'AGAMA') {
+      return null;
+    }
+    $varian = $this->normAgama($master->nama_sub_mapel ?? null);
+    if ($varian !== null) {
+      return $varian;
+    }
+    $kode = strtolower((string) ($master->kode ?? ''));
+    foreach (['islam', 'kristen', 'katolik', 'katholik', 'hindu', 'buddha', 'budha', 'khonghucu', 'konghucu'] as $kata) {
+      if (str_contains($kode, $kata)) {
+        return $this->normAgama($kata);
+      }
+    }
+
+    return null;
+  }
+
+  /**
+   * Cek Kelengkapan (permintaan pemilik 2026-12-03): satu tabel
+   * per siswa memeriksa isian rapor SEBELUM finalisasi — nilai
+   * rapor semua mapel, kehadiran, catatan wali, kokurikuler,
+   * ekskul, dan (semester genap) kenaikan. Sifatnya pemeriksaan
+   * saja; tidak mengubah data apa pun.
+   */
+  public function cekKelengkapan(int $rombelId)
+  {
+    $this->pastikanAkses();
+    $semester = $this->semesterAktif();
+    $rombel = $this->ambilRombel($rombelId, $semester);
+    $anggota = $this->anggota($rombel);
+    $anggotaIds = $anggota->pluck('id')->all();
+    $semesterGenap = strtolower((string) ($semester->semester ?? '')) === 'genap';
+
+    $pengampu = Pengampu::with(['mapping.masterMapel'])
+      ->where('rombel_id', $rombel->id)
+      ->where('semester_id', $rombel->semester_id)
+      ->get();
+
+    $naPerSiswa = [];
+    foreach (RaporNilaiAkhir::whereIn('anggota_rombel_id', $anggotaIds)
+      ->where('semester_id', $rombel->semester_id)
+      ->whereNotNull('nilai_akhir')->get() as $n) {
+      $naPerSiswa[$n->anggota_rombel_id][$n->mapel_master_id] = $n->status;
+    }
+
+    $pelengkap = RaporPelengkap::whereIn('anggota_rombel_id', $anggotaIds)
+      ->where('semester_id', $rombel->semester_id)
+      ->get()->keyBy('anggota_rombel_id');
+
+    $adaPresensi = Presensi::whereIn('siswa_id', $anggota->pluck('siswa_id')->all())
+      ->where('semester_id', $rombel->semester_id)
+      ->distinct()->pluck('siswa_id')->flip()->all();
+
+    $narasiKoku = RaporKokurikulerNarasi::whereIn('anggota_rombel_id', $anggotaIds)
+      ->where('semester_id', $rombel->semester_id)
+      ->get()->keyBy('anggota_rombel_id');
+
+    $pesertaEkskul = RaporKelasEkskulPeserta::whereIn('anggota_rombel_id', $anggotaIds)
+      ->pluck('anggota_rombel_id')->flip()->all();
+    $nilaiEkskul = RaporNilaiEkskul::whereIn('anggota_rombel_id', $anggotaIds)
+      ->where('semester_id', $rombel->semester_id)
+      ->pluck('anggota_rombel_id')->flip()->all();
+
+    $cek = [];
+    $jmlSiap = 0;
+    foreach ($anggota as $a) {
+      $agamaSiswa = $this->normAgama($a->siswa?->agama ?? null);
+      $kurangMapel = [];
+      $semuaFinal = true;
+      foreach ($pengampu as $p) {
+        $master = $p->mapping?->masterMapel;
+        if (!$master) {
+          continue;
+        }
+        $varian = $this->varianAgamaMaster($master);
+        if ($varian !== null && $agamaSiswa !== null && $agamaSiswa !== $varian) {
+          continue; // varian agama lain — bukan kewajiban siswa ini
+        }
+        $st = $naPerSiswa[$a->id][$master->id] ?? null;
+        if ($st === null) {
+          $kurangMapel[] = $master->nama;
+          $semuaFinal = false;
+        } elseif ($st !== 'final') {
+          $semuaFinal = false;
+        }
+      }
+      if ($pengampu->isEmpty()) {
+        // Semester migrasi tanpa pengampu: cukup ada nilai rapor.
+        $nilaiOk = !empty($naPerSiswa[$a->id]);
+        $semuaFinal = $nilaiOk && !in_array('draf', array_values($naPerSiswa[$a->id] ?? []), true);
+      } else {
+        $nilaiOk = $kurangMapel === [];
+      }
+
+      $pel = $pelengkap[$a->id] ?? null;
+      $hadirOk = ($pel && ($pel->hadir_sakit !== null || $pel->hadir_izin !== null || $pel->hadir_alpa !== null))
+        || isset($adaPresensi[$a->siswa_id]);
+      $catatanOk = $pel && trim((string) $pel->catatan_wali) !== '';
+      $kokuOk = isset($narasiKoku[$a->id]) && trim((string) $narasiKoku[$a->id]->narasi) !== '';
+      $ekskul = !isset($pesertaEkskul[$a->id]) ? 'tidak' : (isset($nilaiEkskul[$a->id]) ? 'ok' : 'belum');
+      $naikOk = !$semesterGenap || ($pel && trim((string) $pel->kenaikan_teks) !== '');
+
+      $siap = $nilaiOk && $hadirOk && $catatanOk && $kokuOk && $ekskul !== 'belum' && $naikOk;
+      if ($siap) {
+        $jmlSiap++;
+      }
+      $cek[] = [
+        'anggota' => $a,
+        'nilai_ok' => $nilaiOk,
+        'kurang_mapel' => $kurangMapel,
+        'semua_final' => $semuaFinal,
+        'hadir_ok' => $hadirOk,
+        'catatan_ok' => $catatanOk,
+        'koku_ok' => $kokuOk,
+        'ekskul' => $ekskul,
+        'naik_ok' => $naikOk,
+        'siap' => $siap,
+      ];
+    }
+
+    return view('content.rapor.kelas-cek', compact(
+      'semester', 'rombel', 'cek', 'semesterGenap', 'jmlSiap'
+    ));
+  }
+
   public function finalisasi(int $rombelId)
   {
     $this->pastikanAkses();
@@ -609,6 +755,13 @@ class RaporKelasController extends Controller
         'difinalkan_oleh' => Auth::id(),
         'difinalkan_pada' => now(),
       ]);
+
+    // Catat penanda finalisasi rombel: mulai sekarang guru
+    // pengampu tidak dapat lagi membatalkan kirimnya sendiri.
+    RaporFinalisasiRombel::updateOrCreate(
+      ['rombel_id' => $rombel->id, 'semester_id' => $rombel->semester_id],
+      ['difinalkan_oleh' => Auth::id(), 'difinalkan_pada' => now()]
+    );
 
     $sisaKosong = RaporNilaiAkhir::whereIn('anggota_rombel_id', $anggotaIds)
       ->where('status', 'draf')
@@ -642,6 +795,12 @@ class RaporKelasController extends Controller
         'difinalkan_oleh' => null,
         'difinalkan_pada' => null,
       ]);
+
+    // Penanda finalisasi ikut dicabut — guru dapat mengisi dan
+    // membatalkan kirimnya lagi seperti sebelum finalisasi.
+    RaporFinalisasiRombel::where('rombel_id', $rombel->id)
+      ->where('semester_id', $rombel->semester_id)
+      ->delete();
 
     return back()->with('success', "Kunci dibuka: {$jml} nilai rapor kembali berstatus draf.");
   }

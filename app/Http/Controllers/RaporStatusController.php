@@ -6,6 +6,7 @@ use App\Models\Pengampu;
 use App\Models\Ptk;
 use App\Models\RaporNilai;
 use App\Models\RaporNilaiAkhir;
+use App\Models\RaporPenilaian;
 use App\Models\Rombel;
 use App\Models\RombelAnggota;
 use App\Models\Sekolah;
@@ -88,6 +89,43 @@ class RaporStatusController extends Controller
     return $q->orderBy('tingkat')->orderBy('nama_rombel')->get();
   }
 
+  // Cermin dua helper penjaga agama dari RaporNilaiController —
+  // diperlukan agar persentase sel mapel agama tidak dihitung
+  // atas siswa yang memang tidak berhak atas varian itu.
+  private function normAgama(?string $agama): ?string
+  {
+    $s = strtolower(trim((string) $agama));
+    if ($s === '') {
+      return null;
+    }
+
+    return [
+      'katholik' => 'katolik',
+      'protestan' => 'kristen',
+      'budha' => 'buddha',
+      'konghucu' => 'khonghucu',
+    ][$s] ?? $s;
+  }
+
+  private function varianAgamaMaster($master): ?string
+  {
+    if ($master === null || ($master->grup_induk ?? null) !== 'AGAMA') {
+      return null;
+    }
+    $varian = $this->normAgama($master->nama_sub_mapel ?? null);
+    if ($varian !== null) {
+      return $varian;
+    }
+    $kode = strtolower((string) ($master->kode ?? ''));
+    foreach (['islam', 'kristen', 'katolik', 'katholik', 'hindu', 'buddha', 'budha', 'khonghucu', 'konghucu'] as $kata) {
+      if (str_contains($kode, $kata)) {
+        return $this->normAgama($kata);
+      }
+    }
+
+    return null;
+  }
+
   public function show(int $rombelId)
   {
     $this->pastikanAkses();
@@ -130,12 +168,55 @@ class RaporStatusController extends Controller
       }
     }
 
+    // Kelengkapan berbasis SEL (menyamai progres Input Nilai,
+    // 2026-12-03): sel = penilaian sumatif + sumatif akhir,
+    // dihitung hanya atas siswa yang berhak atas mapel itu
+    // (siswa beda agama tidak dihitung untuk varian agama lain).
+    $penilaianPerPengampu = [];
+    $selPerPengampu = [];
+    $saSelPerPengampu = [];
+    if ($pengampuIds !== []) {
+      foreach (RaporPenilaian::whereIn('pengampu_id', $pengampuIds)
+        ->selectRaw('pengampu_id, count(*) as jml')
+        ->groupBy('pengampu_id')->get() as $row) {
+        $penilaianPerPengampu[$row->pengampu_id] = (int) $row->jml;
+      }
+      foreach (RaporNilai::whereIn('pengampu_id', $pengampuIds)
+        ->where('jenis', 'sumatif')->whereNotNull('penilaian_id')
+        ->selectRaw('pengampu_id, count(*) as jml')
+        ->groupBy('pengampu_id')->get() as $row) {
+        $selPerPengampu[$row->pengampu_id] = (int) $row->jml;
+      }
+      foreach (RaporNilai::whereIn('pengampu_id', $pengampuIds)
+        ->where('jenis', 'sumatif_akhir')
+        ->selectRaw('pengampu_id, count(distinct anggota_rombel_id) as jml')
+        ->groupBy('pengampu_id')->get() as $row) {
+        $saSelPerPengampu[$row->pengampu_id] = (int) $row->jml;
+      }
+    }
+    $agamaPerAnggota = RombelAnggota::with('siswa:id,agama')
+      ->whereIn('id', $anggotaIds)->get()
+      ->mapWithKeys(fn ($a) => [$a->id => $a->siswa?->agama])->all();
+
     $baris = [];
     foreach ($pengampu as $p) {
       $na = $naPerPengampu[$p->id] ?? [];
       $draf = (int) ($na['draf'] ?? 0);
       $final = (int) ($na['final'] ?? 0);
       $sudahIsi = $isiPerPengampu[$p->id] ?? 0;
+
+      $varian = $this->varianAgamaMaster($p->mapping?->masterMapel);
+      $terblokir = 0;
+      if ($varian !== null) {
+        foreach ($agamaPerAnggota as $agama) {
+          $n = $this->normAgama($agama);
+          if ($n !== null && $n !== $varian) {
+            $terblokir++;
+          }
+        }
+      }
+      $selTotal = (($penilaianPerPengampu[$p->id] ?? 0) + 1) * max(0, $jumlahSiswa - $terblokir);
+      $selTerisi = ($selPerPengampu[$p->id] ?? 0) + ($saSelPerPengampu[$p->id] ?? 0);
 
       $status = 'Belum diisi';
       if ($jumlahSiswa > 0 && $final >= $jumlahSiswa) {
@@ -152,6 +233,9 @@ class RaporStatusController extends Controller
         'draf' => $draf,
         'final' => $final,
         'status' => $status,
+        'sel_terisi' => $selTerisi,
+        'sel_total' => $selTotal,
+        'persen_sel' => $selTotal > 0 ? (int) round($selTerisi / $selTotal * 100) : 0,
       ];
     }
 
@@ -184,6 +268,9 @@ class RaporStatusController extends Controller
           'draf' => $draf,
           'final' => $final,
           'status' => $status,
+          'sel_terisi' => 0,
+          'sel_total' => 0,
+          'persen_sel' => null,
         ];
       }
       usort($baris, fn ($a, $b) => strcmp(

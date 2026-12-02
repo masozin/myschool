@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Pengampu;
 use App\Models\Ptk;
+use App\Models\RaporFinalisasiRombel;
 use App\Models\RaporNilai;
 use App\Models\RaporNilaiAkhir;
 use App\Models\RaporPengaturanPengampu;
@@ -196,9 +197,16 @@ class RaporNilaiController extends Controller
           $status = 'Sedang diisi';
           $kelas = 'bg-label-warning';
         }
+        // Persentase progres berbasis SEL (permintaan pemilik
+        // 2026-12-03): berapa dari seluruh sel isian nilai
+        // (penilaian sumatif + sumatif akhir, untuk siswa yang
+        // tidak terblokir agama) yang sudah ada nilainya.
+        $selTotal = ($jmlPenilaian + 1) * max(0, $total - count($this->blokirAgama($p)));
+        $selTerisi = ($selPerPengampu[$p->id] ?? 0) + $saTerisi;
         $progres[$p->id] = [
           'total' => $total, 'terisi' => $terisi,
-          'persen' => $total > 0 ? (int) round($terisi / $total * 100) : 0,
+          'sel_total' => $selTotal, 'sel_terisi' => $selTerisi,
+          'persen' => $selTotal > 0 ? (int) round($selTerisi / $selTotal * 100) : 0,
           'status' => $status, 'kelas' => $kelas,
         ];
       }
@@ -1508,8 +1516,12 @@ class RaporNilaiController extends Controller
       ];
     }
 
+    $sudahFinalisasi = RaporFinalisasiRombel::where('rombel_id', $pengampu->rombel_id)
+      ->where('semester_id', $pengampu->semester_id)
+      ->exists();
+
     return view('content.rapor.nilai-deskripsi', compact(
-      'pengampu', 'semester', 'semesterKe', 'fase', 'anggota', 'akhir', 'bobotSet', 'deskripsiTampil'
+      'pengampu', 'semester', 'semesterKe', 'fase', 'anggota', 'akhir', 'bobotSet', 'deskripsiTampil', 'sudahFinalisasi'
     ));
   }
 
@@ -1521,6 +1533,47 @@ class RaporNilaiController extends Controller
   public function kirim(int $pengampuId)
   {
     $pengampu = $this->muatPengampu($pengampuId);
+
+    // Penjagaan kelengkapan (persetujuan pemilik 2026-12-03):
+    // kirim DITOLAK selama masih ada isian wajib yang kosong —
+    // sel penilaian sumatif atau sumatif akhir untuk siswa yang
+    // tidak terblokir agama, atau siswa yang nilai rapornya
+    // belum terbentuk. Pesan menyebut jumlah kekurangannya
+    // supaya guru tahu persis yang harus dilengkapi.
+    [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians, $bobotSet] =
+      $this->konteksKisi($pengampu);
+    $blokir = $this->blokirAgama($pengampu);
+    $selKosong = 0;
+    $saKosong = 0;
+    $nrKosong = 0;
+    foreach ($anggota as $a) {
+      if (isset($blokir[$a->id])) {
+        continue;
+      }
+      $selKosong += max(0, $penilaians->count() - count($nilai[$a->id]['P'] ?? []));
+      if (!isset($nilai[$a->id]['SA'])) {
+        $saKosong++;
+      }
+      $na = $akhir[$a->id] ?? null;
+      if (!$na || $na->nilai_akhir === null) {
+        $nrKosong++;
+      }
+    }
+    if ($selKosong > 0 || $saKosong > 0 || $nrKosong > 0) {
+      $kurang = [];
+      if ($selKosong > 0) {
+        $kurang[] = "{$selKosong} sel penilaian sumatif masih kosong";
+      }
+      if ($saKosong > 0) {
+        $kurang[] = "sumatif akhir belum diisi untuk {$saKosong} siswa";
+      }
+      if ($nrKosong > 0) {
+        $kurang[] = "nilai rapor belum terbentuk untuk {$nrKosong} siswa";
+      }
+
+      return back()->with('error', 'Kirim ditolak — isian belum lengkap: ' . implode('; ', $kurang) . '. Lengkapi dulu, lalu kirim lagi.');
+    }
+
     $terkirim = RaporNilaiAkhir::where('pengampu_id', $pengampu->id)
       ->where('status', 'draf')
       ->whereNotNull('nilai_akhir')
@@ -1534,7 +1587,40 @@ class RaporNilaiController extends Controller
       return back()->with('error', 'Belum ada nilai rapor berstatus draf untuk dikirim. Hitung nilai rapor dulu.');
     }
 
-    return back()->with('success', "Nilai terkirim & terkunci untuk {$terkirim} siswa. Nilai tidak dapat diubah lagi; pembukaan kunci lewat Rapor Kelas oleh admin/operator.");
+    return back()->with('success', "Nilai terkirim & terkunci untuk {$terkirim} siswa. Selama rombel belum difinalisasi wali kelas, kirim ini masih dapat dibatalkan lewat tombol Batalkan Kirim di halaman ini.");
+  }
+
+  /**
+   * Batalkan Kirim (aturan pemilik 2026-12-03): nilai yang
+   * sudah dikirim guru masih boleh dibatalkan — FINAL kembali
+   * menjadi draf — SELAMA rombel belum difinalisasi wali kelas
+   * lewat Rapor Kelas. Sesudah finalisasi, satu-satunya jalan
+   * adalah Buka Kunci oleh admin/operator.
+   */
+  public function batalKirim(int $pengampuId)
+  {
+    $pengampu = $this->muatPengampu($pengampuId);
+
+    $sudahFinalisasi = RaporFinalisasiRombel::where('rombel_id', $pengampu->rombel_id)
+      ->where('semester_id', $pengampu->semester_id)
+      ->exists();
+    if ($sudahFinalisasi) {
+      return back()->with('error', 'Kirim tidak dapat dibatalkan: rombel ini sudah difinalisasi oleh wali kelas. Minta Admin/Operator membuka kunci finalisasi lewat Rapor Kelas lebih dulu.');
+    }
+
+    $jml = RaporNilaiAkhir::where('pengampu_id', $pengampu->id)
+      ->where('status', 'final')
+      ->update([
+        'status' => 'draf',
+        'difinalkan_oleh' => null,
+        'difinalkan_pada' => null,
+      ]);
+
+    if ($jml === 0) {
+      return back()->with('error', 'Belum ada nilai terkirim (FINAL) pada pengampu ini untuk dibatalkan.');
+    }
+
+    return back()->with('success', "Kirim dibatalkan: {$jml} nilai rapor kembali berstatus draf dan dapat diubah lagi.");
   }
 
   /**

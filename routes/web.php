@@ -406,6 +406,7 @@ Route::controller(RaporNilaiController::class)
     Route::post('/nilai/{pengampuId}/bobot', 'simpanBobot')->name('rapor.nilai.bobot');
     Route::get('/nilai/{pengampuId}/deskripsi', 'gridDeskripsi')->name('rapor.nilai.deskripsi');
     Route::post('/nilai/{pengampuId}/kirim', 'kirim')->name('rapor.nilai.kirim');
+    Route::post('/nilai/{pengampuId}/batal-kirim', 'batalKirim')->name('rapor.nilai.batal_kirim');
     Route::post('/nilai/{pengampuId}/deskripsi/reset', 'resetDeskripsi')->name('rapor.nilai.deskripsi.reset');
     Route::get('/nilai/{pengampuId}/impor', 'impor')->name('rapor.nilai.impor');
     Route::get('/nilai/{pengampuId}/impor/template', 'templateImpor')->name('rapor.nilai.impor.template');
@@ -441,6 +442,7 @@ Route::controller(RaporKelasController::class)
     Route::post('/kelas/{rombelId}/kehadiran/impor/pratinjau', 'pratinjauImporKehadiran')->name('rapor.kelas.kehadiran.impor.pratinjau');
     Route::post('/kelas/{rombelId}/kehadiran/impor/terapkan', 'terapkanImporKehadiran')->name('rapor.kelas.kehadiran.impor.terapkan');
     Route::get('/kelas/{rombelId}/catatan', 'catatan')->name('rapor.kelas.catatan');
+    Route::get('/kelas/{rombelId}/cek-kelengkapan', 'cekKelengkapan')->name('rapor.kelas.cek');
     Route::get('/kelas/{rombelId}/kenaikan', 'kenaikan')->name('rapor.kelas.kenaikan');
     Route::get('/kelas/{rombelId}/kelulusan', 'kelulusan')->name('rapor.kelas.kelulusan');
     Route::post('/kelas/{rombelId}/pelengkap', 'simpanPelengkap')->name('rapor.kelas.pelengkap');

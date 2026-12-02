@@ -124,18 +124,33 @@
         @endforeach
 
         <hr>
+        @php($adaFinal = collect($akhir)->contains(fn ($x) => $x && $x->status === 'final'))
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
           <p class="text-muted mb-0" style="max-width:38rem">
             Tombol <strong>Kirim</strong> mengunci salinan nilai rapor pengampu ini: semua nilai berstatus
-            Draf menjadi FINAL dan tidak dapat diubah lagi. Pembukaan kunci dilakukan admin/operator
-            lewat halaman Rapor Kelas.
+            Draf menjadi FINAL dan tidak dapat diubah lagi. Kirim akan ditolak selama masih ada penilaian
+            sumatif atau sumatif akhir yang kosong. Selama rombel belum difinalisasi wali kelas,
+            kirim masih dapat dibatalkan dengan tombol <strong>Batalkan Kirim</strong>; sesudah finalisasi,
+            pembukaan kunci hanya lewat admin/operator di halaman Rapor Kelas.
           </p>
-          <form method="POST" action="{{ route('rapor.nilai.kirim', $pengampu->id) }}"
-            onsubmit="return confirm('Kirim dan kunci nilai rapor pengampu ini? Nilai berstatus Draf akan menjadi FINAL dan tidak dapat diubah lagi.')">
-            @csrf
-            <button type="submit" class="btn btn-warning"><i class="ri ri-send-plane-line me-1"></i>Kirim &amp; Kunci Nilai</button>
-          </form>
+          <div class="d-flex flex-wrap gap-2">
+            @if ($adaFinal && !$sudahFinalisasi)
+              <form method="POST" action="{{ route('rapor.nilai.batal_kirim', $pengampu->id) }}"
+                onsubmit="return confirm('Batalkan kirim pengampu ini? Nilai FINAL kembali menjadi Draf dan dapat diubah lagi.')">
+                @csrf
+                <button type="submit" class="btn btn-outline-warning"><i class="ri ri-arrow-go-back-line me-1"></i>Batalkan Kirim</button>
+              </form>
+            @endif
+            <form method="POST" action="{{ route('rapor.nilai.kirim', $pengampu->id) }}"
+              onsubmit="return confirm('Kirim dan kunci nilai rapor pengampu ini? Nilai berstatus Draf akan menjadi FINAL dan tidak dapat diubah lagi.')">
+              @csrf
+              <button type="submit" class="btn btn-warning"><i class="ri ri-send-plane-line me-1"></i>Kirim &amp; Kunci Nilai</button>
+            </form>
+          </div>
         </div>
+        @if ($adaFinal && $sudahFinalisasi)
+          <p class="text-muted small mt-2 mb-0">Rombel ini sudah difinalisasi wali kelas — kirim tidak dapat dibatalkan lagi dari halaman ini.</p>
+        @endif
       @endif
     </div>
   </div>

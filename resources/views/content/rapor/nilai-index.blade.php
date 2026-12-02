@@ -46,7 +46,7 @@
                         <div class="progress flex-grow-1" style="height:6px">
                           <div class="progress-bar" role="progressbar" style="width:{{ $pr['persen'] }}%"></div>
                         </div>
-                        <span class="small text-muted text-nowrap">{{ $pr['terisi'] }}/{{ $pr['total'] }} siswa</span>
+                        <span class="small text-muted text-nowrap">{{ $pr['sel_terisi'] }}/{{ $pr['sel_total'] }} sel ({{ $pr['persen'] }}%)</span>
                       </div>
                     @endif
                   </td>

@@ -68,6 +68,7 @@
               <a href="{{ route('rapor.kelas.status', $r->id) }}" class="btn btn-outline-info btn-sm"><i class="ri ri-pulse-line me-1"></i>Status</a>
               <a href="{{ route('rapor.kelas.kehadiran', $r->id) }}" class="btn btn-outline-primary btn-sm"><i class="ri ri-calendar-check-line me-1"></i>Kehadiran</a>
               <a href="{{ route('rapor.kelas.catatan', $r->id) }}" class="btn btn-outline-primary btn-sm"><i class="ri ri-sticky-note-line me-1"></i>Catatan Wali Kelas</a>
+              <a href="{{ route('rapor.kelas.cek', $r->id) }}" class="btn btn-outline-dark btn-sm"><i class="ri ri-list-check me-1"></i>Cek Kelengkapan</a>
               @if ($semesterGenap && !($ringkasan[$r->id]['kelas_akhir'] ?? false))
                 <a href="{{ route('rapor.kelas.kenaikan', $r->id) }}" class="btn btn-outline-success btn-sm"><i class="ri ri-arrow-up-circle-line me-1"></i>Kenaikan Kelas</a>
               @endif
