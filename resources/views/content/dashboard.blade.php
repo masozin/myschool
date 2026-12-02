@@ -350,7 +350,7 @@
             <div class="card-body">
               <div class="d-flex align-items-start gap-3 mb-4">
                 @if ($logo)
-                  <img src="{{ $logo->url }}" alt="Logo sekolah"
+                  <img src="{{ $logoUrl }}" alt="Logo sekolah"
                     class="db-tile-lg rounded-3 border object-fit-contain" onerror="this.style.display='none'" />
                 @else
                   <span class="db-tile db-tile-lg bg-label-primary text-primary">
@@ -429,7 +429,7 @@
               <div class="modal-body">
                 <div class="d-flex align-items-center gap-3 mb-4">
                   @if ($logo)
-                    <img src="{{ $logo->url }}" alt="Logo sekolah"
+                    <img src="{{ $logoUrl }}" alt="Logo sekolah"
                       class="db-tile-lg rounded-3 border object-fit-contain" onerror="this.style.display='none'" />
                   @else
                     <span class="db-tile db-tile-lg bg-label-primary text-primary">

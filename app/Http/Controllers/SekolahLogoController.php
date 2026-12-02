@@ -120,7 +120,8 @@ class SekolahLogoController extends Controller
   {
     abort_unless(array_key_exists($tipe, $this->tipeAset), 404);
 
-    $sekolahId = Auth::user()->ptk->sekolah_id;
+    $sekolahId = Auth::user()->ptk?->sekolah_id;
+    abort_unless($sekolahId, 404);
 
     $aset = SekolahLogo::where('sekolah_id', $sekolahId)
       ->where('tipe', $tipe)

@@ -145,6 +145,14 @@ class DashboardController extends Controller
         // 'logo' sehingga tidak pernah ketemu dan dashboard
         // selalu menampilkan ikon).
         $data['logo']            = $sekolah->aset(SekolahLogo::TIPE_LOGO_SEKOLAH);
+        // URL logo lewat rute /logo/lihat (berkas dialirkan dari
+        // disk) — BUKAN asset('storage/...'): URL /storage butuh
+        // symlink public/storage yang di sebagian pemasangan
+        // (Laragon lokal / shared hosting) tidak ada, sehingga
+        // gambarnya pecah lalu disembunyikan onerror di blade.
+        $data['logoUrl']         = $data['logo']
+          ? url('/logo/lihat/' . SekolahLogo::TIPE_LOGO_SEKOLAH)
+          : null;
 
         // Alamat web sekolah untuk kartu dashboard: web publik
         // dari fitur Web Sekolah (aktif + fitur sekolahnya aktif)

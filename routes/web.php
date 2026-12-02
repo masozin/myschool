@@ -707,10 +707,16 @@ Route::controller(SekolahLogoController::class)
   ->middleware(['auth:sanctum', 'role:Operator Sekolah'])
   ->group(function () {
     Route::get('/', 'index')->name('logo');
-    Route::get('/lihat/{tipe}', 'lihat');
     Route::post('/upload', 'upload');
     Route::post('/hapus', 'hapus');
   });
+
+// Lihat aset dibuka untuk semua pengguna yang masuk: controller
+// membatasinya ke sekolah pengguna sendiri, dan dashboard semua
+// peran memakainya untuk menampilkan logo sekolah. Pengelolaan
+// (unggah/hapus/halaman) tetap khusus Operator Sekolah di atas.
+Route::get('/logo/lihat/{tipe}', [SekolahLogoController::class, 'lihat'])
+  ->middleware('auth:sanctum');
 
 
 /*
