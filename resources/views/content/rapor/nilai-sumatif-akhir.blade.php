@@ -55,9 +55,9 @@
         @if ($jmlFinal > 0)
           <div class="alert alert-warning py-2">
             @if ($jmlFinal >= $anggota->count())
-              Seluruh nilai rapor pengampu ini sudah <strong>FINAL</strong> dan terkunci — tidak ada sel yang bisa diubah. Untuk mengubahnya, batalkan kirim di halaman Deskripsi &amp; Nilai Rapor (selama rombel belum difinalisasi wali kelas).
+              Seluruh nilai rapor pengampu ini sudah <strong>dikirim</strong> dan terkunci — tidak ada sel yang bisa diubah. Untuk mengubahnya, batalkan kirim di halaman Deskripsi &amp; Nilai Rapor (selama rombel belum difinalisasi wali kelas).
             @else
-              {{ $jmlFinal }} siswa nilai rapornya sudah <strong>FINAL</strong> — selnya terkunci dan tidak bisa diubah. Untuk mengubahnya, batalkan kirim di halaman Deskripsi &amp; Nilai Rapor (selama rombel belum difinalisasi wali kelas).
+              {{ $jmlFinal }} siswa nilai rapornya sudah <strong>dikirim</strong> — selnya terkunci dan tidak bisa diubah. Untuk mengubahnya, batalkan kirim di halaman Deskripsi &amp; Nilai Rapor (selama rombel belum difinalisasi wali kelas).
             @endif
           </div>
         @endif
@@ -87,7 +87,7 @@
                       <span class="badge bg-secondary d-block mt-1" style="white-space:normal">Agama: {{ $blokirAgama[$a->id] }} — tidak diisi di mapel ini</span>
                     @endif
                     @if ($sudahFinal)
-                      <span class="badge bg-label-success d-block mt-1" style="white-space:normal">Nilai Rapor FINAL — terkunci</span>
+                      <span class="badge bg-label-success d-block mt-1" style="white-space:normal">Nilai Rapor Dikirim — terkunci</span>
                     @endif
                   </td>
                   <td>

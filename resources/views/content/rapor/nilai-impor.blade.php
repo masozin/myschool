@@ -39,7 +39,7 @@
         <li><strong>Unggah</strong> berkasnya di sini, periksa pratinjau per sel, lalu tekan <strong>Terapkan Impor</strong>.</li>
       </ol>
       <p class="text-muted">
-        Aturan: sel yang dikosongkan <strong>tidak mengubah</strong> nilai tersimpan; siswa yang nilai rapornya sudah FINAL dilewati;
+        Aturan: sel yang dikosongkan <strong>tidak mengubah</strong> nilai tersimpan; siswa yang nilai rapornya sudah dikirim dilewati;
         nilai harus angka 0–100. Siswa dicocokkan lewat NISN (cadangan: nama persis).
       </p>
       <div class="d-flex flex-wrap gap-2">
@@ -48,7 +48,7 @@
         </a>
       </div>
       @if ($semuaTerkunci ?? false)
-        <div class="alert alert-warning mt-3 mb-0">Semua nilai rapor pengampu ini sudah <strong>FINAL</strong> (atau terblokir agama) — impor dikunci. Batalkan kirim dulu di halaman Deskripsi &amp; Nilai Rapor bila memang perlu mengubah nilai.</div>
+        <div class="alert alert-warning mt-3 mb-0">Semua nilai rapor pengampu ini sudah <strong>dikirim</strong> (atau terblokir agama) — impor dikunci. Batalkan kirim dulu di halaman Deskripsi &amp; Nilai Rapor bila memang perlu mengubah nilai.</div>
       @endif
       <form method="POST" action="{{ route('rapor.nilai.impor.pratinjau', $pengampu->id) }}" enctype="multipart/form-data" class="mt-3 form-proses">
         @csrf
@@ -77,7 +77,7 @@
           <span class="badge bg-label-warning">Berubah (lama → baru)</span>
           <span class="badge bg-label-secondary">Sama / Kosong</span>
           <span class="badge bg-label-danger">Ralat (dilewati)</span>
-          <span class="badge bg-label-dark">Terkunci FINAL (dilewati)</span>
+          <span class="badge bg-label-dark">Terkunci — sudah dikirim (dilewati)</span>
         </p>
         @if (!empty($pratinjau['tak_ditemukan']))
           <div class="alert alert-warning">Baris berikut tidak ditemukan di rombel ini dan dilewati: {{ implode(', ', $pratinjau['tak_ditemukan']) }}</div>
@@ -104,7 +104,7 @@
               @foreach ($pratinjau['tampilan'] as $baris)
                 <tr>
                   <td>{{ $loop->iteration }}</td>
-                  <td>{{ $baris['nama'] }}@if ($baris['terkunci']) <span class="badge bg-label-dark">FINAL</span>@endif</td>
+                  <td>{{ $baris['nama'] }}@if ($baris['terkunci']) <span class="badge bg-label-dark">Dikirim</span>@endif</td>
                   @foreach ($pratinjau['kolom'] as $kunciKolom)
                     <td>
                       @if (($baris['sel'][$kunciKolom]['status'] ?? 'kosong') === 'baru')

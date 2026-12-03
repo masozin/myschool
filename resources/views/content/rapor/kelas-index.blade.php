@@ -69,7 +69,7 @@
             <div class="d-flex flex-wrap gap-1">
               <span class="badge bg-label-primary">{{ $ringkasan[$r->id]['siswa'] ?? 0 }} Siswa</span>
               <span class="badge bg-label-info">Nilai Rapor Draf {{ $ringkasan[$r->id]['draf'] ?? 0 }}</span>
-              <span class="badge bg-label-success">Nilai Rapor Final {{ $ringkasan[$r->id]['final'] ?? 0 }}</span>
+              <span class="badge bg-label-success">{{ ($ringkasan[$r->id]['sudah_finalisasi'] ?? false) ? 'Nilai Rapor Final' : 'Nilai Rapor Dikirim' }} {{ $ringkasan[$r->id]['final'] ?? 0 }}</span>
             </div>
           </div>
           <div class="card-footer">

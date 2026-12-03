@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Pengampu;
 use App\Models\Ptk;
 use App\Models\RaporNilai;
+use App\Models\RaporFinalisasiRombel;
 use App\Models\RaporNilaiAkhir;
 use App\Models\RaporPenilaian;
 use App\Models\Rombel;
@@ -279,6 +280,9 @@ class RaporStatusController extends Controller
       ));
     }
 
-    return view('content.rapor.status', compact('semester', 'rombel', 'jumlahSiswa', 'baris'));
+    $sudahFinalisasi = RaporFinalisasiRombel::where('rombel_id', $rombel->id)
+      ->where('semester_id', $rombel->semester_id)->exists();
+
+    return view('content.rapor.status', compact('semester', 'rombel', 'jumlahSiswa', 'baris', 'sudahFinalisasi'));
   }
 }

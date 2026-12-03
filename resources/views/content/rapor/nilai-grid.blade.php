@@ -66,12 +66,12 @@
               <span class="badge bg-primary rounded-pill">3</span>
               <strong>Deskripsi &amp; Kirim</strong>
               @if ($langkah['total'] > 0 && $langkah['final'] >= $langkah['total'])
-                <span class="badge bg-success ms-auto">Sudah FINAL</span>
+                <span class="badge bg-success ms-auto">{{ ($sudahFinalisasi ?? false) ? 'Sudah FINAL' : 'Sudah Dikirim' }}</span>
               @elseif ($langkah['total'] > 0 && $langkah['na'] >= $langkah['total'] && $langkah['sa'] >= $langkah['total'] && $langkah['penilaian_lengkap'])
                 <span class="badge bg-label-primary ms-auto">Siap dikirim</span>
               @endif
             </div>
-            <p class="text-muted small mb-2">Nilai akhir terbentuk untuk {{ $langkah['na'] }} dari {{ $langkah['total'] }} siswa @if ($langkah['final'] > 0) — {{ $langkah['final'] }} sudah FINAL @endif. Periksa deskripsinya, lalu kunci dengan tombol Kirim di sana.</p>
+            <p class="text-muted small mb-2">Nilai akhir terbentuk untuk {{ $langkah['na'] }} dari {{ $langkah['total'] }} siswa @if ($langkah['final'] > 0) — {{ $langkah['final'] }} {{ ($sudahFinalisasi ?? false) ? 'sudah FINAL' : 'sudah dikirim' }} @endif. Periksa deskripsinya, lalu kunci dengan tombol Kirim di sana.</p>
             <a href="{{ route('rapor.nilai.deskripsi', $pengampu->id) }}" class="btn btn-primary btn-sm"><i class="ri ri-file-text-line me-1"></i>Periksa &amp; Kirim</a>
           </div>
         </div>
@@ -82,7 +82,7 @@
         <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modal-konversi" @if (($langkah['final'] ?? 0) > 0) disabled @endif><i class="ri ri-exchange-line me-1"></i>Konversi Nilai</button>
       </div>
       @if (($langkah['final'] ?? 0) > 0)
-        <div class="alert alert-info mt-3 mb-0 py-2">Bobot dan Konversi dikunci karena pengampu ini sudah dikirim (ada nilai rapor FINAL). Batalkan kirim dulu di halaman Deskripsi &amp; Nilai Rapor bila perlu mengubahnya.</div>
+        <div class="alert alert-info mt-3 mb-0 py-2">Bobot dan Konversi dikunci karena pengampu ini sudah dikirim (nilai rapornya sudah dikirim). Batalkan kirim dulu di halaman Deskripsi &amp; Nilai Rapor bila perlu mengubahnya.</div>
       @endif
       @if ($penilaians->isEmpty())
         <div class="alert alert-warning mt-3 mb-0">
@@ -119,7 +119,7 @@
                   @if (isset($akhir[$a->id]) && $akhir[$a->id]->nilai_akhir !== null)
                     <strong>{{ rtrim(rtrim(number_format((float) $akhir[$a->id]->nilai_akhir, 2, '.', ''), '0'), '.') }}</strong>
                     @if ($akhir[$a->id]->status === 'final')
-                      <span class="badge bg-success">FINAL</span>
+                      <span class="badge bg-success">{{ ($sudahFinalisasi ?? false) ? 'FINAL' : 'Dikirim' }}</span>
                     @endif
                   @endif
                   @if (!isset($akhir[$a->id]) || $akhir[$a->id]->nilai_akhir === null)
@@ -198,7 +198,7 @@
           <p class="text-muted small">
             Menyesuaikan sebaran nilai satu kolom secara adil: nilai terendah saat ini dipetakan ke batas
             bawah baru, nilai tertinggi ke batas atas baru, dan nilai di antaranya digeser sebanding.
-            Urutan siswa tidak berubah. Siswa yang nilainya sudah FINAL atau beda agama tidak diubah.
+            Urutan siswa tidak berubah. Siswa yang nilainya sudah dikirim atau beda agama tidak diubah.
           </p>
           <div class="mb-3">
             <label class="form-label" for="konv-target">Nilai yang dikonversi</label>

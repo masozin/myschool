@@ -62,7 +62,7 @@
                     @if (!isset($statusFinal[$a->id]))
                       <span class="badge bg-label-secondary">Belum ada nilai</span>
                     @elseif ($statusFinal[$a->id] === true)
-                      <span class="badge bg-success">FINAL</span>
+                      <span class="badge bg-success">{{ ($sudahFinalisasi ?? false) ? 'FINAL' : 'Dikirim' }}</span>
                     @else
                       <span class="badge bg-label-warning">Draf</span>
                     @endif
@@ -81,7 +81,7 @@
             </tfoot>
           </table>
         </div>
-        <p class="text-muted mb-0">Status FINAL berarti seluruh nilai rapor siswa itu sudah dikunci lewat finalisasi Rapor Kelas; Draf berarti masih ada yang belum final.</p>
+        <p class="text-muted mb-0">Status Dikirim berarti seluruh nilai rapor siswa itu sudah dikirim gurunya dan terkunci; sesudah rombel difinalisasi wali kelas, statusnya menjadi FINAL. Draf berarti masih ada yang belum dikirim.</p>
       @endif
     </div>
   </div>

@@ -82,7 +82,7 @@
                         {{ $a->siswa?->nama_siswa ?? '-' }}
                         <div class="mt-1">
                           @if ($akhir[$a->id]->status === 'final')
-                            <span class="badge bg-success">FINAL</span>
+                            <span class="badge bg-success">{{ $sudahFinalisasi ? 'FINAL' : 'Dikirim' }}</span>
                           @endif
                           @if ($akhir[$a->id]->status !== 'final')
                             <span class="badge bg-secondary">Draf</span>
@@ -137,7 +137,7 @@
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
           <p class="text-muted mb-0" style="max-width:38rem">
             Tombol <strong>Kirim</strong> mengunci salinan nilai rapor pengampu ini: semua nilai berstatus
-            Draf menjadi FINAL dan tidak dapat diubah lagi. Kirim akan ditolak selama masih ada penilaian
+            Draf menjadi terkirim dan terkunci, tidak dapat diubah lagi. Kirim akan ditolak selama masih ada penilaian
             sumatif atau sumatif akhir yang kosong. Selama rombel belum difinalisasi wali kelas,
             kirim masih dapat dibatalkan dengan tombol <strong>Batalkan Kirim</strong>; sesudah finalisasi,
             pembukaan kunci hanya lewat admin/operator di halaman Rapor Kelas.

@@ -64,7 +64,7 @@
         <div class="alert alert-warning mt-3 mb-0">Belum ada penilaian. Tekan Tambah Penilaian untuk membuat yang pertama.</div>
       @endif
       @if ($adaFinal)
-        <div class="alert alert-info mt-3 mb-0 py-2">Struktur penilaian dikunci karena pengampu ini sudah dikirim (ada nilai rapor FINAL): tambah, ubah, dan hapus penilaian tidak bisa dilakukan. Batalkan kirim dulu di halaman Deskripsi &amp; Nilai Rapor bila perlu mengubahnya.</div>
+        <div class="alert alert-info mt-3 mb-0 py-2">Struktur penilaian dikunci karena pengampu ini sudah dikirim (nilai rapornya sudah dikirim): tambah, ubah, dan hapus penilaian tidak bisa dilakukan. Batalkan kirim dulu di halaman Deskripsi &amp; Nilai Rapor bila perlu mengubahnya.</div>
       @endif
     </div>
   </div>
@@ -78,9 +78,9 @@
           @if ($jmlFinal > 0)
             <div class="alert alert-warning py-2">
               @if ($jmlFinal >= $anggota->count())
-                Seluruh nilai rapor pengampu ini sudah <strong>FINAL</strong> dan terkunci — tidak ada sel yang bisa diubah. Untuk mengubahnya, batalkan kirim di halaman Deskripsi &amp; Nilai Rapor (selama rombel belum difinalisasi wali kelas).
+                Seluruh nilai rapor pengampu ini sudah <strong>dikirim</strong> dan terkunci — tidak ada sel yang bisa diubah. Untuk mengubahnya, batalkan kirim di halaman Deskripsi &amp; Nilai Rapor (selama rombel belum difinalisasi wali kelas).
               @else
-                {{ $jmlFinal }} siswa nilai rapornya sudah <strong>FINAL</strong> — selnya terkunci dan tidak bisa diubah. Untuk mengubahnya, batalkan kirim di halaman Deskripsi &amp; Nilai Rapor (selama rombel belum difinalisasi wali kelas).
+                {{ $jmlFinal }} siswa nilai rapornya sudah <strong>dikirim</strong> — selnya terkunci dan tidak bisa diubah. Untuk mengubahnya, batalkan kirim di halaman Deskripsi &amp; Nilai Rapor (selama rombel belum difinalisasi wali kelas).
               @endif
             </div>
           @endif
@@ -125,7 +125,7 @@
                         <span class="badge bg-secondary d-block mt-1" style="white-space:normal">Agama: {{ $blokirAgama[$a->id] }} — tidak diisi di mapel ini</span>
                       @endif
                       @if ($sudahFinal)
-                        <span class="badge bg-label-success d-block mt-1" style="white-space:normal">Nilai Rapor FINAL — terkunci</span>
+                        <span class="badge bg-label-success d-block mt-1" style="white-space:normal">Nilai Rapor Dikirim — terkunci</span>
                       @endif
                     </td>
                     @foreach ($penilaians as $p)

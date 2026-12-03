@@ -187,6 +187,9 @@ class RaporKelasController extends Controller
         $naPerRombel[$rid][$row->status] = ($naPerRombel[$rid][$row->status] ?? 0) + (int) $row->jml;
       }
     }
+    $finalisasiSet = $rombelIds === [] ? []
+      : RaporFinalisasiRombel::whereIn('rombel_id', $rombelIds)
+        ->where('semester_id', $semester->id)->pluck('rombel_id')->flip()->all();
     $jenjangPerSekolah = $rombelIds === [] ? collect()
       : Sekolah::whereIn('id', $rombels->pluck('sekolah_id')->unique()->all())->pluck('jenjang', 'id');
 
@@ -198,6 +201,7 @@ class RaporKelasController extends Controller
         'draf' => (int) ($na['draf'] ?? 0),
         'final' => (int) ($na['final'] ?? 0),
         'bisa_isi' => $this->adalahWali($r),
+        'sudah_finalisasi' => isset($finalisasiSet[$r->id]),
         'kelas_akhir' => $this->kelasAkhir($r, $jenjangPerSekolah[$r->sekolah_id] ?? null),
       ];
     }

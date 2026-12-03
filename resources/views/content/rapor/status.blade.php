@@ -48,7 +48,7 @@
                   <td>{{ $b['final'] }}</td>
                   <td>
                     @if ($b['status'] === 'Final')
-                      <span class="badge bg-success">Final</span>
+                      <span class="badge bg-success">{{ ($sudahFinalisasi ?? false) ? 'Final' : 'Dikirim' }}</span>
                     @endif
                     @if ($b['status'] === 'Lengkap, belum final')
                       <span class="badge bg-info">Lengkap, belum final</span>

@@ -682,7 +682,7 @@ class RaporNilaiController extends Controller
         continue;
       }
       $lama = $kolom[$a->id];
-      $dilewati = in_array($a->id, $finalIds, true) ? 'Sudah FINAL'
+      $dilewati = in_array($a->id, $finalIds, true) ? 'Sudah dikirim'
         : (isset($blokir[$a->id]) ? 'Agama berbeda' : null);
       $baru = $dilewati !== null ? $lama
         : $this->nilaiKonversi($lama, $par['bawah_lama'], $par['atas_lama'], $par['bawah_baru'], $par['atas_baru']);
@@ -753,7 +753,7 @@ class RaporNilaiController extends Controller
 
     $pesan = "Konversi nilai diterapkan: {$tersimpan} nilai diubah dan nilai rapornya dihitung ulang.";
     if ($terkunci > 0) {
-      $pesan .= " {$terkunci} nilai dilewati karena sudah FINAL.";
+      $pesan .= " {$terkunci} nilai dilewati karena sudah dikirim.";
     }
     if ($terblokir > 0) {
       $pesan .= " {$terblokir} nilai dilewati karena agama siswa berbeda.";
@@ -809,9 +809,12 @@ class RaporNilaiController extends Controller
     $langkah['penilaian_lengkap'] = $penilaians->count() > 0 && $selTerisi >= $selDiharapkan;
     $langkah['sel_kosong'] = max(0, $selDiharapkan - $selTerisi);
 
+    $sudahFinalisasi = RaporFinalisasiRombel::where('rombel_id', $pengampu->rombel_id)
+      ->where('semester_id', $semester->id)->exists();
+
     return view('content.rapor.nilai-grid', compact(
       'pengampu', 'semester', 'semesterKe', 'fase', 'tps', 'anggota', 'nilai',
-      'akhir', 'targets', 'penilaians', 'ringkasan', 'bobotSet', 'langkah'
+      'akhir', 'targets', 'penilaians', 'ringkasan', 'bobotSet', 'langkah', 'sudahFinalisasi'
     ));
   }
 
@@ -840,7 +843,7 @@ class RaporNilaiController extends Controller
     if ($tersimpan === 0 && ($terkunci + $terblokir) > 0) {
       $alasan = [];
       if ($terkunci > 0) {
-        $alasan[] = "{$terkunci} sel karena nilai rapornya sudah FINAL";
+        $alasan[] = "{$terkunci} sel karena nilai rapornya sudah dikirim";
       }
       if ($terblokir > 0) {
         $alasan[] = "{$terblokir} sel karena agama siswa berbeda dengan mapel ini";
@@ -855,7 +858,7 @@ class RaporNilaiController extends Controller
 
     $pesan = "{$label} tersimpan ({$tersimpan} sel berubah). Nilai rapor & deskripsi diperbarui otomatis.";
     if ($terkunci > 0) {
-      $pesan .= " {$terkunci} sel dilewati karena nilai rapornya sudah FINAL.";
+      $pesan .= " {$terkunci} sel dilewati karena nilai rapornya sudah dikirim.";
     }
     if ($terblokir > 0) {
       $pesan .= " {$terblokir} sel dilewati karena agama siswa berbeda dengan mapel ini.";
@@ -951,7 +954,7 @@ class RaporNilaiController extends Controller
       return null;
     }
 
-    return back()->with('error', "Tidak bisa {$aksi}: pengampu ini sudah dikirim (ada nilai rapor FINAL) sehingga struktur penilaiannya dikunci. Batalkan kirim dulu di halaman Deskripsi & Nilai Rapor bila memang perlu mengubahnya (selama rombel belum difinalisasi wali kelas).");
+    return back()->with('error', "Tidak bisa {$aksi}: pengampu ini sudah dikirim (nilai rapornya terkunci) sehingga struktur penilaiannya dikunci. Batalkan kirim dulu di halaman Deskripsi & Nilai Rapor bila memang perlu mengubahnya (selama rombel belum difinalisasi wali kelas).");
   }
 
   public function storePenilaian(Request $request, int $pengampuId)
@@ -1221,7 +1224,7 @@ class RaporNilaiController extends Controller
     $pengampu = $this->muatPengampu($pengampuId);
     [$smt, $smtKe, $faseX, $mmId, $tpsX, $anggotaX, $nilaiX, $akhirX] = $this->konteksKisi($pengampu);
     if ($this->imporTerkunciPenuh($anggotaX, $akhirX, $this->blokirAgama($pengampu))) {
-      return back()->with('error', 'Impor tidak bisa dilakukan: semua nilai rapor pengampu ini sudah FINAL (atau terblokir agama). Batalkan kirim dulu di halaman Deskripsi & Nilai Rapor bila memang perlu mengubah nilai.');
+      return back()->with('error', 'Impor tidak bisa dilakukan: semua nilai rapor pengampu ini sudah dikirim (atau terblokir agama). Batalkan kirim dulu di halaman Deskripsi & Nilai Rapor bila memang perlu mengubah nilai.');
     }
     $request->validate(['file_excel' => 'required|file|mimes:xlsx,xls|max:5120']);
     [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians, $bobotSet] =
@@ -1357,7 +1360,7 @@ class RaporNilaiController extends Controller
 
     $pesan = "Impor nilai diterapkan ({$tersimpan} sel tersimpan). Nilai akhir & deskripsi diperbarui otomatis.";
     if ($terkunci > 0) {
-      $pesan .= " {$terkunci} sel dilewati karena FINAL.";
+      $pesan .= " {$terkunci} sel dilewati karena sudah dikirim.";
     }
     if ($terblokir > 0) {
       $pesan .= " {$terblokir} sel dilewati karena agama siswa berbeda dengan mapel ini.";

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Exports\RaporLegerExport;
 use App\Models\Ptk;
+use App\Models\RaporFinalisasiRombel;
 use App\Models\RaporNilaiAkhir;
 use App\Models\Rombel;
 use App\Models\RombelAnggota;
@@ -196,6 +197,8 @@ class RaporLegerController extends Controller
       abort(404, 'Rombel tidak ditemukan atau bukan bimbingan Anda.');
     }
     $data = $this->dataLeger($rombel);
+    $data['sudahFinalisasi'] = RaporFinalisasiRombel::where('rombel_id', $rombel->id)
+      ->where('semester_id', $semester->id)->exists();
 
     return view('content.rapor.leger', array_merge(compact('semester', 'rombel'), $data));
   }
@@ -209,6 +212,8 @@ class RaporLegerController extends Controller
       abort(404, 'Rombel tidak ditemukan atau bukan bimbingan Anda.');
     }
     $data = $this->dataLeger($rombel);
+    $sudahFinalisasiExcel = RaporFinalisasiRombel::where('rombel_id', $rombel->id)
+      ->where('semester_id', $semester->id)->exists();
 
     $headings = array_merge(
       ['No', 'Nama Siswa'],
@@ -232,7 +237,7 @@ class RaporLegerController extends Controller
       // hasil akhir tanpa penanda.
       $row[] = !isset($data['statusFinal'][$a->id])
         ? 'Belum ada nilai'
-        : ($data['statusFinal'][$a->id] ? 'FINAL' : 'Draf');
+        : ($data['statusFinal'][$a->id] ? ($sudahFinalisasiExcel ? 'FINAL' : 'Dikirim') : 'Draf');
       $rows[] = $row;
     }
     $rataRow = ['', 'Rata-rata Kelas'];
