@@ -38,11 +38,16 @@
       <a href="{{ route('rapor.nilai.grid', $pengampu->id) }}" class="btn btn-outline-secondary btn-sm">Kembali ke Pratinjau</a>
     </div>
     <div class="card-body">
+      @php($jmlTerkirimHitung = collect($akhir)->where('status', 'final')->count())
+      @php($semuaTerkirimHitung = $anggota->isNotEmpty() && $jmlTerkirimHitung >= $anggota->count())
       <form method="POST" action="{{ route('rapor.nilai.hitung', $pengampu->id) }}" class="d-flex flex-wrap gap-3 align-items-center mb-4 form-proses">
         @csrf
-        <button type="submit" class="btn btn-success" @if (($sudahFinalisasi ?? false)) disabled @endif>Hitung Nilai Rapor &amp; Susun Deskripsi</button>
-        <span class="text-muted">Nilai akhir &amp; deskripsi sebenarnya terhitung otomatis setiap kali nilai disimpan — tombol ini hanya untuk menghitung ulang secara manual. Deskripsi bertanda <span class="badge bg-info">Disunting</span> tidak ditimpa hitung otomatis; kembalikan ke susunan otomatis dengan tombol Reset per siswa.</span>
+        <button type="submit" class="btn btn-success" @if (($sudahFinalisasi ?? false) || ($semuaTerkirimHitung ?? false)) disabled @endif>Hitung Nilai Rapor &amp; Susun Deskripsi</button>
+        <span class="text-muted">Nilai rapor &amp; deskripsi sebenarnya terhitung otomatis setiap kali nilai disimpan — tombol ini hanya untuk menghitung ulang secara manual. Deskripsi bertanda <span class="badge bg-info">Disunting</span> tidak ditimpa hitung otomatis; kembalikan ke susunan otomatis dengan tombol Reset per siswa.</span>
       </form>
+      @if ($semuaTerkirimHitung ?? false)
+        <p class="text-warning small">Semua nilai rapor pengampu ini sudah dikirim — hitung ulang tidak mengubah apa pun, jadi tombolnya dinonaktifkan. Batalkan kirim dulu bila perlu menghitung ulang.</p>
+      @endif
 
       <p class="text-muted">
         Seperti di eRapor, deskripsi setiap siswa terdiri dari dua bagian:

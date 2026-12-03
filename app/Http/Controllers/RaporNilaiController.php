@@ -1872,7 +1872,31 @@ class RaporNilaiController extends Controller
     }
     $terhitung = $this->hitungSemua($pengampu);
 
-    return back()->with('success', "Nilai akhir dihitung untuk {$terhitung} siswa, murni dari nilai sumatif (tertimbang bobot penilaian) + sumatif akhir. Deskripsinya dapat diatur di halaman Deskripsi & Nilai Rapor.");
+    // Pesan jujur (dilaporkan pemilik 2026-12-03): hitung ulang
+    // melewati nilai yang sudah dikirim — laporkan terus terang
+    // bila tidak ada satu pun yang terhitung, jangan berbunyi
+    // sukses untuk 0 siswa.
+    $mapelMasterId = $pengampu->mapping?->mapel_master_id;
+    $jmlTerkirim = 0;
+    if ($mapelMasterId) {
+      $anggotaIds = RombelAnggota::where('rombel_id', $pengampu->rombel_id)
+        ->where('semester_id', $pengampu->semester_id)->pluck('id');
+      $jmlTerkirim = RaporNilaiAkhir::where('mapel_master_id', $mapelMasterId)
+        ->whereIn('anggota_rombel_id', $anggotaIds)
+        ->where('status', 'final')->whereNotNull('nilai_akhir')->count();
+    }
+    if ($terhitung === 0 && $jmlTerkirim > 0) {
+      return back()->with('error', "Tidak ada yang dihitung ulang — {$jmlTerkirim} nilai rapor pengampu ini sudah dikirim dan terkunci, sehingga hitung ulang melewatinya. Batalkan kirim dulu di halaman ini bila memang perlu menghitung ulang (selama rombel belum difinalisasi wali kelas).");
+    }
+    if ($terhitung === 0) {
+      return back()->with('error', 'Tidak ada yang dihitung — belum ada nilai sumatif atau sumatif akhir yang terisi untuk pengampu ini.');
+    }
+    $pesan = "Nilai rapor dihitung untuk {$terhitung} siswa, murni dari nilai sumatif (tertimbang bobot penilaian) + sumatif akhir.";
+    if ($jmlTerkirim > 0) {
+      $pesan .= " {$jmlTerkirim} siswa yang sudah dikirim dilewati (terkunci).";
+    }
+
+    return back()->with('success', $pesan);
   }
 
   /**
