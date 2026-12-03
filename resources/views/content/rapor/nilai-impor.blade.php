@@ -57,7 +57,7 @@
           <label for="file-excel">Berkas Excel nilai (.xlsx)</label>
         </div>
         <div class="form-text mb-3">Format berkas: .xlsx atau .xls — pakai berkas dari tombol Unduh Template di atas.</div>
-        <button type="submit" class="btn btn-primary"><i class="ri ri-upload-2-line me-1"></i @if ($semuaTerkunci ?? false) disabled @endif>Unggah &amp; Pratinjau</button>
+        <button type="submit" class="btn btn-primary" @if ($semuaTerkunci ?? false) disabled @endif><i class="ri ri-upload-2-line me-1"></i>Unggah &amp; Pratinjau</button>
       </form>
     </div>
   </div>
@@ -68,7 +68,7 @@
         <h5 class="card-title mb-0">Pratinjau Impor</h5>
         <form class="form-konfirmasi-ajax" method="POST" action="{{ route('rapor.nilai.impor.terapkan', $pengampu->id) }}" data-judul="Terapkan Nilai" data-pesan="Terapkan nilai sesuai pratinjau ini?" data-tombol="Ya, Terapkan">
           @csrf
-          <button type="submit" class="btn btn-success btn-sm"><i class="ri ri-check-line me-1"></i @if ($semuaTerkunci ?? false) disabled @endif>Terapkan Impor</button>
+          <button type="submit" class="btn btn-success btn-sm" @if ($semuaTerkunci ?? false) disabled @endif><i class="ri ri-check-line me-1"></i>Terapkan Impor</button>
         </form>
       </div>
       <div class="card-body">
