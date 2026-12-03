@@ -51,6 +51,16 @@
     @csrf
     <div class="card mb-4">
       <div class="card-body">
+        @php($jmlFinal = collect($akhir)->where('status', 'final')->count())
+        @if ($jmlFinal > 0)
+          <div class="alert alert-warning py-2">
+            @if ($jmlFinal >= $anggota->count())
+              Seluruh nilai rapor pengampu ini sudah <strong>FINAL</strong> dan terkunci — tidak ada sel yang bisa diubah. Untuk mengubahnya, batalkan kirim di halaman Deskripsi &amp; Nilai Rapor (selama rombel belum difinalisasi wali kelas).
+            @else
+              {{ $jmlFinal }} siswa nilai rapornya sudah <strong>FINAL</strong> — selnya terkunci dan tidak bisa diubah. Untuk mengubahnya, batalkan kirim di halaman Deskripsi &amp; Nilai Rapor (selama rombel belum difinalisasi wali kelas).
+            @endif
+          </div>
+        @endif
         <div class="d-flex align-items-center mb-3">
           <button type="submit" class="btn btn-primary btn-simpan-kisi">Simpan Nilai Sumatif Akhir</button>
           <span class="status-simpan-kisi ms-2 small text-muted" role="status"></span>
@@ -68,6 +78,7 @@
             <tbody>
               @foreach ($anggota as $a)
                 @php($bedaAgama = isset($blokirAgama[$a->id]))
+                @php($sudahFinal = ($akhir[$a->id]->status ?? null) === 'final')
                 <tr @if ($bedaAgama) class="table-secondary" @endif>
                   <td class="kolom-no">{{ $loop->iteration }}</td>
                   <td class="kolom-nama">
@@ -75,10 +86,13 @@
                     @if ($bedaAgama)
                       <span class="badge bg-secondary d-block mt-1" style="white-space:normal">Agama: {{ $blokirAgama[$a->id] }} — tidak diisi di mapel ini</span>
                     @endif
+                    @if ($sudahFinal)
+                      <span class="badge bg-label-success d-block mt-1" style="white-space:normal">Nilai Rapor FINAL — terkunci</span>
+                    @endif
                   </td>
                   <td>
                     <input type="number" step="0.01" min="0" max="100" class="form-control form-control-sm"
-                      name="sumatif_akhir[{{ $a->id }}]" value="{{ $nilai[$a->id]['SA'] ?? '' }}" @if ($bedaAgama) disabled @endif>
+                      name="sumatif_akhir[{{ $a->id }}]" value="{{ $nilai[$a->id]['SA'] ?? '' }}" @if ($bedaAgama) disabled @endif @if ($sudahFinal) readonly @endif>
                   </td>
                   <td class="text-end fw-semibold" data-na-untuk="{{ $a->id }}">{{ isset($akhir[$a->id]) && $akhir[$a->id]->nilai_akhir !== null ? (int) round((float) $akhir[$a->id]->nilai_akhir) : '–' }}</td>
                 </tr>
@@ -108,6 +122,7 @@
       form.addEventListener('submit', function (e) {
         e.preventDefault();
         btns.forEach(function (b) { b.disabled = true; });
+        statusEls.forEach(function (s) { s.classList.remove('text-warning', 'fw-semibold'); });
         setStatus('Menyimpan…');
         fetch(form.action, {
           method: 'POST',
@@ -117,7 +132,8 @@
           if (!r.ok) throw new Error('gagal');
           return r.json();
         }).then(function (j) {
-          setStatus('✓ ' + (j.pesan || 'Tersimpan.'));
+          statusEls.forEach(function (s) { s.classList.toggle('text-warning', !!j.peringatan); s.classList.toggle('fw-semibold', !!j.peringatan); });
+          setStatus((j.peringatan ? '⚠ ' : '✓ ') + (j.pesan || 'Tersimpan.'));
           if (j.na) {
             Object.keys(j.na).forEach(function (id) {
               var sel = form.querySelector('[data-na-untuk="' + id + '"]');

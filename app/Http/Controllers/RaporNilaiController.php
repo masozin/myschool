@@ -825,6 +825,42 @@ class RaporNilaiController extends Controller
     ));
   }
 
+  /**
+   * Susun pesan hasil simpan kisi. Bila TIDAK ada satu pun sel
+   * tersimpan karena semuanya dilewati (FINAL / beda agama),
+   * pesannya adalah penolakan yang jelas — bukan kata
+   * "tersimpan" yang membingungkan (dilaporkan pemilik
+   * 2026-12-03). Mengembalikan [pesan, semuaDilewati].
+   */
+  private function pesanSimpanKisi(string $label, int $tersimpan, int $terkunci, int $terblokir): array
+  {
+    if ($tersimpan === 0 && ($terkunci + $terblokir) > 0) {
+      $alasan = [];
+      if ($terkunci > 0) {
+        $alasan[] = "{$terkunci} sel karena nilai rapornya sudah FINAL";
+      }
+      if ($terblokir > 0) {
+        $alasan[] = "{$terblokir} sel karena agama siswa berbeda dengan mapel ini";
+      }
+      $pesan = 'Tidak ada yang disimpan — semua sel dilewati: ' . implode('; ', $alasan) . '.';
+      if ($terkunci > 0) {
+        $pesan .= ' Untuk mengubah nilai yang sudah FINAL, batalkan kirim dulu di halaman Deskripsi & Nilai Rapor (selama rombel belum difinalisasi wali kelas).';
+      }
+
+      return [$pesan, true];
+    }
+
+    $pesan = "{$label} tersimpan ({$tersimpan} sel berubah). Nilai rapor & deskripsi diperbarui otomatis.";
+    if ($terkunci > 0) {
+      $pesan .= " {$terkunci} sel dilewati karena nilai rapornya sudah FINAL.";
+    }
+    if ($terblokir > 0) {
+      $pesan .= " {$terblokir} sel dilewati karena agama siswa berbeda dengan mapel ini.";
+    }
+
+    return [$pesan, false];
+  }
+
   public function simpanSumatif(Request $request, int $pengampuId)
   {
     $pengampu = $this->muatPengampu($pengampuId);
@@ -859,13 +895,7 @@ class RaporNilaiController extends Controller
       $this->hitungSemua($pengampu, $berubah);
     }
 
-    $pesan = "Nilai sumatif tersimpan ({$tersimpan} sel berubah). Nilai akhir & deskripsi diperbarui otomatis.";
-    if ($terkunci > 0) {
-      $pesan .= " {$terkunci} sel dilewati karena nilai rapornya sudah FINAL.";
-    }
-    if ($terblokir > 0) {
-      $pesan .= " {$terblokir} sel dilewati karena agama siswa berbeda dengan mapel ini.";
-    }
+    [$pesan, $semuaDilewati] = $this->pesanSimpanKisi('Nilai sumatif', $tersimpan, $terkunci, $terblokir);
 
     if ($request->ajax()) {
       // Sertakan NA terbaru siswa yang berubah agar kolom
@@ -877,10 +907,10 @@ class RaporNilaiController extends Controller
           ->pluck('nilai_akhir', 'anggota_rombel_id')->all();
       }
 
-      return response()->json(['ok' => true, 'pesan' => $pesan, 'na' => $naBaru]);
+      return response()->json(['ok' => true, 'pesan' => $pesan, 'peringatan' => $semuaDilewati, 'na' => $naBaru]);
     }
 
-    return back()->with('success', $pesan);
+    return back()->with($semuaDilewati ? 'error' : 'success', $pesan);
   }
 
   /**
@@ -1035,13 +1065,7 @@ class RaporNilaiController extends Controller
       $this->hitungSemua($pengampu, $berubah);
     }
 
-    $pesan = "Nilai sumatif akhir tersimpan ({$tersimpan} sel berubah). Nilai akhir & deskripsi diperbarui otomatis.";
-    if ($terkunci > 0) {
-      $pesan .= " {$terkunci} sel dilewati karena nilai rapornya sudah FINAL.";
-    }
-    if ($terblokir > 0) {
-      $pesan .= " {$terblokir} sel dilewati karena agama siswa berbeda dengan mapel ini.";
-    }
+    [$pesan, $semuaDilewati] = $this->pesanSimpanKisi('Nilai sumatif akhir', $tersimpan, $terkunci, $terblokir);
 
     if ($request->ajax()) {
       $naBaru = [];
@@ -1051,10 +1075,10 @@ class RaporNilaiController extends Controller
           ->pluck('nilai_akhir', 'anggota_rombel_id')->all();
       }
 
-      return response()->json(['ok' => true, 'pesan' => $pesan, 'na' => $naBaru]);
+      return response()->json(['ok' => true, 'pesan' => $pesan, 'peringatan' => $semuaDilewati, 'na' => $naBaru]);
     }
 
-    return back()->with('success', $pesan);
+    return back()->with($semuaDilewati ? 'error' : 'success', $pesan);
   }
 
   // ── IMPOR NILAI (Perbaikan #23) ─────────────────────────────────
