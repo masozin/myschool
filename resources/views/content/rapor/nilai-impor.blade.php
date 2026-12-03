@@ -47,14 +47,17 @@
           <i class="ri ri-download-2-line me-1"></i>Unduh Template
         </a>
       </div>
+      @if ($semuaTerkunci ?? false)
+        <div class="alert alert-warning mt-3 mb-0">Semua nilai rapor pengampu ini sudah <strong>FINAL</strong> (atau terblokir agama) — impor dikunci. Batalkan kirim dulu di halaman Deskripsi &amp; Nilai Rapor bila memang perlu mengubah nilai.</div>
+      @endif
       <form method="POST" action="{{ route('rapor.nilai.impor.pratinjau', $pengampu->id) }}" enctype="multipart/form-data" class="mt-3 form-proses">
         @csrf
         <div class="form-floating form-floating-outline mb-3" style="max-width:26rem">
-          <input type="file" name="file_excel" id="file-excel" class="form-control" accept=".xlsx,.xls" required placeholder="Berkas Excel nilai">
+          <input type="file" name="file_excel" id="file-excel" class="form-control" accept=".xlsx,.xls" required @if ($semuaTerkunci ?? false) disabled @endif placeholder="Berkas Excel nilai">
           <label for="file-excel">Berkas Excel nilai (.xlsx)</label>
         </div>
         <div class="form-text mb-3">Format berkas: .xlsx atau .xls — pakai berkas dari tombol Unduh Template di atas.</div>
-        <button type="submit" class="btn btn-primary"><i class="ri ri-upload-2-line me-1"></i>Unggah &amp; Pratinjau</button>
+        <button type="submit" class="btn btn-primary"><i class="ri ri-upload-2-line me-1"></i @if ($semuaTerkunci ?? false) disabled @endif>Unggah &amp; Pratinjau</button>
       </form>
     </div>
   </div>
@@ -65,7 +68,7 @@
         <h5 class="card-title mb-0">Pratinjau Impor</h5>
         <form class="form-konfirmasi-ajax" method="POST" action="{{ route('rapor.nilai.impor.terapkan', $pengampu->id) }}" data-judul="Terapkan Nilai" data-pesan="Terapkan nilai sesuai pratinjau ini?" data-tombol="Ya, Terapkan">
           @csrf
-          <button type="submit" class="btn btn-success btn-sm"><i class="ri ri-check-line me-1"></i>Terapkan Impor</button>
+          <button type="submit" class="btn btn-success btn-sm"><i class="ri ri-check-line me-1"></i @if ($semuaTerkunci ?? false) disabled @endif>Terapkan Impor</button>
         </form>
       </div>
       <div class="card-body">

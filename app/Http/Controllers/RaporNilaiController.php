@@ -1116,6 +1116,31 @@ class RaporNilaiController extends Controller
   // memeriksa pratinjau per sel, lalu menerapkan. Sel kosong pada
   // berkas TIDAK mengubah data; siswa FINAL dilewati (upsertSel).
 
+
+  /**
+   * True bila impor nilai sudah tidak berguna sama sekali:
+   * setiap siswa pengampu ini nilai rapornya FINAL atau
+   * terblokir agama (perintah pemilik 2026-12-03 — tombol impor
+   * harus terkunci seperti jalur isian lain, bukan membiarkan
+   * guru melalui seluruh alur unggah untuk hasil kosong).
+   */
+  private function imporTerkunciPenuh($anggota, array $akhir, array $blokir): bool
+  {
+    if ($anggota->isEmpty()) {
+      return false;
+    }
+    foreach ($anggota as $a) {
+      if (isset($blokir[$a->id])) {
+        continue;
+      }
+      if (($akhir[$a->id]->status ?? null) !== 'final') {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
   /** Halaman impor nilai satu pengampu (+ pratinjau dari sesi bila ada). */
   public function impor(int $pengampuId)
   {
@@ -1123,9 +1148,10 @@ class RaporNilaiController extends Controller
     [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians, $bobotSet] =
       $this->konteksKisi($pengampu);
     $pratinjau = session("impor_nilai_{$pengampu->id}");
+    $semuaTerkunci = $this->imporTerkunciPenuh($anggota, $akhir, $this->blokirAgama($pengampu));
 
     return view('content.rapor.nilai-impor', compact(
-      'pengampu', 'semester', 'penilaians', 'anggota', 'nilai', 'pratinjau'
+      'pengampu', 'semester', 'penilaians', 'anggota', 'nilai', 'pratinjau', 'semuaTerkunci'
     ));
   }
 
@@ -1190,6 +1216,10 @@ class RaporNilaiController extends Controller
   public function pratinjauImpor(Request $request, int $pengampuId)
   {
     $pengampu = $this->muatPengampu($pengampuId);
+    [$smt, $smtKe, $faseX, $mmId, $tpsX, $anggotaX, $nilaiX, $akhirX] = $this->konteksKisi($pengampu);
+    if ($this->imporTerkunciPenuh($anggotaX, $akhirX, $this->blokirAgama($pengampu))) {
+      return back()->with('error', 'Impor tidak bisa dilakukan: semua nilai rapor pengampu ini sudah FINAL (atau terblokir agama). Batalkan kirim dulu di halaman Deskripsi & Nilai Rapor bila memang perlu mengubah nilai.');
+    }
     $request->validate(['file_excel' => 'required|file|mimes:xlsx,xls|max:5120']);
     [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians, $bobotSet] =
       $this->konteksKisi($pengampu);

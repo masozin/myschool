@@ -47,7 +47,8 @@
         Input Nilai Sumatif — {{ $pengampu->mapping?->masterMapel?->nama }} — {{ $pengampu->rombel?->nama_rombel }}
       </h5>
       <div class="d-flex gap-2">
-        <a href="{{ route('rapor.nilai.impor', $pengampu->id) }}" class="btn btn-outline-primary btn-sm">Impor Nilai</a>
+        @php($semuaFinal = $anggota->isNotEmpty() && collect($akhir)->where('status', 'final')->count() >= $anggota->count())
+        <a href="{{ route('rapor.nilai.impor', $pengampu->id) }}" class="btn btn-outline-primary btn-sm @if ($semuaFinal) disabled @endif" @if ($semuaFinal) aria-disabled="true" tabindex="-1" @endif>Impor Nilai</a>
         @php($adaFinal = collect($akhir)->where('status', 'final')->isNotEmpty())
         <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modal-tambah-penilaian" @if ($adaFinal) disabled @endif>Tambah Penilaian</button>
         <a href="{{ route('rapor.nilai.grid', $pengampu->id) }}" class="btn btn-outline-secondary btn-sm">Kembali ke Pratinjau</a>
