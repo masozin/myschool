@@ -1736,6 +1736,12 @@ class RaporNilaiController extends Controller
       ]);
 
     if ($terkirim === 0) {
+      $sudahAdaTerkirim = RaporNilaiAkhir::where('pengampu_id', $pengampu->id)
+        ->where('status', 'final')->whereNotNull('nilai_akhir')->exists();
+      if ($sudahAdaTerkirim) {
+        return back()->with('error', 'Semua nilai rapor pengampu ini sudah dikirim — tidak ada nilai draf yang tersisa untuk dikirim. Batalkan kirim dulu bila memang perlu mengirim ulang.');
+      }
+
       return back()->with('error', 'Belum ada nilai rapor berstatus draf untuk dikirim. Hitung nilai rapor dulu.');
     }
 

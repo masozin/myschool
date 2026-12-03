@@ -125,7 +125,7 @@
               </tbody>
             </table>
           </div>
-          <button type="submit" class="btn btn-primary" @if (($sudahFinalisasi ?? false)) disabled @endif>Simpan Pengaturan Deskripsi</button>
+          <button type="submit" class="btn btn-primary" @if (($sudahFinalisasi ?? false) || ($semuaTerkirimHitung ?? false)) disabled @endif>Simpan Pengaturan Deskripsi</button>
         </form>
 
         @foreach ($anggota as $a)
@@ -156,10 +156,13 @@
             @endif
             <form class="form-konfirmasi-ajax" method="POST" action="{{ route('rapor.nilai.kirim', $pengampu->id) }}" data-judul="Kirim Nilai Rapor" data-pesan="Kirim dan kunci nilai rapor pengampu ini? Nilai berstatus Draf akan menjadi terkirim dan terkunci, tidak dapat diubah lagi." data-tombol="Ya, Kirim & Kunci">
               @csrf
-              <button type="submit" class="btn btn-warning" @if (($sudahFinalisasi ?? false)) disabled @endif><i class="ri ri-send-plane-line me-1"></i>Kirim &amp; Kunci Nilai</button>
+              <button type="submit" class="btn btn-warning" @if (($sudahFinalisasi ?? false) || ($semuaTerkirimHitung ?? false)) disabled @endif><i class="ri ri-send-plane-line me-1"></i>Kirim &amp; Kunci Nilai</button>
             </form>
           </div>
         </div>
+        @if (($semuaTerkirimHitung ?? false) && !$sudahFinalisasi)
+          <p class="text-warning small mt-2 mb-0">Semua nilai rapor pengampu ini sudah dikirim — tombol Kirim nonaktif karena tidak ada nilai draf yang tersisa. Gunakan Batalkan Kirim bila perlu mengubah nilai.</p>
+        @endif
         @if ($adaFinal && $sudahFinalisasi)
           <p class="text-muted small mt-2 mb-0">Rombel ini sudah difinalisasi wali kelas — kirim tidak dapat dibatalkan lagi dari halaman ini.</p>
         @endif
