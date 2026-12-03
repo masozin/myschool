@@ -185,7 +185,9 @@ class RaporEkskulNilaiController extends Controller
     $predikatList = RaporNilaiEkskul::PREDIKAT;
     $peran = $this->peranDiKelas($kelas);
 
-    return view('content.rapor.ekskul-nilai-grid', compact('kelas', 'peserta', 'nilai', 'predikatList', 'peran'));
+    $terkunci = $this->pesertaTerkunciFinalisasi($peserta);
+
+    return view('content.rapor.ekskul-nilai-grid', compact('kelas', 'peserta', 'nilai', 'predikatList', 'peran', 'terkunci'));
   }
 
   /**
@@ -301,8 +303,10 @@ class RaporEkskulNilaiController extends Controller
     $pratinjau = session("impor_ekskul_{$kelas->id}");
     $peran = $this->peranDiKelas($kelas);
 
+    $terkunci = $this->pesertaTerkunciFinalisasi($peserta);
+
     return view('content.rapor.ekskul-nilai-impor', compact(
-      'kelas', 'peserta', 'nilai', 'predikatList', 'pratinjau', 'peran'
+      'kelas', 'peserta', 'nilai', 'predikatList', 'pratinjau', 'peran', 'terkunci'
     ));
   }
 

@@ -34,7 +34,15 @@
         <p class="text-muted mb-0">Kelompok ini belum punya anggota. Anggota diatur operator lewat menu Kelompok Kokurikuler.</p>
       @endif
       @if ($targets->isNotEmpty() && $anggota->isNotEmpty())
-        <form method="POST" action="{{ route('rapor.koku.nilai.grid.simpan', $kegiatan->id) }}">
+        @php($semuaTerkunciKoku = $anggota->isNotEmpty() && count($terkunci ?? []) >= $anggota->count())
+      @if (!empty($terkunci))
+        @if ($semuaTerkunciKoku)
+          <div class="alert alert-danger">Semua siswa di halaman ini berasal dari rombel yang sudah difinalisasi — isiannya terkunci dan tidak dapat diubah. Minta admin/operator membuka kunci finalisasi rombel terkait bila memang perlu mengubahnya.</div>
+        @else
+          <div class="alert alert-warning">Sebagian siswa berasal dari rombel yang sudah difinalisasi — isian mereka terkunci (bertanda &quot;Terkunci&quot;) dan akan dilewati saat menyimpan.</div>
+        @endif
+      @endif
+      <form method="POST" action="{{ route('rapor.koku.nilai.grid.simpan', $kegiatan->id) }}">
           @csrf
           <div class="table-responsive">
             <table class="table table-sm table-bordered align-middle">
@@ -45,7 +53,7 @@
                   @foreach ($targets as $t)
                     <th style="min-width:10rem" title="{{ $t->subdimensi?->dimensi?->nama }}">
                       <div>{{ $t->subdimensi?->nama }}</div>
-                      <select class="form-select form-select-sm mt-1 terapkan-kolom" data-kolom="{{ $t->subdimensi_id }}" title="Terapkan predikat ke semua baris kolom ini">
+                      <select class="form-select form-select-sm mt-1 terapkan-kolom" data-kolom="{{ $t->subdimensi_id }}" @if ($semuaTerkunciKoku ?? false) disabled @endif title="Terapkan predikat ke semua baris kolom ini">
                         <option value="">Terapkan ▾</option>
                         @foreach ($predikatList as $p)
                           <option value="{{ $p }}">{{ $p }} semua</option>
@@ -60,10 +68,10 @@
                 @foreach ($anggota as $a)
                   <tr>
                     <td>{{ $loop->iteration }}</td>
-                    <td>{{ $a->siswa?->nama_siswa ?? '-' }}</td>
+                    <td>{{ $a->siswa?->nama_siswa ?? '-' }}@if (isset($terkunci[$a->id]))<span class="badge bg-label-danger d-block mt-1">Terkunci — rombel terfinalisasi</span>@endif</td>
                     @foreach ($targets as $t)
                       <td>
-                        <select class="form-select form-select-sm" name="nilai[{{ $a->id }}][{{ $t->subdimensi_id }}]">
+                        <select class="form-select form-select-sm" name="nilai[{{ $a->id }}][{{ $t->subdimensi_id }}]" @if (isset($terkunci[$a->id])) disabled @endif>
                           <option value="">—</option>
                           @foreach ($predikatList as $p)
                             <option value="{{ $p }}" @if (($nilai[$a->id][$t->subdimensi_id] ?? '') === $p) selected @endif>{{ $p }}</option>
@@ -76,7 +84,7 @@
               </tbody>
             </table>
           </div>
-          <button type="submit" class="btn btn-primary">Simpan Nilai</button>
+          <button type="submit" class="btn btn-primary" @if ($semuaTerkunciKoku ?? false) disabled @endif>Simpan Nilai</button>
           <a href="{{ route('rapor.koku.nilai.deskripsi', $kelompok->id) }}" class="btn btn-outline-primary ms-2">Lanjut ke Deskripsi</a>
         </form>
       @endif

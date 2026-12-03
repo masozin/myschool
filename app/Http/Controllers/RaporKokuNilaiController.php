@@ -293,9 +293,10 @@ class RaporKokuNilaiController extends Controller
       $nilai[$n->anggota_rombel_id][$n->subdimensi_id] = $n->predikat;
     }
     $predikatList = RaporKokuNilai::PREDIKAT;
+    $terkunci = $this->anggotaTerkunciFinalisasi($anggota);
 
     return view('content.rapor.koku-nilai-grid', compact(
-      'kelompok', 'kegiatan', 'anggota', 'targets', 'nilai', 'predikatList'
+      'kelompok', 'kegiatan', 'anggota', 'targets', 'nilai', 'predikatList', 'terkunci'
     ));
   }
 
@@ -385,8 +386,10 @@ class RaporKokuNilaiController extends Controller
     [$kelompok, $anggota, $targets, $nilai, $narasi] = $this->konteksImporKoku($kegiatan);
     $pratinjau = session("impor_koku_{$kegiatan->id}");
 
+    $terkunci = $this->anggotaTerkunciFinalisasi($anggota);
+
     return view('content.rapor.koku-nilai-impor', compact(
-      'kelompok', 'kegiatan', 'anggota', 'targets', 'nilai', 'narasi', 'pratinjau'
+      'kelompok', 'kegiatan', 'anggota', 'targets', 'nilai', 'narasi', 'pratinjau', 'terkunci'
     ));
   }
 
@@ -644,7 +647,9 @@ class RaporKokuNilaiController extends Controller
       ->pluck('narasi', 'anggota_rombel_id')->all();
     $kegiatans = $kelompok->kegiatan()->get();
 
-    return view('content.rapor.koku-deskripsi', compact('kelompok', 'anggota', 'narasi', 'kegiatans'));
+    $terkunci = $this->anggotaTerkunciFinalisasi($anggota);
+
+    return view('content.rapor.koku-deskripsi', compact('kelompok', 'anggota', 'narasi', 'kegiatans', 'terkunci'));
   }
 
   /**
