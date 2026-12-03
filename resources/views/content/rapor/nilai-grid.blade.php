@@ -79,10 +79,10 @@
       <div class="d-flex flex-wrap gap-2">
         <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modal-bobot"><i class="ri ri-scales-line me-1"></i @if (($langkah['final'] ?? 0) > 0) disabled @endif>Atur Bobot</button>
         <a href="{{ route('rapor.nilai.impor', $pengampu->id) }}" class="btn btn-outline-primary @if (($langkah['total'] ?? 0) > 0 && ($langkah['final'] ?? 0) >= ($langkah['total'] ?? 0)) disabled @endif" @if (($langkah['total'] ?? 0) > 0 && ($langkah['final'] ?? 0) >= ($langkah['total'] ?? 0)) aria-disabled="true" tabindex="-1" @endif><i class="ri ri-upload-2-line me-1"></i>Impor Nilai</a>
-        <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modal-konversi"><i class="ri ri-exchange-line me-1"></i>Konversi Nilai</button>
+        <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modal-konversi"><i class="ri ri-exchange-line me-1"></i @if (($langkah['final'] ?? 0) > 0) disabled @endif>Konversi Nilai</button>
       </div>
       @if (($langkah['final'] ?? 0) > 0)
-        <div class="alert alert-info mt-3 mb-0 py-2">Bobot dikunci karena pengampu ini sudah dikirim (ada nilai rapor FINAL). Batalkan kirim dulu di halaman Deskripsi &amp; Nilai Rapor bila perlu mengubahnya.</div>
+        <div class="alert alert-info mt-3 mb-0 py-2">Bobot dan Konversi dikunci karena pengampu ini sudah dikirim (ada nilai rapor FINAL). Batalkan kirim dulu di halaman Deskripsi &amp; Nilai Rapor bila perlu mengubahnya.</div>
       @endif
       @if ($penilaians->isEmpty())
         <div class="alert alert-warning mt-3 mb-0">

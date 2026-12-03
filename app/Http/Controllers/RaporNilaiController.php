@@ -712,6 +712,9 @@ class RaporNilaiController extends Controller
   public function konversiTerapkan(Request $request, int $pengampuId)
   {
     $pengampu = $this->muatPengampu($pengampuId);
+    if ($tolak = $this->tolakBilaStrukturTerkunci($pengampu, 'mengonversi nilai')) {
+      return $tolak;
+    }
     $par = $this->parameterKonversi($request);
     $galat = $this->validasiKonversi($pengampu, $par);
     if ($galat !== null) {
