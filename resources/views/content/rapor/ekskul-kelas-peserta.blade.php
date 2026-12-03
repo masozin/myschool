@@ -2,6 +2,14 @@
 
 @section('title', 'Anggota Kelas Ekskul')
 
+@section('vendor-style')
+  @vite(['resources/assets/vendor/libs/select2/select2.scss'])
+@endsection
+
+@section('vendor-script')
+  @vite(['resources/assets/vendor/libs/select2/select2.js'])
+@endsection
+
 @section('content')
 
   @if (session('success'))
@@ -27,7 +35,7 @@
       <form method="GET" class="row g-2 align-items-end mb-3">
         <div class="col-md-5">
           <div class="form-floating form-floating-outline">
-          <select name="rombel" id="ekskul-pilih-rombel" class="form-select" onchange="this.form.submit()">
+          <select name="rombel" id="ekskul-pilih-rombel" class="form-select select2" onchange="this.form.submit()">
             @foreach ($rombels as $r)
               <option value="{{ $r->id }}" @if (($rombel?->id ?? 0) === $r->id) selected @endif>{{ $r->nama_rombel }}</option>
             @endforeach
@@ -122,4 +130,20 @@
     })();
   </script>
 
+@endsection
+
+@section('page-script')
+  <script>
+    // Select2 untuk pemilih panjang — standar UI Fase 1 (myschool-standar-ui.md §5.3)
+    document.addEventListener('DOMContentLoaded', function () {
+      if (window.jQuery && $('.select2').length) {
+        $('.select2').each(function () {
+          $(this).select2({
+            placeholder: '-- pilih --',
+            dropdownParent: $(this).parent()
+          });
+        });
+      }
+    });
+  </script>
 @endsection

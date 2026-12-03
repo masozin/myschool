@@ -3,11 +3,11 @@
 @section('title', 'Rapor Kelas')
 
 @section('vendor-style')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/notyf/notyf.scss'])
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/notyf/notyf.scss', 'resources/assets/vendor/libs/select2/select2.scss'])
 @endsection
 
 @section('vendor-script')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/notyf/notyf.js'])
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/notyf/notyf.js', 'resources/assets/vendor/libs/select2/select2.js'])
 @endsection
 
 @section('content')
@@ -27,7 +27,7 @@
         <span class="text-muted"><i class="icon-base ri ri-school-line me-1"></i>Anda masuk sebagai Admin — konteks
           sekolah:</span>
         <form method="GET" action="{{ url('/rapor/kelas') }}">
-          <select name="sekolah_id" class="form-select form-select-sm" onchange="this.form.submit()">
+          <select name="sekolah_id" class="form-select form-select-sm select2" onchange="this.form.submit()">
             @foreach ($daftarSekolah as $ds)
               <option value="{{ $ds->id }}" {{ $ds->id === $sekolahId ? 'selected' : '' }}>
                 {{ $ds->detailTerbaru->nama_sekolah ?? 'Sekolah #' . $ds->id }}</option>
@@ -104,4 +104,20 @@
     @endforeach
   </div>
 
+@endsection
+
+@section('page-script')
+  <script>
+    // Select2 untuk pemilih panjang — standar UI Fase 1 (myschool-standar-ui.md §5.3)
+    document.addEventListener('DOMContentLoaded', function () {
+      if (window.jQuery && $('.select2').length) {
+        $('.select2').each(function () {
+          $(this).select2({
+            placeholder: '-- pilih --',
+            dropdownParent: $(this).parent()
+          });
+        });
+      }
+    });
+  </script>
 @endsection

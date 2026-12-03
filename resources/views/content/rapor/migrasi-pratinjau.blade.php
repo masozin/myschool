@@ -2,7 +2,16 @@
 
 @section('title', 'Pratinjau Migrasi eRapor')
 
+@section('vendor-style')
+  @vite(['resources/assets/vendor/libs/select2/select2.scss'])
+@endsection
+
+@section('vendor-script')
+  @vite(['resources/assets/vendor/libs/select2/select2.js'])
+@endsection
+
 @section('content')
+  @include('content.rapor.partials.penanda-proses')
 
   @if (session('success'))
     <div class="alert alert-success">{{ session('success') }}</div>
@@ -87,7 +96,7 @@
     </div>
   @endif
 
-  <form method="POST" action="{{ route('rapor.migrasi.terapkan') }}">
+  <form method="POST" action="{{ route('rapor.migrasi.terapkan') }}" class="form-proses">
     @csrf
     <div class="card mb-4">
       <div class="card-header">
@@ -127,7 +136,7 @@
                     @endif
                   </td>
                   <td>
-                    <select class="form-select form-select-sm" name="mapel[{{ $kode }}]">
+                    <select class="form-select form-select-sm select2" name="mapel[{{ $kode }}]">
                       <option value="0">— Lewati mapel ini —</option>
                       @foreach ($masters as $m)
                         <option value="{{ $m->id }}" @if ((int) $s['master_id'] === (int) $m->id) selected @endif>{{ $m->nama }}{{ $m->nama_sub_mapel ? ' — ' . $m->nama_sub_mapel : '' }}</option>
@@ -152,4 +161,20 @@
     @csrf
   </form>
 
+@endsection
+
+@section('page-script')
+  <script>
+    // Select2 untuk pemilih panjang — standar UI Fase 1 (myschool-standar-ui.md §5.3)
+    document.addEventListener('DOMContentLoaded', function () {
+      if (window.jQuery && $('.select2').length) {
+        $('.select2').each(function () {
+          $(this).select2({
+            placeholder: '-- pilih --',
+            dropdownParent: $(this).parent()
+          });
+        });
+      }
+    });
+  </script>
 @endsection

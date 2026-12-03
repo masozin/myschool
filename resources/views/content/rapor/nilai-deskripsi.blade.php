@@ -12,6 +12,7 @@
 
 @section('content')
   @include('content.rapor.partials.konfirmasi-ajax')
+  @include('content.rapor.partials.penanda-proses')
 
   @if (session('success'))
     <div class="alert alert-success">{{ session('success') }}</div>
@@ -37,7 +38,7 @@
       <a href="{{ route('rapor.nilai.grid', $pengampu->id) }}" class="btn btn-outline-secondary btn-sm">Kembali ke Pratinjau</a>
     </div>
     <div class="card-body">
-      <form method="POST" action="{{ route('rapor.nilai.hitung', $pengampu->id) }}" class="d-flex flex-wrap gap-3 align-items-center mb-4">
+      <form method="POST" action="{{ route('rapor.nilai.hitung', $pengampu->id) }}" class="d-flex flex-wrap gap-3 align-items-center mb-4 form-proses">
         @csrf
         <button type="submit" class="btn btn-success">Hitung Nilai Rapor &amp; Susun Deskripsi</button>
         <span class="text-muted">Nilai akhir &amp; deskripsi sebenarnya terhitung otomatis setiap kali nilai disimpan — tombol ini hanya untuk menghitung ulang secara manual. Deskripsi bertanda <span class="badge bg-info">Disunting</span> tidak ditimpa hitung otomatis; kembalikan ke susunan otomatis dengan tombol Reset per siswa.</span>
@@ -60,7 +61,7 @@
         <p class="text-muted mb-0">Belum ada nilai rapor. Isi nilai sumatif dulu lewat halaman pratinjau — nilai rapor &amp; deskripsi tersusun otomatis saat nilai disimpan.</p>
       @endif
       @if ($akhir !== [])
-        <form method="POST" action="{{ route('rapor.nilai.akhir', $pengampu->id) }}">
+        <form method="POST" action="{{ route('rapor.nilai.akhir', $pengampu->id) }}" class="form-proses">
           @csrf
           <div class="table-responsive">
             <table class="table table-sm table-hover align-middle">

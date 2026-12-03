@@ -3,11 +3,11 @@
 @section('title', 'Input Nilai Sumatif')
 
 @section('vendor-style')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/notyf/notyf.scss'])
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/notyf/notyf.scss', 'resources/assets/vendor/libs/select2/select2.scss'])
 @endsection
 
 @section('vendor-script')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/notyf/notyf.js'])
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/notyf/notyf.js', 'resources/assets/vendor/libs/select2/select2.js'])
 @endsection
 
 @section('content')
@@ -153,7 +153,7 @@
         <div class="modal-body">
           <div class="mb-3">
             <label class="form-label">Target Capaian</label>
-            <select name="target_id" id="penilaian-target" class="form-select">
+            <select name="target_id" id="penilaian-target" class="form-select select2">
               <option value="">— Buat target baru (isi di bawah) —</option>
               @foreach ($targets as $t)
                 <option value="{{ $t->id }}" @disabled(in_array($t->id, $targetTerpakai))>{{ $t->kode ? $t->kode . ' — ' : '' }}{{ \Illuminate\Support\Str::limit($t->teks, 70) }} @if (in_array($t->id, $targetTerpakai)) (sudah dipakai) @endif</option>
@@ -205,7 +205,7 @@
         <div class="modal-body">
           <div class="mb-3">
             <label class="form-label">Target Capaian</label>
-            <select name="target_id" id="ubah-target" class="form-select" required>
+            <select name="target_id" id="ubah-target" class="form-select select2" required>
               @foreach ($targets as $t)
                 <option value="{{ $t->id }}">{{ $t->kode ? $t->kode . ' — ' : '' }}{{ \Illuminate\Support\Str::limit($t->teks, 70) }} @if (in_array($t->id, $targetTerpakai)) (sudah dipakai) @endif</option>
               @endforeach
@@ -254,6 +254,9 @@
             opt.disabled = targetTerpakai.indexOf(v) !== -1 && v !== targetIni;
           });
           document.getElementById('ubah-target').value = btn.dataset.target;
+          if (window.jQuery) {
+            $('#ubah-target').trigger('change');
+          }
           document.getElementById('ubah-batas').value = btn.dataset.batas;
           document.getElementById('ubah-bobot').value = btn.dataset.bobot;
           bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-ubah-penilaian')).show();
@@ -324,4 +327,20 @@
     });
   </script>
 
+@endsection
+
+@section('page-script')
+  <script>
+    // Select2 untuk pemilih panjang — standar UI Fase 1 (myschool-standar-ui.md §5.3)
+    document.addEventListener('DOMContentLoaded', function () {
+      if (window.jQuery && $('.select2').length) {
+        $('.select2').each(function () {
+          $(this).select2({
+            placeholder: '-- pilih --',
+            dropdownParent: $(this).parent()
+          });
+        });
+      }
+    });
+  </script>
 @endsection

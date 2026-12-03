@@ -3,11 +3,11 @@
 @section('title', 'Target Capaian')
 
 @section('vendor-style')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/notyf/notyf.scss'])
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/notyf/notyf.scss', 'resources/assets/vendor/libs/select2/select2.scss'])
 @endsection
 
 @section('vendor-script')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/notyf/notyf.js'])
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/notyf/notyf.js', 'resources/assets/vendor/libs/select2/select2.js'])
 @endsection
 
 @section('content')
@@ -92,7 +92,7 @@
                 @if ($masters->count() > 1)
                   <div class="mb-3">
                     <label class="form-label">Mapel</label>
-                    <select name="mapel_master_id" class="form-select">
+                    <select name="mapel_master_id" class="form-select select2">
                       @foreach ($masters as $m)
                         <option value="{{ $m->id }}">{{ $m->nama }}</option>
                       @endforeach
@@ -152,7 +152,7 @@
               @if ($masters->count() > 1)
                 <div class="mb-3">
                   <label class="form-label">Mapel</label>
-                  <select name="mapel_master_id" class="form-select">
+                  <select name="mapel_master_id" class="form-select select2">
                     @foreach ($masters as $m)
                       <option value="{{ $m->id }}">{{ $m->nama }}</option>
                     @endforeach
@@ -257,7 +257,7 @@
         <form method="GET" action="{{ route('rapor.target') }}" class="row g-3">
           <div class="col-md-5">
             <label class="form-label">Mapel</label>
-            <select name="mapel" class="form-select" onchange="this.form.submit()">
+            <select name="mapel" class="form-select select2" onchange="this.form.submit()">
               @foreach ($masters as $m)
                 <option value="{{ $m->id }}" @if ($m->id === $mapelId) selected @endif>{{ $m->nama }}</option>
               @endforeach
@@ -313,4 +313,20 @@
     </div>
   @endif
 
+@endsection
+
+@section('page-script')
+  <script>
+    // Select2 untuk pemilih panjang — standar UI Fase 1 (myschool-standar-ui.md §5.3)
+    document.addEventListener('DOMContentLoaded', function () {
+      if (window.jQuery && $('.select2').length) {
+        $('.select2').each(function () {
+          $(this).select2({
+            placeholder: '-- pilih --',
+            dropdownParent: $(this).parent()
+          });
+        });
+      }
+    });
+  </script>
 @endsection

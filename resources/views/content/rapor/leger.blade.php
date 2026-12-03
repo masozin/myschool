@@ -2,6 +2,14 @@
 
 @section('title', 'Leger Rapor')
 
+@section('vendor-style')
+  @vite(['resources/assets/vendor/libs/datatables-bs5/datatables.bootstrap5.scss', 'resources/assets/vendor/libs/datatables-responsive-bs5/responsive.bootstrap5.scss'])
+@endsection
+
+@section('vendor-script')
+  @vite(['resources/assets/vendor/libs/datatables-bs5/datatables-bootstrap5.js'])
+@endsection
+
 @section('content')
 
   @if (session('success'))
@@ -25,7 +33,7 @@
       @endif
       @if ($kolom->isNotEmpty())
         <div class="table-responsive">
-          <table class="table table-sm table-bordered align-middle text-center">
+          <table id="tabel-leger" class="table table-sm table-bordered align-middle text-center">
             <thead>
               <tr>
                 <th style="min-width:3rem">No</th>
@@ -61,6 +69,8 @@
                   </td>
                 </tr>
               @endforeach
+            </tbody>
+            <tfoot>
               <tr class="fw-bold">
                 <td colspan="2" class="text-start">Rata-rata Kelas</td>
                 @foreach ($kolom as $m)
@@ -68,7 +78,7 @@
                 @endforeach
                 <td colspan="4"></td>
               </tr>
-            </tbody>
+            </tfoot>
           </table>
         </div>
         <p class="text-muted mb-0">Status FINAL berarti seluruh nilai rapor siswa itu sudah dikunci lewat finalisasi Rapor Kelas; Draf berarti masih ada yang belum final.</p>
@@ -76,4 +86,27 @@
     </div>
   </div>
 
+@endsection
+
+@section('page-script')
+  <script>
+    // DataTables client-side — standar UI Fase 1 (myschool-standar-ui.md §5.7)
+    document.addEventListener('DOMContentLoaded', function () {
+      if (window.jQuery && $.fn.DataTable) {
+        $('#tabel-leger').DataTable({
+          order: [],
+          pageLength: 50,
+          lengthMenu: [[10, 25, 50, 100, -1], [10, 25, 50, 100, 'Semua']],
+          language: {
+            search: 'Cari:',
+            lengthMenu: 'Tampilkan _MENU_ baris',
+            info: 'Menampilkan _START_ sampai _END_ dari _TOTAL_ siswa',
+            infoEmpty: 'Tidak ada data',
+            zeroRecords: 'Tidak ada data yang cocok',
+            paginate: { previous: 'Sebelumnya', next: 'Berikutnya' }
+          }
+        });
+      }
+    });
+  </script>
 @endsection

@@ -3,11 +3,11 @@
 @section('title', 'Tema & Kegiatan Kokurikuler')
 
 @section('vendor-style')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/notyf/notyf.scss'])
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/notyf/notyf.scss', 'resources/assets/vendor/libs/select2/select2.scss'])
 @endsection
 
 @section('vendor-script')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/notyf/notyf.js'])
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/notyf/notyf.js', 'resources/assets/vendor/libs/select2/select2.js'])
 @endsection
 
 @section('content')
@@ -132,7 +132,7 @@
             <label for="koku-kegiatan-nama">Nama Kegiatan</label>
           </div>
           <div class="form-floating form-floating-outline mb-3">
-            <select name="tema_id" id="koku-kegiatan-tema" class="form-select">
+            <select name="tema_id" id="koku-kegiatan-tema" class="form-select select2">
               <option value="">— tanpa tema —</option>
               @foreach ($temas as $t)
                 <option value="{{ $t->id }}">{{ $t->nama }}</option>
@@ -168,7 +168,7 @@
             <label for="ubah-nama">Nama Kegiatan</label>
           </div>
           <div class="form-floating form-floating-outline mb-3">
-            <select name="tema_id" id="ubah-tema" class="form-select">
+            <select name="tema_id" id="ubah-tema" class="form-select select2">
               <option value="">— tanpa tema —</option>
               @foreach ($temas as $t)
                 <option value="{{ $t->id }}">{{ $t->nama }}</option>
@@ -202,4 +202,20 @@
     });
   </script>
 
+@endsection
+
+@section('page-script')
+  <script>
+    // Select2 untuk pemilih panjang — standar UI Fase 1 (myschool-standar-ui.md §5.3)
+    document.addEventListener('DOMContentLoaded', function () {
+      if (window.jQuery && $('.select2').length) {
+        $('.select2').each(function () {
+          $(this).select2({
+            placeholder: '-- pilih --',
+            dropdownParent: $(this).parent()
+          });
+        });
+      }
+    });
+  </script>
 @endsection

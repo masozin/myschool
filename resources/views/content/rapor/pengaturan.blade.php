@@ -3,11 +3,11 @@
 @section('title', 'Pengaturan Rapor')
 
 @section('vendor-style')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/notyf/notyf.scss'])
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/notyf/notyf.scss', 'resources/assets/vendor/libs/select2/select2.scss', 'resources/assets/vendor/libs/flatpickr/flatpickr.scss'])
 @endsection
 
 @section('vendor-script')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/notyf/notyf.js'])
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/notyf/notyf.js', 'resources/assets/vendor/libs/select2/select2.js', 'resources/assets/vendor/libs/flatpickr/flatpickr.js'])
 @endsection
 
 @section('content')
@@ -27,7 +27,7 @@
     <div class="card-header d-flex justify-content-between align-items-center">
       <h5 class="card-title mb-0">Pengaturan Rapor</h5>
       <form method="GET" action="{{ route('rapor.pengaturan') }}" class="d-flex gap-2">
-        <select name="sekolah" class="form-select form-select-sm">
+        <select name="sekolah" class="form-select form-select-sm select2">
           @foreach ($sekolahList as $s)
             <option value="{{ $s['id'] }}" @if ($sekolah && $s['id'] === $sekolah->id) selected @endif>{{ $s['nama'] }}</option>
           @endforeach
@@ -58,7 +58,7 @@
           <input type="hidden" name="semester_id" value="{{ $semester->id }}">
           <div class="col-md-4">
             <label class="form-label">Tanggal Rapor</label>
-            <input type="date" name="tanggal_rapor" class="form-control" value="{{ $pengaturan?->tanggal_rapor?->format('Y-m-d') }}">
+            <input type="text" name="tanggal_rapor" class="form-control flatpickr-date" value="{{ $pengaturan?->tanggal_rapor?->format('Y-m-d') }}">
           </div>
           <div class="col-md-8">
             <label class="form-label">Tempat Tanda Tangan</label>
@@ -149,4 +149,30 @@
     </div>
   </div>
 
+@endsection
+
+@section('page-script')
+  <script>
+    // Select2 + flatpickr — standar UI Fase 1 (myschool-standar-ui.md §5.3, §5.4)
+    document.addEventListener('DOMContentLoaded', function () {
+      if (window.jQuery && $('.select2').length) {
+        $('.select2').each(function () {
+          $(this).select2({
+            placeholder: '-- pilih --',
+            dropdownParent: $(this).parent()
+          });
+        });
+      }
+      if (window.flatpickr) {
+        document.querySelectorAll('.flatpickr-date').forEach(function (el) {
+          flatpickr(el, {
+            dateFormat: 'Y-m-d',
+            altInput: true,
+            altFormat: 'd/m/Y',
+            allowInput: true
+          });
+        });
+      }
+    });
+  </script>
 @endsection

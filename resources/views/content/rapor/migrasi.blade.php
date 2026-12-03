@@ -3,6 +3,7 @@
 @section('title', 'Migrasi eRapor')
 
 @section('content')
+  @include('content.rapor.partials.penanda-proses')
 
   @if (session('success'))
     <div class="alert alert-success">{{ session('success') }}</div>
@@ -111,11 +112,12 @@
         <li>Khusus berkas .rsp dari tahun lama: semester, rombel, dan anggota rombel yang belum ada di MySchool akan <strong>dibuat dari data backup itu sendiri</strong> saat Terapkan (di pratinjau ditampilkan sebagai angka rencana, belum disimpan).</li>
         <li>Tekan <strong>Terapkan Migrasi</strong> di halaman pratinjau. Untuk berkas .sql ada cek otomatis sesudahnya: nilai Pendidikan Agama Aisyah Noor Al Khummayro semester 2025/2026 Genap harus terbaca 85.</li>
       </ol>
-      <form method="POST" action="{{ route('rapor.migrasi.unggah') }}" enctype="multipart/form-data">
+      <form method="POST" action="{{ route('rapor.migrasi.unggah') }}" enctype="multipart/form-data" class="form-proses">
         @csrf
         <div class="mb-3">
           <label class="form-label" for="berkas">Berkas sumber (.sql atau .rsp)</label>
           <input type="file" class="form-control" id="berkas" name="berkas" accept=".sql,.rsp" required>
+          <div class="form-text">Format berkas: .sql (eRapor AIO) atau .rsp (eRapor SP) — maksimal 30 MB.</div>
         </div>
         <button type="submit" class="btn btn-primary">Unggah &amp; Baca Berkas</button>
       </form>

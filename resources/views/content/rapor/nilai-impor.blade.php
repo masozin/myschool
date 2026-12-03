@@ -12,6 +12,7 @@
 
 @section('content')
   @include('content.rapor.partials.konfirmasi-ajax')
+  @include('content.rapor.partials.penanda-proses')
 
   @if (session('success'))
     <div class="alert alert-success">{{ session('success') }}</div>
@@ -46,12 +47,13 @@
           <i class="ri ri-download-2-line me-1"></i>Unduh Template
         </a>
       </div>
-      <form method="POST" action="{{ route('rapor.nilai.impor.pratinjau', $pengampu->id) }}" enctype="multipart/form-data" class="mt-3">
+      <form method="POST" action="{{ route('rapor.nilai.impor.pratinjau', $pengampu->id) }}" enctype="multipart/form-data" class="mt-3 form-proses">
         @csrf
         <div class="form-floating form-floating-outline mb-3" style="max-width:26rem">
           <input type="file" name="file_excel" id="file-excel" class="form-control" accept=".xlsx,.xls" required placeholder="Berkas Excel nilai">
           <label for="file-excel">Berkas Excel nilai (.xlsx)</label>
         </div>
+        <div class="form-text mb-3">Format berkas: .xlsx atau .xls — pakai berkas dari tombol Unduh Template di atas.</div>
         <button type="submit" class="btn btn-primary"><i class="ri ri-upload-2-line me-1"></i>Unggah &amp; Pratinjau</button>
       </form>
     </div>

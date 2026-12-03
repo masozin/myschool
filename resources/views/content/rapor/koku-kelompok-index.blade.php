@@ -3,11 +3,11 @@
 @section('title', 'Kelompok Kokurikuler')
 
 @section('vendor-style')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/notyf/notyf.scss'])
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/notyf/notyf.scss', 'resources/assets/vendor/libs/select2/select2.scss'])
 @endsection
 
 @section('vendor-script')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/notyf/notyf.js'])
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/notyf/notyf.js', 'resources/assets/vendor/libs/select2/select2.js'])
 @endsection
 
 @section('content')
@@ -38,7 +38,7 @@
       @if (count($sekolahList) > 1)
         <form method="GET" class="mb-3" style="max-width:24rem">
           <div class="form-floating form-floating-outline">
-          <select name="sekolah" id="koku-pilih-sekolah" class="form-select" onchange="this.form.submit()">
+          <select name="sekolah" id="koku-pilih-sekolah" class="form-select select2" onchange="this.form.submit()">
             @foreach ($sekolahList as $s)
               <option value="{{ $s['id'] }}" @if (($sekolah?->id ?? 0) === $s['id']) selected @endif>{{ $s['nama'] }}</option>
             @endforeach
@@ -106,7 +106,7 @@
             <label for="koku-nama">Nama Kelompok</label>
           </div>
           <div class="form-floating form-floating-outline mb-3">
-            <select name="koordinator_ptk_id" id="koku-koordinator" class="form-select">
+            <select name="koordinator_ptk_id" id="koku-koordinator" class="form-select select2">
               <option value="">— belum ditunjuk —</option>
               @foreach ($ptkList as $p)
                 <option value="{{ $p->id }}">{{ $p->nama_ptk }}</option>
@@ -139,7 +139,7 @@
             <label for="ubah-nama">Nama Kelompok</label>
           </div>
           <div class="form-floating form-floating-outline mb-3">
-            <select name="koordinator_ptk_id" id="ubah-koordinator" class="form-select">
+            <select name="koordinator_ptk_id" id="ubah-koordinator" class="form-select select2">
               <option value="">— belum ditunjuk —</option>
               @foreach ($ptkList as $p)
                 <option value="{{ $p->id }}">{{ $p->nama_ptk }}</option>
@@ -168,4 +168,20 @@
     });
   </script>
 
+@endsection
+
+@section('page-script')
+  <script>
+    // Select2 untuk pemilih panjang — standar UI Fase 1 (myschool-standar-ui.md §5.3)
+    document.addEventListener('DOMContentLoaded', function () {
+      if (window.jQuery && $('.select2').length) {
+        $('.select2').each(function () {
+          $(this).select2({
+            placeholder: '-- pilih --',
+            dropdownParent: $(this).parent()
+          });
+        });
+      }
+    });
+  </script>
 @endsection
