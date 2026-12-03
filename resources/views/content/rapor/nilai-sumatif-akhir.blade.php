@@ -62,7 +62,7 @@
           </div>
         @endif
         <div class="d-flex align-items-center mb-3">
-          <button type="submit" class="btn btn-primary btn-simpan-kisi">Simpan Nilai Sumatif Akhir</button>
+          <button type="submit" class="btn btn-primary btn-simpan-kisi @if ($jmlFinal >= $anggota->count()) d-none @endif">Simpan Nilai Sumatif Akhir</button>
           <span class="status-simpan-kisi ms-2 small text-muted" role="status"></span>
         </div>
         <div class="table-responsive kisi-scroll">
@@ -103,7 +103,7 @@
         @if (!empty($blokirAgama))
           <div class="alert alert-info py-2">Baris kelabu adalah siswa yang agamanya berbeda dengan mapel ini — selnya dikunci supaya tidak salah isi. Bila agama siswa itu yang keliru, perbaiki dulu data agamanya di menu Siswa.</div>
         @endif
-        <button type="submit" class="btn btn-primary btn-simpan-kisi">Simpan Nilai Sumatif Akhir</button>
+        <button type="submit" class="btn btn-primary btn-simpan-kisi @if ($jmlFinal >= $anggota->count()) d-none @endif">Simpan Nilai Sumatif Akhir</button>
         <span class="status-simpan-kisi ms-2 small text-muted" role="status"></span>
       </div>
     </div>
