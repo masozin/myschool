@@ -35,8 +35,9 @@
             <div class="d-flex align-items-center gap-2 mb-1">
               <span class="badge bg-primary rounded-pill">1</span>
               <strong>Nilai Sumatif</strong>
+              @php($semuaTerkirimLangkah = ($langkah['total'] ?? 0) > 0 && ($langkah['final'] ?? 0) >= ($langkah['total'] ?? 0))
               @if ($langkah['total'] > 0 && $langkah['sumatif'] >= $langkah['total'] && $langkah['penilaian_lengkap'])
-                <span class="badge bg-success ms-auto">Selesai</span>
+                <span class="badge {{ $semuaTerkirimLangkah ? 'bg-secondary' : 'bg-success' }} ms-auto">{{ $semuaTerkirimLangkah ? 'Terkunci' : 'Selesai' }}</span>
               @endif
             </div>
             <p class="text-muted small mb-2">{{ $langkah['sumatif'] }} dari {{ $langkah['total'] }} siswa sudah punya nilai sumatif.</p>
@@ -44,7 +45,7 @@
             @if (($langkah['sel_kosong'] ?? 0) > 0)
               <p class="text-warning small mb-2">{{ $langkah['sel_kosong'] }} sel penilaian masih kosong.</p>
             @endif
-            <a href="{{ route('rapor.nilai.sumatif', $pengampu->id) }}" class="btn btn-primary btn-sm"><i class="ri ri-edit-line me-1"></i>Isi Sumatif</a>
+            <a href="{{ route('rapor.nilai.sumatif', $pengampu->id) }}" class="btn btn-primary btn-sm @if ($semuaTerkirimLangkah || ($sudahFinalisasi ?? false)) disabled @endif" @if ($semuaTerkirimLangkah || ($sudahFinalisasi ?? false)) aria-disabled="true" tabindex="-1" @endif><i class="ri ri-edit-line me-1"></i>Isi Sumatif</a>
           </div>
         </div>
         <div class="col-md-4">
@@ -53,11 +54,11 @@
               <span class="badge bg-primary rounded-pill">2</span>
               <strong>Sumatif Akhir</strong>
               @if ($langkah['total'] > 0 && $langkah['sa'] >= $langkah['total'])
-                <span class="badge bg-success ms-auto">Selesai</span>
+                <span class="badge {{ $semuaTerkirimLangkah ? 'bg-secondary' : 'bg-success' }} ms-auto">{{ $semuaTerkirimLangkah ? 'Terkunci' : 'Selesai' }}</span>
               @endif
             </div>
             <p class="text-muted small mb-2">{{ $langkah['sa'] }} dari {{ $langkah['total'] }} siswa sudah punya nilai sumatif akhir.</p>
-            <a href="{{ route('rapor.nilai.sumatif_akhir', $pengampu->id) }}" class="btn btn-primary btn-sm"><i class="ri ri-edit-line me-1"></i>Isi Sumatif Akhir</a>
+            <a href="{{ route('rapor.nilai.sumatif_akhir', $pengampu->id) }}" class="btn btn-primary btn-sm @if ($semuaTerkirimLangkah || ($sudahFinalisasi ?? false)) disabled @endif" @if ($semuaTerkirimLangkah || ($sudahFinalisasi ?? false)) aria-disabled="true" tabindex="-1" @endif><i class="ri ri-edit-line me-1"></i>Isi Sumatif Akhir</a>
           </div>
         </div>
         <div class="col-md-4">
@@ -71,7 +72,7 @@
                 <span class="badge bg-label-primary ms-auto">Siap dikirim</span>
               @endif
             </div>
-            <p class="text-muted small mb-2">Nilai akhir terbentuk untuk {{ $langkah['na'] }} dari {{ $langkah['total'] }} siswa @if ($langkah['final'] > 0) — {{ $langkah['final'] }} {{ ($sudahFinalisasi ?? false) ? 'sudah FINAL' : 'sudah dikirim' }} @endif. Periksa deskripsinya, lalu kunci dengan tombol Kirim di sana.</p>
+            <p class="text-muted small mb-2">Nilai rapor terbentuk untuk {{ $langkah['na'] }} dari {{ $langkah['total'] }} siswa @if ($langkah['final'] > 0) — {{ $langkah['final'] }} {{ ($sudahFinalisasi ?? false) ? 'sudah FINAL' : 'sudah dikirim' }} @endif. Periksa deskripsinya, lalu kunci dengan tombol Kirim di sana.</p>
             <a href="{{ route('rapor.nilai.deskripsi', $pengampu->id) }}" class="btn btn-primary btn-sm"><i class="ri ri-file-text-line me-1"></i>Periksa &amp; Kirim</a>
           </div>
         </div>

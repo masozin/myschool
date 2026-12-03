@@ -125,7 +125,7 @@
               </tbody>
             </table>
           </div>
-          <button type="submit" class="btn btn-primary" @if (($sudahFinalisasi ?? false) || ($semuaTerkirimHitung ?? false)) disabled @endif>Simpan Pengaturan Deskripsi</button>
+          <button type="submit" class="btn btn-primary mt-3" @if (($sudahFinalisasi ?? false) || ($semuaTerkirimHitung ?? false)) disabled @endif>Simpan Pengaturan Deskripsi</button>
         </form>
 
         @foreach ($anggota as $a)
