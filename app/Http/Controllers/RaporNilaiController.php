@@ -930,9 +930,33 @@ class RaporNilaiController extends Controller
       ->exists();
   }
 
+  /**
+   * Kunci struktur penilaian (perintah pemilik 2026-12-03): bila
+   * pengampu sudah punya nilai rapor FINAL (sudah dikirim),
+   * tambah/ubah/hapus penilaian dan ubah bobot DITOLAK — struktur
+   * adalah dasar perhitungan nilai resmi; mengubahnya sesudah
+   * kirim membuat dasar nilai terkunci tidak lagi utuh (hapus
+   * penilaian bahkan menghapus nilai sumber siswa FINAL). Jalan
+   * keluarnya: Batalkan Kirim dulu. Mengembalikan respons
+   * penolakan, atau null bila struktur masih bebas diubah.
+   */
+  private function tolakBilaStrukturTerkunci(Pengampu $pengampu, string $aksi): ?\Illuminate\Http\RedirectResponse
+  {
+    $adaFinal = RaporNilaiAkhir::where('pengampu_id', $pengampu->id)
+      ->where('status', 'final')->exists();
+    if (!$adaFinal) {
+      return null;
+    }
+
+    return back()->with('error', "Tidak bisa {$aksi}: pengampu ini sudah dikirim (ada nilai rapor FINAL) sehingga struktur penilaiannya dikunci. Batalkan kirim dulu di halaman Deskripsi & Nilai Rapor bila memang perlu mengubahnya (selama rombel belum difinalisasi wali kelas).");
+  }
+
   public function storePenilaian(Request $request, int $pengampuId)
   {
     $pengampu = $this->muatPengampu($pengampuId);
+    if ($tolak = $this->tolakBilaStrukturTerkunci($pengampu, 'menambah penilaian')) {
+      return $tolak;
+    }
     [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians, $bobotSet] =
       $this->konteksKisi($pengampu);
 
@@ -984,6 +1008,9 @@ class RaporNilaiController extends Controller
   public function updatePenilaian(Request $request, int $pengampuId, int $penilaianId)
   {
     $pengampu = $this->muatPengampu($pengampuId);
+    if ($tolak = $this->tolakBilaStrukturTerkunci($pengampu, 'mengubah penilaian')) {
+      return $tolak;
+    }
     $penilaian = RaporPenilaian::where('pengampu_id', $pengampu->id)
       ->findOrFail($penilaianId);
     [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians, $bobotSet] =
@@ -1015,6 +1042,9 @@ class RaporNilaiController extends Controller
   public function destroyPenilaian(int $pengampuId, int $penilaianId)
   {
     $pengampu = $this->muatPengampu($pengampuId);
+    if ($tolak = $this->tolakBilaStrukturTerkunci($pengampu, 'menghapus penilaian')) {
+      return $tolak;
+    }
     $penilaian = RaporPenilaian::where('pengampu_id', $pengampu->id)
       ->findOrFail($penilaianId);
     DB::transaction(function () use ($penilaian) {
@@ -1499,6 +1529,9 @@ class RaporNilaiController extends Controller
   public function simpanBobot(Request $request, int $pengampuId)
   {
     $pengampu = $this->muatPengampu($pengampuId);
+    if ($tolak = $this->tolakBilaStrukturTerkunci($pengampu, 'mengubah bobot')) {
+      return $tolak;
+    }
     $data = $request->validate([
       'bobot_sumatif' => ['required', 'numeric', 'min:0', 'max:100'],
       'bobot_sumatif_akhir' => ['required', 'numeric', 'min:0', 'max:100'],

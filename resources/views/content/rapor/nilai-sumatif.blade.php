@@ -48,7 +48,8 @@
       </h5>
       <div class="d-flex gap-2">
         <a href="{{ route('rapor.nilai.impor', $pengampu->id) }}" class="btn btn-outline-primary btn-sm">Impor Nilai</a>
-        <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modal-tambah-penilaian">Tambah Penilaian</button>
+        @php($adaFinal = collect($akhir)->where('status', 'final')->isNotEmpty())
+        <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modal-tambah-penilaian" @if ($adaFinal) disabled @endif>Tambah Penilaian</button>
         <a href="{{ route('rapor.nilai.grid', $pengampu->id) }}" class="btn btn-outline-secondary btn-sm">Kembali ke Pratinjau</a>
       </div>
     </div>
@@ -60,6 +61,9 @@
       </p>
       @if ($penilaians->isEmpty())
         <div class="alert alert-warning mt-3 mb-0">Belum ada penilaian. Tekan Tambah Penilaian untuk membuat yang pertama.</div>
+      @endif
+      @if ($adaFinal)
+        <div class="alert alert-info mt-3 mb-0 py-2">Struktur penilaian dikunci karena pengampu ini sudah dikirim (ada nilai rapor FINAL): tambah, ubah, dan hapus penilaian tidak bisa dilakukan. Batalkan kirim dulu di halaman Deskripsi &amp; Nilai Rapor bila perlu mengubahnya.</div>
       @endif
     </div>
   </div>
@@ -97,10 +101,10 @@
                         · Bobot: {{ rtrim(rtrim(number_format((float) $p->bobot, 2, '.', ''), '0'), '.') }}
                       </div>
                       <div class="mt-1 d-flex gap-1">
-                        <button type="button" class="btn btn-icon btn-outline-primary btn-sm btn-ubah-penilaian" title="Ubah penilaian"
+                        <button type="button" class="btn btn-icon btn-outline-primary btn-sm btn-ubah-penilaian" title="Ubah penilaian" @if ($adaFinal) disabled @endif
                           data-id="{{ $p->id }}" data-target="{{ $p->target_id ?? '' }}"
                           data-batas="{{ $p->batas ?? '' }}" data-bobot="{{ $p->bobot }}"><i class="ri ri-pencil-line"></i></button>
-                        <button type="submit" class="btn btn-icon btn-outline-danger btn-sm" title="Hapus penilaian"
+                        <button type="submit" class="btn btn-icon btn-outline-danger btn-sm" title="Hapus penilaian" @if ($adaFinal) disabled @endif
                           form="form-hapus-penilaian-{{ $p->id }}"><i class="ri ri-delete-bin-line"></i></button>
                       </div>
                     </th>
