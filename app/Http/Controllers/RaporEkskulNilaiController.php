@@ -498,12 +498,18 @@ class RaporEkskulNilaiController extends Controller
       return back()->with('error', 'Tidak ada pratinjau impor yang siap diterapkan. Unggah berkasnya dulu.');
     }
     $peserta = $this->pesertaKelas($kelas)->keyBy('id');
+    $terkunci = $this->pesertaTerkunciFinalisasi($peserta->values());
 
     $tersimpan = 0;
-    DB::transaction(function () use ($kelas, $data, $peserta, &$tersimpan) {
+    $dilewati = 0;
+    DB::transaction(function () use ($kelas, $data, $peserta, $terkunci, &$tersimpan, &$dilewati) {
       foreach ($data['sel'] as $anggotaId => $isi) {
         $a = $peserta->get((int) $anggotaId);
         if (!$a) {
+          continue;
+        }
+        if (isset($terkunci[$a->id])) {
+          $dilewati++;
           continue;
         }
         RaporNilaiEkskul::updateOrCreate(
@@ -525,7 +531,16 @@ class RaporEkskulNilaiController extends Controller
     });
     session()->forget("impor_ekskul_{$kelas->id}");
 
+    if ($tersimpan === 0 && $dilewati > 0) {
+      return redirect()->route('rapor.ekskul.nilai.grid', $kelas->id)
+        ->with('error', "Tidak ada yang diterapkan — {$dilewati} peserta dilewati karena rombelnya sudah difinalisasi.");
+    }
+    $pesan = "Impor nilai ekskul diterapkan ({$tersimpan} peserta tersimpan).";
+    if ($dilewati > 0) {
+      $pesan .= " {$dilewati} peserta dilewati karena rombelnya sudah difinalisasi.";
+    }
+
     return redirect()->route('rapor.ekskul.nilai.grid', $kelas->id)
-      ->with('success', "Impor nilai ekskul diterapkan ({$tersimpan} peserta tersimpan).");
+      ->with('success', $pesan);
   }
 }

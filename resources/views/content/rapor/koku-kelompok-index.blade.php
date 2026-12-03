@@ -78,7 +78,7 @@
                       <form class="form-konfirmasi-ajax" method="POST" action="{{ route('rapor.koku.kelompok.destroy', $k->id) }}" data-judul="Hapus Kelompok" data-pesan="Hapus kelompok ini beserta kegiatan & nilainya?" data-tombol="Ya, Hapus" data-bahaya="1">
                         @csrf
                         @method('DELETE')
-                        <button type="submit" class="btn btn-outline-danger btn-sm" title="Hapus kelompok"><i class="ri ri-delete-bin-line"></i></button>
+                        <button type="submit" class="btn btn-outline-danger btn-sm" title="Hapus kelompok" @if (in_array($k->id, $kelompokTerkunci ?? [], true)) disabled @endif><i class="ri ri-delete-bin-line"></i></button>
                       </form>
                     </div>
                   </td>

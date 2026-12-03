@@ -74,7 +74,10 @@
               </tbody>
             </table>
           </div>
-          <button type="submit" class="btn btn-primary">Simpan Anggota ({{ $rombel->nama_rombel }})</button>
+          @if ($rombelTerkunci)
+            <div class="alert alert-warning py-2">Rapor rombel ini sudah <strong>difinalisasi</strong> — peserta tidak bisa diubah. Buka kunci finalisasi rombel ini dulu bila memang perlu mengubahnya.</div>
+          @endif
+          <button type="submit" class="btn btn-primary" @if ($rombelTerkunci) disabled @endif>Simpan Anggota ({{ $rombel->nama_rombel }})</button>
           <span class="ms-2 text-muted" id="info-terpilih"></span>
         </form>
       @endif

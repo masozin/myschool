@@ -27,6 +27,9 @@
     <a href="{{ route('rapor.koku.nilai') }}" class="btn btn-outline-secondary btn-sm"><i class="ri ri-arrow-left-line me-1"></i>Kembali ke Daftar Kelompok Saya</a>
   </div>
 
+  @if ($kelompokTerkunci)
+    <div class="alert alert-warning">Kelompok ini memiliki anggota dari rombel yang rapornya sudah <strong>difinalisasi</strong> — kegiatan tidak bisa dihapus karena akan menghapus nilai kokurikuler siswa. Buka kunci finalisasi rombel terkait dulu bila memang perlu mengubah struktur.</div>
+  @endif
   <div class="alert alert-info">
     Anda sedang mengelola kokurikuler kelompok <strong>{{ $kelompok->nama }}</strong>.
     Alurnya: susun <strong>Tema &amp; Kegiatan</strong> di halaman ini, tetapkan <strong>Target Dimensi</strong>
@@ -105,7 +108,7 @@
                       <form class="form-konfirmasi-ajax" method="POST" action="{{ route('rapor.koku.nilai.kegiatan.destroy', $g->id) }}" data-judul="Hapus Kegiatan" data-pesan="Hapus kegiatan ini beserta target & nilainya?" data-tombol="Ya, Hapus" data-bahaya="1">
                         @csrf
                         @method('DELETE')
-                        <button type="submit" class="btn btn-outline-danger btn-sm" title="Hapus kegiatan"><i class="ri ri-delete-bin-line"></i></button>
+                        <button type="submit" class="btn btn-outline-danger btn-sm" title="Hapus kegiatan" @if ($kelompokTerkunci) disabled @endif><i class="ri ri-delete-bin-line"></i></button>
                       </form>
                     </div>
                   </td>

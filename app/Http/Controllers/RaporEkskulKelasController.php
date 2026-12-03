@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Ptk;
 use App\Models\RaporEkskul;
+use App\Models\RaporFinalisasiRombel;
 use App\Models\RaporKelasEkskul;
 use App\Models\RaporKelasEkskulPeserta;
 use App\Models\Rombel;
@@ -54,6 +55,31 @@ class RaporEkskulKelasController extends Controller
     return RaporKelasEkskul::with(['ekskul', 'rombel', 'pembina'])->findOrFail($id);
   }
 
+
+  /**
+   * Kunci finalisasi untuk struktur ekskul (perintah pemilik
+   * 2026-12-03): peserta dari rombel yang rapornya sudah
+   * difinalisasi tidak boleh diubah keanggotaannya, dan kelas
+   * ekskul yang memiliki peserta terkunci tidak boleh dihapus.
+   */
+  private function rombelSudahFinalisasi(int $rombelId, int $semesterId): bool
+  {
+    return RaporFinalisasiRombel::where('rombel_id', $rombelId)
+      ->where('semester_id', $semesterId)->exists();
+  }
+
+  private function kelasTerkunci(RaporKelasEkskul $kelas): bool
+  {
+    $rombelIds = RombelAnggota::whereIn('id', $kelas->peserta()->pluck('anggota_rombel_id')->all())
+      ->pluck('rombel_id')->unique()->all();
+    if ($rombelIds === []) {
+      return false;
+    }
+
+    return RaporFinalisasiRombel::whereIn('rombel_id', $rombelIds)
+      ->where('semester_id', $kelas->semester_id)->exists();
+  }
+
   public function index(Request $request)
   {
     $this->pastikanAkses();
@@ -79,8 +105,11 @@ class RaporEkskulKelasController extends Controller
         ->orderBy('nama_ptk')->get();
     }
 
+    $kelasTerkunci = $kelasList
+      ->filter(fn ($k) => $this->kelasTerkunci($k))->pluck('id')->all();
+
     return view('content.rapor.ekskul-kelas-index', compact(
-      'sekolah', 'sekolahList', 'semester', 'kelasList', 'ekskulList', 'rombelList', 'ptkList'
+      'sekolah', 'sekolahList', 'semester', 'kelasList', 'ekskulList', 'rombelList', 'ptkList', 'kelasTerkunci'
     ));
   }
 
@@ -149,6 +178,9 @@ class RaporEkskulKelasController extends Controller
   {
     $this->pastikanAkses();
     $kelas = $this->muatKelas($id);
+    if ($this->kelasTerkunci($kelas)) {
+      return back()->with('error', 'Kelas ekskul ini tidak bisa dihapus: ada peserta dari rombel yang rapornya sudah difinalisasi. Buka kunci finalisasi rombel terkait dulu bila memang harus dihapus.');
+    }
     $kelas->delete();
 
     return back()->with('success', 'Kelas ekskul dihapus beserta pesertanya. Nilai yang sudah terlanjur tersimpan tetap ada di data rapor siswa.');
@@ -181,8 +213,12 @@ class RaporEkskulKelasController extends Controller
       ->sortBy(fn ($p) => $p->anggotaRombel?->siswa?->nama_siswa ?? '')
       ->values();
 
+    $rombelTerkunci = $rombel
+      ? $this->rombelSudahFinalisasi((int) $rombel->id, (int) $kelas->semester_id)
+      : false;
+
     return view('content.rapor.ekskul-kelas-peserta', compact(
-      'kelas', 'rombels', 'rombel', 'anggotaRombel', 'terpilih', 'anggotaSaatIni'
+      'kelas', 'rombels', 'rombel', 'anggotaRombel', 'terpilih', 'anggotaSaatIni', 'rombelTerkunci'
     ));
   }
 
@@ -195,6 +231,9 @@ class RaporEkskulKelasController extends Controller
     $this->pastikanAkses();
     $kelas = $this->muatKelas($id);
     $rombelId = (int) $request->input('rombel_id');
+    if ($this->rombelSudahFinalisasi($rombelId, (int) $kelas->semester_id)) {
+      return back()->with('error', 'Peserta dari rombel ini tidak bisa diubah: rapor rombel tersebut sudah difinalisasi. Buka kunci finalisasinya dulu bila memang perlu mengubah peserta.');
+    }
     $dicentang = array_map('intval', (array) $request->input('anggota_ids', []));
 
     $anggotaRombelIds = RombelAnggota::where('rombel_id', $rombelId)

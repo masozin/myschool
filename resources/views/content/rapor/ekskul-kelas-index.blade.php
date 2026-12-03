@@ -87,7 +87,7 @@
                       <form class="form-konfirmasi-ajax" method="POST" action="{{ route('rapor.ekskul.kelas.destroy', $k->id) }}" data-judul="Hapus Kelas Ekskul" data-pesan="Hapus kelas ekskul ini beserta pesertanya?" data-tombol="Ya, Hapus" data-bahaya="1">
                         @csrf
                         @method('DELETE')
-                        <button type="submit" class="btn btn-outline-danger btn-sm" title="Hapus kelas ekskul"><i class="ri ri-delete-bin-line"></i></button>
+                        <button type="submit" class="btn btn-outline-danger btn-sm" title="Hapus kelas ekskul" @if (in_array($k->id, $kelasTerkunci ?? [], true)) disabled @endif><i class="ri ri-delete-bin-line"></i></button>
                       </form>
                     </div>
                   </td>

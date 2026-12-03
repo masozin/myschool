@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Ptk;
 use App\Models\RaporKokuKelompok;
+use App\Models\RaporFinalisasiRombel;
 use App\Models\RaporKokuKelompokAnggota;
 use App\Models\Rombel;
 use App\Models\RombelAnggota;
@@ -54,6 +55,32 @@ class RaporKokuKelompokController extends Controller
     return RaporKokuKelompok::with('koordinator')->findOrFail($id);
   }
 
+
+  /**
+   * Kunci finalisasi untuk struktur kokurikuler (perintah
+   * pemilik 2026-12-03): rombel yang rapornya sudah difinalisasi
+   * tidak boleh diubah keanggotaannya, dan kelompok yang memiliki
+   * anggota dari rombel terkunci tidak boleh dihapus (hapus
+   * kelompok menghapus nilai koku siswa di dalamnya).
+   */
+  private function rombelSudahFinalisasi(int $rombelId, int $semesterId): bool
+  {
+    return RaporFinalisasiRombel::where('rombel_id', $rombelId)
+      ->where('semester_id', $semesterId)->exists();
+  }
+
+  private function kelompokTerkunci(RaporKokuKelompok $kelompok): bool
+  {
+    $rombelIds = RombelAnggota::whereIn('id', $kelompok->anggota()->pluck('anggota_rombel_id')->all())
+      ->pluck('rombel_id')->unique()->all();
+    if ($rombelIds === []) {
+      return false;
+    }
+
+    return RaporFinalisasiRombel::whereIn('rombel_id', $rombelIds)
+      ->where('semester_id', $kelompok->semester_id)->exists();
+  }
+
   public function index(Request $request)
   {
     $this->pastikanAkses();
@@ -72,8 +99,11 @@ class RaporKokuKelompokController extends Controller
         ->orderBy('nama_ptk')->get();
     }
 
+    $kelompokTerkunci = $kelompoks
+      ->filter(fn ($k) => $this->kelompokTerkunci($k))->pluck('id')->all();
+
     return view('content.rapor.koku-kelompok-index', compact(
-      'sekolah', 'sekolahList', 'semester', 'kelompoks', 'ptkList'
+      'sekolah', 'sekolahList', 'semester', 'kelompoks', 'ptkList', 'kelompokTerkunci'
     ));
   }
 
@@ -119,6 +149,9 @@ class RaporKokuKelompokController extends Controller
   {
     $this->pastikanAkses();
     $kelompok = $this->muatKelompok($id);
+    if ($this->kelompokTerkunci($kelompok)) {
+      return back()->with('error', 'Kelompok ini tidak bisa dihapus: ada rombel anggotanya yang rapornya sudah difinalisasi, dan menghapus kelompok akan menghapus nilai kokurikuler siswanya. Buka kunci finalisasi rombel terkait dulu bila memang harus dihapus.');
+    }
     $kelompok->delete();
 
     return back()->with('success', 'Kelompok kokurikuler dihapus beserta kegiatan & nilainya.');
@@ -151,8 +184,12 @@ class RaporKokuKelompokController extends Controller
       ->sortBy(fn ($ka) => $ka->anggotaRombel?->siswa?->nama_siswa ?? '')
       ->values();
 
+    $rombelTerkunci = $rombel
+      ? $this->rombelSudahFinalisasi((int) $rombel->id, (int) $kelompok->semester_id)
+      : false;
+
     return view('content.rapor.koku-kelompok-anggota', compact(
-      'kelompok', 'rombels', 'rombel', 'anggotaRombel', 'terpilih', 'anggotaSaatIni'
+      'kelompok', 'rombels', 'rombel', 'anggotaRombel', 'terpilih', 'anggotaSaatIni', 'rombelTerkunci'
     ));
   }
 
@@ -166,6 +203,9 @@ class RaporKokuKelompokController extends Controller
     $this->pastikanAkses();
     $kelompok = $this->muatKelompok($id);
     $rombelId = (int) $request->input('rombel_id');
+    if ($this->rombelSudahFinalisasi($rombelId, (int) $kelompok->semester_id)) {
+      return back()->with('error', 'Anggota dari rombel ini tidak bisa diubah: rapor rombel tersebut sudah difinalisasi. Buka kunci finalisasinya dulu bila memang perlu mengubah anggota.');
+    }
     $dicentang = array_map('intval', (array) $request->input('anggota_ids', []));
 
     $anggotaRombelIds = RombelAnggota::where('rombel_id', $rombelId)

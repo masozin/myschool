@@ -141,6 +141,24 @@ class RaporKokuNilaiController extends Controller
 
   // ── Tema & Kegiatan ──────────────────────────────────────────
 
+
+  /**
+   * Kelompok terkunci untuk perubahan struktur (hapus kegiatan):
+   * ada anggota dari rombel yang sudah difinalisasi pada
+   * semester kelompok ini.
+   */
+  private function kelompokTerkunciStruktur(RaporKokuKelompok $kelompok): bool
+  {
+    $rombelIds = RombelAnggota::whereIn('id', $kelompok->anggota()->pluck('anggota_rombel_id')->all())
+      ->pluck('rombel_id')->unique()->all();
+    if ($rombelIds === []) {
+      return false;
+    }
+
+    return RaporFinalisasiRombel::whereIn('rombel_id', $rombelIds)
+      ->where('semester_id', $kelompok->semester_id)->exists();
+  }
+
   public function kegiatan(int $kelompokId)
   {
     $kelompok = $this->muatKelompok($kelompokId);
@@ -148,7 +166,9 @@ class RaporKokuNilaiController extends Controller
       ->orderBy('urutan')->orderBy('id')->get();
     $kegiatans = $kelompok->kegiatan()->with('tema')->withCount('target')->get();
 
-    return view('content.rapor.koku-kegiatan', compact('kelompok', 'temas', 'kegiatans'));
+    $kelompokTerkunci = $this->kelompokTerkunciStruktur($kelompok);
+
+    return view('content.rapor.koku-kegiatan', compact('kelompok', 'temas', 'kegiatans', 'kelompokTerkunci'));
   }
 
   public function storeTema(Request $request, int $kelompokId)
@@ -210,6 +230,10 @@ class RaporKokuNilaiController extends Controller
   public function destroyKegiatan(int $kegiatanId)
   {
     $kegiatan = $this->muatKegiatan($kegiatanId);
+    $kelompok = $this->muatKelompok((int) $kegiatan->kelompok_id);
+    if ($this->kelompokTerkunciStruktur($kelompok)) {
+      return back()->with('error', 'Kegiatan ini tidak bisa dihapus: kelompoknya memiliki anggota dari rombel yang rapornya sudah difinalisasi, dan menghapus kegiatan akan menghapus nilai kokurikuler siswanya. Buka kunci finalisasi rombel terkait dulu bila memang harus dihapus.');
+    }
     $kegiatan->delete();
 
     return back()->with('success', 'Kegiatan dihapus beserta target & nilainya.');
