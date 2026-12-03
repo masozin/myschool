@@ -51,7 +51,10 @@
     @csrf
     <div class="card mb-4">
       <div class="card-body">
-        @php($jmlFinal = collect($akhir)->where('status', 'final')->count())
+        @if ($sudahFinalisasi ?? false)
+            <div class="alert alert-danger">Rombel ini sudah <strong>difinalisasi</strong> wali kelas — kisi ini terkunci dan tidak dapat diubah. Minta admin/operator membuka kunci finalisasi di halaman Rapor Kelas bila memang perlu mengubah nilai.</div>
+          @endif
+          @php($jmlFinal = collect($akhir)->where('status', 'final')->count())
         @if ($jmlFinal > 0)
           <div class="alert alert-warning py-2">
             @if ($jmlFinal >= $anggota->count())
@@ -62,7 +65,7 @@
           </div>
         @endif
         <div class="d-flex align-items-center mb-3">
-          <button type="submit" class="btn btn-primary btn-simpan-kisi @if ($jmlFinal >= $anggota->count()) d-none @endif">Simpan Nilai Sumatif Akhir</button>
+          <button type="submit" class="btn btn-primary btn-simpan-kisi @if ($jmlFinal >= $anggota->count() || ($sudahFinalisasi ?? false)) d-none @endif">Simpan Nilai Sumatif Akhir</button>
           <span class="status-simpan-kisi ms-2 small text-muted" role="status"></span>
         </div>
         <div class="table-responsive kisi-scroll">
@@ -92,7 +95,7 @@
                   </td>
                   <td>
                     <input type="number" step="0.01" min="0" max="100" class="form-control form-control-sm"
-                      name="sumatif_akhir[{{ $a->id }}]" value="{{ $nilai[$a->id]['SA'] ?? '' }}" @if ($bedaAgama) disabled @endif @if ($sudahFinal) readonly @endif>
+                      name="sumatif_akhir[{{ $a->id }}]" value="{{ $nilai[$a->id]['SA'] ?? '' }}" @if ($bedaAgama) disabled @endif @if ($sudahFinal) readonly @endif @if (($sudahFinalisasi ?? false)) disabled @endif>
                   </td>
                   <td class="text-end fw-semibold" data-na-untuk="{{ $a->id }}">{{ isset($akhir[$a->id]) && $akhir[$a->id]->nilai_akhir !== null ? (int) round((float) $akhir[$a->id]->nilai_akhir) : '–' }}</td>
                 </tr>
@@ -103,7 +106,7 @@
         @if (!empty($blokirAgama))
           <div class="alert alert-info py-2">Baris kelabu adalah siswa yang agamanya berbeda dengan mapel ini — selnya dikunci supaya tidak salah isi. Bila agama siswa itu yang keliru, perbaiki dulu data agamanya di menu Siswa.</div>
         @endif
-        <button type="submit" class="btn btn-primary btn-simpan-kisi @if ($jmlFinal >= $anggota->count()) d-none @endif">Simpan Nilai Sumatif Akhir</button>
+        <button type="submit" class="btn btn-primary btn-simpan-kisi @if ($jmlFinal >= $anggota->count() || ($sudahFinalisasi ?? false)) d-none @endif">Simpan Nilai Sumatif Akhir</button>
         <span class="status-simpan-kisi ms-2 small text-muted" role="status"></span>
       </div>
     </div>

@@ -58,14 +58,17 @@
           <input type="hidden" name="semester_id" value="{{ $semester->id }}">
           <div class="col-md-4">
             <label class="form-label">Tanggal Rapor</label>
-            <input type="text" name="tanggal_rapor" class="form-control flatpickr-date" value="{{ $pengaturan?->tanggal_rapor?->format('Y-m-d') }}">
+            <input type="text" name="tanggal_rapor" class="form-control flatpickr-date" value="{{ $pengaturan?->tanggal_rapor?->format('Y-m-d') }}" @if ($pengaturanTerkunci ?? false) disabled @endif>
           </div>
           <div class="col-md-8">
             <label class="form-label">Tempat Tanda Tangan</label>
-            <input type="text" name="tempat" class="form-control" maxlength="100" value="{{ $pengaturan?->tempat }}" placeholder="mis. Toto Rejo">
+            <input type="text" name="tempat" class="form-control" maxlength="100" value="{{ $pengaturan?->tempat }}" placeholder="mis. Toto Rejo" @if ($pengaturanTerkunci ?? false) disabled @endif>
           </div>
           <div class="col-12">
-            <button type="submit" class="btn btn-primary">Simpan Pengaturan</button>
+            @if ($pengaturanTerkunci ?? false)
+              <div class="alert alert-warning py-2 mb-3">Pengaturan terkunci: sudah ada rombel terfinalisasi pada semester ini — tanggal &amp; tempat tercetak di rapor resmi mereka. Buka kunci finalisasi lebih dulu bila memang perlu mengubahnya.</div>
+            @endif
+            <button type="submit" class="btn btn-primary" @if ($pengaturanTerkunci ?? false) disabled @endif>Simpan Pengaturan</button>
           </div>
         </form>
       </div>

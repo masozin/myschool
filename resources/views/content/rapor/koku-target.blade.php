@@ -15,6 +15,10 @@
     <a href="{{ route('rapor.koku.nilai.kegiatan', $kelompok->id) }}" class="btn btn-outline-secondary btn-sm"><i class="ri ri-arrow-left-line me-1"></i>Kembali ke Tema &amp; Kegiatan</a>
   </div>
 
+  @if ($kelompokTerkunci ?? false)
+    <div class="alert alert-danger">Kelompok kegiatan ini terkunci: ada rombel anggotanya yang sudah <strong>difinalisasi</strong> — target tidak dapat diubah. Minta admin/operator membuka kunci finalisasi rombel terkait lebih dulu.</div>
+  @endif
+
   <div class="alert alert-info">
     Tetapkan target untuk kegiatan <strong>{{ $kegiatan->nama }}</strong> (kelompok {{ $kelompok->nama }}):
     centang subdimensi profil lulusan yang dikembangkan kegiatan ini. Hanya subdimensi tercentang
@@ -39,7 +43,7 @@
             <div class="card-body py-2">
               @foreach ($d->subdimensi as $sub)
                 <label class="form-check d-block mb-2">
-                  <input type="checkbox" class="form-check-input sub-dimensi-{{ $d->id }}" name="subdimensi_ids[]" value="{{ $sub->id }}" @if (in_array($sub->id, $terpilih, true)) checked @endif>
+                  <input type="checkbox" class="form-check-input sub-dimensi-{{ $d->id }}" name="subdimensi_ids[]" value="{{ $sub->id }}" @if (in_array($sub->id, $terpilih, true)) checked @endif @if ($kelompokTerkunci ?? false) disabled @endif>
                   <span class="form-check-label">{{ $sub->nama }}</span>
                 </label>
               @endforeach
@@ -52,7 +56,7 @@
       @endforeach
     </div>
     <div class="d-flex flex-wrap gap-2">
-      <button type="submit" class="btn btn-primary">Simpan Target</button>
+      <button type="submit" class="btn btn-primary" @if ($kelompokTerkunci ?? false) disabled @endif>Simpan Target</button>
       <a href="{{ route('rapor.koku.nilai.grid', $kegiatan->id) }}" class="btn btn-outline-primary">Lanjut ke Input Nilai</a>
     </div>
   </form>

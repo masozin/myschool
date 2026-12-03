@@ -166,6 +166,8 @@ class RaporNilaiController extends Controller
         ->groupBy('pengampu_id')->get() as $r) {
         $selPerPengampu[$r->pengampu_id] = (int) $r->jml;
       }
+      $finalisasiPerRombel = RaporFinalisasiRombel::whereIn('rombel_id', $pengampu->pluck('rombel_id')->unique()->all())
+        ->where('semester_id', $semester->id)->pluck('rombel_id')->flip()->all();
       foreach ($pengampu as $p) {
         $total = $siswaPerRombel[$p->rombel_id] ?? 0;
         $na = $naPerPengampu[$p->id] ?? [];
@@ -179,7 +181,7 @@ class RaporNilaiController extends Controller
         $status = 'Belum diisi';
         $kelas = 'bg-label-secondary';
         if ($total > 0 && $final >= $total) {
-          $status = 'FINAL';
+          $status = isset($finalisasiPerRombel[$p->rombel_id]) ? 'FINAL' : 'Dikirim';
           $kelas = 'bg-success';
         } elseif ($total > 0 && $terisi >= $total && $saTerisi >= $total && $penilaianLengkap) {
           $status = 'Lengkap, belum final';
@@ -712,6 +714,9 @@ class RaporNilaiController extends Controller
   public function konversiTerapkan(Request $request, int $pengampuId)
   {
     $pengampu = $this->muatPengampu($pengampuId);
+    if ($tolak = $this->tolakBilaRombelFinalisasi($pengampu, 'mengonversi nilai')) {
+      return $tolak;
+    }
     if ($tolak = $this->tolakBilaStrukturTerkunci($pengampu, 'mengonversi nilai')) {
       return $tolak;
     }
@@ -826,8 +831,10 @@ class RaporNilaiController extends Controller
 
     $blokirAgama = $this->blokirAgama($pengampu);
 
+    $sudahFinalisasi = $this->rombelSudahFinalisasi($pengampu);
+
     return view('content.rapor.nilai-sumatif', compact(
-      'pengampu', 'semester', 'semesterKe', 'targets', 'penilaians', 'anggota', 'nilai', 'blokirAgama', 'akhir'
+      'pengampu', 'semester', 'semesterKe', 'targets', 'penilaians', 'anggota', 'nilai', 'blokirAgama', 'akhir', 'sudahFinalisasi'
     ));
   }
 
@@ -850,7 +857,7 @@ class RaporNilaiController extends Controller
       }
       $pesan = 'Tidak ada yang disimpan — semua sel dilewati: ' . implode('; ', $alasan) . '.';
       if ($terkunci > 0) {
-        $pesan .= ' Untuk mengubah nilai yang sudah FINAL, batalkan kirim dulu di halaman Deskripsi & Nilai Rapor (selama rombel belum difinalisasi wali kelas).';
+        $pesan .= ' Untuk mengubah nilai yang sudah dikirim, batalkan kirim dulu di halaman Deskripsi & Nilai Rapor (selama rombel belum difinalisasi wali kelas).';
       }
 
       return [$pesan, true];
@@ -870,6 +877,9 @@ class RaporNilaiController extends Controller
   public function simpanSumatif(Request $request, int $pengampuId)
   {
     $pengampu = $this->muatPengampu($pengampuId);
+    if ($tolak = $this->tolakBilaRombelFinalisasi($pengampu, 'menyimpan nilai sumatif')) {
+      return $tolak;
+    }
     $mapelMasterId = $pengampu->mapping?->mapel_master_id;
     $finalIds = $this->idFinal($mapelMasterId);
     $penilaians = RaporPenilaian::where('pengampu_id', $pengampu->id)
@@ -957,9 +967,34 @@ class RaporNilaiController extends Controller
     return back()->with('error', "Tidak bisa {$aksi}: pengampu ini sudah dikirim (nilai rapornya terkunci) sehingga struktur penilaiannya dikunci. Batalkan kirim dulu di halaman Deskripsi & Nilai Rapor bila memang perlu mengubahnya (selama rombel belum difinalisasi wali kelas).");
   }
 
+  /**
+   * Penanda finalisasi rombel pengampu ini (segel wali kelas):
+   * sesudah rombel difinalisasi, SELURUH jalur tulis pengampu
+   * ditolak — termasuk pengampu yang dibuat sesudah finalisasi
+   * atau siswa yang belum punya nilai rapor, yang lolos dari
+   * penjaga FINAL per pengampu (audit menyeluruh 2026-12-03).
+   */
+  private function rombelSudahFinalisasi(Pengampu $pengampu): bool
+  {
+    return RaporFinalisasiRombel::where('rombel_id', $pengampu->rombel_id)
+      ->where('semester_id', $pengampu->semester_id)->exists();
+  }
+
+  private function tolakBilaRombelFinalisasi(Pengampu $pengampu, string $aksi): ?\Illuminate\Http\RedirectResponse
+  {
+    if (!$this->rombelSudahFinalisasi($pengampu)) {
+      return null;
+    }
+
+    return back()->with('error', "Tidak bisa {$aksi}: rombel ini sudah difinalisasi wali kelas sehingga seluruh isian rapornya terkunci. Minta admin/operator membuka kunci finalisasi lebih dulu bila memang perlu mengubahnya.");
+  }
+
   public function storePenilaian(Request $request, int $pengampuId)
   {
     $pengampu = $this->muatPengampu($pengampuId);
+    if ($tolak = $this->tolakBilaRombelFinalisasi($pengampu, 'menambah penilaian')) {
+      return $tolak;
+    }
     if ($tolak = $this->tolakBilaStrukturTerkunci($pengampu, 'menambah penilaian')) {
       return $tolak;
     }
@@ -1014,6 +1049,9 @@ class RaporNilaiController extends Controller
   public function updatePenilaian(Request $request, int $pengampuId, int $penilaianId)
   {
     $pengampu = $this->muatPengampu($pengampuId);
+    if ($tolak = $this->tolakBilaRombelFinalisasi($pengampu, 'mengubah penilaian')) {
+      return $tolak;
+    }
     if ($tolak = $this->tolakBilaStrukturTerkunci($pengampu, 'mengubah penilaian')) {
       return $tolak;
     }
@@ -1048,6 +1086,9 @@ class RaporNilaiController extends Controller
   public function destroyPenilaian(int $pengampuId, int $penilaianId)
   {
     $pengampu = $this->muatPengampu($pengampuId);
+    if ($tolak = $this->tolakBilaRombelFinalisasi($pengampu, 'menghapus penilaian')) {
+      return $tolak;
+    }
     if ($tolak = $this->tolakBilaStrukturTerkunci($pengampu, 'menghapus penilaian')) {
       return $tolak;
     }
@@ -1070,14 +1111,19 @@ class RaporNilaiController extends Controller
 
     $blokirAgama = $this->blokirAgama($pengampu);
 
+    $sudahFinalisasi = $this->rombelSudahFinalisasi($pengampu);
+
     return view('content.rapor.nilai-sumatif-akhir', compact(
-      'pengampu', 'semester', 'anggota', 'nilai', 'blokirAgama', 'akhir'
+      'pengampu', 'semester', 'anggota', 'nilai', 'blokirAgama', 'akhir', 'sudahFinalisasi'
     ));
   }
 
   public function simpanSumatifAkhir(Request $request, int $pengampuId)
   {
     $pengampu = $this->muatPengampu($pengampuId);
+    if ($tolak = $this->tolakBilaRombelFinalisasi($pengampu, 'menyimpan nilai sumatif akhir')) {
+      return $tolak;
+    }
     $mapelMasterId = $pengampu->mapping?->mapel_master_id;
     $finalIds = $this->idFinal($mapelMasterId);
 
@@ -1155,9 +1201,10 @@ class RaporNilaiController extends Controller
       $this->konteksKisi($pengampu);
     $pratinjau = session("impor_nilai_{$pengampu->id}");
     $semuaTerkunci = $this->imporTerkunciPenuh($anggota, $akhir, $this->blokirAgama($pengampu));
+    $sudahFinalisasi = $this->rombelSudahFinalisasi($pengampu);
 
     return view('content.rapor.nilai-impor', compact(
-      'pengampu', 'semester', 'penilaians', 'anggota', 'nilai', 'pratinjau', 'semuaTerkunci'
+      'pengampu', 'semester', 'penilaians', 'anggota', 'nilai', 'pratinjau', 'semuaTerkunci', 'sudahFinalisasi'
     ));
   }
 
@@ -1222,6 +1269,9 @@ class RaporNilaiController extends Controller
   public function pratinjauImpor(Request $request, int $pengampuId)
   {
     $pengampu = $this->muatPengampu($pengampuId);
+    if ($tolak = $this->tolakBilaRombelFinalisasi($pengampu, 'mengimpor nilai')) {
+      return $tolak;
+    }
     [$smt, $smtKe, $faseX, $mmId, $tpsX, $anggotaX, $nilaiX, $akhirX] = $this->konteksKisi($pengampu);
     if ($this->imporTerkunciPenuh($anggotaX, $akhirX, $this->blokirAgama($pengampu))) {
       return back()->with('error', 'Impor tidak bisa dilakukan: semua nilai rapor pengampu ini sudah dikirim (atau terblokir agama). Batalkan kirim dulu di halaman Deskripsi & Nilai Rapor bila memang perlu mengubah nilai.');
@@ -1327,6 +1377,9 @@ class RaporNilaiController extends Controller
   public function terapkanImpor(int $pengampuId)
   {
     $pengampu = $this->muatPengampu($pengampuId);
+    if ($tolak = $this->tolakBilaRombelFinalisasi($pengampu, 'menerapkan impor nilai')) {
+      return $tolak;
+    }
     $data = session("impor_nilai_{$pengampu->id}");
     if (!$data || empty($data['sel'])) {
       return back()->with('error', 'Tidak ada pratinjau impor yang siap diterapkan. Unggah berkasnya dulu.');
@@ -1565,6 +1618,9 @@ class RaporNilaiController extends Controller
   public function simpanBobot(Request $request, int $pengampuId)
   {
     $pengampu = $this->muatPengampu($pengampuId);
+    if ($tolak = $this->tolakBilaRombelFinalisasi($pengampu, 'mengubah bobot')) {
+      return $tolak;
+    }
     if ($tolak = $this->tolakBilaStrukturTerkunci($pengampu, 'mengubah bobot')) {
       return $tolak;
     }
@@ -1626,6 +1682,9 @@ class RaporNilaiController extends Controller
   public function kirim(int $pengampuId)
   {
     $pengampu = $this->muatPengampu($pengampuId);
+    if ($tolak = $this->tolakBilaRombelFinalisasi($pengampu, 'mengirim nilai')) {
+      return $tolak;
+    }
 
     // Penjagaan kelengkapan (persetujuan pemilik 2026-12-03):
     // kirim DITOLAK selama masih ada isian wajib yang kosong —
@@ -1710,7 +1769,7 @@ class RaporNilaiController extends Controller
       ]);
 
     if ($jml === 0) {
-      return back()->with('error', 'Belum ada nilai terkirim (FINAL) pada pengampu ini untuk dibatalkan.');
+      return back()->with('error', 'Belum ada nilai terkirim pada pengampu ini untuk dibatalkan.');
     }
 
     return back()->with('success', "Kirim dibatalkan: {$jml} nilai rapor kembali berstatus draf dan dapat diubah lagi.");
@@ -1808,6 +1867,9 @@ class RaporNilaiController extends Controller
   public function hitung(Request $request, int $pengampuId)
   {
     $pengampu = $this->muatPengampu($pengampuId);
+    if ($tolak = $this->tolakBilaRombelFinalisasi($pengampu, 'menghitung nilai rapor')) {
+      return $tolak;
+    }
     $terhitung = $this->hitungSemua($pengampu);
 
     return back()->with('success', "Nilai akhir dihitung untuk {$terhitung} siswa, murni dari nilai sumatif (tertimbang bobot penilaian) + sumatif akhir. Deskripsinya dapat diatur di halaman Deskripsi & Nilai Rapor.");
@@ -1822,6 +1884,9 @@ class RaporNilaiController extends Controller
   public function simpanAkhir(Request $request, int $pengampuId)
   {
     $pengampu = $this->muatPengampu($pengampuId);
+    if ($tolak = $this->tolakBilaRombelFinalisasi($pengampu, 'menyimpan deskripsi')) {
+      return $tolak;
+    }
     [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians, $bobotSet] =
       $this->konteksKisi($pengampu);
     $tersimpan = 0;
@@ -1854,6 +1919,9 @@ class RaporNilaiController extends Controller
   public function resetDeskripsi(Request $request, int $pengampuId)
   {
     $pengampu = $this->muatPengampu($pengampuId);
+    if ($tolak = $this->tolakBilaRombelFinalisasi($pengampu, 'mengatur ulang deskripsi')) {
+      return $tolak;
+    }
     [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians, $bobotSet] =
       $this->konteksKisi($pengampu);
     $anggotaId = (int) $request->input('anggota_id');
@@ -1862,7 +1930,7 @@ class RaporNilaiController extends Controller
       return back()->with('error', 'Nilai akhir siswa ini belum ada. Tekan Hitung dulu.');
     }
     if ($baris->status !== 'draf') {
-      return back()->with('error', 'Nilai siswa ini sudah FINAL dan tidak dapat direset.');
+      return back()->with('error', 'Nilai siswa ini sudah dikirim dan tidak dapat direset.');
     }
     $komp = $this->komponenSiswa($nilai[$anggotaId] ?? [], $penilaians, $bobotSet['sumatif'], $bobotSet['sumatif_akhir']);
     [$skorItem, $items] = $this->itemCapaian($nilai[$anggotaId] ?? [], $penilaians, $targets);

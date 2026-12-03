@@ -83,7 +83,7 @@
                     <div class="d-flex flex-wrap gap-1">
                       <a href="{{ route('rapor.ekskul.kelas.peserta', $k->id) }}" class="btn btn-outline-primary btn-sm text-nowrap"><i class="ri ri-group-line me-1"></i>Anggota</a>
                       <button type="button" class="btn btn-outline-secondary btn-sm btn-ubah-kelas" title="Ubah kelas ekskul"
-                        data-id="{{ $k->id }}" data-nama="{{ $k->nama }}" data-pembina="{{ $k->pembina_ptk_id ?? '' }}" data-sk="{{ $k->sk ?? '' }}" data-jam="{{ $k->jam_per_minggu ?? '' }}"><i class="ri ri-pencil-line"></i></button>
+                        data-id="{{ $k->id }}" data-nama="{{ $k->nama }}" data-pembina="{{ $k->pembina_ptk_id ?? '' }}" data-sk="{{ $k->sk ?? '' }}" data-jam="{{ $k->jam_per_minggu ?? '' }}" @if (in_array($k->id, $kelasTerkunci ?? [], true)) disabled @endif><i class="ri ri-pencil-line"></i></button>
                       <form class="form-konfirmasi-ajax" method="POST" action="{{ route('rapor.ekskul.kelas.destroy', $k->id) }}" data-judul="Hapus Kelas Ekskul" data-pesan="Hapus kelas ekskul ini beserta pesertanya?" data-tombol="Ya, Hapus" data-bahaya="1">
                         @csrf
                         @method('DELETE')

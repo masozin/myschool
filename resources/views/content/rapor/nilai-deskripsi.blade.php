@@ -40,7 +40,7 @@
     <div class="card-body">
       <form method="POST" action="{{ route('rapor.nilai.hitung', $pengampu->id) }}" class="d-flex flex-wrap gap-3 align-items-center mb-4 form-proses">
         @csrf
-        <button type="submit" class="btn btn-success">Hitung Nilai Rapor &amp; Susun Deskripsi</button>
+        <button type="submit" class="btn btn-success" @if (($sudahFinalisasi ?? false)) disabled @endif>Hitung Nilai Rapor &amp; Susun Deskripsi</button>
         <span class="text-muted">Nilai akhir &amp; deskripsi sebenarnya terhitung otomatis setiap kali nilai disimpan — tombol ini hanya untuk menghitung ulang secara manual. Deskripsi bertanda <span class="badge bg-info">Disunting</span> tidak ditimpa hitung otomatis; kembalikan ke susunan otomatis dengan tombol Reset per siswa.</span>
       </form>
 
@@ -120,7 +120,7 @@
               </tbody>
             </table>
           </div>
-          <button type="submit" class="btn btn-primary">Simpan Pengaturan Deskripsi</button>
+          <button type="submit" class="btn btn-primary" @if (($sudahFinalisasi ?? false)) disabled @endif>Simpan Pengaturan Deskripsi</button>
         </form>
 
         @foreach ($anggota as $a)
@@ -144,14 +144,14 @@
           </p>
           <div class="d-flex flex-wrap gap-2">
             @if ($adaFinal && !$sudahFinalisasi)
-              <form class="form-konfirmasi-ajax" method="POST" action="{{ route('rapor.nilai.batal_kirim', $pengampu->id) }}" data-judul="Batalkan Kirim" data-pesan="Batalkan kirim pengampu ini? Nilai FINAL kembali menjadi Draf dan dapat diubah lagi." data-tombol="Ya, Batalkan" data-bahaya="1">
+              <form class="form-konfirmasi-ajax" method="POST" action="{{ route('rapor.nilai.batal_kirim', $pengampu->id) }}" data-judul="Batalkan Kirim" data-pesan="Batalkan kirim pengampu ini? Nilai yang sudah dikirim kembali menjadi Draf dan dapat diubah lagi." data-tombol="Ya, Batalkan" data-bahaya="1">
                 @csrf
                 <button type="submit" class="btn btn-outline-warning"><i class="ri ri-arrow-go-back-line me-1"></i>Batalkan Kirim</button>
               </form>
             @endif
-            <form class="form-konfirmasi-ajax" method="POST" action="{{ route('rapor.nilai.kirim', $pengampu->id) }}" data-judul="Kirim Nilai Rapor" data-pesan="Kirim dan kunci nilai rapor pengampu ini? Nilai berstatus Draf akan menjadi FINAL dan tidak dapat diubah lagi." data-tombol="Ya, Kirim & Kunci">
+            <form class="form-konfirmasi-ajax" method="POST" action="{{ route('rapor.nilai.kirim', $pengampu->id) }}" data-judul="Kirim Nilai Rapor" data-pesan="Kirim dan kunci nilai rapor pengampu ini? Nilai berstatus Draf akan menjadi terkirim dan terkunci, tidak dapat diubah lagi." data-tombol="Ya, Kirim & Kunci">
               @csrf
-              <button type="submit" class="btn btn-warning"><i class="ri ri-send-plane-line me-1"></i>Kirim &amp; Kunci Nilai</button>
+              <button type="submit" class="btn btn-warning" @if (($sudahFinalisasi ?? false)) disabled @endif><i class="ri ri-send-plane-line me-1"></i>Kirim &amp; Kunci Nilai</button>
             </form>
           </div>
         </div>

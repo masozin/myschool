@@ -158,6 +158,9 @@ class RaporEkskulKelasController extends Controller
   {
     $this->pastikanAkses();
     $kelas = $this->muatKelas($id);
+    if ($this->kelasTerkunci($kelas)) {
+      return back()->with('error', 'Kelas ekskul ini tidak bisa diubah: ada rombel pesertanya yang sudah difinalisasi — nama kelas tercetak di rapor mereka. Minta admin/operator membuka kunci finalisasi rombel terkait lebih dulu.');
+    }
     $data = $request->validate([
       'nama' => ['required', 'string', 'max:150'],
       'pembina_ptk_id' => ['nullable', 'integer'],

@@ -25,7 +25,7 @@
         <div class="table-responsive">
           <table id="tabel-status" class="table table-sm align-middle">
             <thead>
-              <tr><th>Mapel</th><th>Guru Pengampu</th><th style="width:16rem">Kelengkapan Isian</th><th style="width:9rem">Nilai Rapor Draf</th><th style="width:9rem">Nilai Rapor Final</th><th style="width:12rem">Status</th></tr>
+              <tr><th>Mapel</th><th>Guru Pengampu</th><th style="width:16rem">Kelengkapan Isian</th><th style="width:9rem">Nilai Rapor Draf</th><th style="width:9rem">{{ ($sudahFinalisasi ?? false) ? 'Nilai Rapor Final' : 'Nilai Rapor Dikirim' }}</th><th style="width:12rem">Status</th></tr>
             </thead>
             <tbody>
               @foreach ($baris as $b)

@@ -7,6 +7,7 @@ use App\Models\MapelMaster;
 use App\Models\Pengampu;
 use App\Models\Ptk;
 use App\Models\RaporEkskul;
+use App\Models\RaporFinalisasiRombel;
 use App\Models\RaporKokurikulerNarasi;
 use App\Models\RaporNilaiAkhir;
 use App\Models\RaporNilaiEkskul;
@@ -164,6 +165,7 @@ class RaporMigrasiController extends Controller
       'nilai_dibuat' => 0, 'nilai_diperbarui' => 0, 'nilai_sudah_ada' => 0,
       'hadir' => 0, 'catatan' => 0, 'kenaikan' => 0, 'koku' => 0, 'ekskul' => 0,
       'p5_peserta' => 0, 'p5_nilai' => 0,
+      'dilewati_finalisasi' => 0,
       'kode_terisi' => [],
       'fondasi' => null,
     ];
@@ -185,6 +187,12 @@ class RaporMigrasiController extends Controller
         continue;
       }
       DB::transaction(function () use ($res, $kodeSem, $semester, &$hasil) {
+        // Segel finalisasi (audit menyeluruh 2026-12-03): rombel
+        // yang sudah difinalisasi untuk semester sasaran TIDAK
+        // disentuh sama sekali oleh migrasi — lewati semua isian
+        // untuk anggotanya dan hitung sebagai dilewati.
+        $rombelFinalisasi = RaporFinalisasiRombel::where('semester_id', $semester->id)
+          ->pluck('rombel_id')->flip()->all();
         foreach ($res['nilai'] as $n) {
           if ($n['sem'] !== $kodeSem || $n['aksi'] === 'lewati' || $n['aksi'] === 'sudah_ada') {
             if ($n['sem'] === $kodeSem && $n['aksi'] === 'sudah_ada') {
@@ -193,6 +201,10 @@ class RaporMigrasiController extends Controller
             continue;
           }
           $anggota = $n['anggota'];
+          if (isset($rombelFinalisasi[$anggota->rombel_id])) {
+            $hasil['dilewati_finalisasi']++;
+            continue;
+          }
           if ($n['aksi'] === 'perbarui') {
             $n['baris']->update([
               'nilai_akhir' => $n['nilai'],
@@ -224,6 +236,10 @@ class RaporMigrasiController extends Controller
             continue;
           }
           $anggota = $p['anggota'];
+          if (isset($rombelFinalisasi[$anggota->rombel_id])) {
+            $hasil['dilewati_finalisasi']++;
+            continue;
+          }
           $baris = RaporPelengkap::firstOrNew([
             'anggota_rombel_id' => $anggota->id,
             'semester_id' => $semester->id,
@@ -266,6 +282,10 @@ class RaporMigrasiController extends Controller
             continue;
           }
           $anggota = $k['anggota'];
+          if (isset($rombelFinalisasi[$anggota->rombel_id])) {
+            $hasil['dilewati_finalisasi']++;
+            continue;
+          }
           $baris = RaporKokurikulerNarasi::firstOrNew([
             'anggota_rombel_id' => $anggota->id,
             'semester_id' => $semester->id,
@@ -287,6 +307,10 @@ class RaporMigrasiController extends Controller
             continue;
           }
           $anggota = $e['anggota'];
+          if (isset($rombelFinalisasi[$anggota->rombel_id])) {
+            $hasil['dilewati_finalisasi']++;
+            continue;
+          }
           $kunciNama = $anggota->sekolah_id . '|' . $e['nama'];
           if (!isset($masterEkskul[$kunciNama])) {
             $masterEkskul[$kunciNama] = RaporEkskul::firstOrCreate(
@@ -325,6 +349,10 @@ class RaporMigrasiController extends Controller
             continue;
           }
           $anggota = $g['anggota'];
+          if (isset($rombelFinalisasi[$anggota->rombel_id])) {
+            $hasil['dilewati_finalisasi']++;
+            continue;
+          }
           $projek = RaporP5Projek::firstOrCreate(
             [
               'sekolah_id' => $anggota->sekolah_id, 'semester_id' => $semester->id,

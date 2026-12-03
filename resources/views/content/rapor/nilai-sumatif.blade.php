@@ -48,9 +48,9 @@
       </h5>
       <div class="d-flex gap-2">
         @php($semuaFinal = $anggota->isNotEmpty() && collect($akhir)->where('status', 'final')->count() >= $anggota->count())
-        <a href="{{ route('rapor.nilai.impor', $pengampu->id) }}" class="btn btn-outline-primary btn-sm @if ($semuaFinal) disabled @endif" @if ($semuaFinal) aria-disabled="true" tabindex="-1" @endif>Impor Nilai</a>
+        <a href="{{ route('rapor.nilai.impor', $pengampu->id) }}" class="btn btn-outline-primary btn-sm @if ($semuaFinal || ($sudahFinalisasi ?? false)) disabled @endif" @if ($semuaFinal || ($sudahFinalisasi ?? false)) aria-disabled="true" tabindex="-1" @endif>Impor Nilai</a>
         @php($adaFinal = collect($akhir)->where('status', 'final')->isNotEmpty())
-        <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modal-tambah-penilaian" @if ($adaFinal) disabled @endif>Tambah Penilaian</button>
+        <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modal-tambah-penilaian" @if ($adaFinal || ($sudahFinalisasi ?? false)) disabled @endif>Tambah Penilaian</button>
         <a href="{{ route('rapor.nilai.grid', $pengampu->id) }}" class="btn btn-outline-secondary btn-sm">Kembali ke Pratinjau</a>
       </div>
     </div>
@@ -74,6 +74,9 @@
       @csrf
       <div class="card mb-4">
         <div class="card-body">
+          @if ($sudahFinalisasi ?? false)
+            <div class="alert alert-danger">Rombel ini sudah <strong>difinalisasi</strong> wali kelas — kisi ini terkunci dan tidak dapat diubah. Minta admin/operator membuka kunci finalisasi di halaman Rapor Kelas bila memang perlu mengubah nilai.</div>
+          @endif
           @php($jmlFinal = collect($akhir)->where('status', 'final')->count())
           @if ($jmlFinal > 0)
             <div class="alert alert-warning py-2">
@@ -85,7 +88,7 @@
             </div>
           @endif
           <div class="d-flex align-items-center mb-3">
-            <button type="submit" class="btn btn-primary btn-simpan-kisi @if ($jmlFinal >= $anggota->count()) d-none @endif">Simpan Nilai Sumatif</button>
+            <button type="submit" class="btn btn-primary btn-simpan-kisi @if ($jmlFinal >= $anggota->count() || ($sudahFinalisasi ?? false)) d-none @endif">Simpan Nilai Sumatif</button>
             <span class="status-simpan-kisi ms-2 small text-muted" role="status"></span>
           </div>
           <div class="table-responsive kisi-scroll">
@@ -102,10 +105,10 @@
                         · Bobot: {{ rtrim(rtrim(number_format((float) $p->bobot, 2, '.', ''), '0'), '.') }}
                       </div>
                       <div class="mt-1 d-flex gap-1">
-                        <button type="button" class="btn btn-icon btn-outline-primary btn-sm btn-ubah-penilaian" title="Ubah penilaian" @if ($adaFinal) disabled @endif
+                        <button type="button" class="btn btn-icon btn-outline-primary btn-sm btn-ubah-penilaian" title="Ubah penilaian" @if ($adaFinal || ($sudahFinalisasi ?? false)) disabled @endif
                           data-id="{{ $p->id }}" data-target="{{ $p->target_id ?? '' }}"
                           data-batas="{{ $p->batas ?? '' }}" data-bobot="{{ $p->bobot }}"><i class="ri ri-pencil-line"></i></button>
-                        <button type="submit" class="btn btn-icon btn-outline-danger btn-sm" title="Hapus penilaian" @if ($adaFinal) disabled @endif
+                        <button type="submit" class="btn btn-icon btn-outline-danger btn-sm" title="Hapus penilaian" @if ($adaFinal || ($sudahFinalisasi ?? false)) disabled @endif
                           form="form-hapus-penilaian-{{ $p->id }}"><i class="ri ri-delete-bin-line"></i></button>
                       </div>
                     </th>
@@ -132,7 +135,7 @@
                       <td>
                         <input type="number" step="0.01" min="0" max="100" class="form-control form-control-sm"
                           name="nilai[{{ $a->id }}][{{ $p->id }}]"
-                          value="{{ $nilai[$a->id]['P'][$p->id] ?? '' }}" @if ($bedaAgama) disabled @endif @if ($sudahFinal) readonly @endif>
+                          value="{{ $nilai[$a->id]['P'][$p->id] ?? '' }}" @if ($bedaAgama) disabled @endif @if ($sudahFinal) readonly @endif @if (($sudahFinalisasi ?? false)) disabled @endif>
                       </td>
                     @endforeach
                     <td class="text-end fw-semibold" data-na-untuk="{{ $a->id }}">{{ isset($akhir[$a->id]) && $akhir[$a->id]->nilai_akhir !== null ? (int) round((float) $akhir[$a->id]->nilai_akhir) : '–' }}</td>
@@ -144,7 +147,7 @@
           @if (!empty($blokirAgama))
             <div class="alert alert-info py-2">Baris kelabu adalah siswa yang agamanya berbeda dengan mapel ini — selnya dikunci supaya tidak salah isi. Bila agama siswa itu yang keliru, perbaiki dulu data agamanya di menu Siswa.</div>
           @endif
-          <button type="submit" class="btn btn-primary btn-simpan-kisi @if ($jmlFinal >= $anggota->count()) d-none @endif">Simpan Nilai Sumatif</button>
+          <button type="submit" class="btn btn-primary btn-simpan-kisi @if ($jmlFinal >= $anggota->count() || ($sudahFinalisasi ?? false)) d-none @endif">Simpan Nilai Sumatif</button>
           <span class="status-simpan-kisi ms-2 small text-muted" role="status"></span>
         </div>
       </div>

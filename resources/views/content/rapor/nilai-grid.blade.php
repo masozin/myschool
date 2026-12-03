@@ -77,13 +77,17 @@
         </div>
       </div>
       <div class="d-flex flex-wrap gap-2">
-        <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modal-bobot" @if (($langkah['final'] ?? 0) > 0) disabled @endif><i class="ri ri-scales-line me-1"></i>Atur Bobot</button>
-        <a href="{{ route('rapor.nilai.impor', $pengampu->id) }}" class="btn btn-outline-primary @if (($langkah['total'] ?? 0) > 0 && ($langkah['final'] ?? 0) >= ($langkah['total'] ?? 0)) disabled @endif" @if (($langkah['total'] ?? 0) > 0 && ($langkah['final'] ?? 0) >= ($langkah['total'] ?? 0)) aria-disabled="true" tabindex="-1" @endif><i class="ri ri-upload-2-line me-1"></i>Impor Nilai</a>
-        <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modal-konversi" @if (($langkah['final'] ?? 0) > 0) disabled @endif><i class="ri ri-exchange-line me-1"></i>Konversi Nilai</button>
+        <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modal-bobot" @if ((($langkah['final'] ?? 0) > 0) || ($sudahFinalisasi ?? false)) disabled @endif><i class="ri ri-scales-line me-1"></i>Atur Bobot</button>
+        <a href="{{ route('rapor.nilai.impor', $pengampu->id) }}" class="btn btn-outline-primary @if ((($langkah['total'] ?? 0) > 0 && ($langkah['final'] ?? 0) >= ($langkah['total'] ?? 0)) || ($sudahFinalisasi ?? false)) disabled @endif" @if ((($langkah['total'] ?? 0) > 0 && ($langkah['final'] ?? 0) >= ($langkah['total'] ?? 0)) || ($sudahFinalisasi ?? false)) aria-disabled="true" tabindex="-1" @endif><i class="ri ri-upload-2-line me-1"></i>Impor Nilai</a>
+        <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modal-konversi" @if ((($langkah['final'] ?? 0) > 0) || ($sudahFinalisasi ?? false)) disabled @endif><i class="ri ri-exchange-line me-1"></i>Konversi Nilai</button>
       </div>
       @if (($langkah['final'] ?? 0) > 0)
-        <div class="alert alert-info mt-3 mb-0 py-2">Bobot dan Konversi dikunci karena pengampu ini sudah dikirim (nilai rapornya sudah dikirim). Batalkan kirim dulu di halaman Deskripsi &amp; Nilai Rapor bila perlu mengubahnya.</div>
+        <div class="alert alert-info mt-3 mb-0 py-2">Bobot dan Konversi dikunci karena pengampu ini sudah dikirim. Batalkan kirim dulu di halaman Deskripsi &amp; Nilai Rapor bila perlu mengubahnya.</div>
       @endif
+      @if ($sudahFinalisasi ?? false)
+        <div class="alert alert-danger mt-3 mb-0 py-2">Rombel ini sudah <strong>difinalisasi</strong> wali kelas — seluruh isian pengampu ini terkunci. Minta admin/operator membuka kunci finalisasi di halaman Rapor Kelas bila memang perlu mengubah nilai.</div>
+      @endif
+
       @if ($penilaians->isEmpty())
         <div class="alert alert-warning mt-3 mb-0">
           Belum ada penilaian sumatif untuk pengampu ini. Tekan <strong>Input Nilai Sumatif</strong> lalu

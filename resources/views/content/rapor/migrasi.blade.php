@@ -19,6 +19,9 @@
     <div class="alert alert-success">
       <h6 class="alert-heading mb-2">Migrasi selesai</h6>
       <ul class="mb-2">
+        @if ((session('hasil_migrasi')['dilewati_finalisasi'] ?? 0) > 0)
+          <li class="text-danger"><strong>{{ number_format(session('hasil_migrasi')['dilewati_finalisasi']) }}</strong> isian dilewati karena rombelnya sudah difinalisasi (tidak disentuh).</li>
+        @endif
         <li>Nilai akhir: <strong>{{ number_format(session('hasil_migrasi')['nilai_dibuat']) }}</strong> dibuat,
           <strong>{{ number_format(session('hasil_migrasi')['nilai_diperbarui']) }}</strong> draf kosong terisi,
           <strong>{{ number_format(session('hasil_migrasi')['nilai_sudah_ada']) }}</strong> sudah ada (tidak ditimpa).</li>
@@ -75,7 +78,7 @@
         <div class="col-md-6">
           <h6>Yang dipindahkan</h6>
           <ul>
-            <li>Nilai akhir + deskripsi capaian per mapel (masuk sebagai FINAL)</li>
+            <li>Nilai akhir + deskripsi capaian per mapel (masuk sebagai nilai terkunci)</li>
             <li>Ketidakhadiran (sakit / izin / tanpa keterangan)</li>
             <li>Catatan wali kelas</li>
             <li>Keputusan kenaikan / kelulusan (semester genap)</li>

@@ -249,12 +249,18 @@ class RaporKokuNilaiController extends Controller
       ->orderBy('urutan')->orderBy('id')->get();
     $terpilih = $kegiatan->target()->pluck('subdimensi_id')->all();
 
-    return view('content.rapor.koku-target', compact('kelompok', 'kegiatan', 'dimensi', 'terpilih'));
+    $kelompokTerkunci = $this->kelompokTerkunciStruktur($kelompok);
+
+    return view('content.rapor.koku-target', compact('kelompok', 'kegiatan', 'dimensi', 'terpilih', 'kelompokTerkunci'));
   }
 
   public function simpanTarget(Request $request, int $kegiatanId)
   {
     $kegiatan = $this->muatKegiatan($kegiatanId);
+    $kelompokTarget = $kegiatan->kelompok;
+    if ($kelompokTarget && $this->kelompokTerkunciStruktur($kelompokTarget)) {
+      return back()->with('error', 'Target kegiatan ini tidak bisa diubah: ada rombel anggota kelompoknya yang sudah difinalisasi. Minta admin/operator membuka kunci finalisasi rombel terkait lebih dulu.');
+    }
     $dipilih = array_map('intval', (array) $request->input('subdimensi_ids', []));
 
     DB::transaction(function () use ($kegiatan, $dipilih) {
