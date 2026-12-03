@@ -45,7 +45,7 @@
             @if (($langkah['sel_kosong'] ?? 0) > 0)
               <p class="text-warning small mb-2">{{ $langkah['sel_kosong'] }} sel penilaian masih kosong.</p>
             @endif
-            <a href="{{ route('rapor.nilai.sumatif', $pengampu->id) }}" class="btn btn-primary btn-sm @if ($semuaTerkirimLangkah || ($sudahFinalisasi ?? false)) disabled @endif" @if ($semuaTerkirimLangkah || ($sudahFinalisasi ?? false)) aria-disabled="true" tabindex="-1" @endif><i class="ri ri-edit-line me-1"></i>Isi Sumatif</a>
+            <a href="{{ route('rapor.nilai.sumatif', $pengampu->id) }}" class="btn btn-primary btn-sm"><i class="ri ri-edit-line me-1"></i>Isi Sumatif</a>
           </div>
         </div>
         <div class="col-md-4">
@@ -58,7 +58,7 @@
               @endif
             </div>
             <p class="text-muted small mb-2">{{ $langkah['sa'] }} dari {{ $langkah['total'] }} siswa sudah punya nilai sumatif akhir.</p>
-            <a href="{{ route('rapor.nilai.sumatif_akhir', $pengampu->id) }}" class="btn btn-primary btn-sm @if ($semuaTerkirimLangkah || ($sudahFinalisasi ?? false)) disabled @endif" @if ($semuaTerkirimLangkah || ($sudahFinalisasi ?? false)) aria-disabled="true" tabindex="-1" @endif><i class="ri ri-edit-line me-1"></i>Isi Sumatif Akhir</a>
+            <a href="{{ route('rapor.nilai.sumatif_akhir', $pengampu->id) }}" class="btn btn-primary btn-sm"><i class="ri ri-edit-line me-1"></i>Isi Sumatif Akhir</a>
           </div>
         </div>
         <div class="col-md-4">
