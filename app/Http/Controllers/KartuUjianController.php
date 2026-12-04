@@ -157,6 +157,7 @@ class KartuUjianController extends Controller
       'tahun_pelajaran'    => 'required|string|max:20',
       'pola_nomor'         => 'required|string|max:60',
       'penomoran'          => 'required|in:per_tingkat,semua',
+      'kertas'             => 'required|in:a4,f4',
       'urutan_kelas'       => 'required|in:nama,nis',
       'logo_kiri'          => 'required|in:pemda,sekolah,twh,kosong',
       'logo_kanan'         => 'required|in:pemda,sekolah,twh,kosong',
@@ -244,6 +245,7 @@ class KartuUjianController extends Controller
     };
 
     $pengaturan = [
+      'kertas'          => $data['kertas'],
       'judul'           => $data['judul'],
       'tahun_pelajaran' => $data['tahun_pelajaran'],
       'pakai_foto'      => $request->boolean('pakai_foto'),
@@ -265,7 +267,13 @@ class KartuUjianController extends Controller
       ],
     ];
 
-    $pdf = Pdf::setPaper('a4', 'portrait');
+    // Ukuran kertas pilihan pengguna: A4 (4 baris kartu) atau
+    // F4/folio 215 x 330 mm (5 baris kartu; margin halamannya
+    // diatur di templat cetak). F4 dinyatakan dalam poin PDF
+    // (1 mm = 72/25,4 pt) supaya ukurannya persis.
+    $pdf = $data['kertas'] === 'f4'
+      ? Pdf::setPaper([0, 0, 609.45, 935.43], 'portrait')
+      : Pdf::setPaper('a4', 'portrait');
     $pdf->setOption(['isRemoteEnabled' => true, 'defaultFont' => 'sans-serif']);
     $pdf->loadView('content.kartu-ujian.cetak', compact('siswaList', 'sekolahGlobal', 'pengaturan'));
 

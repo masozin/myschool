@@ -90,6 +90,17 @@
               </div>
               <div class="col-6">
                 <div class="form-floating form-floating-outline">
+                  <select name="kertas" class="form-select">
+                    <option value="a4" {{ old('kertas', 'a4') === 'a4' ? 'selected' : '' }}>A4 — 8 kartu (4 baris)
+                    </option>
+                    <option value="f4" {{ old('kertas') === 'f4' ? 'selected' : '' }}>F4 — 10 kartu (5 baris)</option>
+                  </select>
+                  <label for="kertas">Ukuran Kertas</label>
+                </div>
+                <small class="text-muted d-block mt-1">F4 memakai margin atas-bawah lebih tipis agar muat 5 baris.</small>
+              </div>
+              <div class="col-6">
+                <div class="form-floating form-floating-outline">
                   <select name="penomoran" class="form-select">
                     <option value="per_tingkat" {{ old('penomoran') === 'per_tingkat' ? 'selected' : '' }}>Per tingkat
                     </option>
@@ -508,7 +519,7 @@
       // mengisi ulang dari nol. Pilihan siswa tidak ikut disimpan.
       const kunciPengaturan = 'kartuUjianPengaturan-{{ $sekolahId ?? 0 }}';
       const formCetak = document.getElementById('form-cetak');
-      const fieldTeks = ['judul', 'tahun_pelajaran', 'penomoran', 'pola_nomor',
+      const fieldTeks = ['judul', 'tahun_pelajaran', 'kertas', 'penomoran', 'pola_nomor',
         'urutan_kelas', 'logo_kiri', 'logo_kanan', 'titimangsa_tempat',
         'titimangsa_tanggal', 'penanda_tangan', 'nip_penanda'
       ];
