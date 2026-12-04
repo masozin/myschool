@@ -3141,7 +3141,16 @@ class KelolaBosController extends Controller
 
     $saring = function ($q) use ($request, $tahunEfektif, $sekolahId, $sumberMassal) {
       $q->when($tahunEfektif !== null, fn($x) => $x->whereYear('bos_kas_umum.tanggal_transaksi', $tahunEfektif))
-        ->when($request->filled('bulan'), fn($x) => $x->whereMonth('bos_kas_umum.tanggal_transaksi', $request->integer('bulan')))
+        ->when($request->filled('tahap'), function ($x) use ($request) {
+          // Tahap BOS: I = Januari–Juni, II = Juli–Desember
+          // (pengertian yang sama dengan halaman SPJ BOS).
+          // Dipilih lewat modal Cetak Kwitansi di halaman
+          // BKU; bila tahap diisi, saringan bulan diabaikan.
+          $tahapDua = $request->integer('tahap') === 2;
+          $x->whereMonth('bos_kas_umum.tanggal_transaksi', '>=', $tahapDua ? 7 : 1)
+            ->whereMonth('bos_kas_umum.tanggal_transaksi', '<=', $tahapDua ? 12 : 6);
+        })
+        ->when($request->filled('bulan') && !$request->filled('tahap'), fn($x) => $x->whereMonth('bos_kas_umum.tanggal_transaksi', $request->integer('bulan')))
         ->when($sumberMassal !== null, function ($x) use ($sekolahId, $sumberMassal) {
           $x->whereIn('bos_kas_umum.id_anggaran_arkas', function ($sub) use ($sekolahId, $sumberMassal) {
             $sub->select('id_arkas')->from('bos_anggaran')
