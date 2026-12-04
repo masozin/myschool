@@ -986,6 +986,7 @@ Route::controller(KartuUjianController::class)
     Route::get('/', 'index')->name('index');
     Route::get('/data', 'data')->name('data');
     Route::post('/cetak', 'cetak')->name('cetak');
+    Route::post('/ekspor-excel', 'eksporExcel')->name('ekspor.excel');
   });
 
 

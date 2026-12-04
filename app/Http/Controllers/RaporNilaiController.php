@@ -1698,6 +1698,7 @@ class RaporNilaiController extends Controller
     $selKosong = 0;
     $saKosong = 0;
     $nrKosong = 0;
+    $deskKosong = 0;
     foreach ($anggota as $a) {
       if (isset($blokir[$a->id])) {
         continue;
@@ -1710,8 +1711,18 @@ class RaporNilaiController extends Controller
       if (!$na || $na->nilai_akhir === null) {
         $nrKosong++;
       }
+      // Deskripsi wajib (keputusan pemilik 2026-12-03): nilai
+      // rapor dari sumatif akhir saja TIDAK punya deskripsi
+      // capaian — rapor resmi tidak boleh tercetak dengan
+      // deskripsi kosong, jadi kirim menolaknya. Jalan sahnya:
+      // isi minimal satu penilaian sumatif (deskripsi tersusun
+      // otomatis) atau tulis deskripsinya manual.
+      if ($na && $na->nilai_akhir !== null
+        && (trim((string) $na->deskripsi_tertinggi) === '' || trim((string) $na->deskripsi_terendah) === '')) {
+        $deskKosong++;
+      }
     }
-    if ($selKosong > 0 || $saKosong > 0 || $nrKosong > 0) {
+    if ($selKosong > 0 || $saKosong > 0 || $nrKosong > 0 || $deskKosong > 0) {
       $kurang = [];
       if ($selKosong > 0) {
         $kurang[] = "{$selKosong} sel penilaian sumatif masih kosong";
@@ -1721,6 +1732,9 @@ class RaporNilaiController extends Controller
       }
       if ($nrKosong > 0) {
         $kurang[] = "nilai rapor belum terbentuk untuk {$nrKosong} siswa";
+      }
+      if ($deskKosong > 0) {
+        $kurang[] = "deskripsi capaian masih kosong untuk {$deskKosong} siswa (isi minimal satu penilaian sumatif agar tersusun otomatis, atau tulis manual di halaman Deskripsi & Nilai Rapor)";
       }
 
       return back()->with('error', 'Kirim ditolak — isian belum lengkap: ' . implode('; ', $kurang) . '. Lengkapi dulu, lalu kirim lagi.');

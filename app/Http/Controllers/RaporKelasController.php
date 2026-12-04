@@ -689,10 +689,15 @@ class RaporKelasController extends Controller
       ->get();
 
     $naPerSiswa = [];
+    $naDeskripsiOk = [];
     foreach (RaporNilaiAkhir::whereIn('anggota_rombel_id', $anggotaIds)
       ->where('semester_id', $rombel->semester_id)
       ->whereNotNull('nilai_akhir')->get() as $n) {
       $naPerSiswa[$n->anggota_rombel_id][$n->mapel_master_id] = $n->status;
+      // Deskripsi wajib (keputusan pemilik 2026-12-03): nilai
+      // tanpa deskripsi capaian belum dianggap lengkap.
+      $naDeskripsiOk[$n->anggota_rombel_id][$n->mapel_master_id] =
+        trim((string) $n->deskripsi_tertinggi) !== '' && trim((string) $n->deskripsi_terendah) !== '';
     }
 
     $pelengkap = RaporPelengkap::whereIn('anggota_rombel_id', $anggotaIds)
@@ -730,6 +735,7 @@ class RaporKelasController extends Controller
     foreach ($anggota as $a) {
       $agamaSiswa = $this->normAgama($a->siswa?->agama ?? null);
       $kurangMapel = [];
+      $deskripsiKurang = [];
       $semuaFinal = true;
       foreach ($pengampu as $p) {
         $master = $p->mapping?->masterMapel;
@@ -747,13 +753,16 @@ class RaporKelasController extends Controller
         } elseif ($st !== 'final') {
           $semuaFinal = false;
         }
+        if ($st !== null && !($naDeskripsiOk[$a->id][$master->id] ?? false)) {
+          $deskripsiKurang[] = $master->nama;
+        }
       }
       if ($pengampu->isEmpty()) {
         // Semester migrasi tanpa pengampu: cukup ada nilai rapor.
         $nilaiOk = !empty($naPerSiswa[$a->id]);
         $semuaFinal = $nilaiOk && !in_array('draf', array_values($naPerSiswa[$a->id] ?? []), true);
       } else {
-        $nilaiOk = $kurangMapel === [];
+        $nilaiOk = $kurangMapel === [] && $deskripsiKurang === [];
       }
 
       $pel = $pelengkap[$a->id] ?? null;
@@ -778,6 +787,7 @@ class RaporKelasController extends Controller
         'anggota' => $a,
         'nilai_ok' => $nilaiOk,
         'kurang_mapel' => $kurangMapel,
+        'deskripsi_kurang' => $deskripsiKurang,
         'semua_final' => $semuaFinal,
         'hadir_ok' => $hadirOk,
         'catatan_ok' => $catatanOk,

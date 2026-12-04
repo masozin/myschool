@@ -287,6 +287,9 @@
         <button type="submit" id="btn-cetak" class="btn btn-primary ms-auto" disabled>
           <i class="ri ri-printer-line me-1"></i> Cetak PDF (<span id="info-jumlah-dipilih">0</span> siswa)
         </button>
+        <button type="submit" id="btn-excel" class="btn btn-success" formaction="{{ route('kartu-ujian.ekspor.excel') }}" formtarget="_self" disabled>
+          <i class="ri ri-file-excel-2-line me-1"></i> Download Excel
+        </button>
       </div>
     </div>
 
@@ -427,6 +430,7 @@
           'Belum ada siswa dipilih.' :
           `${n} siswa dipilih${judul ? ' • ' + judul : ''}.`;
         document.getElementById('btn-cetak').disabled = n === 0;
+        document.getElementById('btn-excel').disabled = n === 0;
       }
 
       function setBarisTerpilih(tr, id, pilih) {
@@ -569,7 +573,7 @@
           Swal.fire({
             icon: 'warning',
             title: 'Belum Ada Siswa Dipilih',
-            text: 'Silakan centang minimal 1 siswa untuk dicetak.'
+            text: 'Silakan centang minimal 1 siswa untuk dicetak atau diunduh daftarnya.'
           });
           return;
         }
@@ -579,7 +583,21 @@
         selectedIds.forEach(id => {
           wrapper.innerHTML += `<input type="hidden" name="siswa_ids[]" value="${id}">`;
         });
-        e.target.submit();
+        // Tombol yang ditekan menentukan tujuan kirim: Cetak PDF
+        // memakai aksi bawaan formulir, Download Excel memakai
+        // formaction di tombolnya. form.submit() mengabaikan
+        // formaction, jadi arahkan formulirnya secara eksplisit
+        // lalu kembalikan seperti semula.
+        const form = e.target;
+        const aksiAsli = form.action;
+        const targetAsli = form.target;
+        if (e.submitter && e.submitter.getAttribute('formaction')) {
+          form.action = e.submitter.getAttribute('formaction');
+          form.target = e.submitter.getAttribute('formtarget') || '_self';
+        }
+        form.submit();
+        form.action = aksiAsli;
+        form.target = targetAsli;
       });
 
       loadSiswa();
