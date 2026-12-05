@@ -1644,6 +1644,13 @@ class KelolaBosController extends Controller
     $urutKunci = $urut ? $request->input('urut') : 'tanggal';
     $arah = $this->arah($request);
 
+    // Jumlah baris per halaman dari pemilih di halaman
+    // BKU (permintaan pemilik 2026-12-05); nilai di luar
+    // daftar pilihan kembali ke bawaan 25.
+    $perHalaman = in_array($request->integer('per_page'), [25, 50, 100, 200], true)
+      ? $request->integer('per_page')
+      : 25;
+
     // Bawaan halaman (pengguna belum memilih urutan apa
     // pun): kronologis menaik seperti buku kas — tanggal
     // naik, seri tanggal sama menurut id naik (keputusan
@@ -1685,7 +1692,7 @@ class KelolaBosController extends Controller
         LIMIT 1) as nama_rekening")
       ->orderBy($urut ?? 'bos_kas_umum.tanggal_transaksi', $arah)
       ->orderBy('bos_kas_umum.id', $urut ? 'desc' : $arah)
-      ->paginate(25)
+      ->paginate($perHalaman)
       ->withQueryString();
 
     // Jumlah penerima SPJ (Fase 2) per baris belanja di

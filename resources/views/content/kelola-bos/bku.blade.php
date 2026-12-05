@@ -287,6 +287,16 @@
               data-url-dasar="{{ route('kelola-bos.bku.kwitansi-massal') }}" data-bs-toggle="modal"
               data-bs-target="#modal-kwitansi-massal" class="btn btn-outline-primary"><i
                 class="icon-base ri ri-receipt-line me-1"></i>Cetak Kwitansi</button>
+            <div class="ms-auto d-flex align-items-center gap-2">
+              <label for="saring-per-halaman" class="form-label mb-0 text-nowrap">Baris per halaman</label>
+              <select name="per_page" id="saring-per-halaman" class="form-select form-select-sm"
+                style="width: auto;">
+                @foreach ([25, 50, 100, 200] as $pp)
+                  <option value="{{ $pp }}" {{ (int) request('per_page', 25) === $pp ? 'selected' : '' }}>{{ $pp }}
+                  </option>
+                @endforeach
+              </select>
+            </div>
           </div>
         </form>
       </div>
