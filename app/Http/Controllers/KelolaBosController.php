@@ -2282,8 +2282,18 @@ class KelolaBosController extends Controller
     ];
   }
 
-  /** Daftar kwitansi untuk satu grup: per penerima SPJ bila grup
-   *  sudah punya penerima, selain itu satu kwitansi per nota. */
+  /**
+   * Daftar kwitansi untuk satu grup: SELALU tepat satu
+   * kwitansi per grup (keputusan pemilik 2026-12-05),
+   * berapa pun jumlah penerima SPJ-nya — rincian per
+   * orang tampil di Daftar Penerima SPJ, bukan sebagai
+   * kwitansi terpisah bernomor akhiran. Nama
+   * penandatangan kwitansi mengikuti penerima PERTAMA
+   * pada daftar penerima grup (keputusan pemilik
+   * 2026-12-05; untuk jenis toko: nama pemilik tokonya
+   * bila terisi); grup tanpa penerima mengikuti bawaan
+   * dataKwitansi (nama toko pada nota).
+   */
   private function daftarKwitansiGrup(int $sekolahId, string $kunci, array $grup, int $nomorUrut): array
   {
     $grup = array_values($grup);
@@ -2294,79 +2304,22 @@ class KelolaBosController extends Controller
       ->orderBy('urutan')
       ->orderBy('id')
       ->get();
-    if ($penerima->isEmpty()) {
-      return [$dasar];
-    }
 
-    // Nama penerima di kwitansi untuk penerima jenis toko:
-    // nama PEMILIK tokonya bila induk Penerima-nya punya
-    // (keputusan pemilik 2026-12-02) — yang menandatangani
-    // kwitansi adalah orangnya, bukan nama tokonya.
-    $idTokoGrup = $penerima->where('jenis', 'toko')
-      ->pluck('penerima_id')->filter()->unique()->values();
-    $petaPemilikToko = $idTokoGrup->isEmpty() ? collect()
-      : Penerima::where('sekolah_id', $sekolahId)
-        ->whereIn('id', $idTokoGrup)
-        ->pluck('pemilik', 'id');
-
-    $fmtVolume = function ($v) {
-      if ($v === null) {
-        return null;
-      }
-      $s = number_format((float) $v, 2, ',', '.');
-      return str_contains($s, ',') ? rtrim(rtrim($s, '0'), ',') : $s;
-    };
-
-    $uraian = (!empty($dasar['grup_manual']) || !empty($dasar['nama_grup']))
-      ? $dasar['uraian']
-      : (count($grup) === 1
-        ? $dasar['uraian']
-        : ($dasar['alias'] ?? $grup[0]->uraian));
-
-    $daftar = [];
-    foreach ($penerima as $i => $p) {
-      $rincian = [
-        [
-          'uraian' => $uraian,
-          'kode_rekening' => $dasar['kode_rekening'],
-          'volume' => $fmtVolume((float) $p->volume),
-          'saldo' => (float) $p->jumlah,
-        ],
-      ];
-      // Baris potongan per komponen rupiah — hanya
-      // komponen yang nilainya > 0 yang tampil.
-      $potongan = [
-        ['Potongan PPN', (float) $p->ppn],
-        ['Potongan PPh', (float) $p->pph],
-        ['Potongan SSPD', (float) $p->sspd],
-        ['Biaya Admin', (float) $p->biaya_admin],
-      ];
-      foreach ($potongan as [$labelPotongan, $nilaiPotongan]) {
-        if ($nilaiPotongan > 0) {
-          $rincian[] = [
-            'uraian' => $labelPotongan,
-            'kode_rekening' => null,
-            'volume' => null,
-            'saldo' => -$nilaiPotongan,
-          ];
+    if ($penerima->isNotEmpty()) {
+      $p = $penerima->first();
+      $nama = $p->nama;
+      if ($p->jenis === 'toko' && $p->penerima_id) {
+        $pemilik = Penerima::where('sekolah_id', $sekolahId)
+          ->where('id', $p->penerima_id)
+          ->value('pemilik');
+        if (!empty($pemilik)) {
+          $nama = $pemilik;
         }
       }
-
-      $daftar[] = array_merge($dasar, [
-        'nomor' => $dasar['nomor'] . '-' . ($i + 1),
-        'uraian' => $uraian,
-        'rincian' => $rincian,
-        'total' => (float) $p->diterima,
-        'terbilang' => Terbilang::rupiah((float) $p->diterima),
-        'penerima' => ($p->jenis === 'toko' && $p->penerima_id
-            && !empty($petaPemilikToko[$p->penerima_id]))
-          ? $petaPemilikToko[$p->penerima_id]
-          : $p->nama,
-        'tampil_rincian' => true,
-      ]);
+      $dasar['penerima'] = $nama;
     }
 
-    return $daftar;
+    return [$dasar];
   }
 
   /**
