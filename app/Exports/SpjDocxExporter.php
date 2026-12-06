@@ -225,23 +225,6 @@ class SpjDocxExporter
       'borderColor' => 'FFFFFF',
       'cellMargin' => 30,
     ]);
-    // Tabel kop surat: tanpa garis kecuali garis
-    // bawah tabel itu sendiri, agar garis kop rapat
-    // ke teks (paragraf garis terpisah sesudah tabel
-    // selalu menyisakan jarak di Word).
-    $word->addTableStyle('KopSuratTT', [
-      'borderTopSize' => 0,
-      'borderLeftSize' => 0,
-      'borderRightSize' => 0,
-      'borderBottomSize' => 18,
-      'borderBottomColor' => '000000',
-      'borderInsideHSize' => 0,
-      'borderInsideVSize' => 0,
-      'cellMarginTop' => 0,
-      'cellMarginBottom' => 0,
-      'cellMarginLeft' => 30,
-      'cellMarginRight' => 30,
-    ]);
 
     $section = $word->addSection([
       'orientation' => 'landscape',
@@ -282,13 +265,17 @@ class SpjDocxExporter
         'spaceAfter' => 100,
       ]);
     } else {
-      $tabelKop = $section->addTable('KopSuratTT');
+      $tabelKop = $section->addTable('TanpaBatasTT');
       $tabelKop->addRow();
-      $selLogo = $tabelKop->addCell(1100, ['valign' => 'center']);
+      // Garis kop = border bawah ketiga sel (menyatu
+      // menjadi satu garis penuh); border tabel tidak
+      // dipakai karena sisi lain ikut bergaris di Word.
+      $garisBawahSel = ['valign' => 'center', 'borderBottomSize' => 18, 'borderBottomColor' => '000000'];
+      $selLogo = $tabelKop->addCell(1100, $garisBawahSel);
       if (!empty($t['logo_pemda']) && file_exists($t['logo_pemda'])) {
         $selLogo->addImage($t['logo_pemda'], ['width' => 62]);
       }
-      $selTengah = $tabelKop->addCell(13050, ['valign' => 'center']);
+      $selTengah = $tabelKop->addCell(13050, $garisBawahSel);
       $tengah = [
         'alignment' => Jc::CENTER,
         'spaceBefore' => 0,
@@ -317,7 +304,7 @@ class SpjDocxExporter
       if ($barisAlamat !== '') {
         $selTengah->addText($barisAlamat, ['name' => 'Times New Roman', 'size' => 9], $tengah);
       }
-      $tabelKop->addCell(1100, ['valign' => 'center'])->addText('');
+      $tabelKop->addCell(1100, $garisBawahSel)->addText('');
     }
     $section->addText('TANDA TERIMA', ['bold' => true, 'size' => 14], ['alignment' => Jc::CENTER, 'spaceBefore' => 120]);
     $section->addText($this->bersih($t['kegiatan'] ?? ''), [], ['alignment' => Jc::CENTER, 'spaceAfter' => 160]);
