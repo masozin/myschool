@@ -153,7 +153,7 @@
         <th class="tengah" style="width: 28px;">No</th>
         <th>Nama Penerima</th>
         <th style="width: 105px;">Pangkat/Gol</th>
-        <th style="width: 105px;">NIK</th>
+        <th style="width: 105px;">NPWP</th>
         <th class="tengah" style="width: 38px;">Vol</th>
         <th class="angka" style="width: 88px;">Satuan (Rp)</th>
         <th class="angka" style="width: 98px;">Jumlah (Rp)</th>
@@ -168,7 +168,7 @@
           <td class="tengah">{{ $loop->iteration }}</td>
           <td>{{ $r['nama'] }}</td>
           <td>{{ $r['pangkat_gol'] ?: '-' }}</td>
-          <td>{{ $r['nik'] ?: '-' }}</td>
+          <td>{{ $r['npwp'] ?: '-' }}</td>
           <td class="tengah">{{ $r['volume'] ?: '-' }}</td>
           <td class="angka">{{ $rp($r['satuan']) }}</td>
           <td class="angka">{{ $rp($r['jumlah']) }}</td>

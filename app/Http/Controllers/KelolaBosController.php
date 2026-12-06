@@ -2597,9 +2597,31 @@ class KelolaBosController extends Controller
    * Tanda Terima untuk pembayaran ke orang). Judul
    * kegiatan mengikuti rantai nama dataKwitansi: nama
    * grup manual / nama tampilan grup, lalu alias teks,
-   * terakhir uraian asli. Kolom identitas memakai NIK
-   * (data penerima/PTK menyimpan NIK, bukan NPWP).
+   * terakhir uraian asli. Kolom identitas memakai
+   * NPWP (meniru contoh resmi); identitas yang kosong
+   * pada snapshot dipulihkan dari PTK / induk
+   * penerima tertaut saat dokumen disusun.
    */
+  /**
+   * Nama orang berhuruf proper (huruf judul) kecuali
+   * gelar di belakang koma, yang dipertahankan apa
+   * adanya: "AHMAD KHOZIN, S.Pd" menjadi "Ahmad
+   * Khozin, S.Pd". Tanpa koma, seluruh nama
+   * dihurufjudulkan.
+   */
+  private function namaProper(string $nama): string
+  {
+    $nama = trim($nama);
+    if ($nama === '') {
+      return $nama;
+    }
+    $koma = strpos($nama, ',');
+    $kepala = $koma === false ? $nama : substr($nama, 0, $koma);
+    $ekor = $koma === false ? '' : substr($nama, $koma);
+
+    return mb_convert_case(mb_strtolower($kepala), MB_CASE_TITLE, 'UTF-8') . $ekor;
+  }
+
   private function dataTandaTerima(int $sekolahId, string $kunci, array $grup): array
   {
     $grup = array_values($grup);
@@ -2624,16 +2646,52 @@ class KelolaBosController extends Controller
       return str_contains($s, ',') ? rtrim(rtrim($s, '0'), ',') : $s;
     };
 
-    $baris = $penerima->map(fn($p) => [
-      'nama' => $p->nama,
-      'pangkat_gol' => $p->pangkat_gol,
-      'nik' => $p->nik,
-      'volume' => $fmtVolume((float) $p->volume),
-      'satuan' => (float) $p->satuan,
-      'jumlah' => $p->jumlah,
-      'pph' => $p->pph,
-      'diterima' => $p->diterima,
-    ])->all();
+    $baris = $penerima->map(function ($p) use ($fmtVolume) {
+      // Pulihkan identitas dari sumbernya bila snapshot
+      // kosong (snapshot lama dibuat sebelum datanya
+      // terisi di PTK / induk penerima): pangkat,
+      // NPWP, dan NIK dibaca dari sumber yang tertaut.
+      $pangkat = $p->pangkat_gol;
+      $npwp = $p->npwp;
+      $nik = $p->nik;
+      if ((!$pangkat || !$npwp || !$nik) && $p->ptk_id) {
+        $ptk = Ptk::find($p->ptk_id);
+        if ($ptk) {
+          $pangkat = $pangkat ?: $ptk->pangkat_golongan;
+          $npwp = $npwp ?: $ptk->npwp;
+          $nik = $nik ?: $ptk->nik;
+        }
+      }
+      if ((!$pangkat || !$npwp || !$nik) && $p->penerima_id) {
+        $induk = Penerima::find($p->penerima_id);
+        if ($induk) {
+          $pangkat = $pangkat ?: $induk->pangkat_gol;
+          $npwp = $npwp ?: $induk->npwp;
+          $nik = $nik ?: $induk->nik;
+        }
+      }
+
+      return [
+        'nama' => $this->namaProper((string) $p->nama),
+        'pangkat_gol' => $pangkat,
+        'npwp' => $npwp,
+        'nik' => $nik,
+        'volume' => $fmtVolume((float) $p->volume),
+        'satuan' => (float) $p->satuan,
+        'jumlah' => $p->jumlah,
+        'pph' => $p->pph,
+        'diterima' => $p->diterima,
+      ];
+    })->all();
+
+    // Nama penandatangan juga berhuruf proper
+    // (kecuali gelar) pada dokumen ini.
+    $ttd = $dasar['ttd'];
+    foreach (['kepala', 'bendahara'] as $peranTtd) {
+      if (!empty($ttd[$peranTtd]['nama'])) {
+        $ttd[$peranTtd]['nama'] = $this->namaProper((string) $ttd[$peranTtd]['nama']);
+      }
+    }
 
     // Kop surat dari susunan bersama KopSekolah
     // (gambar kop landscape bila ada, kop teks
@@ -2660,7 +2718,7 @@ class KelolaBosController extends Controller
       'total_jumlah' => array_sum(array_column($baris, 'jumlah')),
       'total_pph' => array_sum(array_column($baris, 'pph')),
       'total_diterima' => array_sum(array_column($baris, 'diterima')),
-      'ttd' => $dasar['ttd'],
+      'ttd' => $ttd,
     ];
   }
 
@@ -4193,6 +4251,7 @@ class KelolaBosController extends Controller
       'nip' => $p->nip,
       'pangkat_gol' => $p->pangkat_gol,
       'nik' => $p->nik,
+      'npwp' => $p->npwp,
       'no_rekening' => $p->no_rekening,
       'nama_bank' => $p->nama_bank,
       'volume' => (float) $p->volume,
@@ -4224,6 +4283,7 @@ class KelolaBosController extends Controller
       'nip' => 'nullable|string|max:18',
       'pangkat_gol' => 'nullable|string|max:100',
       'nik' => 'nullable|digits:16',
+      'npwp' => 'nullable|string|max:30',
       'no_rekening' => 'nullable|string|max:30',
       'nama_bank' => 'nullable|string|max:100',
       'volume' => 'required|numeric|min:0',
@@ -5125,6 +5185,7 @@ class KelolaBosController extends Controller
         'nip' => $p->nip,
         'pangkat_golongan' => $p->pangkat_golongan,
         'nik' => $p->nik,
+        'npwp' => $p->npwp,
         'no_rekening' => $p->no_rekening,
         'nama_bank' => $p->nama_bank,
       ])
@@ -6031,6 +6092,7 @@ class KelolaBosController extends Controller
         'nip' => $ptk->nip,
         'pangkat_gol' => $ptk->pangkat_golongan,
         'nik' => $ptk->nik,
+        'npwp' => $ptk->npwp,
         'no_rekening' => $ptk->no_rekening,
         'nama_bank' => $ptk->nama_bank,
         'volume' => 1,
@@ -6095,6 +6157,7 @@ class KelolaBosController extends Controller
         'nip' => $master->nip,
         'pangkat_gol' => $master->pangkat_gol,
         'nik' => $master->nik,
+        'npwp' => $master->npwp,
         'no_rekening' => $master->no_rekening,
         'nama_bank' => $master->nama_bank,
         'volume' => 1,
@@ -6137,6 +6200,7 @@ class KelolaBosController extends Controller
         'sekolah_id' => $sekolahId,
         'nama' => $validated['nama'],
         'nik' => $validated['nik'] ?? null,
+        'npwp' => $validated['npwp'] ?? null,
         'nip' => $validated['nip'] ?? null,
         'pangkat_gol' => $validated['pangkat_gol'] ?? null,
         'alamat' => null,
@@ -6163,6 +6227,7 @@ class KelolaBosController extends Controller
       'nip' => $validated['nip'] ?? null,
       'pangkat_gol' => $validated['pangkat_gol'] ?? null,
       'nik' => $validated['nik'] ?? null,
+      'npwp' => $validated['npwp'] ?? null,
       'no_rekening' => $validated['no_rekening'] ?? null,
       'nama_bank' => $validated['nama_bank'] ?? null,
       'volume' => $validated['volume'],
@@ -6213,6 +6278,7 @@ class KelolaBosController extends Controller
       'nip' => $validated['nip'] ?? null,
       'pangkat_gol' => $validated['pangkat_gol'] ?? null,
       'nik' => $validated['nik'] ?? null,
+      'npwp' => $validated['npwp'] ?? null,
       'no_rekening' => $validated['no_rekening'] ?? null,
       'nama_bank' => $validated['nama_bank'] ?? null,
       'volume' => $validated['volume'],

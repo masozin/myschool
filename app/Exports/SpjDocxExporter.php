@@ -259,7 +259,11 @@ class SpjDocxExporter
     if (!empty($kop) && file_exists($kop)) {
       // Tanpa garis tambahan: gambar kop biasanya
       // sudah membawa garis bawahnya sendiri.
-      $section->addImage($kop, ['width' => 700, 'alignment' => Jc::CENTER]);
+      // Lebar penuh selebar isi seksi: A4 landscape
+      // 16838 twip dikurangi margin 794+794 twip =
+      // 15250 twip = 762 pt (sebelumnya 700 pt sehingga
+      // kop tampak lebih sempit dari tabelnya).
+      $section->addImage($kop, ['width' => 762, 'alignment' => Jc::CENTER]);
     } else {
       $tabelKop = $section->addTable('TanpaBatasTT');
       $tabelKop->addRow();
@@ -307,7 +311,7 @@ class SpjDocxExporter
 
     $tabel = $section->addTable('DaftarTT');
     $lebar = [480, 2400, 1500, 1500, 550, 1350, 1550, 1350, 1550, 3020];
-    $kepala = ['No', 'Nama Penerima', 'Pangkat/Gol', 'NIK', 'Vol', 'Satuan (Rp)', 'Jumlah (Rp)', 'PPh (Rp)', 'Jml Diterima (Rp)', 'Tanda Tangan'];
+    $kepala = ['No', 'Nama Penerima', 'Pangkat/Gol', 'NPWP', 'Vol', 'Satuan (Rp)', 'Jumlah (Rp)', 'PPh (Rp)', 'Jml Diterima (Rp)', 'Tanda Tangan'];
     $rata = [Jc::CENTER, Jc::LEFT, Jc::LEFT, Jc::LEFT, Jc::CENTER, Jc::RIGHT, Jc::RIGHT, Jc::RIGHT, Jc::RIGHT, Jc::CENTER];
     $tabel->addRow();
     foreach ($kepala as $i => $judul) {
@@ -324,7 +328,7 @@ class SpjDocxExporter
         (string) $no,
         (string) ($r['nama'] ?? ''),
         ($r['pangkat_gol'] ?? null) ?: '-',
-        ($r['nik'] ?? null) ?: '-',
+        ($r['npwp'] ?? null) ?: '-',
         ($r['volume'] ?? null) ?: '-',
         $this->rp($r['satuan'] ?? 0),
         $this->rp($r['jumlah'] ?? 0),

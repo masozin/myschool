@@ -47,6 +47,7 @@ class BosSpjPenerima extends Model
     'nip',
     'pangkat_gol',
     'nik',
+    'npwp',
     'no_rekening',
     'nama_bank',
     'volume',

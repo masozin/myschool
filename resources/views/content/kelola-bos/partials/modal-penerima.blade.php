@@ -217,22 +217,28 @@
           </div>
           <div class="col-12" id="form-sub-orang">
             <div class="row g-3">
-              <div class="col-md-4">
+              <div class="col-md-3">
                 <div class="form-floating form-floating-outline">
                   <input type="text" class="form-control" id="form-nip" maxlength="18" placeholder="NIP">
                   <label for="form-nip">NIP</label>
                 </div>
               </div>
-              <div class="col-md-4">
+              <div class="col-md-3">
                 <div class="form-floating form-floating-outline">
                   <input type="text" class="form-control" id="form-pangkat" placeholder="Pangkat / Golongan">
                   <label for="form-pangkat">Pangkat / Golongan</label>
                 </div>
               </div>
-              <div class="col-md-4">
+              <div class="col-md-3">
                 <div class="form-floating form-floating-outline">
                   <input type="text" class="form-control" id="form-nik" maxlength="16" placeholder="NIK (16 digit)">
                   <label for="form-nik">NIK</label>
+                </div>
+              </div>
+              <div class="col-md-3">
+                <div class="form-floating form-floating-outline">
+                  <input type="text" class="form-control" id="form-npwp" maxlength="30" placeholder="NPWP">
+                  <label for="form-npwp">NPWP</label>
                 </div>
               </div>
             </div>
@@ -1352,6 +1358,7 @@
       $('form-nip').value = d.nip || '';
       $('form-pangkat').value = d.pangkat_gol || '';
       $('form-nik').value = d.nik || '';
+      $('form-npwp').value = d.npwp || '';
       $('form-volume').value = Number(d.volume || 0);
       $('form-satuan').value = Number(d.satuan || 0);
       $('form-ppn').value = Number(d.ppn || 0);
@@ -1389,6 +1396,7 @@
         nip: teks('form-nip') || null,
         pangkat_gol: teks('form-pangkat') || null,
         nik: teks('form-nik') || null,
+        npwp: teks('form-npwp') || null,
         no_rekening: teks('form-rekening') || null,
         nama_bank: teks('form-bank') || null,
         volume: angka('form-volume'),
@@ -1524,6 +1532,7 @@
       $('induk-nama').value = $('form-nama').value.trim();
       if (jenis === 'orang') {
         $('induk-nik').value = $('form-nik').value.trim();
+        $('induk-npwp').value = $('form-npwp').value.trim();
         $('induk-nip').value = $('form-nip').value.trim();
         $('induk-pangkat').value = $('form-pangkat').value.trim();
       }
@@ -1684,6 +1693,7 @@
           $('form-nip').value = m.nip || '';
           $('form-pangkat').value = m.pangkat_gol || '';
           $('form-nik').value = m.nik || '';
+          $('form-npwp').value = m.npwp || '';
           $('form-rekening').value = m.no_rekening || '';
           $('form-bank').value = m.nama_bank || '';
           formTautan.ptkId = '';
@@ -1792,6 +1802,7 @@
       $('form-nip').value = s.nip || '';
       $('form-pangkat').value = s.pangkat_gol || '';
       $('form-nik').value = s.nik || '';
+      $('form-npwp').value = s.npwp || '';
       $('form-rekening').value = s.no_rekening || '';
       $('form-bank').value = s.nama_bank || '';
       formTautan.ptkId = s.sumber === 'PTK' ? String(s.id) : '';
@@ -1819,7 +1830,7 @@
           nik: p.nik || null,
           no_rekening: p.no_rekening || null,
           nama_bank: p.nama_bank || null,
-          npwp: null
+          npwp: p.npwp || null
         });
       });
       (data.sumber_penerima || []).forEach(function(p) {
