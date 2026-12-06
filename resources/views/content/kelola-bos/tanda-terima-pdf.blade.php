@@ -139,23 +139,10 @@
           : now()->translatedFormat('d F Y');
       @endphp
 
-  @if (!empty($tandaTerima['kop']) && file_exists($tandaTerima['kop']))
-    {{-- Kop gambar (landscape) dari menu Logo sekolah. --}}
-    <div class="kop"><img src="{{ $tandaTerima['kop'] }}" style="width: 100%;"></div>
-  @else
-    <div class="kop">
-      <div class="nama-sekolah">{{ $namaSekolah }}</div>
-      @if ($sekolah->npsn ?? null)
-        <div class="baris-kecil">NPSN {{ $sekolah->npsn }}</div>
-      @endif
-      @if ($detail?->alamat_sekolah)
-        <div class="baris-kecil">
-          {{ $detail->alamat_sekolah }}@if ($detail->email) &bull; Email: {{ $detail->email }}@endif
-        </div>
-      @endif
-    </div>
-  @endif
-  <div class="garis-kop"></div>
+  {{-- Kop bersama dari KopSekolah (gambar kop
+       landscape bila ada, selain itu kop teks
+       pemerintah berlogo Pemda). --}}
+  @include('content.kelola-bos.spj.kop', ['d' => $tandaTerima])
 
   <div class="judul">TANDA TERIMA</div>
   <div class="kegiatan">{{ $tandaTerima['kegiatan'] ?? '' }}</div>

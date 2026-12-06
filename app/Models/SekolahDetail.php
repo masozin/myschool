@@ -31,6 +31,7 @@ class SekolahDetail extends Model
     'libur_mingguan',
     'no_telp',
     'email',
+    'akreditasi',
     'site',
   ];
 

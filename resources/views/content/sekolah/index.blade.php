@@ -127,6 +127,18 @@
                 <label for="nip">NIP</label>
               </div>
             </div>
+            <div class="col-12 col-md-6 form-control-validation">
+              <div class="form-floating form-floating-outline">
+                <select id="akreditasi" name="akreditasi" class="form-select">
+                  <option value="">— Belum diisi —</option>
+                  <option value="A">A</option>
+                  <option value="B">B</option>
+                  <option value="C">C</option>
+                  <option value="Belum Terakreditasi">Belum Terakreditasi</option>
+                </select>
+                <label for="akreditasi">Akreditasi</label>
+              </div>
+            </div>
 
             <div class="col-12 text-center gap-4">
               <button type="submit" id="submit" class="btn btn-primary me-sm-3 me-1">Submit</button>
@@ -564,7 +576,7 @@
             const data = await fetch(`/sekolah/${globalId}/edit`).then(r => r.json());
             Swal.close();
 
-            ['npsn', 'nama_sekolah', 'alamat_sekolah', 'kepala_sekolah', 'nip'].forEach(id => {
+            ['npsn', 'nama_sekolah', 'alamat_sekolah', 'kepala_sekolah', 'nip', 'akreditasi'].forEach(id => {
               const el = document.getElementById(id);
               if (el) el.value = data[id] ?? '';
             });

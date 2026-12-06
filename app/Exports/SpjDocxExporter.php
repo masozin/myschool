@@ -252,26 +252,44 @@ class SpjDocxExporter
     $detail = $this->sekolah?->detailTerbaru;
 
     // Kop: gambar kop landscape sekolah bila ada,
-    // selain itu kop teks seperti cadangan di PDF.
+    // selain itu kop teks pemerintah dari susunan
+    // KopSekolah (logo Pemda di kiri, semua baris
+    // rata tengah) — sama dengan cadangan di PDF.
     $kop = $t['kop'] ?? null;
     if (!empty($kop) && file_exists($kop)) {
       $section->addImage($kop, ['width' => 700, 'alignment' => Jc::CENTER]);
     } else {
-      $section->addText(
-        mb_strtoupper($this->namaSekolah()),
+      $tabelKop = $section->addTable('TanpaBatasTT');
+      $tabelKop->addRow();
+      $selLogo = $tabelKop->addCell(1100, ['valign' => 'center']);
+      if (!empty($t['logo_pemda']) && file_exists($t['logo_pemda'])) {
+        $selLogo->addImage($t['logo_pemda'], ['width' => 62]);
+      }
+      $selTengah = $tabelKop->addCell(13050, ['valign' => 'center']);
+      $tengah = ['alignment' => Jc::CENTER];
+      $selTengah->addText($this->bersih($t['kop_pemerintah'] ?? 'PEMERINTAH KABUPATEN'), ['bold' => true, 'size' => 12], $tengah);
+      $selTengah->addText('DINAS PENDIDIKAN DAN KEBUDAYAAN', ['bold' => true, 'size' => 12], $tengah);
+      $selTengah->addText(
+        mb_strtoupper($this->bersih($t['nama_sekolah'] ?? '') ?: $this->namaSekolah()),
         ['bold' => true, 'size' => 14],
-        ['alignment' => Jc::CENTER]
+        $tengah
       );
-      if ($this->sekolah?->npsn) {
-        $section->addText('NPSN ' . $this->bersih($this->sekolah->npsn), ['size' => 9.5], ['alignment' => Jc::CENTER]);
+      $barisNpsn = 'NPSN: ' . $this->bersih($t['npsn'] ?? $this->sekolah?->npsn ?? '-');
+      if (!empty($t['akreditasi'])) {
+        $barisNpsn .= '    TERAKREDITASI ' . $this->bersih($t['akreditasi']);
       }
-      if ($detail?->alamat_sekolah) {
-        $alamat = $this->bersih($detail->alamat_sekolah);
-        if ($detail->email) {
-          $alamat .= ' • Email: ' . $this->bersih($detail->email);
+      $selTengah->addText($barisNpsn, ['bold' => true, 'size' => 10], $tengah);
+      $barisAlamat = '';
+      if (!empty($t['alamat_kop'])) {
+        $barisAlamat = 'Alamat: ' . $this->bersih($t['alamat_kop']);
+        if (!empty($t['email'])) {
+          $barisAlamat .= ' • Email: ' . $this->bersih($t['email']);
         }
-        $section->addText($alamat, ['size' => 9.5], ['alignment' => Jc::CENTER]);
       }
+      if ($barisAlamat !== '') {
+        $selTengah->addText($barisAlamat, ['size' => 9], $tengah);
+      }
+      $tabelKop->addCell(1100, ['valign' => 'center'])->addText('');
     }
     $section->addText('', [], [
       'borderBottomSize' => 18,

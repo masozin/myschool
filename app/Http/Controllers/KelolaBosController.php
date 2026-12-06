@@ -29,6 +29,7 @@ use App\Models\Ptk;
 use App\Models\RombelAnggota;
 use App\Models\Sekolah;
 use App\Models\SekolahLogo;
+use App\Support\KopSekolah;
 use App\Support\Terbilang;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
@@ -2634,17 +2635,24 @@ class KelolaBosController extends Controller
       'diterima' => $p->diterima,
     ])->all();
 
-    // Kop surat: gambar kop landscape yang diunggah
-    // sekolah (menu Logo) bila ada — dokumen ini A4
-    // landscape. View menampilkan kop teks sebagai
-    // cadangan bila gambarnya belum diunggah.
-    $kopLandscape = SekolahLogo::where('sekolah_id', $sekolahId)
-      ->where('tipe', SekolahLogo::TIPE_KOP_LANDSCAPE)
-      ->first();
+    // Kop surat dari susunan bersama KopSekolah
+    // (gambar kop landscape bila ada, kop teks
+    // pemerintah sebagai cadangan di view).
+    $sekolahKop = Sekolah::with('detailTerbaru')->find($sekolahId);
+    $kopData = $sekolahKop
+      ? KopSekolah::data($sekolahKop, SekolahLogo::TIPE_KOP_LANDSCAPE)
+      : [];
 
     return [
       'kegiatan' => $judul,
-      'kop' => $kopLandscape?->absolute_path,
+      'kop' => $kopData['kop'] ?? null,
+      'logo_pemda' => $kopData['logo_pemda'] ?? null,
+      'kop_pemerintah' => $kopData['kop_pemerintah'] ?? null,
+      'nama_sekolah' => $kopData['nama_sekolah'] ?? null,
+      'npsn' => $kopData['npsn'] ?? null,
+      'akreditasi' => $kopData['akreditasi'] ?? null,
+      'alamat_kop' => $kopData['alamat_kop'] ?? null,
+      'email' => $kopData['email'] ?? null,
       'no_bukti' => $dasar['no_bukti'],
       'kode_rekening' => $dasar['kode_rekening'],
       'tanggal' => collect($grup)->max('tanggal_transaksi'),
@@ -2977,26 +2985,20 @@ class KelolaBosController extends Controller
         . ' tahun ' . $eja($t->format('Y'));
     };
 
-    $kop = SekolahLogo::where('sekolah_id', $sekolahId)
-      ->where('tipe', SekolahLogo::TIPE_KOP_POTRAIT)
-      ->first();
     $namaKab = $detail?->regency?->name;
     $metaDesa = $detail?->village?->meta;
+    $kopData = KopSekolah::data($sekolah, SekolahLogo::TIPE_KOP_POTRAIT);
 
     return [
       'sekolah' => $sekolah,
       'detail' => $detail,
-      'kop' => $kop?->absolute_path,
-      'kop_pemerintah' => $namaKab
-        ? ((stripos($namaKab, 'KOTA') === 0 ? 'PEMERINTAH ' : 'PEMERINTAH KABUPATEN ') . strtoupper($namaKab))
-        : 'PEMERINTAH KABUPATEN',
-      'alamat_kop' => trim(implode(' ', array_filter([
-        $detail?->alamat_sekolah,
-        $detail?->village ? 'Desa ' . $detail->village->name : null,
-        $detail?->district ? 'Kec. ' . $detail->district->name : null,
-        $namaKab ? 'Kab. ' . $namaKab : null,
-        is_array($metaDesa) && !empty($metaDesa['pos']) ? 'Kode Pos ' . $metaDesa['pos'] : null,
-      ]))),
+      'kop' => $kopData['kop'],
+      'logo_pemda' => $kopData['logo_pemda'],
+      'kop_pemerintah' => $kopData['kop_pemerintah'],
+      'npsn' => $kopData['npsn'],
+      'akreditasi' => $kopData['akreditasi'],
+      'email' => $kopData['email'],
+      'alamat_kop' => $kopData['alamat_kop'],
       'nama_sekolah' => $detail->nama_sekolah ?? 'Sekolah #' . $sekolahId,
       'alamat_sekolah' => trim(implode(' ', array_filter([
         $detail?->alamat_sekolah,
@@ -4758,9 +4760,7 @@ class KelolaBosController extends Controller
 
     $sekolah = $k['sekolah'];
     $detail = $sekolah?->detailTerbaru;
-    $kop = SekolahLogo::where('sekolah_id', $sekolahId)
-      ->where('tipe', 'kop_landscape')
-      ->first();
+    $kopData = KopSekolah::data($sekolah, SekolahLogo::TIPE_KOP_LANDSCAPE);
     $namaKab = $detail?->regency?->name;
     $metaDesa = $detail?->village?->meta;
     $tahap = $k['tahap'];
@@ -4786,18 +4786,14 @@ class KelolaBosController extends Controller
     return [
       'sekolah' => $sekolah,
       'detail' => $detail,
-      'kop' => $kop?->absolute_path,
+      'kop' => $kopData['kop'],
+      'logo_pemda' => $kopData['logo_pemda'],
       'nama_kabupaten' => $namaKab,
-      'kop_pemerintah' => $namaKab
-        ? ((stripos($namaKab, 'KOTA') === 0 ? 'PEMERINTAH ' : 'PEMERINTAH KABUPATEN ') . strtoupper($namaKab))
-        : 'PEMERINTAH KABUPATEN',
-      'alamat_kop' => trim(implode(' ', array_filter([
-        $detail?->alamat_sekolah,
-        $detail?->village ? 'Desa ' . $detail->village->name : null,
-        $detail?->district ? 'Kec. ' . $detail->district->name : null,
-        $namaKab ? 'Kab. ' . $namaKab : null,
-        is_array($metaDesa) && !empty($metaDesa['pos']) ? 'Kode Pos ' . $metaDesa['pos'] : null,
-      ]))),
+      'kop_pemerintah' => $kopData['kop_pemerintah'],
+      'npsn' => $kopData['npsn'],
+      'akreditasi' => $kopData['akreditasi'],
+      'email' => $kopData['email'],
+      'alamat_kop' => $kopData['alamat_kop'],
       'ttd' => $this->penandatangan($sekolahId, $sekolah),
       'tempat' => \Illuminate\Support\Str::title(strtolower((string) ($detail?->village?->name ?? $detail?->district?->name ?? ''))),
       'tanggal_laporan' => $tanggalLaporan->translatedFormat('d F Y'),
