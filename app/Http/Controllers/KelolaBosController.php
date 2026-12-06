@@ -1071,6 +1071,7 @@ class KelolaBosController extends Controller
         'baris' => null,
         'daftarTahun' => [],
         'daftarBlok' => [],
+        'daftarRekening' => [],
         'urut' => 'nama',
         'arah' => 'asc',
         'petaAlias' => [],
@@ -1099,22 +1100,101 @@ class KelolaBosController extends Controller
     $rekeningTerpakai = $this->rekeningTerpakai($sekolahId);
     $terbatasRekening = $rekeningTerpakai !== [] && $request->input('semua') !== '1';
 
-    $baris = BosRefAcuanBarang::query()
+    // Daftar rekening untuk saringan: hanya rekening
+    // yang benar-benar punya barang di katalog pada
+    // cakupan saat ini (dibatasi rekening sekolah,
+    // tahun, DAN kata pencarian bila ada — jadi sesudah
+    // mencari, daftar rekeningnya menyempit ke rekening
+    // yang punya barang cocok saja), lengkap dengan
+    // nama rekeningnya.
+    // Mode pencarian nama (2 sasaran × 2 cara) +
+    // kata pengecualian; pilihan tak dikenal jatuh ke
+    // bawaan berawalan kata pada nama barang.
+    $modeCari = (string) $request->input('mode', 'kata-barang');
+    if (!in_array($modeCari, ['kata-barang', 'substring-barang', 'kata-lengkap', 'substring-lengkap'], true)) {
+      $modeCari = 'kata-barang';
+    }
+    $tanpaCari = $request->input('tanpa');
+    $adaCari = $request->filled('cari') || $request->filled('tanpa');
+
+    $kodeRekeningAda = BosRefAcuanBarang::query()
+      ->when($terbatasRekening, fn($x) => $x->whereIn('kode_rekening', $rekeningTerpakai))
+      ->when($tahunEfektif !== null, fn($x) => $x->where('tahun', $tahunEfektif))
+      ->when($adaCari, function ($x) use ($request, $modeCari, $tanpaCari) {
+        $this->terapkanCariBarang($x, $request->input('cari'), $modeCari, $tanpaCari);
+      })
+      ->distinct()->orderBy('kode_rekening')->pluck('kode_rekening')
+      ->filter()->values()->all();
+    // Rekening yang sedang dipilih tetap ditampilkan
+    // di daftar walau sedang tidak punya hasil, agar
+    // pilihan pengguna tidak hilang dari tampilan.
+    $rekeningDipilih = $request->input('rekening');
+    if ($rekeningDipilih && !in_array($rekeningDipilih, $kodeRekeningAda, true)) {
+      $kodeRekeningAda[] = $rekeningDipilih;
+      sort($kodeRekeningAda);
+    }
+    $petaNamaRekening = BosRefRekening::whereIn('kode_rekening', $kodeRekeningAda)
+      ->pluck('nama_rekening', 'kode_rekening')->all();
+    $daftarRekening = collect($kodeRekeningAda)
+      ->map(fn($kode) => ['kode' => $kode, 'nama' => $petaNamaRekening[$kode] ?? null])
+      ->all();
+
+    $kueri = BosRefAcuanBarang::query()
       ->when($terbatasRekening, fn($x) => $x->whereIn('kode_rekening', $rekeningTerpakai))
       ->when($tahunEfektif !== null, fn($x) => $x->where('tahun', $tahunEfektif))
       ->when($request->filled('blok'), fn($x) => $x->where('blok_id', 'like', $request->input('blok') . '%'))
-      ->when($request->filled('cari'), function ($x) use ($request) {
-        $cari = '%' . $request->input('cari') . '%';
-        $x->where(function ($y) use ($cari) {
-          $y->where('nama_barang', 'like', $cari)
-            ->orWhere('id_barang', 'like', $cari)
-            ->orWhere('kode_rekening', 'like', $cari);
-        });
-      })
-      ->orderBy($kolomUrut[$urutKunci], $arah)
-      ->orderBy('nama_barang')
-      ->paginate(25)
-      ->withQueryString();
+      ->when($request->filled('rekening'), fn($x) => $x->where('kode_rekening', $request->input('rekening')))
+      ->when($adaCari, function ($x) use ($request, $modeCari, $tanpaCari) {
+        $this->terapkanCariBarang($x, $request->input('cari'), $modeCari, $tanpaCari);
+      });
+
+    // Urutan Nama menurut NAMA BARANG ASLI (potongan
+    // terakhir nama gabungan ARKAS), bukan menurut
+    // awalan kelompok "Belanja ..." yang sama semua —
+    // SUBSTRING_INDEX hanya ada di MySQL/MariaDB,
+    // mesin lain jatuh ke nama penuh.
+    if ($urutKunci === 'nama'
+      && in_array(\Illuminate\Support\Facades\DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)) {
+      $kueri->orderByRaw("SUBSTRING_INDEX(nama_barang, '-', -1) {$arah}")
+        ->orderBy('nama_barang');
+    } else {
+      $kueri->orderBy($kolomUrut[$urutKunci], $arah)
+        ->orderBy('nama_barang');
+    }
+
+    $baris = $kueri->paginate(25)->withQueryString();
+
+    // Pecah tampilan per baris: nama gabungan ARKAS
+    // "Kelompok-Sub-Nama Barang" ditampilkan sebagai
+    // nama barang (potongan terakhir) + jalur kelompok;
+    // kode barang gabungan dipecah kepala + ekor (ekor
+    // = kode rekening tanpa titik). Kata pencarian
+    // disorot dengan <mark> pada nama barang & kode.
+    $cari = $request->input('cari');
+    foreach ($baris->getCollection() as $b) {
+      $nama = (string) ($b->nama_barang ?? '');
+      $pos = strrpos($nama, '-');
+      $tampil = $pos !== false ? trim(substr($nama, $pos + 1)) : $nama;
+      $jalur = $pos !== false ? trim(substr($nama, 0, $pos)) : null;
+      if ($tampil === '') {
+        $tampil = $nama;
+        $jalur = null;
+      }
+      $b->nama_tampil_html = $this->sorotTeks($tampil !== '' ? $tampil : '-', $cari);
+      // Jalur kelompok hanya disorot pada mode nama
+      // lengkap (di sana jalur memang dasar pencocokan);
+      // pada mode nama barang menyorotnya — mis. "Bel"
+      // pada "Belanja" — akan menyesatkan.
+      $b->jalur_html = $jalur
+        ? (str_ends_with($modeCari, 'lengkap') ? $this->sorotTeks($jalur, $cari) : e($jalur))
+        : null;
+
+      $bagianKode = explode('-', (string) ($b->id_barang ?? ''), 2);
+      $b->kode_html = $this->sorotTeks($bagianKode[0] !== '' ? $bagianKode[0] : '-', $cari);
+      $b->kode_ekor_html = isset($bagianKode[1]) && $bagianKode[1] !== ''
+        ? $this->sorotTeks($bagianKode[1], $cari) : null;
+      $b->rekening_html = $this->sorotTeks((string) ($b->kode_rekening ?? '-'), $cari);
+    }
 
     return view('content.kelola-bos.referensi-barang', $konteks + [
       'baris' => $baris,
@@ -1122,6 +1202,7 @@ class KelolaBosController extends Controller
       'tahunTerpilih' => $tahunEfektif,
       'daftarBlok' => BosRefAcuanBarang::query()
         ->distinct()->orderBy('blok_id')->pluck('blok_id')->all(),
+      'daftarRekening' => $daftarRekening,
       'urut' => $urutKunci,
       'arah' => $arah,
       'petaAlias' => [],
@@ -1129,6 +1210,107 @@ class KelolaBosController extends Controller
       'terbatasRekening' => $terbatasRekening,
       'bisaDibatasiRekening' => $rekeningTerpakai !== [],
     ]);
+  }
+
+  /**
+   * Saringan pencarian Referensi Barang, mengikuti
+   * mode yang dipilih pengguna (bawaan kata-barang):
+   *
+   * Sasaran nama ada dua: NAMA BARANG ASLI (potongan
+   * terakhir nama gabungan ARKAS sesudah "-" terakhir)
+   * atau NAMA LENGKAP (termasuk jalur kelompoknya).
+   * Cara mencocokkan ada dua: BERAWALAN KATA (sebuah
+   * kata pencarian cocok bila ada kata di sasaran yang
+   * diawali kata itu — "bel" menemukan "Bel..." tetapi
+   * tidak menyeret "Pembelian") atau MENGANDUNG (kata
+   * boleh muncul di mana saja di sasaran). Beberapa
+   * kata dipisah spasi harus cocok semuanya.
+   *
+   * Kode barang & kode rekening selalu dicocokkan
+   * sebagai substring apa adanya, di semua mode.
+   * Isian $tanpa mengecualikan baris yang sasarannya
+   * mengandung kata itu ("mengandung ini tapi tidak
+   * mengandung ini").
+   *
+   * SUBSTRING_INDEX hanya ada di MySQL/MariaDB; di
+   * mesin lain sasaran nama barang jatuh ke nama
+   * lengkap.
+   */
+  private function terapkanCariBarang($kueri, mixed $cari, string $mode = 'kata-barang', mixed $tanpa = null): void
+  {
+    $cari = trim((string) ($cari ?? ''));
+    $tanpa = trim((string) ($tanpa ?? ''));
+    if ($cari === '' && $tanpa === '') {
+      return;
+    }
+    $mysql = in_array(
+      \Illuminate\Support\Facades\DB::connection()->getDriverName(),
+      ['mysql', 'mariadb'],
+      true
+    );
+    $sasaran = str_ends_with($mode, 'lengkap') || !$mysql
+      ? 'nama_barang'
+      : "SUBSTRING_INDEX(nama_barang, '-', -1)";
+    $modeKata = str_starts_with($mode, 'kata');
+    $esc = fn(string $teks) => str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $teks);
+
+    if ($tanpa !== '') {
+      $kueri->whereRaw("{$sasaran} NOT LIKE ?", ['%' . $esc($tanpa) . '%']);
+    }
+    if ($cari === '') {
+      return;
+    }
+
+    $kataList = preg_split('/\s+/', $cari) ?: [];
+    $kueri->where(function ($y) use ($cari, $kataList, $sasaran, $modeKata, $esc) {
+      $y->where('id_barang', 'like', '%' . $cari . '%')
+        ->orWhere('kode_rekening', 'like', '%' . $cari . '%')
+        ->orWhere(function ($z) use ($kataList, $sasaran, $modeKata, $esc) {
+          foreach ($kataList as $kata) {
+            $e = $esc($kata);
+            if (!$modeKata) {
+              $z->whereRaw("{$sasaran} LIKE ?", ['%' . $e . '%']);
+            } else {
+              $z->where(function ($w) use ($e, $sasaran) {
+                $w->whereRaw("{$sasaran} LIKE ?", [$e . '%'])
+                  ->orWhereRaw("{$sasaran} LIKE ?", ['% ' . $e . '%'])
+                  ->orWhereRaw("{$sasaran} LIKE ?", ['%/' . $e . '%'])
+                  ->orWhereRaw("{$sasaran} LIKE ?", ['%(' . $e . '%'])
+                  ->orWhereRaw("{$sasaran} LIKE ?", ['%-' . $e . '%']);
+              });
+            }
+          }
+        });
+    });
+  }
+
+  /**
+   * Bungkus potongan teks yang cocok dengan kata
+   * pencarian memakai <mark>, aman dari suntikan HTML:
+   * teks dipecah lebih dulu pada kecocokannya, lalu
+   * setiap potongan di-escape terpisah. Tanpa kata
+   * pencarian hasilnya teks ter-escape biasa.
+   */
+  private function sorotTeks(string $teks, mixed $cari): string
+  {
+    $cari = trim((string) ($cari ?? ''));
+    if ($cari === '') {
+      return e($teks);
+    }
+    $bagian = preg_split(
+      '/(' . preg_quote($cari, '/') . ')/iu',
+      $teks,
+      -1,
+      PREG_SPLIT_DELIM_CAPTURE
+    );
+    $html = '';
+    foreach ($bagian ?: [] as $i => $potong) {
+      $html .= $i % 2 === 1
+        ? '<mark>' . e($potong) . '</mark>'
+        : e($potong);
+    }
+
+    return $html;
   }
 
   // ── Referensi: Kode Kegiatan ─────────────────────────────
