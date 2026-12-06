@@ -2525,12 +2525,19 @@ class KelolaBosController extends Controller
     if ($penerima->isNotEmpty()) {
       $p = $penerima->first();
       $nama = $p->nama;
-      if ($p->jenis === 'toko' && $p->penerima_id) {
-        $pemilik = Penerima::where('sekolah_id', $sekolahId)
+      if ($p->penerima_id) {
+        // Jenis efektif dibaca dari snapshot ATAU induk
+        // tertaut: snapshot lama dari alur tambah-dari-
+        // induk tersimpan sebagai 'orang' karena jenis
+        // induk dulu tidak ikut tersalin, jadi nama
+        // pemilik tidak pernah terambil.
+        $induk = Penerima::where('sekolah_id', $sekolahId)
           ->where('id', $p->penerima_id)
-          ->value('pemilik');
-        if (!empty($pemilik)) {
-          $nama = $pemilik;
+          ->first();
+        $adalahToko = $p->jenis === 'toko'
+          || ($induk && $induk->jenis === 'toko');
+        if ($adalahToko && $induk && !empty($induk->pemilik)) {
+          $nama = $induk->pemilik;
         }
       }
       $dasar['penerima'] = $nama;
@@ -2866,15 +2873,32 @@ class KelolaBosController extends Controller
       'no_hp' => null,
     ];
     $penerimaToko = $penerimaGrup->firstWhere('jenis', 'toko');
+    $indukToko = null;
+    if ($penerimaToko && $penerimaToko->penerima_id) {
+      $indukToko = Penerima::where('sekolah_id', $sekolahId)->find($penerimaToko->penerima_id);
+    }
+    if (!$penerimaToko) {
+      // Snapshot lama dari alur tambah-dari-induk bisa
+      // tersimpan sebagai 'orang' — kenali toko dari
+      // jenis induk tertautnya.
+      foreach ($penerimaGrup as $p) {
+        if (!$p->penerima_id) {
+          continue;
+        }
+        $induk = Penerima::where('sekolah_id', $sekolahId)->find($p->penerima_id);
+        if ($induk && $induk->jenis === 'toko') {
+          $penerimaToko = $p;
+          $indukToko = $induk;
+          break;
+        }
+      }
+    }
     if ($penerimaToko) {
       $toko['nama'] = $toko['nama'] ?: $penerimaToko->nama;
-      if ($penerimaToko->penerima_id) {
-        $induk = Penerima::where('sekolah_id', $sekolahId)->find($penerimaToko->penerima_id);
-        if ($induk) {
-          $toko['pemilik'] = $induk->pemilik;
-          $toko['alamat'] = $induk->alamat;
-          $toko['no_hp'] = $induk->no_hp;
-        }
+      if ($indukToko) {
+        $toko['pemilik'] = $indukToko->pemilik;
+        $toko['alamat'] = $indukToko->alamat;
+        $toko['no_hp'] = $indukToko->no_hp;
       }
     }
 
@@ -5384,6 +5408,7 @@ class KelolaBosController extends Controller
         'ptk_id' => null,
         'penerima_id' => $master->id,
         'nama' => $master->nama,
+        'jenis' => $master->jenis ?? 'orang',
         'nip' => $master->nip,
         'pangkat_gol' => $master->pangkat_gol,
         'nik' => $master->nik,
