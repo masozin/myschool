@@ -14,7 +14,7 @@ use App\Models\SekolahLogo;
  *
  * Format kop teks (keputusan pemilik 2026-12-06,
  * semua rata tengah, logo Pemda di kiri):
- *   PEMERINTAH KABUPATEN/KOTA ...   (12pt tebal)
+ *   PEMERINTAH KABUPATEN/KOTA ...   (11pt tebal)
  *   DINAS PENDIDIKAN DAN KEBUDAYAAN (12pt tebal)
  *   NAMA SEKOLAH                    (14pt tebal)
  *   NPSN: ...    TERAKREDITASI ...  (10pt tebal)
@@ -51,9 +51,12 @@ class KopSekolah
     return [
       'kop' => $kop?->absolute_path,
       'logo_pemda' => $logoPemda?->absolute_path,
+      // Nama kabupaten/kota dari basis data sudah
+      // membawa keterangan Kabupaten/Kota — jangan
+      // ditambah awalan lagi (keputusan pemilik).
       'kop_pemerintah' => $namaKab
-        ? ((stripos($namaKab, 'KOTA') === 0 ? 'PEMERINTAH ' : 'PEMERINTAH KABUPATEN ') . strtoupper($namaKab))
-        : 'PEMERINTAH KABUPATEN',
+        ? 'PEMERINTAH ' . strtoupper($namaKab)
+        : 'PEMERINTAH',
       'nama_sekolah' => $detail?->nama_sekolah ?? 'Sekolah #' . $sekolah->id,
       'npsn' => $sekolah->npsn,
       'akreditasi' => $akreditasi ? strtoupper(trim((string) $akreditasi)) : null,
@@ -61,7 +64,7 @@ class KopSekolah
         $detail?->alamat_sekolah,
         $detail?->village ? 'Desa ' . $detail->village->name : null,
         $detail?->district ? 'Kec. ' . $detail->district->name : null,
-        $namaKab ? 'Kab. ' . $namaKab : null,
+        $namaKab ?: null,
         is_array($metaDesa) && !empty($metaDesa['pos']) ? 'Kode Pos ' . $metaDesa['pos'] : null,
       ]))),
       'email' => $detail?->email,

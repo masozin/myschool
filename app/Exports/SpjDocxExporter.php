@@ -266,8 +266,13 @@ class SpjDocxExporter
         $selLogo->addImage($t['logo_pemda'], ['width' => 62]);
       }
       $selTengah = $tabelKop->addCell(13050, ['valign' => 'center']);
-      $tengah = ['alignment' => Jc::CENTER];
-      $selTengah->addText($this->bersih($t['kop_pemerintah'] ?? 'PEMERINTAH KABUPATEN'), ['bold' => true, 'size' => 12], $tengah);
+      $tengah = [
+        'alignment' => Jc::CENTER,
+        'spaceBefore' => 0,
+        'spaceAfter' => 0,
+        'lineHeight' => 1,
+      ];
+      $selTengah->addText($this->bersih($t['kop_pemerintah'] ?? 'PEMERINTAH'), ['bold' => true, 'size' => 11], $tengah);
       $selTengah->addText('DINAS PENDIDIKAN DAN KEBUDAYAAN', ['bold' => true, 'size' => 12], $tengah);
       $selTengah->addText(
         mb_strtoupper($this->bersih($t['nama_sekolah'] ?? '') ?: $this->namaSekolah()),

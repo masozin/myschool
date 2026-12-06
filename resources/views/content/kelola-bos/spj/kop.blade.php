@@ -5,7 +5,7 @@
   alamat_kop, email pada $d): gambar kop dari menu
   Logo bila ada; selain itu kop teks pemerintah
   dengan logo Pemda di kiri dan semua baris rata
-  tengah (PEMERINTAH & DINAS 12pt tebal, nama
+  tengah (PEMERINTAH 11pt & DINAS 12pt tebal, nama
   sekolah 14pt tebal, NPSN & akreditasi 10pt tebal,
   alamat 9pt). Gaya ditulis inline agar formatnya
   sama di semua dokumen yang memakai partial ini.
@@ -26,8 +26,8 @@
             <img src="{{ $d['logo_pemda'] }}" style="width: 64px;" alt="Logo Pemda">
           @endif
         </td>
-        <td style="text-align: center; vertical-align: middle;">
-          <div style="font-size: 12pt; font-weight: bold;">{{ $d['kop_pemerintah'] ?? 'PEMERINTAH KABUPATEN' }}</div>
+        <td style="text-align: center; vertical-align: middle; line-height: 1.15;">
+          <div style="font-size: 11pt; font-weight: bold;">{{ $d['kop_pemerintah'] ?? 'PEMERINTAH' }}</div>
           <div style="font-size: 12pt; font-weight: bold;">DINAS PENDIDIKAN DAN KEBUDAYAAN</div>
           <div style="font-size: 14pt; font-weight: bold;">{{ strtoupper($namaKop) }}</div>
           <div style="font-size: 10pt; font-weight: bold;">NPSN: {{ $npsnKop }}@if (!empty($d['akreditasi']))

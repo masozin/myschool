@@ -3004,7 +3004,7 @@ class KelolaBosController extends Controller
         $detail?->alamat_sekolah,
         $detail?->village ? 'Desa ' . $detail->village->name : null,
         $detail?->district ? 'Kec. ' . $detail->district->name : null,
-        $namaKab ? 'Kab. ' . $namaKab : null,
+        $namaKab ?: null,
       ]))),
       'tempat' => Str::title(strtolower((string) ($detail?->village?->name ?? $detail?->district?->name ?? ''))),
       'ttd' => $dasar['ttd'],
