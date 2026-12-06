@@ -18,7 +18,10 @@
 @endphp
 <div class="kop">
   @if ($kopGambar)
-    <img src="{{ $d['kop'] }}" alt="Kop sekolah">
+    {{-- Lebar penuh selebar isi halaman (di antara
+         margin) ditulis inline agar tidak bergantung
+         pada CSS dokumen pemakai partial. --}}
+    <img src="{{ $d['kop'] }}" alt="Kop sekolah" style="width: 100%; display: block;">
   @else
     <table style="width: 100%; border-collapse: collapse;">
       <tr>
