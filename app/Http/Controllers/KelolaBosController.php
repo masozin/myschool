@@ -2808,7 +2808,7 @@ class KelolaBosController extends Controller
     }
 
     return Pdf::loadView('content.kelola-bos.tanda-terima-pdf', [
-      'tandaTerima' => $data,
+      'daftarTandaTerima' => [$data],
       'sekolah' => $konteks['sekolah'] ?? Sekolah::with('detailTerbaru')->find($sekolahId),
     ])->setPaper('a4', 'landscape')
       ->stream('tanda-terima-' . ($data['no_bukti'] ?? $id) . '.pdf');
@@ -3341,22 +3341,18 @@ class KelolaBosController extends Controller
     return response()->json(['nomor' => $hasil['nomor'], 'terkunci' => true]);
   }
 
-  /** Cetak kwitansi semua transaksi belanja sesuai saringan halaman BKU. */
-  public function cetakKwitansiMassal(Request $request)
+  /**
+   * Kumpulkan grup kwitansi massal dari saringan
+   * halaman BKU (tahun, tahap/bulan, sumber dana,
+   * pencarian) — dipakai bersama oleh cetak massal
+   * kwitansi, tanda terima, dan nota agar cakupannya
+   * selalu sama.
+   *
+   * @return array<string, array> peta kunci grup =>
+   *         baris-barisnya, terurut kronologis.
+   */
+  private function kumpulkanGrupMassal(Request $request, int $sekolahId): array
   {
-    $konteks = $this->konteksUmum($request);
-    $sekolahId = $konteks['sekolahId'];
-    if (!$sekolahId) {
-      abort(404);
-    }
-
-    // Cetak massal bisa memuat ratusan kwitansi dalam
-    // satu PDF — beri waktu lebih dari batas bawaan
-    // 30 detik agar tidak terputus di tengah render.
-    if (function_exists('set_time_limit')) {
-      @set_time_limit(300);
-    }
-
     // Saringan sama seperti bku(), selalu dibatasi jenis belanja.
     $dasar = fn() => BosKasUmum::query()
       ->from('bos_kas_umum')
@@ -3431,6 +3427,26 @@ class KelolaBosController extends Controller
 
     $peta = $this->petaGrupManual($sekolahId, $baris->pluck('id')->all());
     $grup = $this->urutkanGrupKwitansi($this->grupKwitansi($baris, $peta));
+    return $grup;
+  }
+
+  /** Cetak kwitansi semua transaksi belanja sesuai saringan halaman BKU. */
+  public function cetakKwitansiMassal(Request $request)
+  {
+    $konteks = $this->konteksUmum($request);
+    $sekolahId = $konteks['sekolahId'];
+    if (!$sekolahId) {
+      abort(404);
+    }
+
+    // Cetak massal bisa memuat ratusan kwitansi dalam
+    // satu PDF — beri waktu lebih dari batas bawaan
+    // 30 detik agar tidak terputus di tengah render.
+    if (function_exists('set_time_limit')) {
+      @set_time_limit(300);
+    }
+
+$grup = $this->kumpulkanGrupMassal($request, $sekolahId);
 
     if (!$grup) {
       return redirect()->route('kelola-bos.bku', $request->query())
@@ -3450,6 +3466,100 @@ class KelolaBosController extends Controller
       'sekolah' => $konteks['sekolah'] ?? Sekolah::with('detailTerbaru')->find($sekolahId),
     ])->setPaper('a4', 'portrait')
       ->stream('kwitansi-massal.pdf');
+  }
+
+  /**
+   * Cetak massal TANDA TERIMA satu PDF untuk cakupan
+   * saringan halaman BKU (semua / per tahap / per
+   * bulan — modal yang sama dengan Cetak Kwitansi).
+   * Hanya grup NON-BARANG yang punya penerima orang
+   * yang ikut — syarat yang sama dengan cetak per grup;
+   * grup lain dilewati diam-diam.
+   */
+  public function cetakTandaTerimaMassal(Request $request)
+  {
+    $konteks = $this->konteksUmum($request);
+    $sekolahId = $konteks['sekolahId'];
+    if (!$sekolahId) {
+      abort(404);
+    }
+    if (function_exists('set_time_limit')) {
+      @set_time_limit(300);
+    }
+
+    $grup = $this->kumpulkanGrupMassal($request, $sekolahId);
+    $daftarMeta = BosSpjGrup::where('sekolah_id', $sekolahId)
+      ->whereIn('grup_kunci', array_keys($grup))
+      ->get()
+      ->keyBy('grup_kunci');
+
+    $daftar = [];
+    foreach ($grup as $kunci => $rows) {
+      if ($this->kategoriGrup($rows, $daftarMeta->get($kunci))['efektif'] !== 'non_barang') {
+        continue;
+      }
+      $data = $this->dataTandaTerima($sekolahId, (string) $kunci, $rows);
+      if (empty($data['baris'])) {
+        continue;
+      }
+      $daftar[] = $data;
+    }
+
+    if (!$daftar) {
+      return redirect()->route('kelola-bos.bku', $request->query())
+        ->with('error', 'Tidak ada Tanda Terima pada saringan ini — Tanda Terima hanya untuk grup non-barang (pembayaran ke orang) yang sudah punya penerima.');
+    }
+
+    return Pdf::loadView('content.kelola-bos.tanda-terima-pdf', [
+      'daftarTandaTerima' => $daftar,
+      'sekolah' => $konteks['sekolah'] ?? Sekolah::with('detailTerbaru')->find($sekolahId),
+    ])->setPaper('a4', 'landscape')
+      ->stream('tanda-terima-massal.pdf');
+  }
+
+  /**
+   * Cetak massal NOTA KONTAN satu PDF untuk cakupan
+   * saringan halaman BKU (modal yang sama dengan Cetak
+   * Kwitansi). Hanya grup belanja BARANG yang ikut —
+   * syarat yang sama dengan Dokumen Pembelian Barang
+   * per grup; grup non-barang dilewati diam-diam.
+   * Kertas A5 portrait seperti nota satuan.
+   */
+  public function cetakNotaMassal(Request $request)
+  {
+    $konteks = $this->konteksUmum($request);
+    $sekolahId = $konteks['sekolahId'];
+    if (!$sekolahId) {
+      abort(404);
+    }
+    if (function_exists('set_time_limit')) {
+      @set_time_limit(300);
+    }
+
+    $grup = $this->kumpulkanGrupMassal($request, $sekolahId);
+    $daftarMeta = BosSpjGrup::where('sekolah_id', $sekolahId)
+      ->whereIn('grup_kunci', array_keys($grup))
+      ->get()
+      ->keyBy('grup_kunci');
+
+    $daftar = [];
+    foreach ($grup as $kunci => $rows) {
+      if ($this->kategoriGrup($rows, $daftarMeta->get($kunci))['efektif'] === 'non_barang') {
+        continue;
+      }
+      $daftar[] = $this->dataDokumenBarang($sekolahId, (string) $kunci, $rows, null, null);
+    }
+
+    if (!$daftar) {
+      return redirect()->route('kelola-bos.bku', $request->query())
+        ->with('error', 'Tidak ada Nota pada saringan ini — Nota hanya untuk grup belanja barang.');
+    }
+
+    return Pdf::loadView('content.kelola-bos.dokumen-barang-pdf', [
+      'daftarD' => $daftar,
+      'jenis' => 'nota-massal',
+    ])->setPaper('a5', 'portrait')
+      ->stream('nota-massal.pdf');
   }
 
   // ── SPJ Penerima (Fase 2) ─────────────────────────────

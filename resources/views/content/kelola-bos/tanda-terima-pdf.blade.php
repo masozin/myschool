@@ -15,6 +15,14 @@
       color: #000;
     }
 
+    .lembar {
+      page-break-after: always;
+    }
+
+    .lembar:last-child {
+      page-break-after: auto;
+    }
+
     .kop {
       text-align: center;
     }
@@ -121,10 +129,15 @@
     $tempat = $namaDesa
       ? ucwords(strtolower($namaDesa))
       : ($namaKecamatan ? ucwords(strtolower($namaKecamatan)) : null);
-    $tanggalTtd = ($tandaTerima['tanggal'] ?? null)
-      ? \Carbon\Carbon::parse($tandaTerima['tanggal'])->translatedFormat('d F Y')
-      : now()->translatedFormat('d F Y');
   @endphp
+
+  @foreach ($daftarTandaTerima as $tandaTerima)
+    <div class="lembar">
+      @php
+        $tanggalTtd = ($tandaTerima['tanggal'] ?? null)
+          ? \Carbon\Carbon::parse($tandaTerima['tanggal'])->translatedFormat('d F Y')
+          : now()->translatedFormat('d F Y');
+      @endphp
 
   @if (!empty($tandaTerima['kop']) && file_exists($tandaTerima['kop']))
     {{-- Kop gambar (landscape) dari menu Logo sekolah. --}}
@@ -226,6 +239,8 @@
       </td>
     </tr>
   </table>
+    </div>
+  @endforeach
 </body>
 
 </html>

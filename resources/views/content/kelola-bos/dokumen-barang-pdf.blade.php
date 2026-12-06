@@ -510,7 +510,8 @@
     </div>
   @endif
 
-  @if (in_array($jenis, ['nota', 'paket'], true))
+  @if (in_array($jenis, ['nota', 'paket', 'nota-massal'], true))
+    @foreach ($jenis === 'nota-massal' ? ($daftarD ?? []) : [$d] as $d)
     <div class="dokumen">
       {{-- Nota kontan mengikuti bentuk buku nota (contoh
            pemilik 2026-12-02): nama toko di kiri, tanggal +
@@ -548,6 +549,7 @@
               <div>Telp. {{ $d['toko']['no_hp'] }}</div>
             @endif
             <div style="margin-top: 6px;">No. Nota : ............................</div>
+            <div style="margin-top: 2px;">No. Bukti : {{ $d['no_bukti'] ?? '-' }}</div>
           </td>
           <td style="vertical-align: top;">
             <div style="font-size: 8.5pt;">{{ $tglNotaPanjang }}</div>
@@ -620,6 +622,7 @@
         </tr>
       </table>
     </div>
+    @endforeach
   @endif
 </body>
 

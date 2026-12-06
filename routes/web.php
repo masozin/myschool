@@ -1168,6 +1168,12 @@ Route::controller(KelolaBosController::class)
     // dari baris belanja BKU; mengikuti akses baca BKU.
     Route::get('/bku/kwitansi-massal', 'cetakKwitansiMassal')->name('bku.kwitansi-massal')
       ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
+    // Cetak massal Tanda Terima & Nota Kontan — cakupan
+    // dari modal yang sama dengan kwitansi massal.
+    Route::get('/bku/tanda-terima-massal', 'cetakTandaTerimaMassal')->name('bku.tanda-terima-massal')
+      ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
+    Route::get('/bku/nota-massal', 'cetakNotaMassal')->name('bku.nota-massal')
+      ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
     Route::get('/bku/kwitansi/{id}', 'cetakKwitansi')->name('bku.kwitansi')
       ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
     // SPJ Tanda Terima (Fase 2) — cetak PDF tanda terima

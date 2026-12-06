@@ -284,9 +284,20 @@
           <div class="col-12 d-flex gap-2">
             <a href="{{ url('/kelola-bos/bku') }}" class="btn btn-outline-secondary" id="btn-atur-ulang">Atur Ulang</a>
             <button type="button" id="btn-kwitansi-massal"
-              data-url-dasar="{{ route('kelola-bos.bku.kwitansi-massal') }}" data-bs-toggle="modal"
+              data-url-dasar="{{ route('kelola-bos.bku.kwitansi-massal') }}"
+              data-judul="Cetak Kwitansi Semua" data-label="Cetak Kwitansi" data-bs-toggle="modal"
               data-bs-target="#modal-kwitansi-massal" class="btn btn-outline-primary"><i
                 class="icon-base ri ri-receipt-line me-1"></i>Cetak Kwitansi</button>
+            <button type="button" id="btn-tanda-terima-massal"
+              data-url-dasar="{{ route('kelola-bos.bku.tanda-terima-massal') }}"
+              data-judul="Cetak Tanda Terima Semua" data-label="Cetak Tanda Terima" data-bs-toggle="modal"
+              data-bs-target="#modal-kwitansi-massal" class="btn btn-outline-success"><i
+                class="icon-base ri ri-hand-coin-line me-1"></i>Cetak Tanda Terima</button>
+            <button type="button" id="btn-nota-massal"
+              data-url-dasar="{{ route('kelola-bos.bku.nota-massal') }}" data-judul="Cetak Nota Semua"
+              data-label="Cetak Nota" data-bs-toggle="modal" data-bs-target="#modal-kwitansi-massal"
+              class="btn btn-outline-info"><i class="icon-base ri ri-file-text-line me-1"></i>Cetak
+              Nota</button>
             <div class="ms-auto d-flex align-items-center gap-2">
               <label for="saring-per-halaman" class="form-label mb-0 text-nowrap">Baris per halaman</label>
               <select name="per_page" id="saring-per-halaman" class="form-select form-select-sm"
@@ -307,12 +318,14 @@
       <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
           <div class="modal-header">
-            <h5 class="modal-title"><i class="icon-base ri ri-receipt-line me-1"></i>Cetak Kwitansi Semua</h5>
+            <h5 class="modal-title"><i class="icon-base ri ri-printer-line me-1"></i><span
+                id="judul-modal-massal">Cetak Kwitansi Semua</span></h5>
             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
           </div>
           <div class="modal-body">
-            <p class="text-muted small mb-3">Pilih cakupan kwitansi yang dicetak. Tahun, sumber dana, dan pencarian
-              mengikuti saringan halaman BKU saat ini.</p>
+            <p class="text-muted small mb-3">Pilih cakupan dokumen yang dicetak. Tahun, sumber dana, dan pencarian
+              mengikuti saringan halaman BKU saat ini. Tanda Terima hanya memuat grup non-barang berpenerima
+              orang; Nota hanya memuat grup belanja barang.</p>
             <div class="form-check mb-2">
               <input class="form-check-input" type="radio" name="cakupan-kwitansi" id="cakupan-semua" value="semua"
                 checked>
@@ -343,7 +356,8 @@
           <div class="modal-footer">
             <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
             <button type="button" class="btn btn-primary" id="btn-cetak-kwitansi-pilihan"><i
-                class="icon-base ri ri-printer-line me-1"></i>Cetak Kwitansi</button>
+                class="icon-base ri ri-printer-line me-1"></i><span id="label-cetak-massal">Cetak
+                Kwitansi</span></button>
           </div>
         </div>
       </div>
@@ -935,7 +949,18 @@
           radio.addEventListener('change', segarkanPilihanKwitansi);
         });
 
-        modalKwitansi.addEventListener('show.bs.modal', function() {
+        modalKwitansi.addEventListener('show.bs.modal', function(ev) {
+          // Satu modal dipakai tiga tombol (Kwitansi /
+          // Tanda Terima / Nota): URL tujuan, judul, dan
+          // label tombol cetak mengikuti tombol pemicu.
+          var pemicu = ev.relatedTarget;
+          if (pemicu) {
+            modalKwitansi.dataset.urlDasar = pemicu.getAttribute('data-url-dasar') || '';
+            var elJudul = document.getElementById('judul-modal-massal');
+            if (elJudul && pemicu.getAttribute('data-judul')) elJudul.textContent = pemicu.getAttribute('data-judul');
+            var elLabel = document.getElementById('label-cetak-massal');
+            if (elLabel && pemicu.getAttribute('data-label')) elLabel.textContent = pemicu.getAttribute('data-label');
+          }
           // Bawaan mengikuti saringan bulan halaman: bila
           // halaman sedang menyaring satu bulan, modal
           // mulai dari mode Per bulan dengan bulan itu.
@@ -955,7 +980,8 @@
         if (btnCetakPilihan) {
           btnCetakPilihan.addEventListener('click', function() {
             var btnMassal = document.getElementById('btn-kwitansi-massal');
-            var dasar = btnMassal ? btnMassal.getAttribute('data-url-dasar') : null;
+            var dasar = modalKwitansi.dataset.urlDasar ||
+              (btnMassal ? btnMassal.getAttribute('data-url-dasar') : null);
             if (!dasar) return;
             var params = new URL(urlDariForm(), location.href).searchParams;
             var mode = modalKwitansi.querySelector('input[name="cakupan-kwitansi"]:checked');
