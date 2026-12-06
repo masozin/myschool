@@ -138,6 +138,20 @@
       page-break-after: auto;
     }
   </style>
+  @if (array_intersect($dokumen, ['kib-b', 'kib-e', 'bpk-2022', 'bpk-2024']))
+    {{-- Margin sisi sempit untuk dokumen bertabel
+         sangat lebar (KIB & BPK) agar tabelnya
+         mendapat ruang selebar mungkin. --}}
+    <style>
+      @page {
+        margin: 10mm 0;
+      }
+
+      body {
+        margin: 0 6mm;
+      }
+    </style>
+  @endif
   @if (!array_intersect($dokumen, ['kib-b', 'kib-e', 'bpk-2022', 'bpk-2024', 'data-kas']))
     {{-- Margin dokumen potret (disamakan dengan K7B):
          atas & bawah 15mm, kiri 23mm, kanan 15mm.
