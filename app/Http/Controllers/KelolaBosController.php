@@ -1936,11 +1936,16 @@ class KelolaBosController extends Controller
     if ($kunciHalaman->isNotEmpty()) {
       $statistikPenerima = BosSpjPenerima::where('sekolah_id', $sekolahId)
         ->whereIn('grup_kunci', $kunciHalaman)
-        ->selectRaw('grup_kunci, COUNT(*) AS jumlah, SUM(CASE WHEN selesai THEN 1 ELSE 0 END) AS jumlah_selesai, SUM(CASE WHEN jenis = \'orang\' THEN 1 ELSE 0 END) AS jumlah_orang')
+        ->selectRaw('grup_kunci, COUNT(*) AS jml_penerima, SUM(CASE WHEN selesai THEN 1 ELSE 0 END) AS jumlah_selesai, SUM(CASE WHEN jenis = \'orang\' THEN 1 ELSE 0 END) AS jumlah_orang')
         ->groupBy('grup_kunci')
         ->get()
         ->mapWithKeys(fn($r) => [$r->grup_kunci => [
-          'jumlah' => (int) $r->jumlah,
+          // Alias TIDAK boleh 'jumlah': model BosSpjPenerima
+          // punya accessor getJumlahAttribute (volume x
+          // satuan) yang menimpa atribut hasil agregat,
+          // sehingga jumlah terbaca 0 dan status tampil
+          // grup selalu jatuh ke status meta.
+          'jumlah' => (int) $r->jml_penerima,
           'jumlah_selesai' => (int) $r->jumlah_selesai,
           'jumlah_orang' => (int) $r->jumlah_orang,
         ]])
