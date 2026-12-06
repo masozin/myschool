@@ -261,11 +261,21 @@
               <input type="number" class="form-control text-end" id="form-ppn" min="0" step="0.01" value="0" placeholder="PPN (Rp)">
               <label for="form-ppn">PPN (Rp)</label>
             </div>
+            <div class="d-flex align-items-center gap-1 mt-1">
+              <input type="number" class="form-control form-control-sm text-end" id="form-ppn-persen" min="0"
+                step="0.01" placeholder="%" style="max-width: 84px;" title="Isi persen untuk menghitung PPN dari Jumlah">
+              <span class="small text-muted">% dari Jumlah</span>
+            </div>
           </div>
           <div class="col-md-3" data-kolom-pajak="pph">
             <div class="form-floating form-floating-outline">
               <input type="number" class="form-control text-end" id="form-pph" min="0" step="0.01" value="0" placeholder="PPh (Rp)">
               <label for="form-pph">PPh (Rp)</label>
+            </div>
+            <div class="d-flex align-items-center gap-1 mt-1">
+              <input type="number" class="form-control form-control-sm text-end" id="form-pph-persen" min="0"
+                step="0.01" placeholder="%" style="max-width: 84px;" title="Isi persen untuk menghitung PPh dari Jumlah">
+              <span class="small text-muted">% dari Jumlah</span>
             </div>
           </div>
           <div class="col-md-3" data-kolom-pajak="sspd">
@@ -547,6 +557,13 @@
     // baris bawaan yang sedang diedit (disimpan lewat
     // POST seperti tambah baru).
     var formEditId = null;
+    // Mode persen PPh & PPN: true selama angka (Rp)
+    // terakhir berasal dari isian % — selama aktif,
+    // perubahan Volume / Harga Satuan menghitung
+    // ulang PPh dari persen yang sama. Mengetik PPh
+    // (Rp) langsung mematikan mode ini.
+    var pphPersenAktif = false;
+    var ppnPersenAktif = false;
     var formBawaan = false;
 
     // Penanda modal Daftar Penerima dibuka dari ikon
@@ -1190,6 +1207,41 @@
     // Hitung jumlah & diterima di formulir dari
     // isiannya (jumlah = volume × satuan) lalu tulis
     // ke tampilan jumlah / diterima.
+    // Jumlah formulir saat ini (volume x satuan,
+    // dibulatkan seperti hitungForm).
+    function jumlahForm() {
+      var vol = parseFloat(($('form-volume') || {}).value) || 0;
+      var sat = parseFloat(($('form-satuan') || {}).value) || 0;
+      return Math.round((vol * sat) * 100) / 100;
+    }
+
+    // Tulis persen dengan paling banyak 2 angka
+    // desimal, tanpa nol ekor (5.5, bukan 5.50).
+    function fmtPersen(x) {
+      return String(parseFloat((Number(x) || 0).toFixed(2)));
+    }
+
+    // Terapkan isian % ke isian (Rp) pasangannya:
+    // persen x Jumlah, dibulatkan ke rupiah penuh.
+    // Nilai yang disimpan tetap angka rupiah.
+    function terapkanPersen(idRp, idPersen) {
+      var el = $(idPersen);
+      if (!el || el.value === '') return;
+      var persen = parseFloat(el.value) || 0;
+      $(idRp).value = Math.round(jumlahForm() * persen / 100);
+      hitungForm();
+    }
+
+    // Samakan tampilan % dengan isian (Rp) yang terisi
+    // (hanya tampilan; tidak mengubah mode aktif).
+    function segarkanPersen(idRp, idPersen) {
+      var el = $(idPersen);
+      if (!el) return;
+      var jumlah = jumlahForm();
+      var rp = parseFloat(($(idRp) || {}).value) || 0;
+      el.value = jumlah > 0 && rp > 0 ? fmtPersen(rp / jumlah * 100) : '';
+    }
+
     function hitungForm() {
       function nilai(id) {
         var el = $(id);
@@ -1304,6 +1356,10 @@
       $('form-satuan').value = Number(d.satuan || 0);
       $('form-ppn').value = Number(d.ppn || 0);
       $('form-pph').value = Number(d.pph || 0);
+      pphPersenAktif = false;
+      segarkanPersen('form-pph', 'form-pph-persen');
+      ppnPersenAktif = false;
+      segarkanPersen('form-ppn', 'form-ppn-persen');
       $('form-sspd').value = Number(d.sspd || 0);
       $('form-admin').value = Number(d.biaya_admin || 0);
       $('form-rekening').value = d.no_rekening || '';
@@ -1920,6 +1976,35 @@
         .forEach(function(id) {
           $(id).addEventListener('input', hitungForm);
         });
+      // Isian % PPh & PPN: mengetik persen mengisi
+      // isian (Rp) pasangannya dari Jumlah dan
+      // mengaktifkan mode persen bidang itu; mengetik
+      // (Rp) langsung mematikannya dan tampilan %
+      // hanya mengikuti. Volume / Harga Satuan yang
+      // berubah menghitung ulang bidang yang mode
+      // persennya aktif.
+      [['form-pph', 'form-pph-persen', 'pph'],
+       ['form-ppn', 'form-ppn-persen', 'ppn']].forEach(function(cfg) {
+        var elPersen = $(cfg[1]);
+        if (elPersen) {
+          elPersen.addEventListener('input', function() {
+            if (cfg[2] === 'pph') pphPersenAktif = elPersen.value !== '';
+            else ppnPersenAktif = elPersen.value !== '';
+            if (elPersen.value !== '') terapkanPersen(cfg[0], cfg[1]);
+          });
+        }
+        $(cfg[0]).addEventListener('input', function() {
+          if (cfg[2] === 'pph') pphPersenAktif = false;
+          else ppnPersenAktif = false;
+          segarkanPersen(cfg[0], cfg[1]);
+        });
+      });
+      ['form-volume', 'form-satuan'].forEach(function(id) {
+        $(id).addEventListener('input', function() {
+          if (pphPersenAktif) terapkanPersen('form-pph', 'form-pph-persen');
+          if (ppnPersenAktif) terapkanPersen('form-ppn', 'form-ppn-persen');
+        });
+      });
       // Grup tombol jenis di atas formulir: klik
       // mengganti jenis; memilih Toko melepaskan
       // tautan PTK / induk (toko bukan perorangan).
