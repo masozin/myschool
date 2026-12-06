@@ -225,6 +225,23 @@ class SpjDocxExporter
       'borderColor' => 'FFFFFF',
       'cellMargin' => 30,
     ]);
+    // Tabel kop surat: tanpa garis kecuali garis
+    // bawah tabel itu sendiri, agar garis kop rapat
+    // ke teks (paragraf garis terpisah sesudah tabel
+    // selalu menyisakan jarak di Word).
+    $word->addTableStyle('KopSuratTT', [
+      'borderTopSize' => 0,
+      'borderLeftSize' => 0,
+      'borderRightSize' => 0,
+      'borderBottomSize' => 18,
+      'borderBottomColor' => '000000',
+      'borderInsideHSize' => 0,
+      'borderInsideVSize' => 0,
+      'cellMarginTop' => 0,
+      'cellMarginBottom' => 0,
+      'cellMarginLeft' => 30,
+      'cellMarginRight' => 30,
+    ]);
 
     $section = $word->addSection([
       'orientation' => 'landscape',
@@ -258,8 +275,14 @@ class SpjDocxExporter
     $kop = $t['kop'] ?? null;
     if (!empty($kop) && file_exists($kop)) {
       $section->addImage($kop, ['width' => 700, 'alignment' => Jc::CENTER]);
+      $section->addText('', ['size' => 1], [
+        'borderBottomSize' => 18,
+        'borderBottomColor' => '000000',
+        'spaceBefore' => 0,
+        'spaceAfter' => 100,
+      ]);
     } else {
-      $tabelKop = $section->addTable('TanpaBatasTT');
+      $tabelKop = $section->addTable('KopSuratTT');
       $tabelKop->addRow();
       $selLogo = $tabelKop->addCell(1100, ['valign' => 'center']);
       if (!empty($t['logo_pemda']) && file_exists($t['logo_pemda'])) {
@@ -296,15 +319,6 @@ class SpjDocxExporter
       }
       $tabelKop->addCell(1100, ['valign' => 'center'])->addText('');
     }
-    // Paragraf garis bawah kop: huruf 1pt & tanpa
-    // spasi sebelum agar garisnya rapat ke teks kop.
-    $section->addText('', ['size' => 1], [
-      'borderBottomSize' => 18,
-      'borderBottomColor' => '000000',
-      'spaceBefore' => 0,
-      'spaceAfter' => 100,
-    ]);
-
     $section->addText('TANDA TERIMA', ['bold' => true, 'size' => 14], ['alignment' => Jc::CENTER, 'spaceBefore' => 120]);
     $section->addText($this->bersih($t['kegiatan'] ?? ''), [], ['alignment' => Jc::CENTER, 'spaceAfter' => 160]);
 
