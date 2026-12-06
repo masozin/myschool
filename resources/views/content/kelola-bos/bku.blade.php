@@ -1058,26 +1058,30 @@
             tutupModalMassal();
           });
         }
+
+        var btnUnduhPilihan = document.getElementById('btn-unduh-pilihan');
+        if (btnUnduhPilihan) {
+          btnUnduhPilihan.addEventListener('click', function() {
+            var dasar = modalKwitansi.dataset.urlDasar;
+            if (!dasar) return;
+            var u = new URL(urlMassal(dasar), location.href);
+            // Ikuti urutan tabel saat ini dari URL
+            // halaman (pola yang sama dengan penomoran
+            // halaman di atas).
+            var kini = new URLSearchParams(location.search);
+            ['urut', 'dir'].forEach(function(k) {
+              if (kini.get(k)) u.searchParams.set(k, kini.get(k));
+            });
+            var a = document.createElement('a');
+            a.href = u.toString();
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            tutupModalMassal();
+          });
+        }
       }
 
-      var btnUnduhPilihan = document.getElementById('btn-unduh-pilihan');
-      if (btnUnduhPilihan) {
-        btnUnduhPilihan.addEventListener('click', function() {
-          var dasar = modalKwitansi.dataset.urlDasar;
-          if (!dasar) return;
-          var u = new URL(urlMassal(dasar), location.href);
-          if (urutan.urut) {
-            u.searchParams.set('urut', urutan.urut);
-            u.searchParams.set('dir', urutan.dir || 'asc');
-          }
-          var a = document.createElement('a');
-          a.href = u.toString();
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
-          tutupModalMassal();
-        });
-      }
       var btnAturUlang = document.getElementById('btn-atur-ulang');
       if (btnAturUlang) {
         btnAturUlang.addEventListener('click', function(e) {

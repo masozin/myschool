@@ -4723,7 +4723,7 @@ class KelolaBosController extends Controller
   }
 
   /** Susun seluruh data dokumen SPJ BOS satu tahun. */
-  private function dataSpjBos(array $k): array
+  private function dataSpjBos(array $k, string $tipeKop = SekolahLogo::TIPE_KOP_LANDSCAPE): array
   {
     $sekolahId = $k['sekolahId'];
     $tahun = (int) $k['tahun'];
@@ -4760,7 +4760,7 @@ class KelolaBosController extends Controller
 
     $sekolah = $k['sekolah'];
     $detail = $sekolah?->detailTerbaru;
-    $kopData = KopSekolah::data($sekolah, SekolahLogo::TIPE_KOP_LANDSCAPE);
+    $kopData = KopSekolah::data($sekolah, $tipeKop);
     $namaKab = $detail?->regency?->name;
     $metaDesa = $detail?->village?->meta;
     $tahap = $k['tahap'];
@@ -5051,7 +5051,14 @@ class KelolaBosController extends Controller
     if (!$k || $k['tahun'] === null) {
       abort(404);
     }
-    $data = $this->dataSpjBos($k);
+    // Dokumen bertabel lebar dicetak mendatar; kop
+    // mengikuti orientasi dokumennya — gambar kop
+    // potrait/landscape dari menu Logo bila ada,
+    // selain itu kop teks manual dari KopSekolah.
+    $landscape = ['kib-b', 'kib-e', 'bpk-2022', 'bpk-2024', 'data-kas'];
+    $data = $this->dataSpjBos($k, in_array($jenis, $landscape, true)
+      ? SekolahLogo::TIPE_KOP_LANDSCAPE
+      : SekolahLogo::TIPE_KOP_POTRAIT);
     // Opsi rincian pecahan uang K7B: 'otomatis' memecah
     // saldo tunai ke pecahan, selain itu kosong (manual).
     $data['pecahan_otomatis'] = $request->query('pecahan') === 'otomatis';
@@ -5083,9 +5090,6 @@ class KelolaBosController extends Controller
     $dokumen = $jenis === 'paket'
       ? ['sampul', 'pengantar', 'pernyataan', 'sp3b', 'realisasi']
       : [$jenis];
-    // Dokumen bertabel lebar dicetak mendatar.
-    $landscape = ['kib-b', 'kib-e', 'bpk-2022', 'bpk-2024', 'data-kas'];
-
     return Pdf::loadView('content.kelola-bos.spj.cetak', [
       'd' => $data,
       'dokumen' => $dokumen,
