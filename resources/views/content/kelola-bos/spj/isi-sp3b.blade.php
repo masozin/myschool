@@ -4,27 +4,19 @@
   $rp = fn($n) => 'Rp ' . number_format($n, 0, ',', '.');
 @endphp
 
-<div class="tengah tebal" style="font-size: 12pt;">DINAS PENDIDIKAN KABUPATEN
-  {{ strtoupper($d['nama_kabupaten'] ?? '') }}</div>
+{{-- Meniru contoh resmi pemilik: SP3B kini berkop
+     bersama, judul dan nomor di tengah; kepala
+     blanko lama (DINAS/SATUAN PENDIDIKAN) dan baris
+     Tanggal gugur. --}}
+@include('content.kelola-bos.spj.kop')
+
 <div class="judul">SURAT PERMOHONAN PENGESAHAN PENDAPATAN DAN BELANJA SEKOLAH (SP3BS)</div>
-<div class="tengah tebal" style="margin-bottom: 14px;">SATUAN PENDIDIKAN
-  {{ strtoupper($d['detail']->nama_sekolah ?? '') }}</div>
+<div class="nomor">Nomor :
+  {{ !empty($d['nomor_surat']['sp3b']) ? $d['nomor_surat']['sp3b'] : '900/........../' . $d['tahun'] }}</div>
 
-<table class="plain" style="width: 55%;">
-  <tr>
-    <td style="width: 90px;">Tanggal</td>
-    <td style="width: 12px;">:</td>
-    <td>{{ $d['tanggal_laporan'] }}</td>
-  </tr>
-  <tr>
-    <td>Nomor</td>
-    <td>:</td>
-    <td>{{ !empty($d['nomor_surat']['sp3b']) ? $d['nomor_surat']['sp3b'] : '900/........../' . $d['tahun'] }}</td>
-  </tr>
-</table>
-
+@php($kabIntiSp3b = \App\Support\KopSekolah::judulNamaPublik(preg_replace('/^(KABUPATEN|KOTA)\s+/i', '', (string) ($d['nama_kabupaten'] ?? ''))))
 <p>Kepala {{ $d['detail']->nama_sekolah ?? '' }} memohon kepada kepala Dinas Pendidikan Kab.
-  {{ $d['nama_kabupaten'] }} dan Bendahara Umum Daerah selaku PPKD agar mengesahkan dan membukukan pendapatan
+  {{ $kabIntiSp3b }} dan Bendahara Umum Daerah selaku PPKD agar mengesahkan dan membukukan pendapatan
   dan belanja sejumlah ;</p>
 
 <table class="plain" style="width: 60%;">
@@ -88,9 +80,9 @@
     </tr>
     <tr>
       <th>Kode Rekening</th>
-      <th style="width: 22%;">Jumlah</th>
+      <th style="width: 20%;">Jumlah</th>
       <th>Kode Rekening</th>
-      <th style="width: 22%;">Jumlah</th>
+      <th style="width: 20%;">Jumlah</th>
     </tr>
   </thead>
   <tbody>

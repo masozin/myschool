@@ -44,7 +44,9 @@
   Satuan Pendidikan pada bulan {{ $d['label_periode'] }} Tahun Anggaran {{ $d['tahun'] }} dengan rincian sebagai
   berikut.</p>
 
-<table class="data">
+<div class="kanan tebal" style="margin-bottom: 2px;">Tahap {{ $d['tahap_romawi'] }}</div>
+
+<table class="data" style="margin-top: 0;">
   <thead>
     <tr>
       <th colspan="2">PENDAPATAN</th>
@@ -52,9 +54,9 @@
     </tr>
     <tr>
       <th>KODE REKENING</th>
-      <th style="width: 22%;">JUMLAH</th>
+      <th style="width: 20%;">JUMLAH</th>
       <th>KODE REKENING</th>
-      <th style="width: 22%;">JUMLAH</th>
+      <th style="width: 20%;">JUMLAH</th>
     </tr>
   </thead>
   <tbody>

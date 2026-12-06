@@ -152,6 +152,54 @@
       }
     </style>
   @endif
+  @if (array_intersect($dokumen, ['pengantar', 'pernyataan', 'sp3b']))
+    {{-- Surat-surat SPJ (pengantar, pernyataan, SP3B)
+         dirancang pas satu halaman: margin atas-bawah
+         lebih ramping, antarbaris & jarak antarunsur
+         dirapatkan, ruang tanda tangan dipadatkan,
+         dan blok tanda tangan tidak boleh terbelah
+         halaman. --}}
+    <style>
+      @page {
+        margin: 10mm 0 10mm;
+      }
+
+      body {
+        margin: 0 15mm 0 23mm;
+        font-family: 'Times New Roman', 'DejaVu Serif', serif;
+      }
+
+      p {
+        line-height: 1.3;
+        margin: 4px 0;
+      }
+
+      .judul {
+        margin: 8px 0 2px;
+      }
+
+      .nomor {
+        margin-bottom: 10px;
+      }
+
+      .garis-kop {
+        margin: 4px 0 10px;
+      }
+
+      table.data {
+        margin: 6px 0;
+      }
+
+      .ttd {
+        margin-top: 14px;
+        page-break-inside: avoid;
+      }
+
+      .nama-ttd {
+        margin-top: 40px;
+      }
+    </style>
+  @endif
   @if (!array_intersect($dokumen, ['kib-b', 'kib-e', 'bpk-2022', 'bpk-2024', 'data-kas']))
     {{-- Margin dokumen potret (disamakan dengan K7B):
          atas & bawah 15mm, kiri 23mm, kanan 15mm.
