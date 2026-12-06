@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\BkuExport;
 use App\Exports\SpjDocxExporter;
+use Maatwebsite\Excel\Facades\Excel;
 use App\Models\BosAnggaran;
 use App\Models\BosDokumenBarangNomor;
 use App\Models\BosKasNota;
@@ -3757,6 +3759,329 @@ class KelolaBosController extends Controller
     $rel = (new SpjDocxExporter($sekolah))->nota($daftar, 'nota-massal.docx');
 
     return response()->download(storage_path('app/public/' . $rel))->deleteFileAfterSend(true);
+  }
+
+  /**
+   * Unduh Excel (.xlsx) daftar BKU sesuai saringan
+   * halaman (tahun / bulan / sumber dana / cari) dan
+   * urutan tabel — SEMUA baris yang cocok, bukan hanya
+   * halaman yang tampil. Susunannya meniru daftar
+   * tampil tabel BKU: grup SPJ (per nota / grup manual)
+   * menjadi SATU baris berisi judul grupnya saja tanpa
+   * rincian anggota (permintaan pemilik 2026-12-06).
+   * Kolom: No | Tanggal | Kode Kegiatan | Kode
+   * Rekening | No. Bukti | Uraian | Nominal | Pajak |
+   * Penerima.
+   */
+  public function eksporBkuExcel(Request $request)
+  {
+    $konteks = $this->konteksUmum($request);
+    $sekolahId = $konteks['sekolahId'];
+    if (!$sekolahId) {
+      abort(404);
+    }
+    if (function_exists('set_time_limit')) {
+      @set_time_limit(300);
+    }
+
+    $driver = \Illuminate\Support\Facades\DB::connection()->getDriverName();
+    $daftarTahun = BosKasUmum::where('sekolah_id', $sekolahId)
+      ->where('soft_delete', false)
+      ->selectRaw(($driver === 'mysql'
+        ? 'YEAR(tanggal_transaksi)'
+        : "CAST(strftime('%Y', tanggal_transaksi) AS INTEGER)") . ' as tahun')
+      ->distinct()
+      ->orderByDesc('tahun')
+      ->pluck('tahun')
+      ->map(fn($t) => (int) $t)
+      ->all();
+    $tahunEfektif = $this->tahunEfektif($request, $daftarTahun);
+    $tahunAnggaran = $tahunEfektif ?? (int) now()->format('Y');
+    $kelompok = $this->kelompokVersi($sekolahId);
+    $sumberTerpilih = $request->has('sumber_dana')
+      ? ($request->integer('sumber_dana') > 0 ? $request->integer('sumber_dana') : null)
+      : $this->sumberBawaan($kelompok, $tahunAnggaran);
+
+    $dasar = fn() => BosKasUmum::query()
+      ->from('bos_kas_umum')
+      ->leftJoin('bos_ref_bku', function ($j) {
+        $j->on('bos_ref_bku.id_ref_bku', '=', 'bos_kas_umum.id_ref_bku');
+      })
+      ->leftJoin('bos_kas_nota', function ($j) {
+        $j->on('bos_kas_nota.id_arkas', '=', 'bos_kas_umum.id_kas_nota')
+          ->on('bos_kas_nota.sekolah_id', '=', 'bos_kas_umum.sekolah_id');
+      })
+      ->where('bos_kas_umum.sekolah_id', $sekolahId)
+      ->where('bos_kas_umum.soft_delete', false);
+
+    $saring = function ($q) use ($request, $tahunEfektif, $sekolahId, $sumberTerpilih) {
+      $q->when($tahunEfektif !== null, fn($x) => $x->whereYear('bos_kas_umum.tanggal_transaksi', $tahunEfektif))
+        ->when($request->filled('tahap'), function ($x) use ($request) {
+          $tahapDua = (int) $request->input('tahap') === 2;
+          $x->whereMonth('bos_kas_umum.tanggal_transaksi', '>=', $tahapDua ? 7 : 1)
+            ->whereMonth('bos_kas_umum.tanggal_transaksi', '<=', $tahapDua ? 12 : 6);
+        })
+        ->when($request->filled('bulan') && !$request->filled('tahap'), fn($x) => $x->whereMonth('bos_kas_umum.tanggal_transaksi', $request->integer('bulan')))
+        ->whereIn('bos_kas_umum.id_ref_bku', self::JENIS_BELANJA)
+        ->when($sumberTerpilih !== null, function ($x) use ($sekolahId, $sumberTerpilih) {
+          $x->whereIn('bos_kas_umum.id_anggaran_arkas', function ($sub) use ($sekolahId, $sumberTerpilih) {
+            $sub->select('id_arkas')->from('bos_anggaran')
+              ->where('sekolah_id', $sekolahId)
+              ->where('soft_delete', false)
+              ->where('id_ref_sumber_dana', $sumberTerpilih);
+          });
+        })
+        ->when($request->filled('cari'), function ($x) use ($request) {
+          $cari = '%' . $request->input('cari') . '%';
+          $x->where(function ($y) use ($cari) {
+            $y->where('bos_kas_umum.uraian', 'like', $cari)
+              ->orWhere('bos_kas_umum.no_bukti', 'like', $cari)
+              ->orWhere('bos_kas_nota.nama_toko', 'like', $cari);
+          });
+        });
+      return $q;
+    };
+
+    $kolomUrut = [
+      'tanggal' => 'bos_kas_umum.tanggal_transaksi',
+      'bukti' => 'bos_kas_umum.no_bukti',
+      'uraian' => 'bos_kas_umum.uraian',
+      'rekening' => 'bos_kas_umum.kode_rekening',
+      'nominal' => 'bos_kas_umum.saldo',
+    ];
+    $urut = $kolomUrut[$request->input('urut')] ?? null;
+    $arah = $this->arah($request);
+    if (!$request->has('urut') && !$request->has('dir')) {
+      $arah = 'asc';
+    }
+    $tahunTransaksi = $driver === 'mysql'
+      ? 'YEAR(bos_kas_umum.tanggal_transaksi)'
+      : "CAST(strftime('%Y', bos_kas_umum.tanggal_transaksi) AS INTEGER)";
+
+    $baris = $saring($dasar())
+      ->select([
+        'bos_kas_umum.*',
+        'bos_ref_bku.nama_bku',
+        'bos_ref_bku.kode_bku',
+        'bos_kas_nota.nama_toko',
+        'bos_kas_nota.is_beli_di_siplah',
+      ])
+      ->selectRaw("(SELECT nama_rekening FROM bos_ref_rekening r
+        WHERE r.kode_rekening = bos_kas_umum.kode_rekening
+        ORDER BY (r.tahun = {$tahunTransaksi}) DESC
+        LIMIT 1) as nama_rekening")
+      ->orderBy($urut ?? 'bos_kas_umum.tanggal_transaksi', $arah)
+      ->orderBy('bos_kas_umum.id', $urut ? 'desc' : $arah)
+      ->get();
+
+    // Susunan tampil yang sama dengan bku(): kunci grup
+    // per baris, nama penerima per grup, judul grup,
+    // lalu daftar tampil (grup diringkas satu item).
+    $kunciPerBaris = [];
+    $petaManual = $this->petaGrupManual($sekolahId, $baris->pluck('id')->all());
+    foreach ($baris as $b) {
+      $kunciPerBaris[$b->id] = $this->kunciGrupKwitansi($b, $petaManual);
+    }
+
+    $namaPerGrup = [];
+    if ($kunciPerBaris) {
+      $daftarNama = BosSpjPenerima::where('sekolah_id', $sekolahId)
+        ->whereIn('grup_kunci', array_unique(array_values($kunciPerBaris)))
+        ->orderBy('urutan')
+        ->orderBy('id')
+        ->get(['grup_kunci', 'nama']);
+      foreach ($daftarNama as $p) {
+        $namaPerGrup[$p->grup_kunci][] = $p->nama;
+      }
+    }
+    $namaGrupPerKunci = $kunciPerBaris
+      ? BosSpjGrup::where('sekolah_id', $sekolahId)
+        ->whereIn('grup_kunci', array_unique(array_values($kunciPerBaris)))
+        ->get()
+        ->keyBy('grup_kunci')
+      : collect();
+
+    $barisTampil = [];
+    $grupDiSet = [];
+    $kunciTampil = [];
+    foreach ($baris as $b) {
+      $kunciB = $kunciPerBaris[$b->id] ?? null;
+      if ($kunciB === null || isset($kunciTampil[$kunciB])) {
+        if ($kunciB === null) {
+          $barisTampil[] = ['tipe' => 'baris', 'b' => $b, 'gm' => null, 'grup' => null];
+        }
+        continue;
+      }
+      $kunciTampil[$kunciB] = true;
+      if (!array_key_exists($kunciB, $grupDiSet)) {
+        $anggotaGrup = $this->barisGrupKwitansi($sekolahId, $b, $kunciB);
+        $grupDiSet[$kunciB] = (count($anggotaGrup) > 1 || str_starts_with($kunciB, 'manual:'))
+          ? $anggotaGrup
+          : null;
+      }
+      $anggota = $grupDiSet[$kunciB];
+      if ($anggota === null) {
+        $barisTampil[] = ['tipe' => 'baris', 'b' => $b, 'gm' => null, 'grup' => null];
+        continue;
+      }
+      $gm = null;
+      if (str_starts_with($kunciB, 'manual:')) {
+        $gid = (int) substr($kunciB, 7);
+        $record = BosSpjGrupManual::where('sekolah_id', $sekolahId)->find($gid);
+        $gm = ['id' => $gid, 'nama' => $record?->nama];
+      }
+      $barisTampil[] = [
+        'tipe' => 'grup',
+        'b' => $b,
+        'gm' => $gm,
+        'grup' => [
+          'kunci' => $kunciB,
+          'anggota' => $anggota,
+          'total' => array_sum(array_map(fn($r) => (float) $r->saldo, $anggota)),
+        ],
+      ];
+    }
+
+    // Pajak per kunci grup (baris JENIS_PAJAK menurut
+    // nota anggotanya), pola yang sama dengan bku().
+    $petaNotaKunci = [];
+    foreach ($baris as $b) {
+      $kunciB = $kunciPerBaris[$b->id] ?? null;
+      if ($kunciB && !empty($b->id_kas_nota)) {
+        $petaNotaKunci[$b->id_kas_nota] = $kunciB;
+      }
+    }
+    foreach ($barisTampil as $item) {
+      if (!($item['grup'] ?? null)) {
+        continue;
+      }
+      foreach ($item['grup']['anggota'] as $r) {
+        if (!empty($r->id_kas_nota) && !isset($petaNotaKunci[$r->id_kas_nota])) {
+          $petaNotaKunci[$r->id_kas_nota] = $item['grup']['kunci'];
+        }
+      }
+    }
+    $pajakPerKunci = [];
+    if ($petaNotaKunci) {
+      $barisPajak = BosKasUmum::where('sekolah_id', $sekolahId)
+        ->where('soft_delete', false)
+        ->where('id_ref_bku', self::JENIS_PAJAK)
+        ->whereIn('id_kas_nota', array_keys($petaNotaKunci))
+        ->get();
+      foreach ($barisPajak as $rp) {
+        $kunciP = $petaNotaKunci[$rp->id_kas_nota] ?? null;
+        if (!$kunciP) {
+          continue;
+        }
+        $label = $rp->labelPajak() ?: 'Pajak';
+        $pajakPerKunci[$kunciP][$label] = ($pajakPerKunci[$kunciP][$label] ?? 0.0) + (float) $rp->saldo;
+      }
+    }
+    $teksPajak = function (?string $kunci, $anggota) use ($pajakPerKunci) {
+      if ($kunci && !empty($pajakPerKunci[$kunci])) {
+        return collect($pajakPerKunci[$kunci])
+          ->map(fn($jml, $label) => $label . ' ' . number_format($jml, 0, ',', '.'))
+          ->implode('; ');
+      }
+      $label = collect($anggota)->map(fn($r) => $r->labelPajak())->filter()->unique()->values();
+      return $label->count() === 1 ? $label->first() : '-';
+    };
+
+    $idsKegiatan = $baris->pluck('id')->all();
+    foreach ($barisTampil as $itemTampil) {
+      if (($itemTampil['tipe'] ?? '') === 'grup') {
+        foreach ($itemTampil['grup']['anggota'] ?? [] as $anggotaTampil) {
+          $idsKegiatan[] = $anggotaTampil->id;
+        }
+      }
+    }
+    $kegiatanPerBaris = $this->petaKegiatanPerBaris($sekolahId, array_values(array_unique($idsKegiatan)));
+    $petaAlias = $this->petaAlias($sekolahId, $baris->pluck('uraian'));
+    $petaNamaBaris = $this->petaNamaBaris($sekolahId, $baris->pluck('id'));
+
+    $barisExcel = [];
+    $no = 0;
+    foreach ($barisTampil as $item) {
+      $b = $item['b'];
+      $no++;
+      if (($item['tipe'] ?? '') === 'grup') {
+        $anggota = $item['grup']['anggota'];
+        $pertama = $anggota[0];
+        $terakhirB = $anggota[count($anggota) - 1];
+        $tanggal = $pertama->tanggal_transaksi?->format('d-m-Y') ?? '';
+        if ($terakhirB->tanggal_transaksi?->format('Y-m-d') !== $pertama->tanggal_transaksi?->format('Y-m-d')) {
+          $tanggal .= ' s.d. ' . ($terakhirB->tanggal_transaksi?->format('d-m-Y') ?? '');
+        }
+        $buktiUnik = collect($anggota)->pluck('no_bukti')->filter()->unique()->values();
+        $noBukti = $buktiUnik->count() === 1
+          ? (string) $buktiUnik->first()
+          : ($buktiUnik->count() > 1 ? $buktiUnik->count() . ' nota/bukti' : '-');
+        $kegGrup = collect($anggota)
+          ->map(fn($r) => $kegiatanPerBaris[$r->id] ?? null)
+          ->filter()
+          ->unique('kode')
+          ->values();
+        $kodeKegiatan = $kegGrup->count() === 1
+          ? (string) ($kegGrup->first()['kode'] ?? '')
+          : ($kegGrup->count() > 1 ? 'Keg. Beragam' : '');
+        $rekUnik = collect($anggota)->pluck('kode_rekening')->filter()->unique()->values();
+        $kodeRekening = $rekUnik->count() === 1
+          ? (string) $rekUnik->first()
+          : ($rekUnik->count() > 1 ? 'Beragam' : '-');
+        // Uraian grup = judul grupnya saja (nama grup
+        // manual, atau nama tampilan grup, atau alias,
+        // atau uraian baris pertama) — tanpa rincian.
+        $uraian = $item['gm']['nama']
+          ?? $namaGrupPerKunci->get($item['grup']['kunci'])?->nama
+          ?? ($petaAlias[$pertama->uraian] ?? null)
+          ?? $pertama->uraian;
+        $namaPenerima = $namaPerGrup[$item['grup']['kunci']] ?? [];
+        $penerima = $namaPenerima
+          ? implode(', ', $namaPenerima)
+          : ($pertama->nama_toko ?? '-');
+        $barisExcel[] = [
+          $no,
+          $tanggal,
+          $kodeKegiatan,
+          $kodeRekening,
+          $noBukti,
+          $uraian,
+          (float) $item['grup']['total'],
+          $teksPajak($item['grup']['kunci'], $anggota),
+          $penerima,
+        ];
+        continue;
+      }
+
+      $kunciB = $kunciPerBaris[$b->id] ?? null;
+      $namaPenerima = $kunciB ? ($namaPerGrup[$kunciB] ?? []) : [];
+      $barisExcel[] = [
+        $no,
+        $b->tanggal_transaksi?->format('d-m-Y') ?? '',
+        (string) ($kegiatanPerBaris[$b->id]['kode'] ?? ''),
+        (string) ($b->kode_rekening ?: '-'),
+        (string) ($b->no_bukti ?? '-'),
+        $petaNamaBaris[$b->id]
+          ?? ($kunciB ? $namaGrupPerKunci->get($kunciB)?->nama : null)
+          ?? ($petaAlias[$b->uraian] ?? null)
+          ?? $b->uraian,
+        (float) $b->saldo,
+        $teksPajak($kunciB, [$b]),
+        $namaPenerima ? implode(', ', $namaPenerima) : ($b->nama_toko ?? '-'),
+      ];
+    }
+
+    $sufiks = $request->filled('tahap')
+      ? '-tahap-' . (int) $request->input('tahap')
+      : ($request->filled('bulan')
+        ? '-bulan-' . str_pad((string) $request->integer('bulan'), 2, '0', STR_PAD_LEFT)
+        : '');
+
+    return Excel::download(new BkuExport(
+      'BKU',
+      ['No', 'Tanggal', 'Kode Kegiatan', 'Kode Rekening', 'No. Bukti', 'Uraian', 'Nominal', 'Pajak', 'Penerima'],
+      $barisExcel
+    ), 'bku-' . $tahunAnggaran . $sufiks . '.xlsx');
   }
 
   // ── SPJ Penerima (Fase 2) ─────────────────────────────

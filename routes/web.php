@@ -1181,6 +1181,8 @@ Route::controller(KelolaBosController::class)
       ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
     Route::get('/bku/nota-docx', 'notaMassalDocx')->name('bku.nota-docx')
       ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
+    Route::get('/bku/ekspor-excel', 'eksporBkuExcel')->name('bku.ekspor-excel')
+      ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
     Route::get('/bku/kwitansi/{id}', 'cetakKwitansi')->name('bku.kwitansi')
       ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
     Route::get('/bku/kwitansi/{id}/docx', 'kwitansiDocx')->name('bku.kwitansi.docx')

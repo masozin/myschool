@@ -301,6 +301,12 @@
               data-label="Cetak Nota" data-bs-toggle="modal" data-bs-target="#modal-kwitansi-massal"
               class="btn btn-outline-info"><i class="icon-base ri ri-file-text-line me-1"></i>Cetak
               Nota</button>
+            <button type="button" class="btn btn-success" id="btn-ekspor-bku"
+              data-url-dasar="{{ route('kelola-bos.bku.ekspor-excel') }}" data-mode="unduh"
+              data-judul="Download Excel BKU" data-label="Download Excel" data-bs-toggle="modal"
+              data-bs-target="#modal-kwitansi-massal">
+              <i class="icon-base ri ri-file-excel-2-line me-1"></i>Download Excel
+            </button>
             <div class="ms-auto d-flex align-items-center gap-2">
               <label for="saring-per-halaman" class="form-label mb-0 text-nowrap">Baris per halaman</label>
               <select name="per_page" id="saring-per-halaman" class="form-select form-select-sm"
@@ -360,6 +366,8 @@
             <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
             <button type="button" class="btn btn-outline-success" id="btn-docx-pilihan"><i
                 class="icon-base ri ri-file-word-2-line me-1"></i>Download Word</button>
+            <button type="button" class="btn btn-success d-none" id="btn-unduh-pilihan"><i
+                class="icon-base ri ri-file-excel-2-line me-1"></i>Download Excel</button>
             <button type="button" class="btn btn-primary" id="btn-cetak-kwitansi-pilihan"><i
                 class="icon-base ri ri-printer-line me-1"></i><span id="label-cetak-massal">Cetak
                 Kwitansi</span></button>
@@ -974,6 +982,13 @@
           if (pemicu) {
             modalKwitansi.dataset.urlDasar = pemicu.getAttribute('data-url-dasar') || '';
             modalKwitansi.dataset.urlDocx = pemicu.getAttribute('data-url-docx') || '';
+            var modeUnduh = pemicu.getAttribute('data-mode') === 'unduh';
+            var btnCetakM = document.getElementById('btn-cetak-kwitansi-pilihan');
+            var btnDocxM = document.getElementById('btn-docx-pilihan');
+            var btnUnduhM = document.getElementById('btn-unduh-pilihan');
+            if (btnCetakM) btnCetakM.classList.toggle('d-none', modeUnduh);
+            if (btnDocxM) btnDocxM.classList.toggle('d-none', modeUnduh);
+            if (btnUnduhM) btnUnduhM.classList.toggle('d-none', !modeUnduh);
             var elJudul = document.getElementById('judul-modal-massal');
             if (elJudul && pemicu.getAttribute('data-judul')) elJudul.textContent = pemicu.getAttribute('data-judul');
             var elLabel = document.getElementById('label-cetak-massal');
@@ -1045,6 +1060,24 @@
         }
       }
 
+      var btnUnduhPilihan = document.getElementById('btn-unduh-pilihan');
+      if (btnUnduhPilihan) {
+        btnUnduhPilihan.addEventListener('click', function() {
+          var dasar = modalKwitansi.dataset.urlDasar;
+          if (!dasar) return;
+          var u = new URL(urlMassal(dasar), location.href);
+          if (urutan.urut) {
+            u.searchParams.set('urut', urutan.urut);
+            u.searchParams.set('dir', urutan.dir || 'asc');
+          }
+          var a = document.createElement('a');
+          a.href = u.toString();
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          tutupModalMassal();
+        });
+      }
       var btnAturUlang = document.getElementById('btn-atur-ulang');
       if (btnAturUlang) {
         btnAturUlang.addEventListener('click', function(e) {
