@@ -257,13 +257,9 @@ class SpjDocxExporter
     // rata tengah) — sama dengan cadangan di PDF.
     $kop = $t['kop'] ?? null;
     if (!empty($kop) && file_exists($kop)) {
+      // Tanpa garis tambahan: gambar kop biasanya
+      // sudah membawa garis bawahnya sendiri.
       $section->addImage($kop, ['width' => 700, 'alignment' => Jc::CENTER]);
-      $section->addText('', ['size' => 1], [
-        'borderBottomSize' => 18,
-        'borderBottomColor' => '000000',
-        'spaceBefore' => 0,
-        'spaceAfter' => 100,
-      ]);
     } else {
       $tabelKop = $section->addTable('TanpaBatasTT');
       $tabelKop->addRow();

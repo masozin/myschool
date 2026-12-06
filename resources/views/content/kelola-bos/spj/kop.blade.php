@@ -14,9 +14,10 @@
   $namaKop = $d['nama_sekolah'] ?? ($d['detail']->nama_sekolah ?? 'SEKOLAH');
   $npsnKop = $d['npsn'] ?? ($d['sekolah']->npsn ?? '-');
   $emailKop = $d['email'] ?? ($d['detail']->email ?? null);
+  $kopGambar = !empty($d['kop']) && file_exists($d['kop']);
 @endphp
 <div class="kop">
-  @if (!empty($d['kop']) && file_exists($d['kop']))
+  @if ($kopGambar)
     <img src="{{ $d['kop'] }}" alt="Kop sekolah">
   @else
     <table style="width: 100%; border-collapse: collapse;">
@@ -46,4 +47,8 @@
     </table>
   @endif
 </div>
-<div class="garis-kop" style="margin-top: 2px;"></div>
+{{-- Garis kop hanya untuk kop teks: gambar kop
+     biasanya sudah membawa garis bawahnya sendiri. --}}
+@if (!$kopGambar)
+  <div class="garis-kop" style="margin-top: 2px;"></div>
+@endif
