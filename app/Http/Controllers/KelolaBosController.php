@@ -2168,6 +2168,7 @@ class KelolaBosController extends Controller
 
   /** Memo penandatangan per sekolah selama satu request. */
   private array $memoPenandatangan = [];
+  private array $memoNomorKwitansi = [];
 
   /** Peta baris → kunci grup manual ('manual:{id}') untuk sekumpulan id baris. */
   private function petaGrupManual(int $sekolahId, array $barisIds): array
@@ -2287,6 +2288,28 @@ class KelolaBosController extends Controller
   /** Posisi grup (1-based) di antara semua grup belanja sekolah pada tahun itu. */
   private function nomorUrutKwitansi(int $sekolahId, string $kunciGrup, int $tahun): int
   {
+    return $this->petaNomorKwitansiTahun($sekolahId, $tahun)[$kunciGrup] ?? 0;
+  }
+
+  /**
+   * Peta nomor urut kwitansi satu tahun kalender:
+   * kunci grup => nomor (posisi grup dalam urutan
+   * kronologis seluruh grup belanja tahun itu).
+   * Dihitung SEKALI per (sekolah, tahun) lalu disimpan
+   * di memo — cetak massal dulu memanggil
+   * nomorUrutKwitansi per grup sehingga seluruh baris
+   * setahun ditanya & dikelompokkan ulang ratusan kali
+   * sampai melewati batas waktu PHP di hosting.
+   *
+   * @return array<string, int>
+   */
+  private function petaNomorKwitansiTahun(int $sekolahId, int $tahun): array
+  {
+    $kunciMemo = $sekolahId . '|' . $tahun;
+    if (isset($this->memoNomorKwitansi[$kunciMemo])) {
+      return $this->memoNomorKwitansi[$kunciMemo];
+    }
+
     $baris = BosKasUmum::where('sekolah_id', $sekolahId)
       ->where('soft_delete', false)
       ->whereIn('id_ref_bku', self::JENIS_BELANJA)
@@ -2297,9 +2320,14 @@ class KelolaBosController extends Controller
 
     $peta = $this->petaGrupManual($sekolahId, $baris->pluck('id')->all());
     $grup = $this->urutkanGrupKwitansi($this->grupKwitansi($baris, $peta));
-    $posisi = array_search($kunciGrup, array_keys($grup), true);
 
-    return $posisi === false ? 0 : $posisi + 1;
+    $hasil = [];
+    $no = 1;
+    foreach (array_keys($grup) as $kunciGrup) {
+      $hasil[(string) $kunciGrup] = $no++;
+    }
+
+    return $this->memoNomorKwitansi[$kunciMemo] = $hasil;
   }
 
   /**
@@ -3245,6 +3273,13 @@ class KelolaBosController extends Controller
     $sekolahId = $konteks['sekolahId'];
     if (!$sekolahId) {
       abort(404);
+    }
+
+    // Cetak massal bisa memuat ratusan kwitansi dalam
+    // satu PDF — beri waktu lebih dari batas bawaan
+    // 30 detik agar tidak terputus di tengah render.
+    if (function_exists('set_time_limit')) {
+      @set_time_limit(300);
     }
 
     // Saringan sama seperti bku(), selalu dibatasi jenis belanja.
