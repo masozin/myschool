@@ -65,7 +65,11 @@ class KopSekolah
         $detail?->village ? 'Desa ' . self::judulNamaPublik($detail->village->name) : null,
         $detail?->district ? 'Kec. ' . self::judulNamaPublik($detail->district->name) : null,
         $namaKab ? self::judulNamaPublik($namaKab) : null,
-        is_array($metaDesa) && !empty($metaDesa['pos']) ? 'Kode Pos ' . $metaDesa['pos'] : null,
+        // Kode pos isian sekolah didahulukan; meta
+        // desa Laravolt hanya cadangan.
+        $detail?->kode_pos
+          ? 'Kode Pos ' . $detail->kode_pos
+          : (is_array($metaDesa) && !empty($metaDesa['pos']) ? 'Kode Pos ' . $metaDesa['pos'] : null),
       ]))),
       'email' => $detail?->email,
     ];

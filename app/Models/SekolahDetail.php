@@ -32,6 +32,7 @@ class SekolahDetail extends Model
     'no_telp',
     'email',
     'akreditasi',
+    'kode_pos',
     'site',
   ];
 

@@ -111,6 +111,14 @@
           </div>
         </div>
 
+        <div class="col-12 col-md-6">
+          <div class="form-floating form-floating-outline">
+            <input type="text" id="kode_pos" name="kode_pos" class="form-control"
+              value="{{ old('kode_pos', $detail->kode_pos ?? '') }}" placeholder="32xxx" maxlength="10" />
+            <label for="kode_pos">Kode Pos</label>
+          </div>
+        </div>
+
         <div class="fi-hr"></div>
 
         {{-- Libur Mingguan --}}
