@@ -8,6 +8,7 @@ use App\Models\SekolahLogo;
 use App\Models\SiswaRegistrasi;
 use App\Models\SuratKategori;
 use App\Models\SuratKeluar;
+use App\Support\KopSekolah;
 use App\Support\NomorSurat;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
@@ -271,10 +272,14 @@ class SuratPindahController extends Controller
       return $logo && file_exists($logo->absolute_path) ? $logo->absolute_path : null;
     };
 
+    $sekolah = Sekolah::with('detailTerbaru')->find($surat->sekolah_id);
+
     $pdf = Pdf::loadView('content.surat-pindah.cetak', [
       'surat' => $surat,
       'd' => $surat->data_cetak ?? [],
-      'kopPath' => $ambilPath(SekolahLogo::TIPE_KOP_POTRAIT),
+      'kopSekolah' => $sekolah
+        ? KopSekolah::data($sekolah, SekolahLogo::TIPE_KOP_POTRAIT)
+        : [],
       'ttdPath' => $ambilPath(SekolahLogo::TIPE_TTD_KS),
       'stempelPath' => $ambilPath(SekolahLogo::TIPE_STEMPEL),
     ])->setPaper('a4', 'portrait');

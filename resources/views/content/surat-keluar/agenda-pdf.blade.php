@@ -11,6 +11,15 @@
       color: #222;
     }
 
+    .kop img {
+      width: 100%;
+    }
+
+    .garis-kop {
+      border-bottom: 4px double #000;
+      margin: 6px 0 14px;
+    }
+
     h2 {
       margin: 0 0 2px 0;
       font-size: 14px;
@@ -49,6 +58,10 @@
 </head>
 
 <body>
+  {{-- Kop bersama KopSekolah (gambar kop landscape
+       bila ada, selain itu kop teks pemerintah). --}}
+  @include('content.kelola-bos.spj.kop', ['d' => $d])
+
   <h2>BUKU AGENDA SURAT KELUAR</h2>
   <p class="sub">{{ $sekolah->detailTerbaru->nama_sekolah ?? 'Sekolah' }}
     {{ $tahun ? '— Tahun ' . $tahun : '' }} &middot; Dicetak {{ now()->format('d-m-Y H:i') }}</p>

@@ -23,6 +23,8 @@
   .kop-teks .nama { font-size: 15pt; font-weight: bold; text-transform: uppercase; }
   .kop-teks .alamat { font-size: 10pt; }
   .garis { border-bottom: 3px double #000; margin: 4px 0 14px 0; }
+  .kop img { width: 100%; }
+  .garis-kop { border-bottom: 3px double #000; margin: 4px 0 14px 0; }
   h1.judul { font-size: 13pt; text-align: center; text-decoration: underline; margin: 6px 0 0 0; }
   .nomor { text-align: center; margin: 0 0 14px 0; }
   table.ident { border-collapse: collapse; margin: 4px 0 10px 0; }
@@ -47,17 +49,9 @@
 <div class="stempel-batal">SURAT INI TELAH DIBATALKAN — NOMOR {{ $d['nomor'] ?? '' }} TIDAK BERLAKU</div>
 @endif
 
-@if ($kopPath)
-<img class="kop-img" src="{{ $kopPath }}" alt="Kop Sekolah">
-@else
-<div class="kop-teks">
-  <div class="nama">{{ $sk['nama'] ?? '' }}</div>
-  <div class="alamat">
-    {{ $sk['alamat'] ?? '' }}{{ !empty($sk['desa']) ? ', ' . $sk['desa'] : '' }}{{ !empty($sk['kecamatan']) ? ', Kec. ' . $sk['kecamatan'] : '' }}{{ !empty($sk['kabupaten']) ? ', Kab. ' . $sk['kabupaten'] : '' }}{{ !empty($sk['provinsi']) ? ', Prov. ' . $sk['provinsi'] : '' }}
-  </div>
-</div>
-<div class="garis"></div>
-@endif
+{{-- Kop bersama KopSekolah (gambar kop potrait
+     bila ada, selain itu kop teks pemerintah). --}}
+@include('content.kelola-bos.spj.kop', ['d' => $kopSekolah])
 
 <h1 class="judul">SURAT KETERANGAN PINDAH SEKOLAH</h1>
 <div class="nomor">Nomor: {{ $d['nomor'] ?? '-' }}</div>

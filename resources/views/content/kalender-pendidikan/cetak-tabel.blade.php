@@ -34,6 +34,15 @@
       text-align: center;
     }
 
+    .kop img {
+      width: 100%;
+    }
+
+    .garis-kop {
+      border-bottom: 4px double #000;
+      margin: 6px 0 14px;
+    }
+
     .kop-gambar {
       width: 100%;
       max-height: 32mm;
@@ -196,12 +205,7 @@
       {{-- 1. Kop Surat (Khusus Halaman Pertama) --}}
       @if ($loop->first)
         <div class="kop-surat">
-          @if ($kopUrl && file_exists($kopUrl))
-            <img src="{{ $kopUrl }}" class="kop-gambar">
-          @else
-            <div class="kop-placeholder">KOP SEKOLAH</div>
-            <div class="kop-garis"></div>
-          @endif
+          @include('content.kelola-bos.spj.kop', ['d' => $kopSekolah])
         </div>
       @endif
 

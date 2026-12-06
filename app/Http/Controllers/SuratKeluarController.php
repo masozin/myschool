@@ -8,6 +8,8 @@ use App\Models\SuratBerkas;
 use App\Models\SuratKategori;
 use App\Models\SuratKeluar;
 use App\Models\SuratPengaturan;
+use App\Models\SekolahLogo;
+use App\Support\KopSekolah;
 use App\Support\NomorSurat;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
@@ -485,6 +487,9 @@ class SuratKeluarController extends Controller
 
     return Pdf::loadView('content.surat-keluar.agenda-pdf', [
       'sekolah' => $sekolah,
+      'd' => $sekolah
+        ? KopSekolah::data($sekolah, SekolahLogo::TIPE_KOP_LANDSCAPE)
+        : [],
       'surats' => $surats,
       'tahun' => $request->integer('tahun') ?: null,
     ])->setPaper('a4', 'landscape')
