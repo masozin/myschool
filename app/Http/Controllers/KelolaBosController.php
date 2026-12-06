@@ -2511,6 +2511,27 @@ class KelolaBosController extends Controller
    * bila terisi); grup tanpa penerima mengikuti bawaan
    * dataKwitansi (nama toko pada nota).
    */
+  /**
+   * Cari induk penerima TOKO sekolah ini yang namanya
+   * sama persis (abaikan huruf besar/kecil dan spasi
+   * tepi) dengan nama yang diberikan — jalan penghubung
+   * untuk snapshot toko tanpa tautan penerima_id dan
+   * untuk grup yang belum punya penerima (nama tampil
+   * masih nama toko dari nota ARKAS).
+   */
+  private function indukTokoDariNama(int $sekolahId, ?string $nama): ?Penerima
+  {
+    $target = mb_strtolower(trim((string) $nama));
+    if ($target === '') {
+      return null;
+    }
+
+    return Penerima::where('sekolah_id', $sekolahId)
+      ->where('jenis', 'toko')
+      ->get()
+      ->first(fn($m) => mb_strtolower(trim((string) $m->nama)) === $target);
+  }
+
   private function daftarKwitansiGrup(int $sekolahId, string $kunci, array $grup, int $nomorUrut): array
   {
     $grup = array_values($grup);
@@ -2525,6 +2546,7 @@ class KelolaBosController extends Controller
     if ($penerima->isNotEmpty()) {
       $p = $penerima->first();
       $nama = $p->nama;
+      $induk = null;
       if ($p->penerima_id) {
         // Jenis efektif dibaca dari snapshot ATAU induk
         // tertaut: snapshot lama dari alur tambah-dari-
@@ -2534,13 +2556,27 @@ class KelolaBosController extends Controller
         $induk = Penerima::where('sekolah_id', $sekolahId)
           ->where('id', $p->penerima_id)
           ->first();
-        $adalahToko = $p->jenis === 'toko'
-          || ($induk && $induk->jenis === 'toko');
-        if ($adalahToko && $induk && !empty($induk->pemilik)) {
-          $nama = $induk->pemilik;
-        }
+      } elseif ($p->jenis === 'toko') {
+        // Snapshot toko tanpa tautan (ketikan manual /
+        // dari nama toko nota): cari induk toko sekolah
+        // ini yang namanya sama persis.
+        $induk = $this->indukTokoDariNama($sekolahId, $p->nama);
+      }
+      $adalahToko = $p->jenis === 'toko'
+        || ($induk && $induk->jenis === 'toko');
+      if ($adalahToko && $induk && !empty($induk->pemilik)) {
+        $nama = $induk->pemilik;
       }
       $dasar['penerima'] = $nama;
+    } elseif (!empty($dasar['penerima'])) {
+      // Grup tanpa penerima sama sekali: nama tampil
+      // berasal dari nama toko pada nota ARKAS — bila
+      // toko itu ada di induk penerima sekolah ini,
+      // tampilkan nama pemiliknya.
+      $induk = $this->indukTokoDariNama($sekolahId, (string) $dasar['penerima']);
+      if ($induk && !empty($induk->pemilik)) {
+        $dasar['penerima'] = $induk->pemilik;
+      }
     }
 
     return [$dasar];
@@ -2899,6 +2935,16 @@ class KelolaBosController extends Controller
         $toko['pemilik'] = $indukToko->pemilik;
         $toko['alamat'] = $indukToko->alamat;
         $toko['no_hp'] = $indukToko->no_hp;
+      }
+    } elseif (!empty($toko['nama'])) {
+      // Grup belum punya penerima toko: cocokkan nama
+      // toko nota ke induk penerima agar kepala dokumen
+      // tetap memuat pemilik, alamat & no. HP toko.
+      $induk = $this->indukTokoDariNama($sekolahId, (string) $toko['nama']);
+      if ($induk) {
+        $toko['pemilik'] = $induk->pemilik;
+        $toko['alamat'] = $induk->alamat;
+        $toko['no_hp'] = $induk->no_hp;
       }
     }
 
