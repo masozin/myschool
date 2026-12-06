@@ -136,7 +136,7 @@
         logo_sekolah: 1,
         logo_kabupaten: 1,
         kop_potrait: 5,
-        kop_landscape: 8,
+        kop_landscape: 9,
         kop_kartu: 6,
       };
 
