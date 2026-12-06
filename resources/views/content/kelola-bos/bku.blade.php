@@ -285,16 +285,19 @@
             <a href="{{ url('/kelola-bos/bku') }}" class="btn btn-outline-secondary" id="btn-atur-ulang">Atur Ulang</a>
             <button type="button" id="btn-kwitansi-massal"
               data-url-dasar="{{ route('kelola-bos.bku.kwitansi-massal') }}"
+              data-url-docx="{{ route('kelola-bos.bku.kwitansi-docx') }}"
               data-judul="Cetak Kwitansi Semua" data-label="Cetak Kwitansi" data-bs-toggle="modal"
               data-bs-target="#modal-kwitansi-massal" class="btn btn-outline-primary"><i
                 class="icon-base ri ri-receipt-line me-1"></i>Cetak Kwitansi</button>
             <button type="button" id="btn-tanda-terima-massal"
               data-url-dasar="{{ route('kelola-bos.bku.tanda-terima-massal') }}"
+              data-url-docx="{{ route('kelola-bos.bku.tanda-terima-docx') }}"
               data-judul="Cetak Tanda Terima Semua" data-label="Cetak Tanda Terima" data-bs-toggle="modal"
               data-bs-target="#modal-kwitansi-massal" class="btn btn-outline-success"><i
                 class="icon-base ri ri-hand-coin-line me-1"></i>Cetak Tanda Terima</button>
             <button type="button" id="btn-nota-massal"
-              data-url-dasar="{{ route('kelola-bos.bku.nota-massal') }}" data-judul="Cetak Nota Semua"
+              data-url-dasar="{{ route('kelola-bos.bku.nota-massal') }}"
+              data-url-docx="{{ route('kelola-bos.bku.nota-docx') }}" data-judul="Cetak Nota Semua"
               data-label="Cetak Nota" data-bs-toggle="modal" data-bs-target="#modal-kwitansi-massal"
               class="btn btn-outline-info"><i class="icon-base ri ri-file-text-line me-1"></i>Cetak
               Nota</button>
@@ -355,6 +358,8 @@
           </div>
           <div class="modal-footer">
             <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+            <button type="button" class="btn btn-outline-success" id="btn-docx-pilihan"><i
+                class="icon-base ri ri-file-word-2-line me-1"></i>Download Word</button>
             <button type="button" class="btn btn-primary" id="btn-cetak-kwitansi-pilihan"><i
                 class="icon-base ri ri-printer-line me-1"></i><span id="label-cetak-massal">Cetak
                 Kwitansi</span></button>
@@ -502,6 +507,9 @@
                       <a href="{{ route('kelola-bos.bku.kwitansi', $b->id) }}" target="_blank"
                         class="btn btn-sm btn-icon btn-text-secondary p-0 ms-1 align-baseline"
                         title="Cetak kwitansi grup ini"><i class="icon-base ri ri-receipt-line"></i></a>
+                      <a href="{{ route('kelola-bos.bku.kwitansi.docx', $b->id) }}"
+                        class="btn btn-sm btn-icon btn-text-primary p-0 ms-1 align-baseline"
+                        title="Unduh kwitansi (Word)"><i class="icon-base ri ri-file-word-2-line"></i></a>
                       @if (($metaGrup[$b->id]['kategori'] ?? 'barang') !== 'non_barang')
                         <button type="button" class="btn btn-sm btn-icon btn-text-primary p-0 ms-1 align-baseline"
                           title="Dokumen pembelian barang" data-dokumen-barang data-id="{{ $b->id }}">
@@ -511,6 +519,9 @@
                         <a href="{{ route('kelola-bos.bku.tanda-terima', $b->id) }}" target="_blank"
                           class="btn btn-sm btn-icon btn-text-success"
                           title="Cetak Tanda Terima"><i class="icon-base ri ri-hand-coin-line"></i></a>
+                        <a href="{{ route('kelola-bos.bku.tanda-terima.docx', $b->id) }}"
+                          class="btn btn-sm btn-icon btn-text-primary"
+                          title="Unduh Tanda Terima (Word)"><i class="icon-base ri ri-file-word-2-line"></i></a>
                       @endif
                       <div class="mt-1 d-flex flex-wrap align-items-center gap-1">
                         <span class="badge bg-primary">Grup Manual</span>
@@ -530,6 +541,9 @@
                       <a href="{{ route('kelola-bos.bku.kwitansi', $b->id) }}" target="_blank"
                         class="btn btn-sm btn-icon btn-text-secondary p-0 ms-1 align-baseline"
                         title="Cetak kwitansi (per nota)"><i class="icon-base ri ri-receipt-line"></i></a>
+                      <a href="{{ route('kelola-bos.bku.kwitansi.docx', $b->id) }}"
+                        class="btn btn-sm btn-icon btn-text-primary p-0 ms-1 align-baseline"
+                        title="Unduh kwitansi (Word)"><i class="icon-base ri ri-file-word-2-line"></i></a>
                       @if (($metaGrup[$b->id]['kategori'] ?? 'barang') !== 'non_barang')
                         <button type="button" class="btn btn-sm btn-icon btn-text-primary p-0 ms-1 align-baseline"
                           title="Dokumen pembelian barang" data-dokumen-barang data-id="{{ $b->id }}">
@@ -539,6 +553,9 @@
                         <a href="{{ route('kelola-bos.bku.tanda-terima', $b->id) }}" target="_blank"
                           class="btn btn-sm btn-icon btn-text-success"
                           title="Cetak Tanda Terima"><i class="icon-base ri ri-hand-coin-line"></i></a>
+                        <a href="{{ route('kelola-bos.bku.tanda-terima.docx', $b->id) }}"
+                          class="btn btn-sm btn-icon btn-text-primary"
+                          title="Unduh Tanda Terima (Word)"><i class="icon-base ri ri-file-word-2-line"></i></a>
                       @endif
                       <div class="mt-1">
                         <span class="badge bg-label-secondary">{{ count($grupTampil['anggota']) }} baris</span>
@@ -956,6 +973,7 @@
           var pemicu = ev.relatedTarget;
           if (pemicu) {
             modalKwitansi.dataset.urlDasar = pemicu.getAttribute('data-url-dasar') || '';
+            modalKwitansi.dataset.urlDocx = pemicu.getAttribute('data-url-docx') || '';
             var elJudul = document.getElementById('judul-modal-massal');
             if (elJudul && pemicu.getAttribute('data-judul')) elJudul.textContent = pemicu.getAttribute('data-judul');
             var elLabel = document.getElementById('label-cetak-massal');
@@ -976,6 +994,30 @@
           segarkanPilihanKwitansi();
         });
 
+        // Bangun URL massal (PDF atau Word) dari
+        // cakupan terpilih + saringan halaman saat ini.
+        function urlMassal(dasar) {
+          var params = new URL(urlDariForm(), location.href).searchParams;
+          var mode = modalKwitansi.querySelector('input[name="cakupan-kwitansi"]:checked');
+          var nilai = mode ? mode.value : 'semua';
+          params.delete('tahap');
+          if (nilai === 'tahap') {
+            params.set('tahap', selTahap ? selTahap.value : '1');
+            params.delete('bulan');
+          } else if (nilai === 'bulan') {
+            params.set('bulan', selBulanKwitansi ? selBulanKwitansi.value : '1');
+          } else {
+            params.delete('bulan');
+          }
+          var qs = params.toString();
+          return dasar + (qs ? '?' + qs : '');
+        }
+
+        function tutupModalMassal() {
+          var instansi = bootstrap.Modal.getInstance(modalKwitansi);
+          if (instansi) instansi.hide();
+        }
+
         var btnCetakPilihan = document.getElementById('btn-cetak-kwitansi-pilihan');
         if (btnCetakPilihan) {
           btnCetakPilihan.addEventListener('click', function() {
@@ -983,22 +1025,22 @@
             var dasar = modalKwitansi.dataset.urlDasar ||
               (btnMassal ? btnMassal.getAttribute('data-url-dasar') : null);
             if (!dasar) return;
-            var params = new URL(urlDariForm(), location.href).searchParams;
-            var mode = modalKwitansi.querySelector('input[name="cakupan-kwitansi"]:checked');
-            var nilai = mode ? mode.value : 'semua';
-            params.delete('tahap');
-            if (nilai === 'tahap') {
-              params.set('tahap', selTahap ? selTahap.value : '1');
-              params.delete('bulan');
-            } else if (nilai === 'bulan') {
-              params.set('bulan', selBulanKwitansi ? selBulanKwitansi.value : '1');
-            } else {
-              params.delete('bulan');
-            }
-            var qs = params.toString();
-            window.open(dasar + (qs ? '?' + qs : ''), '_blank');
-            var instansi = bootstrap.Modal.getInstance(modalKwitansi);
-            if (instansi) instansi.hide();
+            window.open(urlMassal(dasar), '_blank');
+            tutupModalMassal();
+          });
+        }
+
+        var btnDocxPilihan = document.getElementById('btn-docx-pilihan');
+        if (btnDocxPilihan) {
+          btnDocxPilihan.addEventListener('click', function() {
+            var dasar = modalKwitansi.dataset.urlDocx;
+            if (!dasar) return;
+            var a = document.createElement('a');
+            a.href = urlMassal(dasar);
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            tutupModalMassal();
           });
         }
       }

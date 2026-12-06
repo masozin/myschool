@@ -1174,12 +1174,23 @@ Route::controller(KelolaBosController::class)
       ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
     Route::get('/bku/nota-massal', 'cetakNotaMassal')->name('bku.nota-massal')
       ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
+    // Unduh Word (.docx) massal — cakupan modal yang sama.
+    Route::get('/bku/kwitansi-docx', 'kwitansiMassalDocx')->name('bku.kwitansi-docx')
+      ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
+    Route::get('/bku/tanda-terima-docx', 'tandaTerimaMassalDocx')->name('bku.tanda-terima-docx')
+      ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
+    Route::get('/bku/nota-docx', 'notaMassalDocx')->name('bku.nota-docx')
+      ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
     Route::get('/bku/kwitansi/{id}', 'cetakKwitansi')->name('bku.kwitansi')
+      ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
+    Route::get('/bku/kwitansi/{id}/docx', 'kwitansiDocx')->name('bku.kwitansi.docx')
       ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
     // SPJ Tanda Terima (Fase 2) — cetak PDF tanda terima
     // per grup non-barang dari baris belanja BKU;
     // mengikuti akses baca BKU.
     Route::get('/bku/tanda-terima/{id}', 'cetakTandaTerima')->name('bku.tanda-terima')
+      ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
+    Route::get('/bku/tanda-terima/{id}/docx', 'tandaTerimaDocx')->name('bku.tanda-terima.docx')
       ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
     // Nomor resmi Dokumen Pembelian Barang (kategori
     // 900): keadaan terkunci untuk modal, pratinjau
@@ -1198,6 +1209,11 @@ Route::controller(KelolaBosController::class)
     // barang: Surat Pesanan, BA Negosiasi, BA Serah
     // Terima, atau paket ketiganya; mengikuti akses
     // baca BKU.
+    // Unduh Word Nota satu grup — didaftarkan sebelum
+    // rute {jenis} di bawah agar segmen 'nota-docx'
+    // tidak tertelan sebagai jenis dokumen.
+    Route::get('/bku/dokumen-barang/{id}/nota-docx', 'notaDocx')->name('bku.dokumen-barang.nota-docx')
+      ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
     Route::get('/bku/dokumen-barang/{id}/{jenis}', 'cetakDokumenBarang')->name('bku.dokumen-barang')
       ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
     // SPJ BOS (Laporan Singkat per tahap) — halaman

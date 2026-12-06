@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\SpjDocxExporter;
 use App\Models\BosAnggaran;
 use App\Models\BosDokumenBarangNomor;
 use App\Models\BosKasNota;
@@ -3446,19 +3447,11 @@ class KelolaBosController extends Controller
       @set_time_limit(300);
     }
 
-$grup = $this->kumpulkanGrupMassal($request, $sekolahId);
+    $daftarKwitansi = $this->daftarKwitansiMassal($request, $sekolahId);
 
-    if (!$grup) {
+    if (!$daftarKwitansi) {
       return redirect()->route('kelola-bos.bku', $request->query())
         ->with('error', 'Tidak ada transaksi belanja pada saringan ini.');
-    }
-
-    $daftarKwitansi = [];
-    foreach ($grup as $kunci => $rows) {
-      $tahunGrup = (int) (collect($rows)->map(fn($r) => $r->tanggal_transaksi?->format('Y'))->filter()->min()
-        ?? now()->format('Y'));
-      $nomor = $this->nomorUrutKwitansi($sekolahId, (string) $kunci, $tahunGrup);
-      $daftarKwitansi = array_merge($daftarKwitansi, $this->daftarKwitansiGrup($sekolahId, (string) $kunci, $rows, $nomor));
     }
 
     return Pdf::loadView('content.kelola-bos.kwitansi-pdf', [
@@ -3487,23 +3480,7 @@ $grup = $this->kumpulkanGrupMassal($request, $sekolahId);
       @set_time_limit(300);
     }
 
-    $grup = $this->kumpulkanGrupMassal($request, $sekolahId);
-    $daftarMeta = BosSpjGrup::where('sekolah_id', $sekolahId)
-      ->whereIn('grup_kunci', array_keys($grup))
-      ->get()
-      ->keyBy('grup_kunci');
-
-    $daftar = [];
-    foreach ($grup as $kunci => $rows) {
-      if ($this->kategoriGrup($rows, $daftarMeta->get($kunci))['efektif'] !== 'non_barang') {
-        continue;
-      }
-      $data = $this->dataTandaTerima($sekolahId, (string) $kunci, $rows);
-      if (empty($data['baris'])) {
-        continue;
-      }
-      $daftar[] = $data;
-    }
+    $daftar = $this->daftarTandaTerimaMassal($request, $sekolahId);
 
     if (!$daftar) {
       return redirect()->route('kelola-bos.bku', $request->query())
@@ -3536,6 +3513,62 @@ $grup = $this->kumpulkanGrupMassal($request, $sekolahId);
       @set_time_limit(300);
     }
 
+    $daftar = $this->daftarNotaMassal($request, $sekolahId);
+
+    if (!$daftar) {
+      return redirect()->route('kelola-bos.bku', $request->query())
+        ->with('error', 'Tidak ada Nota pada saringan ini — Nota hanya untuk grup belanja barang.');
+    }
+
+    return Pdf::loadView('content.kelola-bos.dokumen-barang-pdf', [
+      'daftarD' => $daftar,
+      'jenis' => 'nota-massal',
+    ])->setPaper('a5', 'portrait')
+      ->stream('nota-massal.pdf');
+  }
+
+  /** Daftar kwitansi massal dari saringan halaman BKU. */
+  private function daftarKwitansiMassal(Request $request, int $sekolahId): array
+  {
+    $grup = $this->kumpulkanGrupMassal($request, $sekolahId);
+    $daftarKwitansi = [];
+    foreach ($grup as $kunci => $rows) {
+      $tahunGrup = (int) (collect($rows)->map(fn($r) => $r->tanggal_transaksi?->format('Y'))->filter()->min()
+        ?? now()->format('Y'));
+      $nomor = $this->nomorUrutKwitansi($sekolahId, (string) $kunci, $tahunGrup);
+      $daftarKwitansi = array_merge($daftarKwitansi, $this->daftarKwitansiGrup($sekolahId, (string) $kunci, $rows, $nomor));
+    }
+
+    return $daftarKwitansi;
+  }
+
+  /** Daftar Tanda Terima massal (grup non-barang berpenerima orang saja). */
+  private function daftarTandaTerimaMassal(Request $request, int $sekolahId): array
+  {
+    $grup = $this->kumpulkanGrupMassal($request, $sekolahId);
+    $daftarMeta = BosSpjGrup::where('sekolah_id', $sekolahId)
+      ->whereIn('grup_kunci', array_keys($grup))
+      ->get()
+      ->keyBy('grup_kunci');
+
+    $daftar = [];
+    foreach ($grup as $kunci => $rows) {
+      if ($this->kategoriGrup($rows, $daftarMeta->get($kunci))['efektif'] !== 'non_barang') {
+        continue;
+      }
+      $data = $this->dataTandaTerima($sekolahId, (string) $kunci, $rows);
+      if (empty($data['baris'])) {
+        continue;
+      }
+      $daftar[] = $data;
+    }
+
+    return $daftar;
+  }
+
+  /** Daftar Nota massal (grup belanja barang saja). */
+  private function daftarNotaMassal(Request $request, int $sekolahId): array
+  {
     $grup = $this->kumpulkanGrupMassal($request, $sekolahId);
     $daftarMeta = BosSpjGrup::where('sekolah_id', $sekolahId)
       ->whereIn('grup_kunci', array_keys($grup))
@@ -3550,16 +3583,180 @@ $grup = $this->kumpulkanGrupMassal($request, $sekolahId);
       $daftar[] = $this->dataDokumenBarang($sekolahId, (string) $kunci, $rows, null, null);
     }
 
+    return $daftar;
+  }
+
+  // ── Unduh Word (.docx) ──────────────────────────────
+  //
+  // Pendamping versi PDF untuk kwitansi, tanda terima,
+  // dan nota — data dari susunan yang sama, berkas
+  // dibangun SpjDocxExporter (PhpWord) agar bisa
+  // diedit lagi di Microsoft Word.
+
+  /** Unduh Word kwitansi satu grup. */
+  public function kwitansiDocx(Request $request, int $id)
+  {
+    $konteks = $this->konteksUmum($request);
+    $sekolahId = $konteks['sekolahId'];
+    if (!$sekolahId) {
+      abort(404);
+    }
+
+    $baris = BosKasUmum::where('id', $id)
+      ->where('sekolah_id', $sekolahId)
+      ->where('soft_delete', false)
+      ->whereIn('id_ref_bku', self::JENIS_BELANJA)
+      ->first();
+    if (!$baris) {
+      abort(404);
+    }
+
+    $kunci = $this->kunciGrupEfektif($sekolahId, $baris);
+    $grup = $this->barisGrupKwitansi($sekolahId, $baris, $kunci);
+    $tahun = (int) ($baris->tanggal_transaksi?->format('Y') ?? now()->format('Y'));
+    $nomor = $this->nomorUrutKwitansi($sekolahId, $kunci, $tahun);
+    $daftar = $this->daftarKwitansiGrup($sekolahId, $kunci, $grup, $nomor);
+
+    $sekolah = $konteks['sekolah'] ?? Sekolah::with('detailTerbaru')->find($sekolahId);
+    $rel = (new SpjDocxExporter($sekolah))
+      ->kwitansi($daftar, 'kwitansi-' . ($daftar[0]['no_bukti'] ?? $id) . '.docx');
+
+    return response()->download(storage_path('app/public/' . $rel))->deleteFileAfterSend(true);
+  }
+
+  /** Unduh Word kwitansi massal sesuai saringan BKU. */
+  public function kwitansiMassalDocx(Request $request)
+  {
+    $konteks = $this->konteksUmum($request);
+    $sekolahId = $konteks['sekolahId'];
+    if (!$sekolahId) {
+      abort(404);
+    }
+    if (function_exists('set_time_limit')) {
+      @set_time_limit(300);
+    }
+
+    $daftar = $this->daftarKwitansiMassal($request, $sekolahId);
+    if (!$daftar) {
+      return redirect()->route('kelola-bos.bku', $request->query())
+        ->with('error', 'Tidak ada transaksi belanja pada saringan ini.');
+    }
+
+    $sekolah = $konteks['sekolah'] ?? Sekolah::with('detailTerbaru')->find($sekolahId);
+    $rel = (new SpjDocxExporter($sekolah))->kwitansi($daftar, 'kwitansi-massal.docx');
+
+    return response()->download(storage_path('app/public/' . $rel))->deleteFileAfterSend(true);
+  }
+
+  /** Unduh Word Tanda Terima satu grup non-barang. */
+  public function tandaTerimaDocx(Request $request, int $id)
+  {
+    $konteks = $this->konteksUmum($request);
+    $sekolahId = $konteks['sekolahId'];
+    if (!$sekolahId) {
+      abort(404);
+    }
+
+    $baris = BosKasUmum::where('id', $id)
+      ->where('sekolah_id', $sekolahId)
+      ->where('soft_delete', false)
+      ->whereIn('id_ref_bku', self::JENIS_BELANJA)
+      ->first();
+    if (!$baris) {
+      abort(404);
+    }
+
+    $kunci = $this->kunciGrupEfektif($sekolahId, $baris);
+    $grup = $this->barisGrupKwitansi($sekolahId, $baris, $kunci);
+    $meta = BosSpjGrup::where('sekolah_id', $sekolahId)
+      ->where('grup_kunci', $kunci)
+      ->first();
+    if ($this->kategoriGrup($grup, $meta)['efektif'] !== 'non_barang') {
+      abort(404);
+    }
+
+    $data = $this->dataTandaTerima($sekolahId, $kunci, $grup);
+    if (empty($data['baris'])) {
+      abort(404);
+    }
+
+    $sekolah = $konteks['sekolah'] ?? Sekolah::with('detailTerbaru')->find($sekolahId);
+    $rel = (new SpjDocxExporter($sekolah))
+      ->tandaTerima([$data], 'tanda-terima-' . ($data['no_bukti'] ?? $id) . '.docx');
+
+    return response()->download(storage_path('app/public/' . $rel))->deleteFileAfterSend(true);
+  }
+
+  /** Unduh Word Tanda Terima massal sesuai saringan BKU. */
+  public function tandaTerimaMassalDocx(Request $request)
+  {
+    $konteks = $this->konteksUmum($request);
+    $sekolahId = $konteks['sekolahId'];
+    if (!$sekolahId) {
+      abort(404);
+    }
+    if (function_exists('set_time_limit')) {
+      @set_time_limit(300);
+    }
+
+    $daftar = $this->daftarTandaTerimaMassal($request, $sekolahId);
+    if (!$daftar) {
+      return redirect()->route('kelola-bos.bku', $request->query())
+        ->with('error', 'Tidak ada Tanda Terima pada saringan ini — Tanda Terima hanya untuk grup non-barang (pembayaran ke orang) yang sudah punya penerima.');
+    }
+
+    $sekolah = $konteks['sekolah'] ?? Sekolah::with('detailTerbaru')->find($sekolahId);
+    $rel = (new SpjDocxExporter($sekolah))->tandaTerima($daftar, 'tanda-terima-massal.docx');
+
+    return response()->download(storage_path('app/public/' . $rel))->deleteFileAfterSend(true);
+  }
+
+  /** Unduh Word Nota Kontan satu grup belanja barang. */
+  public function notaDocx(Request $request, int $id)
+  {
+    $k = $this->konteksDokumenBarang($request, $id);
+    if (!$k) {
+      abort(404);
+    }
+
+    $tersimpan = $this->petaNomorDokumenBarang($k['sekolahId'], $k['kunci']);
+    $data = $this->dataDokumenBarang(
+      $k['sekolahId'],
+      $k['kunci'],
+      $k['grup'],
+      $tersimpan['pesanan'] ?? null,
+      $tersimpan['bast'] ?? null
+    );
+
+    $sekolah = Sekolah::with('detailTerbaru')->find($k['sekolahId']);
+    $rel = (new SpjDocxExporter($sekolah))
+      ->nota([$data], 'nota-' . ($data['no_bukti'] ?? $id) . '.docx');
+
+    return response()->download(storage_path('app/public/' . $rel))->deleteFileAfterSend(true);
+  }
+
+  /** Unduh Word Nota Kontan massal sesuai saringan BKU. */
+  public function notaMassalDocx(Request $request)
+  {
+    $konteks = $this->konteksUmum($request);
+    $sekolahId = $konteks['sekolahId'];
+    if (!$sekolahId) {
+      abort(404);
+    }
+    if (function_exists('set_time_limit')) {
+      @set_time_limit(300);
+    }
+
+    $daftar = $this->daftarNotaMassal($request, $sekolahId);
     if (!$daftar) {
       return redirect()->route('kelola-bos.bku', $request->query())
         ->with('error', 'Tidak ada Nota pada saringan ini — Nota hanya untuk grup belanja barang.');
     }
 
-    return Pdf::loadView('content.kelola-bos.dokumen-barang-pdf', [
-      'daftarD' => $daftar,
-      'jenis' => 'nota-massal',
-    ])->setPaper('a5', 'portrait')
-      ->stream('nota-massal.pdf');
+    $sekolah = $konteks['sekolah'] ?? Sekolah::with('detailTerbaru')->find($sekolahId);
+    $rel = (new SpjDocxExporter($sekolah))->nota($daftar, 'nota-massal.docx');
+
+    return response()->download(storage_path('app/public/' . $rel))->deleteFileAfterSend(true);
   }
 
   // ── SPJ Penerima (Fase 2) ─────────────────────────────
