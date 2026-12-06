@@ -26,7 +26,7 @@
             <img src="{{ $d['logo_pemda'] }}" style="width: 64px;" alt="Logo Pemda">
           @endif
         </td>
-        <td style="text-align: center; vertical-align: middle; line-height: 1.15;">
+        <td style="text-align: center; vertical-align: middle; line-height: 1.15; font-family: 'Times New Roman', 'DejaVu Serif', serif;">
           <div style="font-size: 11pt; font-weight: bold;">{{ $d['kop_pemerintah'] ?? 'PEMERINTAH' }}</div>
           <div style="font-size: 12pt; font-weight: bold;">DINAS PENDIDIKAN DAN KEBUDAYAAN</div>
           <div style="font-size: 14pt; font-weight: bold;">{{ strtoupper($namaKop) }}</div>
@@ -46,4 +46,4 @@
     </table>
   @endif
 </div>
-<div class="garis-kop"></div>
+<div class="garis-kop" style="margin-top: 2px;"></div>

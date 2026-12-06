@@ -3002,9 +3002,9 @@ class KelolaBosController extends Controller
       'nama_sekolah' => $detail->nama_sekolah ?? 'Sekolah #' . $sekolahId,
       'alamat_sekolah' => trim(implode(' ', array_filter([
         $detail?->alamat_sekolah,
-        $detail?->village ? 'Desa ' . $detail->village->name : null,
-        $detail?->district ? 'Kec. ' . $detail->district->name : null,
-        $namaKab ?: null,
+        $detail?->village ? 'Desa ' . \App\Support\KopSekolah::judulNamaPublik($detail->village->name) : null,
+        $detail?->district ? 'Kec. ' . \App\Support\KopSekolah::judulNamaPublik($detail->district->name) : null,
+        $namaKab ? \App\Support\KopSekolah::judulNamaPublik($namaKab) : null,
       ]))),
       'tempat' => Str::title(strtolower((string) ($detail?->village?->name ?? $detail?->district?->name ?? ''))),
       'ttd' => $dasar['ttd'],

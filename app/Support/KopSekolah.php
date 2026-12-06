@@ -62,12 +62,30 @@ class KopSekolah
       'akreditasi' => $akreditasi ? strtoupper(trim((string) $akreditasi)) : null,
       'alamat_kop' => trim(implode(' ', array_filter([
         $detail?->alamat_sekolah,
-        $detail?->village ? 'Desa ' . $detail->village->name : null,
-        $detail?->district ? 'Kec. ' . $detail->district->name : null,
-        $namaKab ?: null,
+        $detail?->village ? 'Desa ' . self::judulNamaPublik($detail->village->name) : null,
+        $detail?->district ? 'Kec. ' . self::judulNamaPublik($detail->district->name) : null,
+        $namaKab ? self::judulNamaPublik($namaKab) : null,
         is_array($metaDesa) && !empty($metaDesa['pos']) ? 'Kode Pos ' . $metaDesa['pos'] : null,
       ]))),
       'email' => $detail?->email,
     ];
+  }
+
+  /**
+   * Nama wilayah di basis data Laravolt tersimpan
+   * HURUF BESAR semua (mis. 'BELITANG II'); untuk
+   * baris alamat tampilkan sebagai huruf judul
+   * ('Belitang II') — angka Romawi di akhir nama
+   * kecamatan dikembalikan ke huruf besar.
+   */
+  public static function judulNamaPublik(?string $nama): string
+  {
+    $judul = ucwords(strtolower(trim((string) $nama)));
+
+    return preg_replace_callback(
+      '/\b(Ii|Iii|Iv|Vi|Vii|Viii|Ix|Xi|Xii)\b/',
+      fn($m) => strtoupper($m[1]),
+      $judul
+    );
   }
 }

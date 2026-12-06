@@ -272,18 +272,18 @@ class SpjDocxExporter
         'spaceAfter' => 0,
         'lineHeight' => 1,
       ];
-      $selTengah->addText($this->bersih($t['kop_pemerintah'] ?? 'PEMERINTAH'), ['bold' => true, 'size' => 11], $tengah);
-      $selTengah->addText('DINAS PENDIDIKAN DAN KEBUDAYAAN', ['bold' => true, 'size' => 12], $tengah);
+      $selTengah->addText($this->bersih($t['kop_pemerintah'] ?? 'PEMERINTAH'), ['name' => 'Times New Roman', 'bold' => true, 'size' => 11], $tengah);
+      $selTengah->addText('DINAS PENDIDIKAN DAN KEBUDAYAAN', ['name' => 'Times New Roman', 'bold' => true, 'size' => 12], $tengah);
       $selTengah->addText(
         mb_strtoupper($this->bersih($t['nama_sekolah'] ?? '') ?: $this->namaSekolah()),
-        ['bold' => true, 'size' => 14],
+        ['name' => 'Times New Roman', 'bold' => true, 'size' => 14],
         $tengah
       );
       $barisNpsn = 'NPSN: ' . $this->bersih($t['npsn'] ?? $this->sekolah?->npsn ?? '-');
       if (!empty($t['akreditasi'])) {
         $barisNpsn .= '    TERAKREDITASI ' . $this->bersih($t['akreditasi']);
       }
-      $selTengah->addText($barisNpsn, ['bold' => true, 'size' => 10], $tengah);
+      $selTengah->addText($barisNpsn, ['name' => 'Times New Roman', 'bold' => true, 'size' => 10], $tengah);
       $barisAlamat = '';
       if (!empty($t['alamat_kop'])) {
         $barisAlamat = 'Alamat: ' . $this->bersih($t['alamat_kop']);
@@ -292,14 +292,17 @@ class SpjDocxExporter
         }
       }
       if ($barisAlamat !== '') {
-        $selTengah->addText($barisAlamat, ['size' => 9], $tengah);
+        $selTengah->addText($barisAlamat, ['name' => 'Times New Roman', 'size' => 9], $tengah);
       }
       $tabelKop->addCell(1100, ['valign' => 'center'])->addText('');
     }
-    $section->addText('', [], [
+    // Paragraf garis bawah kop: huruf 1pt & tanpa
+    // spasi sebelum agar garisnya rapat ke teks kop.
+    $section->addText('', ['size' => 1], [
       'borderBottomSize' => 18,
       'borderBottomColor' => '000000',
-      'spaceAfter' => 120,
+      'spaceBefore' => 0,
+      'spaceAfter' => 100,
     ]);
 
     $section->addText('TANDA TERIMA', ['bold' => true, 'size' => 14], ['alignment' => Jc::CENTER, 'spaceBefore' => 120]);
