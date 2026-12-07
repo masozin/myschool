@@ -2674,7 +2674,10 @@ class KelolaBosController extends Controller
       return [
         'nama' => $this->namaProper((string) $p->nama),
         'pangkat_gol' => $pangkat,
-        'npwp' => $npwp,
+        // Kolom NPWP: bila NPWP kosong, tampilkan NIK
+        // (bagi orang pribadi NIK berlaku sebagai
+        // NPWP) agar kolom identitas tidak kosong.
+        'npwp' => $npwp ?: $nik,
         'nik' => $nik,
         'volume' => $fmtVolume((float) $p->volume),
         'satuan' => (float) $p->satuan,
