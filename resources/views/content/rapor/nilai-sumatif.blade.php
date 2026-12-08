@@ -41,33 +41,6 @@
     {{ $semester?->semester }} {{ $semester?->tahun_pelajaran }}.
   </div>
 
-  @if (($daftarCabang ?? collect())->isNotEmpty())
-    @php($adaNaFinal = collect($akhir)->where('status', 'final')->isNotEmpty())
-    @php($cabangTerkunci = ($sudahFinalisasi ?? false) || $adaNaFinal)
-    <div class="card mb-4">
-      <div class="card-body py-3">
-        <div class="d-flex flex-wrap align-items-center gap-3">
-          <div style="max-width: 34rem">
-            <div class="fw-semibold">Cabang seni untuk rombel ini</div>
-            <div class="text-muted small">Pilih cabang yang diajarkan di kelas ini — nama cabang inilah yang tercetak di rapor &amp; leger dan yang dipakai saat kirim nilai ke Dapodik. Pilihan nama umum menampilkan {{ $pengampu->mapping?->masterMapel?->nama }} apa adanya.</div>
-          </div>
-          <div class="d-flex align-items-center gap-2 ms-auto">
-            <select id="pilih-cabang" class="form-select" style="min-width: 230px" @if ($cabangTerkunci) disabled @endif>
-              <option value="">— Nama umum ({{ $pengampu->mapping?->masterMapel?->nama }}) —</option>
-              @foreach ($daftarCabang as $cabang)
-                <option value="{{ $cabang->id }}" @if ((int) $pengampu->cabang_master_id === (int) $cabang->id) selected @endif>{{ $cabang->nama }}</option>
-              @endforeach
-            </select>
-            <button type="button" id="btn-simpan-cabang" class="btn btn-primary" @if ($cabangTerkunci) disabled @endif>Simpan Cabang</button>
-          </div>
-        </div>
-        @if ($cabangTerkunci)
-          <div class="text-warning small mt-2">Cabang terkunci karena nilai mapel ini sudah dikirim atau rombel sudah difinalisasi. Batalkan kirim dulu bila perlu mengganti cabang.</div>
-        @endif
-      </div>
-    </div>
-  @endif
-
   <div class="card mb-4">
     <div class="card-header d-flex justify-content-between align-items-center">
       <h5 class="card-title mb-0">
@@ -668,44 +641,6 @@
     });
   </script>
 @section('page-script')
-  <script>
-    // Pemilih cabang seni per pengampu (perintah pemilik 2026-12-08):
-    // sukses memakai toast Notyf lalu halaman dimuat ulang agar
-    // semua nama mapel di halaman ini langsung mengikuti cabang.
-    document.addEventListener('DOMContentLoaded', function () {
-      var btn = document.getElementById('btn-simpan-cabang');
-      var sel = document.getElementById('pilih-cabang');
-      if (!btn || !sel) return;
-      var notyfCabang = null;
-      function toastOk(msg) {
-        if (typeof Notyf !== 'undefined') {
-          if (!notyfCabang) {
-            notyfCabang = new Notyf({ duration: 3000, ripple: true, dismissible: true, position: { x: 'right', y: 'top' } });
-          }
-          notyfCabang.success(msg);
-          return;
-        }
-        if (typeof Swal !== 'undefined') Swal.fire({ icon: 'success', title: 'Berhasil', text: msg, timer: 2000, showConfirmButton: false });
-      }
-      btn.addEventListener('click', async function () {
-        btn.disabled = true;
-        try {
-          var res = await fetch('{{ route('rapor.nilai.cabang', $pengampu->id) }}', {
-            method: 'POST',
-            headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Accept': 'application/json', 'Content-Type': 'application/json' },
-            body: JSON.stringify({ cabang_master_id: sel.value === '' ? null : parseInt(sel.value, 10) })
-          });
-          var data = await res.json();
-          if (!res.ok) throw new Error(data.message || 'Gagal menyimpan cabang.');
-          toastOk(data.message);
-          setTimeout(function () { location.reload(); }, 800);
-        } catch (err) {
-          if (typeof Swal !== 'undefined') Swal.fire({ icon: 'error', title: 'Gagal', text: err.message });
-          btn.disabled = false;
-        }
-      });
-    });
-  </script>
   <script>
     // Select2 untuk pemilih panjang — standar UI Fase 1 (myschool-standar-ui.md §5.3)
     document.addEventListener('DOMContentLoaded', function () {

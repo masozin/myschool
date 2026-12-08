@@ -407,6 +407,7 @@ Route::controller(RaporNilaiController::class)
     Route::put('/nilai/{pengampuId}/target/{targetId}', 'updateTargetCepat')->name('rapor.nilai.target.update');
     Route::delete('/nilai/{pengampuId}/target/{targetId}', 'destroyTargetCepat')->name('rapor.nilai.target.destroy');
     Route::post('/nilai/{pengampuId}/cabang', 'aturCabang')->name('rapor.nilai.cabang');
+    Route::post('/nilai/{pengampuId}/agama-pengampu', 'buatPengampuAgama')->name('rapor.nilai.agama_pengampu');
     Route::put('/nilai/{pengampuId}/penilaian/{penilaianId}', 'updatePenilaian')->name('rapor.nilai.penilaian.update');
     Route::delete('/nilai/{pengampuId}/penilaian/{penilaianId}', 'destroyPenilaian')->name('rapor.nilai.penilaian.destroy');
     Route::get('/nilai/{pengampuId}/sumatif-akhir', 'gridSumatifAkhir')->name('rapor.nilai.sumatif_akhir');

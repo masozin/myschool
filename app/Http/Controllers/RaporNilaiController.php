@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\MapelMapping;
+use App\Models\MapelMaster;
 use App\Models\Pengampu;
 use App\Models\Ptk;
 use App\Models\RaporFinalisasiRombel;
@@ -214,7 +216,23 @@ class RaporNilaiController extends Controller
       }
     }
 
-    return view('content.rapor.nilai-index', compact('semester', 'pengampu', 'progres'));
+    // Pilihan di pintu masuk (perintah pemilik 2026-12-09):
+    // modal pemilih saat tombol Isi Nilai ditekan — agama
+    // umum berkelas campuran memilih agama yang akan diisi;
+    // seni gabungan memilih cabangnya. Keduanya hanya data
+    // penunjuk; baris tanpa pilihan berjalan seperti biasa.
+    $pilihanAgama = [];
+    $pilihanSeni = [];
+    foreach ($pengampu as $p) {
+      if ($a = $this->pilihanAgamaKelas($p, $pengampu)) {
+        $pilihanAgama[$p->id] = $a;
+      }
+      if ($s = $this->pilihanSeniPengampu($p)) {
+        $pilihanSeni[$p->id] = $s;
+      }
+    }
+
+    return view('content.rapor.nilai-index', compact('semester', 'pengampu', 'progres', 'pilihanAgama', 'pilihanSeni'));
   }
 
   /** Konteks bersama semua halaman nilai satu pengampu. */
@@ -392,6 +410,129 @@ class RaporNilaiController extends Controller
     }
 
     return null;
+  }
+
+  /**
+   * Pilihan agama di pintu masuk untuk pengampu agama UMUM
+   * (perintah pemilik 2026-12-09): null bila mapelnya bukan
+   * agama umum atau kelasnya tidak campuran. Isi: agama-agama
+   * yang benar-benar ada di kelas (dengan jumlah siswa) dan
+   * jalan masuknya — URL pengampu khusus milik guru ini bila
+   * sudah ada, master_id untuk dibuatkan otomatis bila belum,
+   * atau catatan bila jalannya tertutup.
+   */
+  private function pilihanAgamaKelas(Pengampu $pengampu, $pengampuSaya): ?array
+  {
+    $master = $pengampu->mapping?->masterMapel;
+    if (!$master || ($master->grup_induk ?? null) !== 'AGAMA'
+      || $this->varianAgamaMaster($master) !== null) {
+      return null;
+    }
+
+    $hitung = [];
+    $anggota = RombelAnggota::with('siswa')
+      ->where('rombel_id', $pengampu->rombel_id)
+      ->where('semester_id', $pengampu->semester_id)
+      ->get();
+    foreach ($anggota as $a) {
+      $agama = $this->normAgama($a->siswa?->agama);
+      if ($agama !== null) {
+        $hitung[$agama] = ($hitung[$agama] ?? 0) + 1;
+      }
+    }
+    if (count($hitung) < 2) {
+      return null;
+    }
+    arsort($hitung);
+
+    $masterVarian = [];
+    foreach (MapelMaster::where('grup_induk', 'AGAMA')
+      ->where('is_aktif', true)
+      ->where(fn ($q) => $q->whereNull('sekolah_id')->orWhere('sekolah_id', $pengampu->sekolah_id))
+      ->get() as $m) {
+      $v = $this->varianAgamaMaster($m);
+      if ($v !== null && !isset($masterVarian[$v])) {
+        $masterVarian[$v] = $m;
+      }
+    }
+
+    $pilihan = [];
+    foreach ($hitung as $agama => $jumlah) {
+      $m = $masterVarian[$agama] ?? null;
+      if (!$m) {
+        $pilihan[] = [
+          'label' => 'Pendidikan Agama ' . ucfirst($agama),
+          'jumlah' => $jumlah,
+          'url' => null,
+          'master_id' => null,
+          'catatan' => 'Master mapel agama ini belum ada',
+        ];
+        continue;
+      }
+      $label = trim($m->nama . ' ' . ($m->nama_sub_mapel ?: ucfirst($agama)));
+      $milikSaya = $pengampuSaya->first(fn ($x) => (int) $x->rombel_id === (int) $pengampu->rombel_id
+        && (int) ($x->mapping?->mapel_master_id) === (int) $m->id);
+      if ($milikSaya) {
+        $pilihan[] = [
+          'label' => $label,
+          'jumlah' => $jumlah,
+          'url' => route('rapor.nilai.grid', $milikSaya->id),
+          'master_id' => null,
+          'catatan' => null,
+        ];
+        continue;
+      }
+      $diampuLain = Pengampu::where('rombel_id', $pengampu->rombel_id)
+        ->where('semester_id', $pengampu->semester_id)
+        ->whereHas('mapping', fn ($q) => $q->where('mapel_master_id', $m->id))
+        ->exists();
+      $pilihan[] = [
+        'label' => $label,
+        'jumlah' => $jumlah,
+        'url' => null,
+        'master_id' => $diampuLain ? null : (int) $m->id,
+        'catatan' => $diampuLain ? 'Sudah diampu guru lain di kelas ini' : null,
+      ];
+    }
+
+    return [
+      'konteks' => 'Kelas ' . ($pengampu->rombel?->nama_rombel ?? '-')
+        . ' berisi siswa dari ' . count($hitung) . ' agama. Pilih agama yang akan Anda isi nilainya.',
+      'umum_url' => route('rapor.nilai.grid', $pengampu->id),
+      'pilihan' => $pilihan,
+    ];
+  }
+
+  /**
+   * Pilihan cabang seni di pintu masuk untuk pengampu master
+   * gabungan Seni (perintah pemilik 2026-12-09, memindahkan
+   * kartu pemilih dari halaman sumatif ke daftar pengampu):
+   * null bila bukan master gabungan atau cabangnya kosong.
+   */
+  private function pilihanSeniPengampu(Pengampu $pengampu): ?array
+  {
+    $master = $pengampu->mapping?->masterMapel;
+    if (!$master || !$master->indukSeni()) {
+      return null;
+    }
+    $cabang = $master->daftarCabang((int) $pengampu->sekolah_id);
+    if ($cabang->isEmpty()) {
+      return null;
+    }
+    $terkunci = $this->rombelSudahFinalisasi($pengampu)
+      || RaporNilaiAkhir::where('pengampu_id', $pengampu->id)
+        ->where('status', 'final')->exists();
+
+    return [
+      'konteks' => 'Cabang seni apa yang diajarkan di kelas '
+        . ($pengampu->rombel?->nama_rombel ?? '-') . '? Nama cabang inilah yang tercetak di rapor.',
+      'terkunci' => $terkunci,
+      'saat_ini_id' => $pengampu->cabang_master_id ? (int) $pengampu->cabang_master_id : null,
+      'saat_ini' => $pengampu->cabangMaster?->nama,
+      'umum' => $master->nama,
+      'cabang' => $cabang->map(fn ($c) => ['id' => (int) $c->id, 'nama' => $c->nama])
+        ->values()->all(),
+    ];
   }
 
   /**
@@ -833,15 +974,8 @@ class RaporNilaiController extends Controller
 
     $sudahFinalisasi = $this->rombelSudahFinalisasi($pengampu);
 
-    // Pilihan cabang seni (perintah pemilik 2026-12-08):
-    // hanya terisi bila mapel pengampu ini master gabungan
-    // Seni — mapel lain menerima koleksi kosong dan kartu
-    // pemilihnya tidak digambar.
-    $daftarCabang = $pengampu->mapping?->masterMapel
-      ?->daftarCabang((int) $pengampu->sekolah_id) ?? collect();
-
     return view('content.rapor.nilai-sumatif', compact(
-      'pengampu', 'semester', 'semesterKe', 'targets', 'penilaians', 'anggota', 'nilai', 'blokirAgama', 'akhir', 'sudahFinalisasi', 'daftarCabang'
+      'pengampu', 'semester', 'semesterKe', 'targets', 'penilaians', 'anggota', 'nilai', 'blokirAgama', 'akhir', 'sudahFinalisasi'
     ));
   }
 
@@ -1092,6 +1226,66 @@ class RaporNilaiController extends Controller
         : 'Pilihan cabang dikosongkan. Nama mapel kembali memakai nama umumnya.',
       'nama_mapel' => $pengampu->fresh()->namaMapelTampil(),
     ]);
+  }
+
+  /**
+   * Buatkan pengampu khusus agama untuk guru yang sama dari
+   * pintu masuk daftar pengampu (perintah pemilik 2026-12-09):
+   * guru pengampu agama umum memilih agama yang akan diisi di
+   * kelas campuran; pengampu khususnya dibuat otomatis dari
+   * mapping yang berlaku untuk tingkat kelas itu.
+   */
+  public function buatPengampuAgama(Request $request, int $pengampuId)
+  {
+    $pengampu = $this->muatPengampu($pengampuId);
+    $masterUmum = $pengampu->mapping?->masterMapel;
+    if (!$masterUmum || ($masterUmum->grup_induk ?? null) !== 'AGAMA'
+      || $this->varianAgamaMaster($masterUmum) !== null) {
+      return response()->json(['message' => 'Pengampu ini bukan mapel agama umum.'], 422);
+    }
+
+    $data = $request->validate([
+      'master_id' => ['required', 'integer'],
+    ]);
+    $target = MapelMaster::where('id', $data['master_id'])
+      ->where('grup_induk', 'AGAMA')
+      ->where('is_aktif', true)
+      ->where(fn ($q) => $q->whereNull('sekolah_id')->orWhere('sekolah_id', $pengampu->sekolah_id))
+      ->first();
+    if (!$target || $this->varianAgamaMaster($target) === null) {
+      return response()->json(['message' => 'Mapel agama khusus yang dipilih tidak dikenal.'], 422);
+    }
+
+    $rombel = $pengampu->rombel;
+    $jenjang = (string) ($rombel?->sekolah?->jenjang ?? $pengampu->sekolah?->jenjang ?? '');
+    $mapping = MapelMapping::berlakuUntuk(
+      (int) $pengampu->sekolah_id,
+      $jenjang,
+      (int) ($rombel?->tingkat ?? 0),
+      (int) $pengampu->semester_id,
+      $rombel?->kurikulum_id
+    )->where('mapel_master_id', $target->id)->first();
+    if (!$mapping) {
+      return response()->json(['message' => 'Mapping untuk mapel agama ini belum tersedia di tingkat kelas tersebut. Minta operator sekolah menambahkannya lewat Mapping Mapel.'], 422);
+    }
+
+    $sudah = Pengampu::where('rombel_id', $pengampu->rombel_id)
+      ->where('semester_id', $pengampu->semester_id)
+      ->where('mapel_mapping_id', $mapping->id)
+      ->first();
+    if ($sudah && (int) $sudah->ptk_id !== (int) $pengampu->ptk_id) {
+      return response()->json(['message' => 'Mapel agama ini di kelas tersebut sudah diampu oleh guru lain.'], 422);
+    }
+
+    $tujuan = $sudah ?: Pengampu::create([
+      'sekolah_id' => $pengampu->sekolah_id,
+      'semester_id' => $pengampu->semester_id,
+      'rombel_id' => $pengampu->rombel_id,
+      'mapel_mapping_id' => $mapping->id,
+      'ptk_id' => $pengampu->ptk_id,
+    ]);
+
+    return response()->json(['url' => route('rapor.nilai.grid', $tujuan->id)]);
   }
 
   /** Pesan penolakan bila kelola target pengampu ini terkunci, null bila bebas. */
