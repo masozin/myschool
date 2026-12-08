@@ -102,7 +102,8 @@ class MapelMasterController extends Controller
         'mapel_kelompok_id' => $request->mapel_kelompok_id,
         'nama'              => $request->nama,
         'nama_singkat'      => $request->nama_singkat,
-        'nama_sub_mapel'    => $request->nama_sub_mapel,
+        // Mapel induk bersifat netral: sub namanya selalu kosong.
+        'nama_sub_mapel'    => $request->boolean('is_gabungan') ? null : $request->nama_sub_mapel,
         // Grup cabang selalu mengikuti grup induknya.
         'grup_induk'        => $induk?->grup_induk ?? $request->grup_induk,
         'is_gabungan'       => $request->boolean('is_gabungan'),
@@ -163,7 +164,8 @@ class MapelMasterController extends Controller
       'mapel_kelompok_id' => $request->mapel_kelompok_id,
       'nama'              => $request->nama,
       'nama_singkat'      => $request->nama_singkat,
-      'nama_sub_mapel'    => $request->nama_sub_mapel,
+      // Mapel induk bersifat netral: sub namanya selalu kosong.
+      'nama_sub_mapel'    => $request->boolean('is_gabungan') ? null : $request->nama_sub_mapel,
       // Grup cabang selalu mengikuti grup induknya.
       'grup_induk'        => $induk?->grup_induk ?? $request->grup_induk,
       'is_gabungan'       => $request->boolean('is_gabungan'),

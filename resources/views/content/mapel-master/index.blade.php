@@ -63,64 +63,82 @@
           <form id="form_mapel">
         <input type="hidden" id="mapel_id">
 
-        {{-- Kelompok --}}
-        <div class="form-floating form-floating-outline mb-5">
-          <select class="form-select" id="mapel_kelompok_id" name="mapel_kelompok_id">
-            <option value="">— Pilih Kelompok —</option>
-            @foreach ($mapelKelompok as $k)
-              <option value="{{ $k->id }}">{{ $k->nama }}</option>
-            @endforeach
-            {{-- diisi JS --}}
-          </select>
-          <label>Kelompok Mapel</label>
+        {{-- Jenis Mapel di paling atas (rancangan pemilik
+             2026-12-09): biasa atau induk/gabungan; isian di
+             bawahnya menyesuaikan pilihan ini. --}}
+        <div class="mb-4">
+          <label class="form-label fw-semibold d-block mb-2">Jenis Mapel</label>
+          <div class="form-check form-check-inline">
+            <input class="form-check-input" type="radio" name="mapel_jenis" id="jenis_biasa" value="biasa" checked />
+            <label class="form-check-label" for="jenis_biasa">Mapel Biasa</label>
+          </div>
+          <div class="form-check form-check-inline">
+            <input class="form-check-input" type="radio" name="mapel_jenis" id="jenis_gabungan" value="gabungan" />
+            <label class="form-check-label" for="jenis_gabungan">Mapel Induk / Gabungan</label>
+          </div>
+        </div>
+
+        <div class="row">
+          {{-- Kelompok --}}
+          <div class="col-md-6">
+            <div class="form-floating form-floating-outline mb-4">
+              <select class="form-select" id="mapel_kelompok_id" name="mapel_kelompok_id">
+                <option value="">— Pilih Kelompok —</option>
+                @foreach ($mapelKelompok as $k)
+                  <option value="{{ $k->id }}">{{ $k->nama }}</option>
+                @endforeach
+                {{-- diisi JS --}}
+              </select>
+              <label>Kelompok Mapel</label>
+            </div>
+          </div>
+
+          {{-- Singkatan --}}
+          <div class="col-md-6">
+            <div class="form-floating form-floating-outline mb-4">
+              <input type="text" class="form-control" id="mapel_singkat" name="nama_singkat" placeholder="PAI"
+                maxlength="20" />
+              <label>Singkatan <small class="text-muted">(opsional)</small></label>
+            </div>
+          </div>
         </div>
 
         {{-- Nama --}}
-        <div class="form-floating form-floating-outline mb-5">
+        <div class="form-floating form-floating-outline mb-4">
           <input type="text" class="form-control" id="mapel_nama" name="nama" placeholder="Pendidikan Agama Islam"
             maxlength="100" />
           <label>Nama Mata Pelajaran</label>
         </div>
 
-        {{-- Singkatan --}}
-        <div class="form-floating form-floating-outline mb-5">
-          <input type="text" class="form-control" id="mapel_singkat" name="nama_singkat" placeholder="PAI"
-            maxlength="20" />
-          <label>Singkatan <small class="text-muted">(opsional)</small></label>
+        <div class="row">
+          {{-- Sub Nama: hanya mapel biasa — mapel induk bersifat
+               netral sehingga sub namanya selalu kosong. --}}
+          <div class="col-md-6" id="bungkus-sub">
+            <div class="form-floating form-floating-outline mb-4">
+              <input type="text" class="form-control" id="mapel_sub" name="nama_sub_mapel" placeholder="Islam"
+                maxlength="100" />
+              <label>Sub Nama <small class="text-muted">(opsional — mis. pecahan agama: Islam, Kristen)</small></label>
+            </div>
+          </div>
+
+          {{-- Mapel Induk: hanya mapel biasa. Grup mapel ini
+               otomatis mengikuti grup induk yang dipilih. --}}
+          <div class="col-md-6" id="bungkus-induk">
+            <div class="form-floating form-floating-outline mb-4">
+              <select class="form-select" id="mapel_induk_id">
+                <option value="">— Tidak dimasukkan ke mapel induk —</option>
+              </select>
+              <label>Mapel Induk <small class="text-muted">(opsional — bila mapel ini cabang dari mapel gabungan)</small></label>
+            </div>
+          </div>
         </div>
 
-        {{-- Sub Nama --}}
-        <div class="form-floating form-floating-outline mb-5">
-          <input type="text" class="form-control" id="mapel_sub" name="nama_sub_mapel" placeholder="Islam"
-            maxlength="100" />
-          <label>Sub Nama <small class="text-muted">(opsional — mis. pecahan agama: Islam, Kristen)</small></label>
-        </div>
-
-        {{-- Jenis Mapel (perintah pemilik 2026-12-09): induk/gabungan
-             atau biasa; isian di bawahnya menyesuaikan pilihan ini. --}}
-        <div class="form-floating form-floating-outline mb-5">
-          <select class="form-select" id="mapel_jenis">
-            <option value="biasa" selected>Mapel Biasa</option>
-            <option value="gabungan">Mapel Induk / Gabungan</option>
-          </select>
-          <label>Jenis Mapel</label>
-        </div>
-
-        {{-- Grup Induk --}}
-        <div class="form-floating form-floating-outline mb-5">
+        {{-- Nama Grup Induk: hanya mapel induk/gabungan — nama
+             keluarga yang diwarisi seluruh cabangnya. --}}
+        <div class="form-floating form-floating-outline mb-4 d-none" id="bungkus-grup">
           <input type="text" class="form-control" id="mapel_grup_induk" name="grup_induk" placeholder="AGAMA"
             maxlength="30" />
-          <label>Grup Induk <small class="text-muted">(opsional — varian yang saling menggantikan, mis. AGAMA / SENI;
-              di cetak SKL/SKHU hanya varian yang terisi yang tampil)</small></label>
-        </div>
-
-        {{-- Mapel Induk: hanya tampil untuk Mapel Biasa. Memilih
-             induk otomatis menyamakan Grup Induk dengan induknya. --}}
-        <div class="form-floating form-floating-outline mb-5" id="bungkus-induk">
-          <select class="form-select" id="mapel_induk_id">
-            <option value="">— Tidak dimasukkan ke mapel induk —</option>
-          </select>
-          <label>Mapel Induk <small class="text-muted">(opsional — bila mapel ini cabang dari mapel gabungan)</small></label>
+          <label>Nama Grup Induk <small class="text-muted">(mis. AGAMA / SENI — berlaku untuk induk ini dan semua cabangnya)</small></label>
         </div>
 
         {{-- Status --}}
@@ -313,8 +331,7 @@
         document.getElementById('offcanvas_label').innerText = 'Tambah Mata Pelajaran';
         document.getElementById('label_aktif').innerText = 'Aktif';
         document.getElementById('mapel_aktif').checked = true;
-        document.getElementById('mapel_jenis').value = 'biasa';
-        aturModeJenis();
+        aturJenisMapel('biasa');
         isiPilihanInduk(null);
       });
 
@@ -332,21 +349,27 @@
         sel.value = terpilih ?? '';
       }
 
-      // Mode jenis mapel: gabungan menyembunyikan pilihan induk
-      // (induk adalah dirinya sendiri); biasa menampilkannya.
-      function aturModeJenis() {
-        const gabungan = document.getElementById('mapel_jenis').value === 'gabungan';
-        document.getElementById('bungkus-induk').classList.toggle('d-none', gabungan);
+      // Jenis mapel terpilih (radio di bagian atas formulir).
+      function jenisMapel() {
+        return document.querySelector('input[name="mapel_jenis"]:checked')?.value ?? 'biasa';
       }
-      document.getElementById('mapel_jenis').addEventListener('change', aturModeJenis);
 
-      // Memilih induk menyamakan Grup Induk dengan grup induknya.
-      document.getElementById('mapel_induk_id').addEventListener('change', function() {
-        const induk = tableData.find(r => String(r.id) === String(this.value));
-        if (induk) {
-          document.getElementById('mapel_grup_induk').value = induk.grup_induk ?? '';
-        }
-      });
+      // Mode jenis mapel: gabungan menampilkan isian Nama Grup
+      // Induk dan menyembunyikan Sub Nama + pilihan induk (induk
+      // bersifat netral); biasa sebaliknya — grupnya otomatis
+      // mengikuti induk yang dipilih (ditegakkan server).
+      function aturModeJenis() {
+        const gabungan = jenisMapel() === 'gabungan';
+        document.getElementById('bungkus-induk').classList.toggle('d-none', gabungan);
+        document.getElementById('bungkus-sub').classList.toggle('d-none', gabungan);
+        document.getElementById('bungkus-grup').classList.toggle('d-none', !gabungan);
+      }
+      document.querySelectorAll('input[name="mapel_jenis"]').forEach(r => r.addEventListener('change', aturModeJenis));
+
+      function aturJenisMapel(jenis) {
+        document.getElementById(jenis === 'gabungan' ? 'jenis_gabungan' : 'jenis_biasa').checked = true;
+        aturModeJenis();
+      }
 
       // ─── Bind edit & hapus ──────────────────────────────────────────────────────
       function bindEditHapus() {
@@ -367,8 +390,7 @@
             document.getElementById('mapel_singkat').value = data.nama_singkat ?? '';
             document.getElementById('mapel_sub').value = data.nama_sub_mapel ?? '';
             document.getElementById('mapel_grup_induk').value = data.grup_induk ?? '';
-            document.getElementById('mapel_jenis').value = data.is_gabungan ? 'gabungan' : 'biasa';
-            aturModeJenis();
+            aturJenisMapel(data.is_gabungan ? 'gabungan' : 'biasa');
             isiPilihanInduk(data.induk_id);
             document.getElementById('mapel_aktif').checked = !!data.is_aktif;
             document.getElementById('label_aktif').innerText = data.is_aktif ? 'Aktif' : 'Tidak Aktif';
@@ -438,8 +460,8 @@
           nama_singkat: document.getElementById('mapel_singkat').value.trim() || null,
           nama_sub_mapel: document.getElementById('mapel_sub').value.trim() || null,
           grup_induk: document.getElementById('mapel_grup_induk').value.trim() || null,
-          is_gabungan: document.getElementById('mapel_jenis').value === 'gabungan',
-          induk_id: document.getElementById('mapel_jenis').value === 'gabungan' ? null : (document.getElementById('mapel_induk_id').value || null),
+          is_gabungan: jenisMapel() === 'gabungan',
+          induk_id: jenisMapel() === 'gabungan' ? null : (document.getElementById('mapel_induk_id').value || null),
           is_aktif: document.getElementById('mapel_aktif').checked,
           jenjang: getJenjangPayload(),
         };
