@@ -1094,16 +1094,48 @@ class RaporNilaiController extends Controller
     ]);
   }
 
-  public function storeTargetCepat(Request $request, int $pengampuId)
+  /** Pesan penolakan bila kelola target pengampu ini terkunci, null bila bebas. */
+  private function galatKunciTarget(Pengampu $pengampu, string $aksi): ?string
   {
-    $pengampu = $this->muatPengampu($pengampuId);
     if ($this->rombelSudahFinalisasi($pengampu)) {
-      return response()->json(['message' => 'Tidak bisa menambah target capaian: rombel ini sudah difinalisasi wali kelas sehingga seluruh isian rapornya terkunci.'], 422);
+      return "Tidak bisa {$aksi} target capaian: rombel ini sudah difinalisasi wali kelas sehingga seluruh isian rapornya terkunci.";
     }
     $adaFinal = RaporNilaiAkhir::where('pengampu_id', $pengampu->id)
       ->where('status', 'final')->exists();
     if ($adaFinal) {
-      return response()->json(['message' => 'Tidak bisa menambah target capaian: pengampu ini sudah dikirim sehingga struktur penilaiannya dikunci. Batalkan kirim dulu bila memang perlu.'], 422);
+      return "Tidak bisa {$aksi} target capaian: pengampu ini sudah dikirim sehingga struktur penilaiannya dikunci. Batalkan kirim dulu bila memang perlu.";
+    }
+
+    return null;
+  }
+
+  /** Daftar target bank pengampu ini untuk digambar ulang di halaman (JSON). */
+  private function daftarTargetJson(Pengampu $pengampu): array
+  {
+    $konteks = $this->konteksKisi($pengampu);
+    $targets = $konteks[8];
+    $terpakai = $konteks[9]->pluck('target_id')->filter()
+      ->map(fn ($v) => (int) $v)->values()->all();
+
+    return $targets->map(fn ($t) => [
+      'id' => (int) $t->id,
+      'kode' => $t->kode,
+      'teks' => $t->teks,
+      'terpakai' => in_array((int) $t->id, $terpakai, true),
+    ])->values()->all();
+  }
+
+  /** Target milik bank pengampu ini, null bila di luar cakupan banknya. */
+  private function targetDariBank(Pengampu $pengampu, int $targetId): ?RaporTargetCapaian
+  {
+    return $this->konteksKisi($pengampu)[8]->firstWhere('id', $targetId);
+  }
+
+  public function storeTargetCepat(Request $request, int $pengampuId)
+  {
+    $pengampu = $this->muatPengampu($pengampuId);
+    if ($galat = $this->galatKunciTarget($pengampu, 'menambah')) {
+      return response()->json(['message' => $galat], 422);
     }
     [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians, $bobotSet] =
       $this->konteksKisi($pengampu);
@@ -1127,6 +1159,67 @@ class RaporNilaiController extends Controller
       'id' => $target->id,
       'kode' => $target->kode,
       'teks' => $target->teks,
+      'targets' => $this->daftarTargetJson($pengampu),
+    ]);
+  }
+
+  /**
+   * Ubah teks/kode target dari modal Kelola Target di halaman
+   * Input Nilai Sumatif (perintah pemilik 2026-12-09 — halaman
+   * Target Capaian tersendiri dihapus, kelola target menyatu
+   * dengan halaman input nilai).
+   */
+  public function updateTargetCepat(Request $request, int $pengampuId, int $targetId)
+  {
+    $pengampu = $this->muatPengampu($pengampuId);
+    if ($galat = $this->galatKunciTarget($pengampu, 'mengubah')) {
+      return response()->json(['message' => $galat], 422);
+    }
+    $target = $this->targetDariBank($pengampu, $targetId);
+    if (!$target) {
+      return response()->json(['message' => 'Target tidak ditemukan di bank mapel ini.'], 404);
+    }
+
+    $data = $request->validate([
+      'kode' => ['nullable', 'string', 'max:20'],
+      'teks' => ['required', 'string', 'max:500'],
+    ]);
+    $target->update([
+      'kode' => $data['kode'] ?? null,
+      'teks' => $data['teks'],
+    ]);
+
+    return response()->json([
+      'message' => 'Target capaian diperbarui.',
+      'targets' => $this->daftarTargetJson($pengampu),
+    ]);
+  }
+
+  /**
+   * Hapus target dari modal Kelola Target. Target yang sedang
+   * dipakai penilaian mana pun tidak boleh dihapus — kolom
+   * penilaian.target_id berjenis nullOnDelete, jadi menghapus
+   * paksa akan mengosongkan target penilaian itu diam-diam.
+   */
+  public function destroyTargetCepat(int $pengampuId, int $targetId)
+  {
+    $pengampu = $this->muatPengampu($pengampuId);
+    if ($galat = $this->galatKunciTarget($pengampu, 'menghapus')) {
+      return response()->json(['message' => $galat], 422);
+    }
+    $target = $this->targetDariBank($pengampu, $targetId);
+    if (!$target) {
+      return response()->json(['message' => 'Target tidak ditemukan di bank mapel ini.'], 404);
+    }
+    if (RaporPenilaian::where('target_id', $target->id)->exists()) {
+      return response()->json(['message' => 'Target ini masih dipakai oleh penilaian yang sudah dibuat, jadi tidak bisa dihapus. Hapus atau ganti penilaian pemakainya dulu.'], 422);
+    }
+
+    $target->delete();
+
+    return response()->json([
+      'message' => 'Target capaian dihapus.',
+      'targets' => $this->daftarTargetJson($pengampu),
     ]);
   }
 

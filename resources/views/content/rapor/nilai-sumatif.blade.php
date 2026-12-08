@@ -75,6 +75,7 @@
       </h5>
       <div class="d-flex gap-2">
         @php($semuaFinal = $anggota->isNotEmpty() && collect($akhir)->where('status', 'final')->count() >= $anggota->count())
+        <button type="button" class="btn btn-outline-info btn-sm" data-bs-toggle="modal" data-bs-target="#modal-kelola-target"><i class="ri ri-focus-2-line me-1"></i>Target Capaian</button>
         <a href="{{ route('rapor.nilai.impor', $pengampu->id) }}" class="btn btn-outline-primary btn-sm @if ($semuaFinal || ($sudahFinalisasi ?? false)) disabled @endif" @if ($semuaFinal || ($sudahFinalisasi ?? false)) aria-disabled="true" tabindex="-1" @endif>Impor Nilai</a>
         @php($adaFinal = collect($akhir)->where('status', 'final')->isNotEmpty())
         <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modal-tambah-penilaian" @if ($adaFinal || ($sudahFinalisasi ?? false)) disabled @endif>Tambah Penilaian</button>
@@ -305,6 +306,52 @@
     </div>
   </div>
 
+  @php($targetTerkunci = ($sudahFinalisasi ?? false) || collect($akhir)->where('status', 'final')->isNotEmpty())
+  @php($targetJsonAwal = $targets->map(fn ($t) => ['id' => (int) $t->id, 'kode' => $t->kode, 'teks' => $t->teks, 'terpakai' => in_array((int) $t->id, $targetTerpakai, true)])->values()->all())
+  <div class="modal fade" id="modal-kelola-target" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Kelola Target Capaian — {{ $pengampu->namaMapelTampil() }}</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <div class="modal-body">
+          <div class="alert alert-danger py-2 d-none" id="kelola-target-galat"></div>
+          @if ($targetTerkunci)
+            <div class="alert alert-warning py-2">Daftar ini hanya untuk dilihat: nilai mapel ini sudah dikirim atau rombel sudah difinalisasi, sehingga target tidak bisa ditambah, diubah, atau dihapus.</div>
+          @endif
+          <form id="form-kelola-target" class="row g-2 align-items-end mb-3">
+            <div class="col-md-3">
+              <label class="form-label" for="kelola-kode">Kode (boleh kosong)</label>
+              <input type="text" id="kelola-kode" class="form-control" maxlength="20" placeholder="mis. KD.1" @if ($targetTerkunci) disabled @endif>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="kelola-teks">Teks Target Capaian</label>
+              <input type="text" id="kelola-teks" class="form-control" maxlength="500" placeholder="teks target capaian" @if ($targetTerkunci) disabled @endif>
+            </div>
+            <div class="col-md-3 d-flex gap-2">
+              <button type="submit" class="btn btn-primary flex-grow-1" id="btn-kelola-simpan" @if ($targetTerkunci) disabled @endif>Tambah Target</button>
+              <button type="button" class="btn btn-outline-secondary d-none" id="btn-kelola-batal">Batal</button>
+            </div>
+          </form>
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+              <thead>
+                <tr>
+                  <th style="width:110px">Kode</th>
+                  <th>Teks Target</th>
+                  <th style="width:160px" class="text-end">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="daftar-kelola-target"></tbody>
+            </table>
+          </div>
+          <p class="text-muted small mt-2 mb-0">Target yang sedang dipakai penilaian tidak bisa dihapus. Perubahan di sini langsung memperbarui pilihan target pada Tambah &amp; Ubah Penilaian.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script>
     document.addEventListener('DOMContentLoaded', function () {
       document.querySelectorAll('[data-bs-toggle="popover"]').forEach(function (el) {
@@ -450,6 +497,176 @@
 
 @endsection
 
+  <script>
+    // Kelola Target Capaian dari halaman Input Nilai Sumatif
+    // (perintah pemilik 2026-12-09): tambah/ubah/hapus bank
+    // target pengampu ini tanpa meninggalkan halaman; daftar
+    // pilihan pada modal Tambah & Ubah Penilaian ikut segar.
+    document.addEventListener('DOMContentLoaded', function () {
+      var daftarEl = document.getElementById('daftar-kelola-target');
+      if (!daftarEl) return;
+      var terkunci = @json($targetTerkunci);
+      var stateTarget = @json($targetJsonAwal);
+      var galat = document.getElementById('kelola-target-galat');
+      var form = document.getElementById('form-kelola-target');
+      var inKode = document.getElementById('kelola-kode');
+      var inTeks = document.getElementById('kelola-teks');
+      var btnSimpan = document.getElementById('btn-kelola-simpan');
+      var btnBatal = document.getElementById('btn-kelola-batal');
+      var editId = null;
+      var csrf = '{{ csrf_token() }}';
+      var urlTambah = @json(route('rapor.nilai.target_cepat', $pengampu->id));
+      var urlUbahTpl = @json(route('rapor.nilai.target.update', [$pengampu->id, '__ID__']));
+      var urlHapusTpl = @json(route('rapor.nilai.target.destroy', [$pengampu->id, '__ID__']));
+      var notyfKelola = null;
+      function toastOk(msg) {
+        if (typeof Notyf !== 'undefined') {
+          if (!notyfKelola) {
+            notyfKelola = new Notyf({ duration: 3000, ripple: true, dismissible: true, position: { x: 'right', y: 'top' } });
+          }
+          notyfKelola.success(msg);
+          return;
+        }
+        if (typeof Swal !== 'undefined') Swal.fire({ icon: 'success', title: 'Berhasil', text: msg, timer: 2000, showConfirmButton: false });
+      }
+      function esc(s) {
+        return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+      function tampilGalat(msg) {
+        galat.textContent = msg;
+        galat.classList.remove('d-none');
+      }
+      function labelTarget(t) {
+        var teks = t.teks || '';
+        return (t.kode ? t.kode + ' — ' : '') + (teks.length > 70 ? teks.substring(0, 70) + '...' : teks) + (t.terpakai ? ' (sudah dipakai)' : '');
+      }
+      function gambarDaftar() {
+        if (!stateTarget.length) {
+          daftarEl.innerHTML = '<tr><td colspan="3" class="text-center text-muted py-3">Belum ada target capaian untuk mapel ini.</td></tr>';
+          return;
+        }
+        daftarEl.innerHTML = stateTarget.map(function (t) {
+          var aksi = '';
+          if (!terkunci) {
+            aksi = '<button type="button" class="btn btn-sm btn-outline-primary btn-kelola-ubah" data-id="' + t.id + '">Ubah</button> ' +
+              '<button type="button" class="btn btn-sm btn-outline-danger btn-kelola-hapus" data-id="' + t.id + '"' + (t.terpakai ? ' disabled title="Sedang dipakai penilaian"' : '') + '>Hapus</button>';
+          }
+          return '<tr><td>' + (t.kode ? '<span class="badge bg-label-secondary">' + esc(t.kode) + '</span>' : '<span class="text-muted">—</span>') + '</td><td>' + esc(t.teks) + (t.terpakai ? ' <span class="badge bg-label-info">dipakai</span>' : '') + '</td><td class="text-end">' + aksi + '</td></tr>';
+        }).join('');
+        daftarEl.querySelectorAll('.btn-kelola-ubah').forEach(function (b) {
+          b.addEventListener('click', function () { mulaiUbah(parseInt(b.dataset.id, 10)); });
+        });
+        daftarEl.querySelectorAll('.btn-kelola-hapus').forEach(function (b) {
+          b.addEventListener('click', function () { hapusTarget(parseInt(b.dataset.id, 10)); });
+        });
+      }
+      function segarkanDropdown() {
+        [['penilaian-target', true], ['ubah-target', false]].forEach(function (cfg) {
+          var sel = document.getElementById(cfg[0]);
+          if (!sel) return;
+          var nilaiLama = sel.value;
+          sel.innerHTML = '';
+          if (cfg[1]) {
+            var ph = document.createElement('option');
+            ph.value = '';
+            ph.textContent = '— pilih —';
+            sel.appendChild(ph);
+          }
+          stateTarget.forEach(function (t) {
+            var opt = document.createElement('option');
+            opt.value = t.id;
+            opt.textContent = labelTarget(t);
+            if (cfg[1] && t.terpakai) opt.disabled = true;
+            sel.appendChild(opt);
+          });
+          if (nilaiLama && stateTarget.some(function (t) { return String(t.id) === String(nilaiLama); })) {
+            sel.value = nilaiLama;
+          }
+          if (window.jQuery) {
+            $('#' + cfg[0]).trigger('change');
+          }
+        });
+      }
+      function terapkanTargets(targets) {
+        stateTarget = targets;
+        gambarDaftar();
+        segarkanDropdown();
+      }
+      function modeTambah() {
+        editId = null;
+        form.reset();
+        btnSimpan.textContent = 'Tambah Target';
+        btnBatal.classList.add('d-none');
+      }
+      function mulaiUbah(id) {
+        var t = stateTarget.find(function (x) { return x.id === id; });
+        if (!t) return;
+        editId = id;
+        inKode.value = t.kode || '';
+        inTeks.value = t.teks || '';
+        btnSimpan.textContent = 'Simpan Perubahan';
+        btnBatal.classList.remove('d-none');
+        inTeks.focus();
+      }
+      btnBatal.addEventListener('click', modeTambah);
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        galat.classList.add('d-none');
+        var teks = inTeks.value.trim();
+        if (!teks) {
+          tampilGalat('Teks target capaian wajib diisi.');
+          return;
+        }
+        btnSimpan.disabled = true;
+        var sedangUbah = editId !== null;
+        var janji = sedangUbah
+          ? fetch(urlUbahTpl.replace('__ID__', editId), { method: 'PUT', headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify({ kode: inKode.value.trim() || null, teks: teks }) })
+          : fetch(urlTambah, { method: 'POST', headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify({ kode: inKode.value.trim() || null, teks: teks }) });
+        janji.then(function (r) {
+          return r.json().then(function (j) { return { ok: r.ok, data: j }; });
+        }).then(function (hasil) {
+          btnSimpan.disabled = false;
+          if (!hasil.ok) {
+            tampilGalat(hasil.data.message || 'Target belum bisa disimpan.');
+            return;
+          }
+          if (hasil.data.targets) terapkanTargets(hasil.data.targets);
+          toastOk(sedangUbah ? (hasil.data.message || 'Target capaian diperbarui.') : 'Target capaian ditambahkan.');
+          modeTambah();
+        }).catch(function () {
+          btnSimpan.disabled = false;
+          tampilGalat('Terjadi gangguan saat menyimpan target. Coba lagi.');
+        });
+      });
+      function hapusTarget(id) {
+        var t = stateTarget.find(function (x) { return x.id === id; });
+        var nama = t ? (t.kode ? t.kode + ' — ' : '') + t.teks : 'target ini';
+        function kirimHapus() {
+          fetch(urlHapusTpl.replace('__ID__', id), { method: 'DELETE', headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' } })
+            .then(function (r) {
+              return r.json().then(function (j) { return { ok: r.ok, data: j }; });
+            }).then(function (hasil) {
+              if (!hasil.ok) {
+                if (typeof Swal !== 'undefined') Swal.fire({ icon: 'error', title: 'Gagal', text: hasil.data.message || 'Target tidak bisa dihapus.' });
+                return;
+              }
+              if (hasil.data.targets) terapkanTargets(hasil.data.targets);
+              if (editId === id) modeTambah();
+              toastOk(hasil.data.message || 'Target capaian dihapus.');
+            }).catch(function () {
+              if (typeof Swal !== 'undefined') Swal.fire({ icon: 'error', title: 'Gagal', text: 'Terjadi gangguan saat menghapus target.' });
+            });
+        }
+        if (typeof Swal !== 'undefined') {
+          Swal.fire({ icon: 'warning', title: 'Hapus Target Capaian?', html: 'Target <strong>' + esc(nama) + '</strong> akan dihapus dari bank mapel ini.', showCancelButton: true, confirmButtonText: 'Ya, Hapus', cancelButtonText: 'Batal' })
+            .then(function (r) { if (r.isConfirmed) kirimHapus(); });
+        } else if (window.confirm('Hapus target ini?')) {
+          kirimHapus();
+        }
+      }
+      gambarDaftar();
+    });
+  </script>
 @section('page-script')
   <script>
     // Pemilih cabang seni per pengampu (perintah pemilik 2026-12-08):

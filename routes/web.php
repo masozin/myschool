@@ -22,7 +22,6 @@ use App\Http\Controllers\RaporLegerController;
 use App\Http\Controllers\RaporKirimDapodikController;
 use App\Http\Controllers\RaporMigrasiController;
 use App\Http\Controllers\RaporStatusController;
-use App\Http\Controllers\RaporTargetController;
 use App\Http\Controllers\RaporKelasController;
 use App\Http\Controllers\RaporEkskulKelasController;
 use App\Http\Controllers\RaporEkskulNilaiController;
@@ -366,17 +365,6 @@ Route::controller(RaporTpController::class)
 
 // Target Capaian: pola sama dengan TP — dibuka Admin/Operator
 // (pantau) + Guru; mengubah isinya hanya guru pengampu mapelnya.
-Route::controller(RaporTargetController::class)
-  ->prefix('rapor')
-  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah|Guru'])
-  ->group(function () {
-    Route::get('/target', 'index')->name('rapor.target');
-    Route::post('/target', 'store')->name('rapor.target.store');
-    Route::put('/target/{id}', 'update')->name('rapor.target.update');
-    Route::delete('/target/{id}', 'destroy')->name('rapor.target.destroy');
-    Route::post('/target/salin', 'salin')->name('rapor.target.salin');
-  });
-
 Route::middleware(['auth:sanctum', 'role:Admin|Operator Sekolah'])->group(function () {
   Route::controller(RaporPengaturanController::class)
     ->prefix('rapor/pengaturan')
@@ -416,6 +404,8 @@ Route::controller(RaporNilaiController::class)
     Route::post('/nilai/{pengampuId}/sumatif', 'simpanSumatif')->name('rapor.nilai.sumatif.simpan');
     Route::post('/nilai/{pengampuId}/penilaian', 'storePenilaian')->name('rapor.nilai.penilaian.store');
     Route::post('/nilai/{pengampuId}/target-cepat', 'storeTargetCepat')->name('rapor.nilai.target_cepat');
+    Route::put('/nilai/{pengampuId}/target/{targetId}', 'updateTargetCepat')->name('rapor.nilai.target.update');
+    Route::delete('/nilai/{pengampuId}/target/{targetId}', 'destroyTargetCepat')->name('rapor.nilai.target.destroy');
     Route::post('/nilai/{pengampuId}/cabang', 'aturCabang')->name('rapor.nilai.cabang');
     Route::put('/nilai/{pengampuId}/penilaian/{penilaianId}', 'updatePenilaian')->name('rapor.nilai.penilaian.update');
     Route::delete('/nilai/{pengampuId}/penilaian/{penilaianId}', 'destroyPenilaian')->name('rapor.nilai.penilaian.destroy');

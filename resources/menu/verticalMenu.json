@@ -214,16 +214,6 @@
       "menuHeader": "eRapor"
     },
     {
-      "name": "Target Capaian",
-      "icon": "menu-icon icon-base ri ri-focus-3-line",
-      "slug": "rapor.target",
-      "url": "rapor/target",
-      "roles": [
-        "Operator Sekolah",
-        "Guru"
-      ]
-    },
-    {
       "name": "Input Nilai Rapor",
       "icon": "menu-icon icon-base ri ri-edit-2-line",
       "slug": "rapor.nilai",
