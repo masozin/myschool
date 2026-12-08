@@ -3,11 +3,11 @@
 @section('title', 'Data Master — Mata Pelajaran')
 
 @section('vendor-style')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/datatables-bs5/datatables.bootstrap5.scss', 'resources/assets/vendor/libs/datatables-responsive-bs5/responsive.bootstrap5.scss', 'resources/assets/vendor/libs/datatables-buttons-bs5/buttons.bootstrap5.scss', 'resources/assets/vendor/libs/nouislider/nouislider.scss'])
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/notyf/notyf.scss', 'resources/assets/vendor/libs/datatables-bs5/datatables.bootstrap5.scss', 'resources/assets/vendor/libs/datatables-responsive-bs5/responsive.bootstrap5.scss', 'resources/assets/vendor/libs/datatables-buttons-bs5/buttons.bootstrap5.scss', 'resources/assets/vendor/libs/nouislider/nouislider.scss'])
 @endsection
 
 @section('vendor-script')
-  @vite(['resources/assets/vendor/libs/sortablejs/sortable.js', 'resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/datatables-bs5/datatables-bootstrap5.js', 'resources/assets/vendor/libs/nouislider/nouislider.js'])
+  @vite(['resources/assets/vendor/libs/sortablejs/sortable.js', 'resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/notyf/notyf.js', 'resources/assets/vendor/libs/datatables-bs5/datatables-bootstrap5.js', 'resources/assets/vendor/libs/nouislider/nouislider.js'])
 @endsection
 
 @section('page-style')
@@ -997,7 +997,26 @@
         return fetch(url, opts);
       }
 
+      // Toast sukses memakai Notyf (bukan SweetAlert):
+      // tidak menahan layar sehingga pekerjaan bisa
+      // langsung dilanjutkan — penting untuk ubah
+      // urutan beruntun — dan toast berikutnya
+      // menumpuk di pojok, tidak saling menimpa.
+      var notyfMapping = null;
       function toastSukses(msg) {
+        if (typeof Notyf !== 'undefined') {
+          if (!notyfMapping) {
+            notyfMapping = new Notyf({
+              duration: 2500,
+              ripple: true,
+              dismissible: true,
+              position: { x: 'right', y: 'top' }
+            });
+          }
+          notyfMapping.success(msg);
+          return;
+        }
+        // Cadangan bila aset toast belum termuat.
         Swal.fire({
           icon: 'success',
           title: 'Berhasil',
