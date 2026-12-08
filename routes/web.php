@@ -415,6 +415,7 @@ Route::controller(RaporNilaiController::class)
     Route::get('/nilai/{pengampuId}/sumatif', 'gridSumatif')->name('rapor.nilai.sumatif');
     Route::post('/nilai/{pengampuId}/sumatif', 'simpanSumatif')->name('rapor.nilai.sumatif.simpan');
     Route::post('/nilai/{pengampuId}/penilaian', 'storePenilaian')->name('rapor.nilai.penilaian.store');
+    Route::post('/nilai/{pengampuId}/target-cepat', 'storeTargetCepat')->name('rapor.nilai.target_cepat');
     Route::put('/nilai/{pengampuId}/penilaian/{penilaianId}', 'updatePenilaian')->name('rapor.nilai.penilaian.update');
     Route::delete('/nilai/{pengampuId}/penilaian/{penilaianId}', 'destroyPenilaian')->name('rapor.nilai.penilaian.destroy');
     Route::get('/nilai/{pengampuId}/sumatif-akhir', 'gridSumatifAkhir')->name('rapor.nilai.sumatif_akhir');

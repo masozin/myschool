@@ -1003,8 +1003,6 @@ class RaporNilaiController extends Controller
 
     $data = $request->validate([
       'target_id' => ['nullable', 'integer'],
-      'target_baru_kode' => ['nullable', 'string', 'max:20'],
-      'target_baru_teks' => ['nullable', 'string', 'max:500'],
       'batas' => ['required', 'numeric', 'min:0', 'max:100'],
       'bobot' => ['required', 'numeric', 'min:0.01', 'max:100'],
     ]);
@@ -1018,18 +1016,8 @@ class RaporNilaiController extends Controller
       if ($this->targetSudahDipakai($pengampu, $target->id)) {
         return back()->with('error', 'Target capaian ini sudah dipakai oleh penilaian sumatif lain di kelas ini. Satu target capaian hanya untuk satu penilaian sumatif per kelas.');
       }
-    } elseif (!empty($data['target_baru_teks'])) {
-      $target = RaporTargetCapaian::create([
-        'sekolah_id' => $pengampu->sekolah_id,
-        'mapel_master_id' => $mapelMasterId,
-        'tingkat' => (int) ($pengampu->rombel?->tingkat ?? 1),
-        'semester_ke' => $semesterKe,
-        'kode' => $data['target_baru_kode'] ?? null,
-        'teks' => $data['target_baru_teks'],
-        'urutan' => $targets->count(),
-      ]);
     } else {
-      return back()->with('error', 'Pilih target capaian dari daftar, atau isi teks target baru.');
+      return back()->with('error', 'Pilih target capaian dari daftar. Bila targetnya belum ada, tambahkan dulu lewat tombol + di samping daftar target.');
     }
 
     RaporPenilaian::create([
@@ -1044,6 +1032,52 @@ class RaporNilaiController extends Controller
     ]);
 
     return back()->with('success', 'Penilaian sumatif ditambahkan. Kolom nilainya sudah muncul di tabel.');
+  }
+
+  /**
+   * Tambah Target Capaian cepat dari modal Tambah
+   * Penilaian (tombol + di samping dropdown): target
+   * tersimpan ke bank mapel/tingkat/semester pengampu
+   * ini, lalu dikembalikan sebagai JSON agar dropdown
+   * bisa langsung menambah dan memilihnya tanpa muat
+   * ulang halaman. Konteks diambil dari pengampu —
+   * jalur yang sama seperti target baru lama di
+   * storePenilaian.
+   */
+  public function storeTargetCepat(Request $request, int $pengampuId)
+  {
+    $pengampu = $this->muatPengampu($pengampuId);
+    if ($this->rombelSudahFinalisasi($pengampu)) {
+      return response()->json(['message' => 'Tidak bisa menambah target capaian: rombel ini sudah difinalisasi wali kelas sehingga seluruh isian rapornya terkunci.'], 422);
+    }
+    $adaFinal = RaporNilaiAkhir::where('pengampu_id', $pengampu->id)
+      ->where('status', 'final')->exists();
+    if ($adaFinal) {
+      return response()->json(['message' => 'Tidak bisa menambah target capaian: pengampu ini sudah dikirim sehingga struktur penilaiannya dikunci. Batalkan kirim dulu bila memang perlu.'], 422);
+    }
+    [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians, $bobotSet] =
+      $this->konteksKisi($pengampu);
+
+    $data = $request->validate([
+      'kode' => ['nullable', 'string', 'max:20'],
+      'teks' => ['required', 'string', 'max:500'],
+    ]);
+
+    $target = RaporTargetCapaian::create([
+      'sekolah_id' => $pengampu->sekolah_id,
+      'mapel_master_id' => $mapelMasterId,
+      'tingkat' => (int) ($pengampu->rombel?->tingkat ?? 1),
+      'semester_ke' => $semesterKe,
+      'kode' => $data['kode'] ?? null,
+      'teks' => $data['teks'],
+      'urutan' => $targets->count(),
+    ]);
+
+    return response()->json([
+      'id' => $target->id,
+      'kode' => $target->kode,
+      'teks' => $target->teks,
+    ]);
   }
 
   public function updatePenilaian(Request $request, int $pengampuId, int $penilaianId)

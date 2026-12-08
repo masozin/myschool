@@ -175,23 +175,20 @@
         <div class="modal-body">
           <div class="mb-3">
             <label class="form-label">Target Capaian</label>
-            <select name="target_id" id="penilaian-target" class="form-select select2">
-              <option value="">— Buat target baru (isi di bawah) —</option>
-              @foreach ($targets as $t)
-                <option value="{{ $t->id }}" @disabled(in_array($t->id, $targetTerpakai))>{{ $t->kode ? $t->kode . ' — ' : '' }}{{ \Illuminate\Support\Str::limit($t->teks, 70) }} @if (in_array($t->id, $targetTerpakai)) (sudah dipakai) @endif</option>
-              @endforeach
-            </select>
-          </div>
-          <div id="target-baru-wrap">
-            <div class="mb-3">
-              <label class="form-label">Kode Target Baru (boleh kosong)</label>
-              <input type="text" name="target_baru_kode" class="form-control" maxlength="20" placeholder="mis. KD.1">
+            <div class="d-flex gap-2 align-items-start">
+              <div class="flex-grow-1">
+                <select name="target_id" id="penilaian-target" class="form-select select2" required>
+                  <option value="">— pilih —</option>
+                  @foreach ($targets as $t)
+                    <option value="{{ $t->id }}" @disabled(in_array($t->id, $targetTerpakai))>{{ $t->kode ? $t->kode . ' — ' : '' }}{{ \Illuminate\Support\Str::limit($t->teks, 70) }} @if (in_array($t->id, $targetTerpakai)) (sudah dipakai) @endif</option>
+                  @endforeach
+                </select>
+              </div>
+              <button type="button" class="btn btn-outline-primary" id="btn-tambah-target" title="Tambah target capaian baru">
+                <i class="ri-add-line"></i>
+              </button>
             </div>
-            <div class="mb-3">
-              <label class="form-label">Teks Target Baru</label>
-              <textarea name="target_baru_teks" class="form-control" rows="2" maxlength="500" placeholder="memahami pesan dalam teks narasi"></textarea>
-              <div class="form-text">Diisi hanya bila targetnya belum ada di daftar. Target baru tersimpan ke bank Target Capaian mapel ini.</div>
-            </div>
+            <div class="form-text">Target belum ada di daftar? Tekan tombol + untuk menambahkannya ke bank Target Capaian mapel ini.</div>
           </div>
           <div class="row g-3">
             <div class="col-md-6">
@@ -200,7 +197,7 @@
               <div class="form-text">Nilai di bawah batas ini ditulis "perlu penguatan" di deskripsi; nilai jauh di atas batas menjadi capaian terkuat.</div>
             </div>
             <div class="col-md-6">
-              <label class="form-label">Bobot</label>
+              <label class="form-label">Bobot <i class="ri-information-line text-primary" role="button" tabindex="0" data-bs-toggle="popover" data-bs-trigger="focus" data-bs-placement="top" title="Apa itu Bobot?" data-bs-content="Bobot menentukan seberapa besar pengaruh penilaian ini terhadap rata-rata nilai sumatif siswa. Makin besar bobotnya, makin menentukan: penilaian berbobot 2 berpengaruh dua kali lipat dibanding bobot 1. Bila semua penilaian berbobot sama (1), rata-rata sumatif adalah rata-rata biasa. Isian ini wajib diisi; nilai bawaannya 1. Klik ikon ini sekali lagi atau klik di tempat lain untuk menutup penjelasan."></i></label>
               <input type="number" name="bobot" class="form-control" min="0.01" max="100" step="0.01" value="1" required>
               <div class="form-text">Penilaian berbobot lebih besar lebih menentukan rata-rata sumatif.</div>
             </div>
@@ -209,6 +206,35 @@
         <div class="modal-footer">
           <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
           <button type="submit" class="btn btn-primary">Simpan Penilaian</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  {{-- Modal tambah target capaian cepat --}}
+  <div class="modal fade" id="modal-tambah-target" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+      <form id="form-tambah-target" class="modal-content">
+        @csrf
+        <div class="modal-header">
+          <h5 class="modal-title">Tambah Target Capaian</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <div class="modal-body">
+          <div class="alert alert-danger py-2 d-none" id="target-cepat-galat"></div>
+          <div class="mb-3">
+            <label class="form-label">Kode Target (boleh kosong)</label>
+            <input type="text" name="kode" id="target-cepat-kode" class="form-control" maxlength="20" placeholder="mis. KD.1">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Teks Target</label>
+            <textarea name="teks" id="target-cepat-teks" class="form-control" rows="2" maxlength="500" placeholder="memahami pesan dalam teks narasi" required></textarea>
+            <div class="form-text">Target tersimpan ke bank Target Capaian mapel ini dan langsung terpilih untuk penilaian yang sedang ditambah.</div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+          <button type="submit" class="btn btn-primary" id="btn-simpan-target">Simpan Target</button>
         </div>
       </form>
     </div>
@@ -239,7 +265,7 @@
               <input type="number" name="batas" id="ubah-batas" class="form-control" min="0" max="100" step="0.01" required>
             </div>
             <div class="col-md-6">
-              <label class="form-label">Bobot</label>
+              <label class="form-label">Bobot <i class="ri-information-line text-primary" role="button" tabindex="0" data-bs-toggle="popover" data-bs-trigger="focus" data-bs-placement="top" title="Apa itu Bobot?" data-bs-content="Bobot menentukan seberapa besar pengaruh penilaian ini terhadap rata-rata nilai sumatif siswa. Makin besar bobotnya, makin menentukan: penilaian berbobot 2 berpengaruh dua kali lipat dibanding bobot 1. Bila semua penilaian berbobot sama (1), rata-rata sumatif adalah rata-rata biasa. Isian ini wajib diisi; nilai bawaannya 1. Klik ikon ini sekali lagi atau klik di tempat lain untuk menutup penjelasan."></i></label>
               <input type="number" name="bobot" id="ubah-bobot" class="form-control" min="0.01" max="100" step="0.01" required>
             </div>
           </div>
@@ -254,13 +280,57 @@
 
   <script>
     document.addEventListener('DOMContentLoaded', function () {
+      document.querySelectorAll('[data-bs-toggle="popover"]').forEach(function (el) {
+        new bootstrap.Popover(el);
+      });
+
       var pilih = document.getElementById('penilaian-target');
-      var baruWrap = document.getElementById('target-baru-wrap');
-      function segar() {
-        baruWrap.style.display = pilih.value === '' ? '' : 'none';
-      }
-      pilih.addEventListener('change', segar);
-      segar();
+      var modalTarget = document.getElementById('modal-tambah-target');
+      document.getElementById('btn-tambah-target').addEventListener('click', function () {
+        bootstrap.Modal.getOrCreateInstance(modalTarget).show();
+      });
+      document.getElementById('form-tambah-target').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var galat = document.getElementById('target-cepat-galat');
+        var tombol = document.getElementById('btn-simpan-target');
+        galat.classList.add('d-none');
+        tombol.disabled = true;
+        fetch(@json(route('rapor.nilai.target_cepat', $pengampu->id)), {
+          method: 'POST',
+          headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+          body: new FormData(e.target)
+        }).then(function (r) {
+          return r.json().then(function (j) { return { ok: r.ok, data: j }; });
+        }).then(function (hasil) {
+          tombol.disabled = false;
+          if (!hasil.ok) {
+            galat.textContent = hasil.data.message || 'Target belum bisa disimpan.';
+            galat.classList.remove('d-none');
+            return;
+          }
+          var teks = hasil.data.teks || '';
+          var label = (hasil.data.kode ? hasil.data.kode + ' — ' : '') +
+            (teks.length > 70 ? teks.substring(0, 70) + '...' : teks);
+          ['penilaian-target', 'ubah-target'].forEach(function (idSel) {
+            var sel = document.getElementById(idSel);
+            if (!sel) return;
+            var opt = document.createElement('option');
+            opt.value = hasil.data.id;
+            opt.textContent = label;
+            sel.appendChild(opt);
+          });
+          pilih.value = String(hasil.data.id);
+          if (window.jQuery) {
+            $('#penilaian-target').trigger('change');
+          }
+          e.target.reset();
+          bootstrap.Modal.getOrCreateInstance(modalTarget).hide();
+        }).catch(function () {
+          tombol.disabled = false;
+          galat.textContent = 'Terjadi gangguan saat menyimpan target. Coba lagi.';
+          galat.classList.remove('d-none');
+        });
+      });
 
       var updateTpl = @json(route('rapor.nilai.penilaian.update', [$pengampu->id, '__ID__']));
       var targetTerpakai = @json($targetTerpakai);
