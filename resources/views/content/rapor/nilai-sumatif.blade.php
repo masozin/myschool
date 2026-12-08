@@ -185,7 +185,7 @@
                 </select>
               </div>
               <button type="button" class="btn btn-outline-primary" id="btn-tambah-target" title="Tambah target capaian baru">
-                <i class="ri-add-line"></i>
+                <i class="ri ri-add-line"></i>
               </button>
             </div>
             <div class="form-text">Target belum ada di daftar? Tekan tombol + untuk menambahkannya ke bank Target Capaian mapel ini.</div>
@@ -197,7 +197,7 @@
               <div class="form-text">Nilai di bawah batas ini ditulis "perlu penguatan" di deskripsi; nilai jauh di atas batas menjadi capaian terkuat.</div>
             </div>
             <div class="col-md-6">
-              <label class="form-label">Bobot <i class="ri-information-line text-primary" role="button" tabindex="0" data-bs-toggle="popover" data-bs-trigger="focus" data-bs-placement="top" title="Apa itu Bobot?" data-bs-content="Bobot menentukan seberapa besar pengaruh penilaian ini terhadap rata-rata nilai sumatif siswa. Makin besar bobotnya, makin menentukan: penilaian berbobot 2 berpengaruh dua kali lipat dibanding bobot 1. Bila semua penilaian berbobot sama (1), rata-rata sumatif adalah rata-rata biasa. Isian ini wajib diisi; nilai bawaannya 1. Klik ikon ini sekali lagi atau klik di tempat lain untuk menutup penjelasan."></i></label>
+              <label class="form-label">Bobot <i class="ri ri-information-line text-primary" role="button" tabindex="0" data-bs-toggle="popover" data-bs-trigger="focus" data-bs-placement="top" title="Apa itu Bobot?" data-bs-content="Bobot menentukan seberapa besar pengaruh penilaian ini terhadap rata-rata nilai sumatif siswa. Makin besar bobotnya, makin menentukan: penilaian berbobot 2 berpengaruh dua kali lipat dibanding bobot 1. Bila semua penilaian berbobot sama (1), rata-rata sumatif adalah rata-rata biasa. Isian ini wajib diisi; nilai bawaannya 1. Klik ikon ini sekali lagi atau klik di tempat lain untuk menutup penjelasan."></i></label>
               <input type="number" name="bobot" class="form-control" min="0.01" max="100" step="0.01" value="1" required>
               <div class="form-text">Penilaian berbobot lebih besar lebih menentukan rata-rata sumatif.</div>
             </div>
@@ -265,7 +265,7 @@
               <input type="number" name="batas" id="ubah-batas" class="form-control" min="0" max="100" step="0.01" required>
             </div>
             <div class="col-md-6">
-              <label class="form-label">Bobot <i class="ri-information-line text-primary" role="button" tabindex="0" data-bs-toggle="popover" data-bs-trigger="focus" data-bs-placement="top" title="Apa itu Bobot?" data-bs-content="Bobot menentukan seberapa besar pengaruh penilaian ini terhadap rata-rata nilai sumatif siswa. Makin besar bobotnya, makin menentukan: penilaian berbobot 2 berpengaruh dua kali lipat dibanding bobot 1. Bila semua penilaian berbobot sama (1), rata-rata sumatif adalah rata-rata biasa. Isian ini wajib diisi; nilai bawaannya 1. Klik ikon ini sekali lagi atau klik di tempat lain untuk menutup penjelasan."></i></label>
+              <label class="form-label">Bobot <i class="ri ri-information-line text-primary" role="button" tabindex="0" data-bs-toggle="popover" data-bs-trigger="focus" data-bs-placement="top" title="Apa itu Bobot?" data-bs-content="Bobot menentukan seberapa besar pengaruh penilaian ini terhadap rata-rata nilai sumatif siswa. Makin besar bobotnya, makin menentukan: penilaian berbobot 2 berpengaruh dua kali lipat dibanding bobot 1. Bila semua penilaian berbobot sama (1), rata-rata sumatif adalah rata-rata biasa. Isian ini wajib diisi; nilai bawaannya 1. Klik ikon ini sekali lagi atau klik di tempat lain untuk menutup penjelasan."></i></label>
               <input type="number" name="bobot" id="ubah-bobot" class="form-control" min="0.01" max="100" step="0.01" required>
             </div>
           </div>
