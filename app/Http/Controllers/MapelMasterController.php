@@ -171,6 +171,14 @@ class MapelMasterController extends Controller
       'is_aktif'          => $request->boolean('is_aktif'),
     ]);
 
+    // Grup berantai (perintah pemilik 2026-12-09): cabang
+    // selalu segrup dengan induknya — mengganti nama grup di
+    // mapel gabungan memperbarui seluruh cabangnya sekaligus.
+    if ($mapelMaster->is_gabungan) {
+      MapelMaster::where('induk_id', $mapelMaster->id)
+        ->update(['grup_induk' => $mapelMaster->grup_induk]);
+    }
+
     $mapelMaster->mapelJenjang()->delete();
     foreach ($request->jenjang as $j) {
       $mapelMaster->mapelJenjang()->create($j);

@@ -18,8 +18,8 @@
       <a href="{{ route('mapel.dapodik') }}" class="btn btn-outline-primary btn-sm ms-auto me-2">
         <i class="icon-base ri ri-links-line me-1"></i> Pemetaan Dapodik
       </a>
-      <button class="btn btn-primary btn-sm waves-effect waves-light" data-bs-toggle="offcanvas"
-        data-bs-target="#offcanvas_mapel" id="btn-tambah">
+      <button class="btn btn-primary btn-sm waves-effect waves-light" data-bs-toggle="modal"
+        data-bs-target="#modal_mapel" id="btn-tambah">
         <i class="icon-base ri ri-add-line me-1"></i> Tambah
       </button>
     </div>
@@ -50,14 +50,17 @@
     </div>
   </div>
 
-  {{-- ═══ OFFCANVAS ══════════════════════════════════════════════════════════ --}}
-  <div class="offcanvas offcanvas-end" tabindex="-1" id="offcanvas_mapel">
-    <div class="offcanvas-header border-bottom">
-      <h5 class="offcanvas-title" id="offcanvas_label">Tambah Mata Pelajaran</h5>
-      <button type="button" class="btn-close" data-bs-dismiss="offcanvas"></button>
-    </div>
-    <div class="offcanvas-body">
-      <form id="form_mapel">
+  {{-- ═══ MODAL (dulu offcanvas; diganti modal biasa atas
+       perintah pemilik 2026-12-09 supaya tidak sempit) ═══ --}}
+  <div class="modal fade" id="modal_mapel" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header border-bottom">
+          <h5 class="modal-title" id="offcanvas_label">Tambah Mata Pelajaran</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <div class="modal-body">
+          <form id="form_mapel">
         <input type="hidden" id="mapel_id">
 
         {{-- Kelompok --}}
@@ -143,11 +146,13 @@
           <div id="jenjang_rows"></div>
         </div>
 
-        <div class="mt-4">
-          <button type="submit" class="btn btn-primary me-2" id="btn-simpan">Simpan</button>
-          <button type="reset" class="btn btn-outline-danger" data-bs-dismiss="offcanvas">Batal</button>
+            <div class="mt-4">
+              <button type="submit" class="btn btn-primary me-2" id="btn-simpan">Simpan</button>
+              <button type="reset" class="btn btn-outline-danger" data-bs-dismiss="modal">Batal</button>
+            </div>
+          </form>
         </div>
-      </form>
+      </div>
     </div>
   </div>
 
@@ -159,7 +164,7 @@
       const csrf = document.querySelector('meta[name="csrf-token"]').content;
       const tbody = document.getElementById('tbody_mapel');
       const form = document.getElementById('form_mapel');
-      const canvas = document.getElementById('offcanvas_mapel');
+      const canvas = document.getElementById('modal_mapel');
 
       let saveMode = 'add';
       let globalId = null;
@@ -372,7 +377,7 @@
             const container = document.getElementById('jenjang_rows');
             data.jenjang_detail.forEach(j => container.appendChild(buildJenjangRow(j)));
 
-            bootstrap.Offcanvas.getOrCreateInstance(canvas).show();
+            bootstrap.Modal.getOrCreateInstance(canvas).show();
           });
         });
 
@@ -474,7 +479,7 @@
               timer: 2000,
               showConfirmButton: false
             });
-            bootstrap.Offcanvas.getInstance(canvas).hide();
+            bootstrap.Modal.getInstance(canvas)?.hide();
             form.reset();
             clearJenjangRows();
             loadData();
