@@ -54,8 +54,8 @@
     content="{{ config('variables.templateKeyword') ? config('variables.templateKeyword') : '' }}" />
   <meta property="og:title" content="{{ config('variables.ogTitle') ? config('variables.ogTitle') : '' }}" />
   <meta property="og:type" content="{{ config('variables.ogType') ? config('variables.ogType') : '' }}" />
-  <meta property="og:url" content="{{ config('variables.productPage') ? config('variables.productPage') : '' }}" />
-  <meta property="og:image" content="{{ config('variables.ogImage') ? config('variables.ogImage') : '' }}" />
+  <meta property="og:url" content="{{ url()->current() }}" />
+  <meta property="og:image" content="{{ config('variables.ogImage') ? config('variables.ogImage') : asset('assets/img/og-myschool.png') }}" />
   <meta property="og:description"
     content="{{ config('variables.templateDescription') ? config('variables.templateDescription') : '' }}" />
   <meta property="og:site_name"
