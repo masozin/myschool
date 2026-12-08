@@ -23,6 +23,10 @@
     <div class="alert alert-danger">{{ $errors->first() }}</div>
   @endif
 
+  @if ($pesanPayung ?? null)
+    <div class="alert alert-warning">{{ ucfirst($pesanPayung) }}</div>
+  @endif
+
 
   <style>
     /* Kisi melekat (Gelombang tampilan 1): kepala tabel serta

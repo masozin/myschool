@@ -14,6 +14,10 @@
     <div class="alert alert-danger">{{ $errors->first() }}</div>
   @endif
 
+  @if ($pesanPayung ?? null)
+    <div class="alert alert-warning">{{ ucfirst($pesanPayung) }}</div>
+  @endif
+
   <div class="card mb-4">
     <div class="card-header">
       <h5 class="card-title mb-0">

@@ -15,10 +15,11 @@ class MapelMaster extends Model
 
   protected $table = 'tabel_mapel_master';
 
-  protected $fillable = ['mapel_kelompok_id', 'kode', 'kode_dapodik', 'nama', 'nama_sub_mapel', 'grup_induk', 'nama_singkat', 'sekolah_id', 'is_aktif'];
+  protected $fillable = ['mapel_kelompok_id', 'kode', 'kode_dapodik', 'nama', 'nama_sub_mapel', 'grup_induk', 'is_gabungan', 'induk_id', 'nama_singkat', 'sekolah_id', 'is_aktif'];
 
   protected $casts = [
     'is_aktif' => 'boolean',
+    'is_gabungan' => 'boolean',
   ];
 
   /**
@@ -31,7 +32,19 @@ class MapelMaster extends Model
   public function indukSeni(): bool
   {
     return $this->grup_induk === 'SENI'
-      && ($this->kode === 'SENI' || (int) $this->kode_dapodik === 600020000);
+      && ($this->is_gabungan || $this->kode === 'SENI' || (int) $this->kode_dapodik === 600020000);
+  }
+
+  /**
+   * Master gabungan Agama (induk bagi varian-varian agama):
+   * ditandai is_gabungan atau berjangkar kode PABP. Varian
+   * agamanya sendiri ditentukan pemanggil (harus kosong —
+   * master umum tidak mewakili satu agama).
+   */
+  public function indukAgama(): bool
+  {
+    return $this->grup_induk === 'AGAMA'
+      && ($this->is_gabungan || $this->kode === 'PABP');
   }
 
   /**
@@ -46,10 +59,21 @@ class MapelMaster extends Model
     }
 
     return static::query()
-      ->where('grup_induk', $this->grup_induk)
-      ->where('id', '!=', $this->id)
       ->where('is_aktif', true)
+      ->where('id', '!=', $this->id)
       ->where(fn ($q) => $q->whereNull('sekolah_id')->orWhere('sekolah_id', $sekolahId))
+      ->where(function ($q) {
+        // Cabang yang sudah tertaut ke induk ini.
+        $q->where('induk_id', $this->id)
+          // Cabang lama yang belum tertaut: satu grup, bukan
+          // gabungan, dan bukan master gabungan lain (kasus
+          // Seni Budaya Dan Prakarya tidak lagi menyelinap).
+          ->orWhere(fn ($q2) => $q2->whereNull('induk_id')
+            ->where('grup_induk', $this->grup_induk)
+            ->where('is_gabungan', false)
+            ->where(fn ($q3) => $q3->whereNull('kode')->orWhere('kode', '!=', 'SENI'))
+            ->where(fn ($q3) => $q3->whereNull('kode_dapodik')->orWhere('kode_dapodik', '!=', 600020000)));
+      })
       ->orderBy('nama')
       ->get();
   }
@@ -57,6 +81,18 @@ class MapelMaster extends Model
     // -------------------------------------------------------
     // Relationships
     // -------------------------------------------------------
+
+  /** Master induk bagi master cabang ini */
+  public function induk(): BelongsTo
+  {
+    return $this->belongsTo(MapelMaster::class, 'induk_id');
+  }
+
+  /** Master-master cabang di bawah induk ini */
+  public function cabang(): HasMany
+  {
+    return $this->hasMany(MapelMaster::class, 'induk_id');
+  }
 
   /** Kelompok mapel (Muatan Nasional, Peminatan, Kejuruan, dst) */
   public function kelompok(): BelongsTo

@@ -227,7 +227,7 @@ class RaporNilaiController extends Controller
       if ($a = $this->pilihanAgamaKelas($p, $pengampu)) {
         $pilihanAgama[$p->id] = $a;
       }
-      if ($s = $this->pilihanSeniPengampu($p)) {
+      if ($s = $this->pilihanSeniPengampu($p, $pengampu)) {
         $pilihanSeni[$p->id] = $s;
       }
     }
@@ -413,6 +413,120 @@ class RaporNilaiController extends Controller
   }
 
   /**
+   * Master ini induk agama (gabungan) yang tidak mewakili
+   * satu agama: grup AGAMA, variannya kosong, dan tertanda
+   * gabungan (atau berjangkar kode PABP).
+   */
+  private function indukAgamaMaster($master): bool
+  {
+    return $master && $master->indukAgama()
+      && $this->varianAgamaMaster($master) === null;
+  }
+
+  /**
+   * Pesan penolakan bila pengampu ini mapel induk payung
+   * (keputusan pemilik 2026-12-09: induk MURNI payung, tidak
+   * diisi nilai — nilai agama tinggal di mapel khusus masing-
+   * masing siswa). Null bila pengampunya bukan induk payung.
+   */
+  private function galatIndukPayung(Pengampu $pengampu): ?string
+  {
+    $master = $pengampu->mapping?->masterMapel;
+    if ($this->indukAgamaMaster($master)) {
+      return 'mapel ini adalah mapel induk (payung) sehingga tidak diisi nilai. Nilai agama diisi pada mapel agama khusus masing-masing siswa — kembali ke daftar Input Nilai Rapor, lalu tekan Isi Nilai pada mapel induk ini untuk memilih agama yang akan diisi.';
+    }
+    if ($master && $master->indukSeni()) {
+      return 'mapel ini adalah mapel induk (payung) sehingga tidak diisi nilai. Nilai seni diisi pada mapel cabang seni yang diajarkan di kelas ini — kembali ke daftar Input Nilai Rapor, lalu tekan Isi Nilai pada mapel induk ini untuk memilih cabang yang akan diisi.';
+    }
+
+    return null;
+  }
+
+  private function tolakBilaIndukPayung(Pengampu $pengampu, string $aksi): ?\Illuminate\Http\RedirectResponse
+  {
+    $galat = $this->galatIndukPayung($pengampu);
+    if ($galat === null) {
+      return null;
+    }
+
+    return back()->with('error', "Tidak bisa {$aksi}: {$galat}");
+  }
+
+  /**
+   * Satu pilihan cabang pada modal pintu masuk: jalan menuju
+   * pengampu cabang untuk guru ini — URL bila pengampunya
+   * sudah ada, master_id untuk dibuatkan otomatis bila belum,
+   * atau catatan bila jalannya tertutup (diampu guru lain).
+   */
+  private function pilihanCabangPengampu(Pengampu $sumber, MapelMaster $cabang, $pengampuSaya, ?int $jumlah = null, ?string $label = null): array
+  {
+    $label ??= trim($cabang->nama . ' ' . ($cabang->nama_sub_mapel ?? ''));
+    $milikSaya = $pengampuSaya->first(fn ($x) => (int) $x->rombel_id === (int) $sumber->rombel_id
+      && (int) ($x->mapping?->mapel_master_id) === (int) $cabang->id);
+    if ($milikSaya) {
+      return [
+        'label' => $label,
+        'jumlah' => $jumlah,
+        'url' => route('rapor.nilai.grid', $milikSaya->id),
+        'master_id' => null,
+        'catatan' => null,
+      ];
+    }
+    $diampuLain = Pengampu::where('rombel_id', $sumber->rombel_id)
+      ->where('semester_id', $sumber->semester_id)
+      ->whereHas('mapping', fn ($q) => $q->where('mapel_master_id', $cabang->id))
+      ->exists();
+
+    return [
+      'label' => $label,
+      'jumlah' => $jumlah,
+      'url' => null,
+      'master_id' => $diampuLain ? null : (int) $cabang->id,
+      'catatan' => $diampuLain ? 'Sudah diampu guru lain di kelas ini' : null,
+    ];
+  }
+
+  /**
+   * Arahkan ke pengampu cabang milik guru yang sama: pakai
+   * yang sudah ada, atau buatkan dari mapping yang berlaku
+   * untuk tingkat kelas pengampu sumber. Dipakai pintu masuk
+   * agama dan seni (keduanya payung sejak 2026-12-09).
+   */
+  private function arahkanKePengampuCabang(Pengampu $sumber, MapelMaster $target, string $sebutan)
+  {
+    $rombel = $sumber->rombel;
+    $jenjang = (string) ($rombel?->sekolah?->jenjang ?? $sumber->sekolah?->jenjang ?? '');
+    $mapping = MapelMapping::berlakuUntuk(
+      (int) $sumber->sekolah_id,
+      $jenjang,
+      (int) ($rombel?->tingkat ?? 0),
+      (int) $sumber->semester_id,
+      $rombel?->kurikulum_id
+    )->where('mapel_master_id', $target->id)->first();
+    if (!$mapping) {
+      return response()->json(['message' => 'Mapping untuk ' . lcfirst($sebutan) . ' belum tersedia di tingkat kelas tersebut. Minta operator sekolah menambahkannya lewat Mapping Mapel.'], 422);
+    }
+
+    $sudah = Pengampu::where('rombel_id', $sumber->rombel_id)
+      ->where('semester_id', $sumber->semester_id)
+      ->where('mapel_mapping_id', $mapping->id)
+      ->first();
+    if ($sudah && (int) $sudah->ptk_id !== (int) $sumber->ptk_id) {
+      return response()->json(['message' => $sebutan . ' di kelas tersebut sudah diampu oleh guru lain.'], 422);
+    }
+
+    $tujuan = $sudah ?: Pengampu::create([
+      'sekolah_id' => $sumber->sekolah_id,
+      'semester_id' => $sumber->semester_id,
+      'rombel_id' => $sumber->rombel_id,
+      'mapel_mapping_id' => $mapping->id,
+      'ptk_id' => $sumber->ptk_id,
+    ]);
+
+    return response()->json(['url' => route('rapor.nilai.grid', $tujuan->id)]);
+  }
+
+  /**
    * Pilihan agama di pintu masuk untuk pengampu agama UMUM
    * (perintah pemilik 2026-12-09): null bila mapelnya bukan
    * agama umum atau kelasnya tidak campuran. Isi: agama-agama
@@ -424,8 +538,7 @@ class RaporNilaiController extends Controller
   private function pilihanAgamaKelas(Pengampu $pengampu, $pengampuSaya): ?array
   {
     $master = $pengampu->mapping?->masterMapel;
-    if (!$master || ($master->grup_induk ?? null) !== 'AGAMA'
-      || $this->varianAgamaMaster($master) !== null) {
+    if (!$this->indukAgamaMaster($master)) {
       return null;
     }
 
@@ -440,16 +553,20 @@ class RaporNilaiController extends Controller
         $hitung[$agama] = ($hitung[$agama] ?? 0) + 1;
       }
     }
-    if (count($hitung) < 2) {
+    if (count($hitung) < 1) {
       return null;
     }
     arsort($hitung);
 
     $masterVarian = [];
-    foreach (MapelMaster::where('grup_induk', 'AGAMA')
-      ->where('is_aktif', true)
+    foreach (MapelMaster::where('is_aktif', true)
       ->where(fn ($q) => $q->whereNull('sekolah_id')->orWhere('sekolah_id', $pengampu->sekolah_id))
+      ->where(fn ($q) => $q->where('induk_id', $master->id)
+        ->orWhere(fn ($q2) => $q2->whereNull('induk_id')->where('grup_induk', 'AGAMA')))
       ->get() as $m) {
+      if ($m->is_gabungan) {
+        continue;
+      }
       $v = $this->varianAgamaMaster($m);
       if ($v !== null && !isset($masterVarian[$v])) {
         $masterVarian[$v] = $m;
@@ -470,35 +587,18 @@ class RaporNilaiController extends Controller
         continue;
       }
       $label = trim($m->nama . ' ' . ($m->nama_sub_mapel ?: ucfirst($agama)));
-      $milikSaya = $pengampuSaya->first(fn ($x) => (int) $x->rombel_id === (int) $pengampu->rombel_id
-        && (int) ($x->mapping?->mapel_master_id) === (int) $m->id);
-      if ($milikSaya) {
-        $pilihan[] = [
-          'label' => $label,
-          'jumlah' => $jumlah,
-          'url' => route('rapor.nilai.grid', $milikSaya->id),
-          'master_id' => null,
-          'catatan' => null,
-        ];
-        continue;
-      }
-      $diampuLain = Pengampu::where('rombel_id', $pengampu->rombel_id)
-        ->where('semester_id', $pengampu->semester_id)
-        ->whereHas('mapping', fn ($q) => $q->where('mapel_master_id', $m->id))
-        ->exists();
-      $pilihan[] = [
-        'label' => $label,
-        'jumlah' => $jumlah,
-        'url' => null,
-        'master_id' => $diampuLain ? null : (int) $m->id,
-        'catatan' => $diampuLain ? 'Sudah diampu guru lain di kelas ini' : null,
-      ];
+      $pilihan[] = $this->pilihanCabangPengampu($pengampu, $m, $pengampuSaya, $jumlah, $label);
     }
 
+    $namaKelas = $pengampu->rombel?->nama_rombel ?? '-';
+    $konteks = count($hitung) === 1
+      ? 'Seluruh siswa Kelas ' . $namaKelas . ' yang terdata beragama ' . ucfirst(array_key_first($hitung))
+        . '. Nilai agamanya diisi pada mapel khusus di bawah ini.'
+      : 'Kelas ' . $namaKelas . ' berisi siswa dari ' . count($hitung)
+        . ' agama. Pilih agama yang akan Anda isi nilainya.';
+
     return [
-      'konteks' => 'Kelas ' . ($pengampu->rombel?->nama_rombel ?? '-')
-        . ' berisi siswa dari ' . count($hitung) . ' agama. Pilih agama yang akan Anda isi nilainya.',
-      'umum_url' => route('rapor.nilai.grid', $pengampu->id),
+      'konteks' => $konteks,
       'pilihan' => $pilihan,
     ];
   }
@@ -509,7 +609,7 @@ class RaporNilaiController extends Controller
    * kartu pemilih dari halaman sumatif ke daftar pengampu):
    * null bila bukan master gabungan atau cabangnya kosong.
    */
-  private function pilihanSeniPengampu(Pengampu $pengampu): ?array
+  private function pilihanSeniPengampu(Pengampu $pengampu, $pengampuSaya): ?array
   {
     $master = $pengampu->mapping?->masterMapel;
     if (!$master || !$master->indukSeni()) {
@@ -519,18 +619,12 @@ class RaporNilaiController extends Controller
     if ($cabang->isEmpty()) {
       return null;
     }
-    $terkunci = $this->rombelSudahFinalisasi($pengampu)
-      || RaporNilaiAkhir::where('pengampu_id', $pengampu->id)
-        ->where('status', 'final')->exists();
 
     return [
       'konteks' => 'Cabang seni apa yang diajarkan di kelas '
-        . ($pengampu->rombel?->nama_rombel ?? '-') . '? Nama cabang inilah yang tercetak di rapor.',
-      'terkunci' => $terkunci,
-      'saat_ini_id' => $pengampu->cabang_master_id ? (int) $pengampu->cabang_master_id : null,
-      'saat_ini' => $pengampu->cabangMaster?->nama,
-      'umum' => $master->nama,
-      'cabang' => $cabang->map(fn ($c) => ['id' => (int) $c->id, 'nama' => $c->nama])
+        . ($pengampu->rombel?->nama_rombel ?? '-') . '? Nilai diisi pada mapel cabang tersebut.',
+      'pilihan' => $cabang
+        ->map(fn ($c) => $this->pilihanCabangPengampu($pengampu, $c, $pengampuSaya))
         ->values()->all(),
     ];
   }
@@ -858,6 +952,9 @@ class RaporNilaiController extends Controller
     if ($tolak = $this->tolakBilaRombelFinalisasi($pengampu, 'mengonversi nilai')) {
       return $tolak;
     }
+    if ($tolak = $this->tolakBilaIndukPayung($pengampu, 'mengonversi nilai')) {
+      return $tolak;
+    }
     if ($tolak = $this->tolakBilaStrukturTerkunci($pengampu, 'mengonversi nilai')) {
       return $tolak;
     }
@@ -958,9 +1055,11 @@ class RaporNilaiController extends Controller
     $sudahFinalisasi = RaporFinalisasiRombel::where('rombel_id', $pengampu->rombel_id)
       ->where('semester_id', $semester->id)->exists();
 
+    $pesanPayung = $this->galatIndukPayung($pengampu);
+
     return view('content.rapor.nilai-grid', compact(
       'pengampu', 'semester', 'semesterKe', 'fase', 'tps', 'anggota', 'nilai',
-      'akhir', 'targets', 'penilaians', 'ringkasan', 'bobotSet', 'langkah', 'sudahFinalisasi'
+      'akhir', 'targets', 'penilaians', 'ringkasan', 'bobotSet', 'langkah', 'sudahFinalisasi', 'pesanPayung'
     ));
   }
 
@@ -974,8 +1073,10 @@ class RaporNilaiController extends Controller
 
     $sudahFinalisasi = $this->rombelSudahFinalisasi($pengampu);
 
+    $pesanPayung = $this->galatIndukPayung($pengampu);
+
     return view('content.rapor.nilai-sumatif', compact(
-      'pengampu', 'semester', 'semesterKe', 'targets', 'penilaians', 'anggota', 'nilai', 'blokirAgama', 'akhir', 'sudahFinalisasi'
+      'pengampu', 'semester', 'semesterKe', 'targets', 'penilaians', 'anggota', 'nilai', 'blokirAgama', 'akhir', 'sudahFinalisasi', 'pesanPayung'
     ));
   }
 
@@ -1019,6 +1120,9 @@ class RaporNilaiController extends Controller
   {
     $pengampu = $this->muatPengampu($pengampuId);
     if ($tolak = $this->tolakBilaRombelFinalisasi($pengampu, 'menyimpan nilai sumatif')) {
+      return $tolak;
+    }
+    if ($tolak = $this->tolakBilaIndukPayung($pengampu, 'menyimpan nilai sumatif')) {
       return $tolak;
     }
     $mapelMasterId = $pengampu->mapping?->mapel_master_id;
@@ -1136,6 +1240,9 @@ class RaporNilaiController extends Controller
     if ($tolak = $this->tolakBilaRombelFinalisasi($pengampu, 'menambah penilaian')) {
       return $tolak;
     }
+    if ($tolak = $this->tolakBilaIndukPayung($pengampu, 'menambah penilaian')) {
+      return $tolak;
+    }
     if ($tolak = $this->tolakBilaStrukturTerkunci($pengampu, 'menambah penilaian')) {
       return $tolak;
     }
@@ -1239,8 +1346,7 @@ class RaporNilaiController extends Controller
   {
     $pengampu = $this->muatPengampu($pengampuId);
     $masterUmum = $pengampu->mapping?->masterMapel;
-    if (!$masterUmum || ($masterUmum->grup_induk ?? null) !== 'AGAMA'
-      || $this->varianAgamaMaster($masterUmum) !== null) {
+    if (!$this->indukAgamaMaster($masterUmum)) {
       return response()->json(['message' => 'Pengampu ini bukan mapel agama umum.'], 422);
     }
 
@@ -1252,40 +1358,39 @@ class RaporNilaiController extends Controller
       ->where('is_aktif', true)
       ->where(fn ($q) => $q->whereNull('sekolah_id')->orWhere('sekolah_id', $pengampu->sekolah_id))
       ->first();
-    if (!$target || $this->varianAgamaMaster($target) === null) {
+    if (!$target || $target->is_gabungan || $this->varianAgamaMaster($target) === null) {
       return response()->json(['message' => 'Mapel agama khusus yang dipilih tidak dikenal.'], 422);
     }
 
-    $rombel = $pengampu->rombel;
-    $jenjang = (string) ($rombel?->sekolah?->jenjang ?? $pengampu->sekolah?->jenjang ?? '');
-    $mapping = MapelMapping::berlakuUntuk(
-      (int) $pengampu->sekolah_id,
-      $jenjang,
-      (int) ($rombel?->tingkat ?? 0),
-      (int) $pengampu->semester_id,
-      $rombel?->kurikulum_id
-    )->where('mapel_master_id', $target->id)->first();
-    if (!$mapping) {
-      return response()->json(['message' => 'Mapping untuk mapel agama ini belum tersedia di tingkat kelas tersebut. Minta operator sekolah menambahkannya lewat Mapping Mapel.'], 422);
+    return $this->arahkanKePengampuCabang($pengampu, $target, 'Mapel agama ini');
+  }
+
+  /**
+   * Pasangan seni dari buatPengampuAgama (perintah pemilik
+   * 2026-12-09: induk seni juga MURNI PAYUNG): guru pengampu
+   * seni gabungan memilih cabang yang diajarkan di kelasnya;
+   * pengampu cabangnya dibuatkan otomatis untuk guru yang
+   * sama. Pilihan cabang label (cabang_master_id) tidak lagi
+   * dipakai untuk nilai baru — nilai tinggal di master cabang.
+   */
+  public function buatPengampuSeni(Request $request, int $pengampuId)
+  {
+    $pengampu = $this->muatPengampu($pengampuId);
+    $masterInduk = $pengampu->mapping?->masterMapel;
+    if (!$masterInduk || !$masterInduk->indukSeni()) {
+      return response()->json(['message' => 'Pengampu ini bukan mapel seni gabungan.'], 422);
     }
 
-    $sudah = Pengampu::where('rombel_id', $pengampu->rombel_id)
-      ->where('semester_id', $pengampu->semester_id)
-      ->where('mapel_mapping_id', $mapping->id)
-      ->first();
-    if ($sudah && (int) $sudah->ptk_id !== (int) $pengampu->ptk_id) {
-      return response()->json(['message' => 'Mapel agama ini di kelas tersebut sudah diampu oleh guru lain.'], 422);
-    }
-
-    $tujuan = $sudah ?: Pengampu::create([
-      'sekolah_id' => $pengampu->sekolah_id,
-      'semester_id' => $pengampu->semester_id,
-      'rombel_id' => $pengampu->rombel_id,
-      'mapel_mapping_id' => $mapping->id,
-      'ptk_id' => $pengampu->ptk_id,
+    $data = $request->validate([
+      'master_id' => ['required', 'integer'],
     ]);
+    $target = $masterInduk->daftarCabang((int) $pengampu->sekolah_id)
+      ->firstWhere('id', (int) $data['master_id']);
+    if (!$target) {
+      return response()->json(['message' => 'Mapel cabang seni yang dipilih tidak dikenal.'], 422);
+    }
 
-    return response()->json(['url' => route('rapor.nilai.grid', $tujuan->id)]);
+    return $this->arahkanKePengampuCabang($pengampu, $target, 'Mapel cabang ini');
   }
 
   /** Pesan penolakan bila kelola target pengampu ini terkunci, null bila bebas. */
@@ -1331,6 +1436,9 @@ class RaporNilaiController extends Controller
     if ($galat = $this->galatKunciTarget($pengampu, 'menambah')) {
       return response()->json(['message' => $galat], 422);
     }
+    if ($galat = $this->galatIndukPayung($pengampu)) {
+      return response()->json(['message' => 'Tidak bisa ' . $galat], 422);
+    }
     [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians, $bobotSet] =
       $this->konteksKisi($pengampu);
 
@@ -1369,6 +1477,9 @@ class RaporNilaiController extends Controller
     if ($galat = $this->galatKunciTarget($pengampu, 'mengubah')) {
       return response()->json(['message' => $galat], 422);
     }
+    if ($galat = $this->galatIndukPayung($pengampu)) {
+      return response()->json(['message' => 'Tidak bisa ' . $galat], 422);
+    }
     $target = $this->targetDariBank($pengampu, $targetId);
     if (!$target) {
       return response()->json(['message' => 'Target tidak ditemukan di bank mapel ini.'], 404);
@@ -1401,6 +1512,9 @@ class RaporNilaiController extends Controller
     if ($galat = $this->galatKunciTarget($pengampu, 'menghapus')) {
       return response()->json(['message' => $galat], 422);
     }
+    if ($galat = $this->galatIndukPayung($pengampu)) {
+      return response()->json(['message' => 'Tidak bisa ' . $galat], 422);
+    }
     $target = $this->targetDariBank($pengampu, $targetId);
     if (!$target) {
       return response()->json(['message' => 'Target tidak ditemukan di bank mapel ini.'], 404);
@@ -1421,6 +1535,9 @@ class RaporNilaiController extends Controller
   {
     $pengampu = $this->muatPengampu($pengampuId);
     if ($tolak = $this->tolakBilaRombelFinalisasi($pengampu, 'mengubah penilaian')) {
+      return $tolak;
+    }
+    if ($tolak = $this->tolakBilaIndukPayung($pengampu, 'mengubah penilaian')) {
       return $tolak;
     }
     if ($tolak = $this->tolakBilaStrukturTerkunci($pengampu, 'mengubah penilaian')) {
@@ -1460,6 +1577,9 @@ class RaporNilaiController extends Controller
     if ($tolak = $this->tolakBilaRombelFinalisasi($pengampu, 'menghapus penilaian')) {
       return $tolak;
     }
+    if ($tolak = $this->tolakBilaIndukPayung($pengampu, 'menghapus penilaian')) {
+      return $tolak;
+    }
     if ($tolak = $this->tolakBilaStrukturTerkunci($pengampu, 'menghapus penilaian')) {
       return $tolak;
     }
@@ -1493,6 +1613,9 @@ class RaporNilaiController extends Controller
   {
     $pengampu = $this->muatPengampu($pengampuId);
     if ($tolak = $this->tolakBilaRombelFinalisasi($pengampu, 'menyimpan nilai sumatif akhir')) {
+      return $tolak;
+    }
+    if ($tolak = $this->tolakBilaIndukPayung($pengampu, 'menyimpan nilai sumatif akhir')) {
       return $tolak;
     }
     $mapelMasterId = $pengampu->mapping?->mapel_master_id;
@@ -1751,6 +1874,9 @@ class RaporNilaiController extends Controller
     if ($tolak = $this->tolakBilaRombelFinalisasi($pengampu, 'menerapkan impor nilai')) {
       return $tolak;
     }
+    if ($tolak = $this->tolakBilaIndukPayung($pengampu, 'menerapkan impor nilai')) {
+      return $tolak;
+    }
     $data = session("impor_nilai_{$pengampu->id}");
     if (!$data || empty($data['sel'])) {
       return back()->with('error', 'Tidak ada pratinjau impor yang siap diterapkan. Unggah berkasnya dulu.');
@@ -1992,6 +2118,9 @@ class RaporNilaiController extends Controller
     if ($tolak = $this->tolakBilaRombelFinalisasi($pengampu, 'mengubah bobot')) {
       return $tolak;
     }
+    if ($tolak = $this->tolakBilaIndukPayung($pengampu, 'mengubah bobot')) {
+      return $tolak;
+    }
     if ($tolak = $this->tolakBilaStrukturTerkunci($pengampu, 'mengubah bobot')) {
       return $tolak;
     }
@@ -2054,6 +2183,9 @@ class RaporNilaiController extends Controller
   {
     $pengampu = $this->muatPengampu($pengampuId);
     if ($tolak = $this->tolakBilaRombelFinalisasi($pengampu, 'mengirim nilai')) {
+      return $tolak;
+    }
+    if ($tolak = $this->tolakBilaIndukPayung($pengampu, 'mengirim nilai')) {
       return $tolak;
     }
 
@@ -2261,6 +2393,9 @@ class RaporNilaiController extends Controller
     if ($tolak = $this->tolakBilaRombelFinalisasi($pengampu, 'menghitung nilai rapor')) {
       return $tolak;
     }
+    if ($tolak = $this->tolakBilaIndukPayung($pengampu, 'menghitung nilai rapor')) {
+      return $tolak;
+    }
     $terhitung = $this->hitungSemua($pengampu);
 
     // Pesan jujur (dilaporkan pemilik 2026-12-03): hitung ulang
@@ -2302,6 +2437,9 @@ class RaporNilaiController extends Controller
     if ($tolak = $this->tolakBilaRombelFinalisasi($pengampu, 'menyimpan deskripsi')) {
       return $tolak;
     }
+    if ($tolak = $this->tolakBilaIndukPayung($pengampu, 'menyimpan deskripsi')) {
+      return $tolak;
+    }
     [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians, $bobotSet] =
       $this->konteksKisi($pengampu);
     $tersimpan = 0;
@@ -2335,6 +2473,9 @@ class RaporNilaiController extends Controller
   {
     $pengampu = $this->muatPengampu($pengampuId);
     if ($tolak = $this->tolakBilaRombelFinalisasi($pengampu, 'mengatur ulang deskripsi')) {
+      return $tolak;
+    }
+    if ($tolak = $this->tolakBilaIndukPayung($pengampu, 'mengatur ulang deskripsi')) {
       return $tolak;
     }
     [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians, $bobotSet] =
