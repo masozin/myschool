@@ -27,7 +27,7 @@
 
   <div class="alert alert-info">
     Anda sedang menginput <strong>Nilai Sumatif Akhir</strong> untuk pelajaran
-    <strong>{{ $pengampu->mapping?->masterMapel?->nama }}</strong>, kelas
+    <strong>{{ $pengampu->namaMapelTampil() }}</strong>, kelas
     <strong>{{ $pengampu->rombel?->nama_rombel }}</strong>,
     {{ $semester?->semester }} {{ $semester?->tahun_pelajaran }}.
   </div>
@@ -35,7 +35,7 @@
   <div class="card mb-4">
     <div class="card-header d-flex justify-content-between align-items-center">
       <h5 class="card-title mb-0">
-        Input Nilai Sumatif Akhir — {{ $pengampu->mapping?->masterMapel?->nama }} — {{ $pengampu->rombel?->nama_rombel }}
+        Input Nilai Sumatif Akhir — {{ $pengampu->namaMapelTampil() }} — {{ $pengampu->rombel?->nama_rombel }}
       </h5>
       <a href="{{ route('rapor.nilai.grid', $pengampu->id) }}" class="btn btn-outline-secondary btn-sm">Kembali ke Pratinjau</a>
     </div>

@@ -38,7 +38,7 @@
                 @php($pr = $progres[$p->id] ?? null)
                 <tr>
                   <td>{{ $loop->iteration }}</td>
-                  <td><span class="fw-semibold">{{ $p->mapping?->masterMapel?->nama ?? '-' }}</span></td>
+                  <td><span class="fw-semibold">{{ $p->namaMapelTampil() }}</span></td>
                   <td>{{ $p->rombel?->nama_rombel ?? '-' }}</td>
                   <td>
                     @if ($pr)

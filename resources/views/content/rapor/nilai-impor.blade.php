@@ -30,7 +30,7 @@
 
   <div class="card mb-4">
     <div class="card-header">
-      <h5 class="card-title mb-0">Impor Nilai — {{ $pengampu->mapping?->masterMapel?->nama }} — {{ $pengampu->rombel?->nama_rombel }}</h5>
+      <h5 class="card-title mb-0">Impor Nilai — {{ $pengampu->namaMapelTampil() }} — {{ $pengampu->rombel?->nama_rombel }}</h5>
     </div>
     <div class="card-body">
       <ol class="mb-3">

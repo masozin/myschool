@@ -140,11 +140,11 @@ class RaporStatusController extends Controller
       ->where('semester_id', $rombel->semester_id)->pluck('id');
     $jumlahSiswa = $anggotaIds->count();
 
-    $pengampu = Pengampu::with(['ptk', 'mapping.masterMapel'])
+    $pengampu = Pengampu::with(['ptk', 'mapping.masterMapel', 'cabangMaster'])
       ->where('rombel_id', $rombel->id)
       ->where('semester_id', $rombel->semester_id)
       ->get()
-      ->sortBy(fn ($p) => $p->mapping?->masterMapel?->nama ?? '')
+      ->sortBy(fn ($p) => $p->namaMapelTampil())
       ->values();
 
     // Hitungan semua pengampu dalam dua query besar
@@ -275,8 +275,8 @@ class RaporStatusController extends Controller
         ];
       }
       usort($baris, fn ($a, $b) => strcmp(
-        $a['pengampu']->mapping->masterMapel?->nama ?? '',
-        $b['pengampu']->mapping->masterMapel?->nama ?? ''
+        $a['pengampu']->namaMapelTampil(),
+        $b['pengampu']->namaMapelTampil()
       ));
     }
 

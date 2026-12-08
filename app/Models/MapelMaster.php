@@ -21,6 +21,39 @@ class MapelMaster extends Model
     'is_aktif' => 'boolean',
   ];
 
+  /**
+   * Master gabungan Seni (SBdP): cabangnya tidak diurus di
+   * Mapping/Jadwal, melainkan dipilih guru per pengampu saat
+   * mengisi nilai (keputusan pemilik 2026-12-08). Jangkarnya
+   * sama dengan pengisian grup_induk: kode master 'SENI' atau
+   * kode Dapodik SBdP 600020000.
+   */
+  public function indukSeni(): bool
+  {
+    return $this->grup_induk === 'SENI'
+      && ($this->kode === 'SENI' || (int) $this->kode_dapodik === 600020000);
+  }
+
+  /**
+   * Master cabang satu grup induk (Seni Rupa, Seni Musik, ...)
+   * yang dapat dipilih guru untuk master gabungan ini: aktif,
+   * global atau milik sekolah yang bersangkutan.
+   */
+  public function daftarCabang(int $sekolahId)
+  {
+    if (!$this->indukSeni()) {
+      return collect();
+    }
+
+    return static::query()
+      ->where('grup_induk', $this->grup_induk)
+      ->where('id', '!=', $this->id)
+      ->where('is_aktif', true)
+      ->where(fn ($q) => $q->whereNull('sekolah_id')->orWhere('sekolah_id', $sekolahId))
+      ->orderBy('nama')
+      ->get();
+  }
+
     // -------------------------------------------------------
     // Relationships
     // -------------------------------------------------------

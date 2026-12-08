@@ -26,7 +26,7 @@
 
   <div class="alert alert-info">
     Anda sedang mengelola <strong>Deskripsi Capaian</strong> untuk pelajaran
-    <strong>{{ $pengampu->mapping?->masterMapel?->nama }}</strong>, kelas
+    <strong>{{ $pengampu->namaMapelTampil() }}</strong>, kelas
     <strong>{{ $pengampu->rombel?->nama_rombel }}</strong>,
     {{ $semester?->semester }} {{ $semester?->tahun_pelajaran }}.
     Halaman ini hanya mengatur deskripsi — <strong>nilai rapor tidak diubah di sini</strong>.

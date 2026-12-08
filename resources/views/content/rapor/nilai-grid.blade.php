@@ -17,7 +17,7 @@
   <div class="card mb-4">
     <div class="card-header">
       <h5 class="card-title mb-0">
-        {{ $pengampu->mapping?->masterMapel?->nama }} — {{ $pengampu->rombel?->nama_rombel }}
+        {{ $pengampu->namaMapelTampil() }} — {{ $pengampu->rombel?->nama_rombel }}
         (Fase {{ $fase }}, {{ $semester?->semester }} {{ $semester?->tahun_pelajaran }})
       </h5>
     </div>

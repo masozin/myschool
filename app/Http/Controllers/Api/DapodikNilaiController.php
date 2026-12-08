@@ -126,7 +126,7 @@ class DapodikNilaiController extends Controller
     $paket = [];
     $belumSiap = [];
     $totalNilai = 0;
-    foreach (Pengampu::with(['rombel', 'ptk'])->whereIn('id', $pengampuIds)->get() as $pengampu) {
+    foreach (Pengampu::with(['rombel', 'ptk', 'cabangMaster'])->whereIn('id', $pengampuIds)->get() as $pengampu) {
       $barisNilai = RaporNilaiAkhir::with(['anggotaRombel', 'mapelMaster'])
         ->where('pengampu_id', $pengampu->id)
         ->where('semester_id', $semester->id)
@@ -137,6 +137,10 @@ class DapodikNilaiController extends Controller
         continue;
       }
       $master = $barisNilai->first()?->mapelMaster;
+      // Cabang seni pilihan guru menentukan nama evaluasi &
+      // mata_pelajaran_id yang dikirim (perintah pemilik
+      // 2026-12-08); pembelajaran_id tidak berubah.
+      $master = $pengampu->cabangMaster ?? $master;
       $rombel = $pengampu->rombel;
       $ringkas = [
         'pengampu_id' => $pengampu->id,

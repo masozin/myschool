@@ -91,7 +91,7 @@ class RaporNilaiController extends Controller
   private function muatPengampu(int $pengampuId): Pengampu
   {
     $this->pastikanAkses();
-    $pengampu = Pengampu::with(['rombel', 'mapping.masterMapel', 'ptk', 'semester'])
+    $pengampu = Pengampu::with(['rombel', 'mapping.masterMapel', 'cabangMaster', 'ptk', 'semester'])
       ->findOrFail($pengampuId);
     if (!$this->bolehLihat($pengampu)) {
       abort(403, 'Pengampu ini bukan milik Anda.');
@@ -107,11 +107,11 @@ class RaporNilaiController extends Controller
 
     $pengampu = collect();
     if ($semester) {
-      $pengampu = Pengampu::with(['rombel', 'mapping.masterMapel', 'ptk'])
+      $pengampu = Pengampu::with(['rombel', 'mapping.masterMapel', 'cabangMaster', 'ptk'])
         ->where('semester_id', $semester->id)
         ->whereIn('ptk_id', $this->ptkSaya())
         ->get()
-        ->sortBy(fn ($p) => ($p->rombel?->nama_rombel ?? '') . ($p->mapping?->masterMapel?->nama ?? ''))
+        ->sortBy(fn ($p) => ($p->rombel?->nama_rombel ?? '') . $p->namaMapelTampil())
         ->values();
     }
 
@@ -833,8 +833,15 @@ class RaporNilaiController extends Controller
 
     $sudahFinalisasi = $this->rombelSudahFinalisasi($pengampu);
 
+    // Pilihan cabang seni (perintah pemilik 2026-12-08):
+    // hanya terisi bila mapel pengampu ini master gabungan
+    // Seni — mapel lain menerima koleksi kosong dan kartu
+    // pemilihnya tidak digambar.
+    $daftarCabang = $pengampu->mapping?->masterMapel
+      ?->daftarCabang((int) $pengampu->sekolah_id) ?? collect();
+
     return view('content.rapor.nilai-sumatif', compact(
-      'pengampu', 'semester', 'semesterKe', 'targets', 'penilaians', 'anggota', 'nilai', 'blokirAgama', 'akhir', 'sudahFinalisasi'
+      'pengampu', 'semester', 'semesterKe', 'targets', 'penilaians', 'anggota', 'nilai', 'blokirAgama', 'akhir', 'sudahFinalisasi', 'daftarCabang'
     ));
   }
 
@@ -1044,6 +1051,49 @@ class RaporNilaiController extends Controller
    * jalur yang sama seperti target baru lama di
    * storePenilaian.
    */
+  /**
+   * Guru memilih cabang seni untuk pengampunya (perintah
+   * pemilik 2026-12-08). Mapping & jadwal tetap memakai
+   * master gabungan; pilihan ini hanya menentukan nama yang
+   * tercetak di rapor/leger dan kode Dapodik saat kirim
+   * nilai. Terkunci bila rombel sudah difinalisasi atau
+   * nilai pengampu ini sudah dikirim (batalkan kirim dulu).
+   */
+  public function aturCabang(Request $request, int $pengampuId)
+  {
+    $pengampu = $this->muatPengampu($pengampuId);
+    $master = $pengampu->mapping?->masterMapel;
+    if (!$master || !$master->indukSeni()) {
+      return response()->json(['message' => 'Mapel ini tidak memiliki pilihan cabang.'], 422);
+    }
+    if ($this->rombelSudahFinalisasi($pengampu)) {
+      return response()->json(['message' => 'Tidak bisa mengganti cabang: rombel ini sudah difinalisasi wali kelas sehingga seluruh isian rapornya terkunci.'], 422);
+    }
+    $adaFinal = RaporNilaiAkhir::where('pengampu_id', $pengampu->id)
+      ->where('status', 'final')->exists();
+    if ($adaFinal) {
+      return response()->json(['message' => 'Tidak bisa mengganti cabang: nilai pengampu ini sudah dikirim. Batalkan kirim dulu bila memang perlu mengganti cabang.'], 422);
+    }
+
+    $data = $request->validate([
+      'cabang_master_id' => ['nullable', 'integer'],
+    ]);
+    $cabangId = isset($data['cabang_master_id']) ? (int) $data['cabang_master_id'] : null;
+    if ($cabangId !== null
+      && !$master->daftarCabang((int) $pengampu->sekolah_id)->contains('id', $cabangId)) {
+      return response()->json(['message' => 'Cabang yang dipilih tidak dikenal untuk mapel ini.'], 422);
+    }
+
+    $pengampu->update(['cabang_master_id' => $cabangId]);
+
+    return response()->json([
+      'message' => $cabangId !== null
+        ? 'Cabang tersimpan. Nama mapel di rapor, leger, dan kirim nilai ke Dapodik kini memakai cabang ini.'
+        : 'Pilihan cabang dikosongkan. Nama mapel kembali memakai nama umumnya.',
+      'nama_mapel' => $pengampu->fresh()->namaMapelTampil(),
+    ]);
+  }
+
   public function storeTargetCepat(Request $request, int $pengampuId)
   {
     $pengampu = $this->muatPengampu($pengampuId);

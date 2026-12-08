@@ -16,6 +16,7 @@ class Pengampu extends Model
     'semester_id',
     'rombel_id',
     'mapel_mapping_id',
+    'cabang_master_id',
     'ptk_id',
     'target_jam',
   ];
@@ -43,6 +44,30 @@ class Pengampu extends Model
   public function ptk(): BelongsTo
   {
     return $this->belongsTo(Ptk::class, 'ptk_id');
+  }
+
+  /** Cabang seni yang dipilih guru untuk pengampu ini (bila ada). */
+  public function cabangMaster(): BelongsTo
+  {
+    return $this->belongsTo(MapelMaster::class, 'cabang_master_id');
+  }
+
+  /**
+   * Master yang berlaku untuk pengampu ini: cabang pilihan
+   * guru bila sudah dipilih, selain itu master dari mapping.
+   * Dipakai untuk nama cetak rapor/leger dan kode Dapodik
+   * saat kirim nilai — data nilainya sendiri tetap tercatat
+   * pada master mapping.
+   */
+  public function masterEfektif(): ?MapelMaster
+  {
+    return $this->cabangMaster ?? $this->mapping?->masterMapel;
+  }
+
+  /** Nama mapel sebagaimana tampil di rapor, leger, dan kirim Dapodik. */
+  public function namaMapelTampil(): string
+  {
+    return $this->masterEfektif()?->nama ?? '-';
   }
 
   public function jadwal(): HasMany

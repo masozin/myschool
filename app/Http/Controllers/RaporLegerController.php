@@ -106,14 +106,33 @@ class RaporLegerController extends Controller
       ->sortBy(fn ($a) => $a->siswa?->nama_siswa ?? '')
       ->values();
 
-    $nilai = RaporNilaiAkhir::with(['mapelMaster.kelompok'])
+    $nilai = RaporNilaiAkhir::with(['mapelMaster.kelompok', 'pengampu.cabangMaster'])
       ->whereIn('anggota_rombel_id', $anggota->pluck('id'))
       ->get();
+
+    // Cabang seni pilihan guru per master gabungan di rombel
+    // ini (perintah pemilik 2026-12-08): kolom leger memakai
+    // nama cabangnya, kunci matriksnya tetap id master asal.
+    $petaCabang = [];
+    foreach ($nilai as $n) {
+      if ($n->pengampu?->cabangMaster) {
+        $petaCabang[$n->mapel_master_id] = $n->pengampu->cabangMaster;
+      }
+    }
 
     // Kolom mapel: hanya mapel yang punya nilai di rombel ini,
     // urut kelompok lalu nama.
     $kolom = $nilai->map(fn ($n) => $n->mapelMaster)
       ->filter()->unique('id')
+      ->map(function ($m) use ($petaCabang) {
+        $cabang = $petaCabang[$m->id] ?? null;
+        if ($cabang) {
+          $m = clone $m;
+          $m->nama = $cabang->nama;
+          $m->nama_singkat = $cabang->nama_singkat;
+        }
+        return $m;
+      })
       ->sortBy(fn ($m) => ($m->kelompok?->urutan ?? 99) . $m->nama)
       ->values();
 

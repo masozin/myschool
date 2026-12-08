@@ -30,7 +30,7 @@
             <tbody>
               @foreach ($baris as $b)
                 <tr>
-                  <td>{{ $b['pengampu']->mapping?->masterMapel?->nama ?? '-' }}</td>
+                  <td>{{ $b['pengampu']->namaMapelTampil() }}</td>
                   <td>{{ $b['pengampu']->ptk?->nama_ptk ?? '-' }}</td>
                   <td>
                     @if (($b['persen_sel'] ?? null) !== null)

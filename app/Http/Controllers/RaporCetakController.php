@@ -122,7 +122,7 @@ class RaporCetakController extends Controller
 
     return [
       'nis' => $nis,
-      'na' => RaporNilaiAkhir::with(['mapelMaster.kelompok'])
+      'na' => RaporNilaiAkhir::with(['mapelMaster.kelompok', 'pengampu.cabangMaster'])
         ->whereIn('anggota_rombel_id', $anggotaIds)
         ->where('status', 'final')
         ->get()->groupBy('anggota_rombel_id')->all(),
@@ -161,11 +161,11 @@ class RaporCetakController extends Controller
     // rapor resmi — barisnya tidak diambil sama sekali.
     $nilaiMentah = ($massal !== null
       ? collect($massal['na'][$anggota->id] ?? [])
-      : RaporNilaiAkhir::with(['mapelMaster.kelompok'])
+      : RaporNilaiAkhir::with(['mapelMaster.kelompok', 'pengampu.cabangMaster'])
         ->where('anggota_rombel_id', $anggota->id)
         ->where('status', 'final')
         ->get())
-      ->sortBy(fn ($n) => ($n->mapelMaster?->kelompok?->urutan ?? 99) . ($n->mapelMaster?->nama ?? ''))
+      ->sortBy(fn ($n) => ($n->mapelMaster?->kelompok?->urutan ?? 99) . ($n->pengampu?->cabangMaster?->nama ?? $n->mapelMaster?->nama ?? ''))
       ->values();
     // Kelompokkan untuk cetak (baris judul kelompok seperti printout),
     // nomor urut berjalan lintas kelompok.
@@ -176,7 +176,9 @@ class RaporCetakController extends Controller
       $kel = $n->mapelMaster?->kelompok?->nama ?? '';
       $nilai[$kel][] = [
         'nomor' => $nomor,
-        'nama' => $n->mapelMaster?->nama ?? '-',
+        // Cabang seni pilihan guru menggantikan nama umum
+        // master gabungan di rapor (perintah pemilik 2026-12-08).
+        'nama' => $n->pengampu?->cabangMaster?->nama ?? $n->mapelMaster?->nama ?? '-',
         'nilai' => $n->nilai_akhir,
         'deskripsi' => $n->deskripsi,
       ];
