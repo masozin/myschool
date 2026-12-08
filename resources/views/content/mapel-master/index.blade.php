@@ -93,6 +93,16 @@
           <label>Sub Nama <small class="text-muted">(opsional — mis. pecahan agama: Islam, Kristen)</small></label>
         </div>
 
+        {{-- Jenis Mapel (perintah pemilik 2026-12-09): induk/gabungan
+             atau biasa; isian di bawahnya menyesuaikan pilihan ini. --}}
+        <div class="form-floating form-floating-outline mb-5">
+          <select class="form-select" id="mapel_jenis">
+            <option value="biasa" selected>Mapel Biasa</option>
+            <option value="gabungan">Mapel Induk / Gabungan</option>
+          </select>
+          <label>Jenis Mapel</label>
+        </div>
+
         {{-- Grup Induk --}}
         <div class="form-floating form-floating-outline mb-5">
           <input type="text" class="form-control" id="mapel_grup_induk" name="grup_induk" placeholder="AGAMA"
@@ -101,24 +111,13 @@
               di cetak SKL/SKHU hanya varian yang terisi yang tampil)</small></label>
         </div>
 
-        {{-- Gabungan / Induk (struktur induk–cabang) --}}
-        <div class="mb-5">
-          <label class="switch">
-            <input type="checkbox" class="switch-input" id="mapel_gabungan" />
-            <span class="switch-toggle-slider">
-              <span class="switch-on"><i class="icon-base ri ri-check-line"></i></span>
-              <span class="switch-off"><i class="icon-base ri ri-close-line"></i></span>
-            </span>
-            <span class="switch-label">Mapel gabungan (induk)</span>
-          </label>
-          <div class="form-text">Mapel induk bagi cabang-cabangnya — mis. Seni dan Budaya atau Pendidikan Agama dan Budi Pekerti. Cabangnya dipilih guru saat mengisi nilai.</div>
-        </div>
-
-        <div class="form-floating form-floating-outline mb-5">
+        {{-- Mapel Induk: hanya tampil untuk Mapel Biasa. Memilih
+             induk otomatis menyamakan Grup Induk dengan induknya. --}}
+        <div class="form-floating form-floating-outline mb-5" id="bungkus-induk">
           <select class="form-select" id="mapel_induk_id">
-            <option value="">— Bukan cabang / tidak ada —</option>
+            <option value="">— Tidak dimasukkan ke mapel induk —</option>
           </select>
-          <label>Mapel Induk <small class="text-muted">(bila mapel ini cabang dari mapel gabungan di atas)</small></label>
+          <label>Mapel Induk <small class="text-muted">(opsional — bila mapel ini cabang dari mapel gabungan)</small></label>
         </div>
 
         {{-- Status --}}
@@ -309,6 +308,8 @@
         document.getElementById('offcanvas_label').innerText = 'Tambah Mata Pelajaran';
         document.getElementById('label_aktif').innerText = 'Aktif';
         document.getElementById('mapel_aktif').checked = true;
+        document.getElementById('mapel_jenis').value = 'biasa';
+        aturModeJenis();
         isiPilihanInduk(null);
       });
 
@@ -316,7 +317,7 @@
       // dan bukan mapel yang sedang disunting itu sendiri.
       function isiPilihanInduk(terpilih) {
         const sel = document.getElementById('mapel_induk_id');
-        sel.innerHTML = '<option value="">— Bukan cabang / tidak ada —</option>';
+        sel.innerHTML = '<option value="">— Tidak dimasukkan ke mapel induk —</option>';
         tableData.filter(r => r.is_gabungan && String(r.id) !== String(globalId)).forEach(r => {
           const opt = document.createElement('option');
           opt.value = r.id;
@@ -324,13 +325,22 @@
           sel.appendChild(opt);
         });
         sel.value = terpilih ?? '';
-        sel.disabled = document.getElementById('mapel_gabungan').checked;
       }
 
-      // Mapel gabungan adalah induk itu sendiri: pilihan
-      // induk dimatikan selama centangnya menyala.
-      document.getElementById('mapel_gabungan').addEventListener('change', function() {
-        document.getElementById('mapel_induk_id').disabled = this.checked;
+      // Mode jenis mapel: gabungan menyembunyikan pilihan induk
+      // (induk adalah dirinya sendiri); biasa menampilkannya.
+      function aturModeJenis() {
+        const gabungan = document.getElementById('mapel_jenis').value === 'gabungan';
+        document.getElementById('bungkus-induk').classList.toggle('d-none', gabungan);
+      }
+      document.getElementById('mapel_jenis').addEventListener('change', aturModeJenis);
+
+      // Memilih induk menyamakan Grup Induk dengan grup induknya.
+      document.getElementById('mapel_induk_id').addEventListener('change', function() {
+        const induk = tableData.find(r => String(r.id) === String(this.value));
+        if (induk) {
+          document.getElementById('mapel_grup_induk').value = induk.grup_induk ?? '';
+        }
       });
 
       // ─── Bind edit & hapus ──────────────────────────────────────────────────────
@@ -352,7 +362,8 @@
             document.getElementById('mapel_singkat').value = data.nama_singkat ?? '';
             document.getElementById('mapel_sub').value = data.nama_sub_mapel ?? '';
             document.getElementById('mapel_grup_induk').value = data.grup_induk ?? '';
-            document.getElementById('mapel_gabungan').checked = !!data.is_gabungan;
+            document.getElementById('mapel_jenis').value = data.is_gabungan ? 'gabungan' : 'biasa';
+            aturModeJenis();
             isiPilihanInduk(data.induk_id);
             document.getElementById('mapel_aktif').checked = !!data.is_aktif;
             document.getElementById('label_aktif').innerText = data.is_aktif ? 'Aktif' : 'Tidak Aktif';
@@ -422,8 +433,8 @@
           nama_singkat: document.getElementById('mapel_singkat').value.trim() || null,
           nama_sub_mapel: document.getElementById('mapel_sub').value.trim() || null,
           grup_induk: document.getElementById('mapel_grup_induk').value.trim() || null,
-          is_gabungan: document.getElementById('mapel_gabungan').checked,
-          induk_id: document.getElementById('mapel_gabungan').checked ? null : (document.getElementById('mapel_induk_id').value || null),
+          is_gabungan: document.getElementById('mapel_jenis').value === 'gabungan',
+          induk_id: document.getElementById('mapel_jenis').value === 'gabungan' ? null : (document.getElementById('mapel_induk_id').value || null),
           is_aktif: document.getElementById('mapel_aktif').checked,
           jenjang: getJenjangPayload(),
         };

@@ -87,6 +87,14 @@ class MapelMasterController extends Controller
       'jenjang.*.kelas_selesai' => 'required|integer|min:1|max:12|gte:jenjang.*.kelas_mulai',
     ]);
 
+    $induk = null;
+    if (!$request->boolean('is_gabungan') && $request->induk_id) {
+      $induk = MapelMaster::find($request->induk_id);
+      if (!$induk || !$induk->is_gabungan) {
+        return response()->json(['message' => 'Mapel induk yang dipilih bukan mapel gabungan.'], 422);
+      }
+    }
+
     // Transaksional: master dan baris jenjangnya satu kesatuan —
     // kegagalan di tengah tidak menyisakan master tanpa jenjang
     $mapel = DB::transaction(function () use ($request) {
@@ -95,7 +103,8 @@ class MapelMasterController extends Controller
         'nama'              => $request->nama,
         'nama_singkat'      => $request->nama_singkat,
         'nama_sub_mapel'    => $request->nama_sub_mapel,
-        'grup_induk'        => $request->grup_induk,
+        // Grup cabang selalu mengikuti grup induknya.
+        'grup_induk'        => $induk?->grup_induk ?? $request->grup_induk,
         'is_gabungan'       => $request->boolean('is_gabungan'),
         // Master gabungan adalah induk itu sendiri — tidak
         // menunjuk induk lain.
@@ -142,12 +151,21 @@ class MapelMasterController extends Controller
       return response()->json(['message' => 'Mapel tidak bisa menjadi induk bagi dirinya sendiri.'], 422);
     }
 
+    $induk = null;
+    if (!$request->boolean('is_gabungan') && $request->induk_id) {
+      $induk = MapelMaster::find($request->induk_id);
+      if (!$induk || !$induk->is_gabungan) {
+        return response()->json(['message' => 'Mapel induk yang dipilih bukan mapel gabungan.'], 422);
+      }
+    }
+
     $mapelMaster->update([
       'mapel_kelompok_id' => $request->mapel_kelompok_id,
       'nama'              => $request->nama,
       'nama_singkat'      => $request->nama_singkat,
       'nama_sub_mapel'    => $request->nama_sub_mapel,
-      'grup_induk'        => $request->grup_induk,
+      // Grup cabang selalu mengikuti grup induknya.
+      'grup_induk'        => $induk?->grup_induk ?? $request->grup_induk,
       'is_gabungan'       => $request->boolean('is_gabungan'),
       'induk_id'          => $request->boolean('is_gabungan') ? null : $request->induk_id,
       'is_aktif'          => $request->boolean('is_aktif'),
