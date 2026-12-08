@@ -232,6 +232,27 @@ class RaporNilaiController extends Controller
       }
     }
 
+    // Baris cabang seni yang sudah terjangkau lewat baris
+    // induknya tidak ditampilkan terpisah (perintah pemilik
+    // 2026-12-09): daftar cukup memuat baris induknya, dan
+    // progres baris induk meminjam progres cabang tujuannya
+    // supaya keadaan seni kelas itu terbaca dari satu baris.
+    $sembunyi = [];
+    foreach ($pilihanSeni as $indukId => $s) {
+      $cabangPengampuId = $s['langsung_pengampu_id'] ?? null;
+      if ($cabangPengampuId) {
+        if (isset($progres[$cabangPengampuId])) {
+          $progres[$indukId] = $progres[$cabangPengampuId];
+        }
+        $sembunyi[] = $cabangPengampuId;
+      }
+    }
+    if ($sembunyi) {
+      $pengampu = $pengampu
+        ->reject(fn ($p) => in_array($p->id, $sembunyi, true))
+        ->values();
+    }
+
     return view('content.rapor.nilai-index', compact('semester', 'pengampu', 'progres', 'pilihanAgama', 'pilihanSeni'));
   }
 
@@ -466,6 +487,7 @@ class RaporNilaiController extends Controller
     if ($milikSaya) {
       return [
         'cabang_id' => (int) $cabang->id,
+        'pengampu_id' => (int) $milikSaya->id,
         'label' => $label,
         'jumlah' => $jumlah,
         'url' => route('rapor.nilai.grid', $milikSaya->id),
@@ -480,6 +502,7 @@ class RaporNilaiController extends Controller
 
     return [
       'cabang_id' => (int) $cabang->id,
+      'pengampu_id' => null,
       'label' => $label,
       'jumlah' => $jumlah,
       'url' => null,
@@ -634,11 +657,13 @@ class RaporNilaiController extends Controller
     // tidak dialihkan — halaman nilainya tetap tujuannya.
     $terpilih = $pengampu->cabang_terpilih_id ? (int) $pengampu->cabang_terpilih_id : null;
     $langsung = null;
+    $langsungPengampuId = null;
     if ($terpilih && !RaporNilaiAkhir::where('pengampu_id', $pengampu->id)->exists()) {
       foreach ($pilihan as $i => $pil) {
         if (($pil['cabang_id'] ?? null) === $terpilih) {
           $pilihan[$i]['terpilih'] = true;
           $langsung = $pil['url'] ?? null;
+          $langsungPengampuId = $pil['pengampu_id'] ?? null;
         }
       }
     }
@@ -649,6 +674,7 @@ class RaporNilaiController extends Controller
       'pilihan' => $pilihan,
       'terpilih' => $terpilih,
       'langsung' => $langsung,
+      'langsung_pengampu_id' => $langsungPengampuId,
     ];
   }
 
