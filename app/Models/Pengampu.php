@@ -17,6 +17,7 @@ class Pengampu extends Model
     'rombel_id',
     'mapel_mapping_id',
     'cabang_master_id',
+    'cabang_terpilih_id',
     'ptk_id',
     'target_jam',
   ];
@@ -59,6 +60,12 @@ class Pengampu extends Model
    * saat kirim nilai — data nilainya sendiri tetap tercatat
    * pada master mapping.
    */
+  /** Cabang seni yang sedang dituju tombol Isi Nilai pada pengampu induk. */
+  public function cabangTerpilih(): BelongsTo
+  {
+    return $this->belongsTo(MapelMaster::class, 'cabang_terpilih_id');
+  }
+
   public function masterEfektif(): ?MapelMaster
   {
     return $this->cabangMaster ?? $this->mapping?->masterMapel;

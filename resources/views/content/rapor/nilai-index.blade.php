@@ -55,7 +55,18 @@
                       <span class="badge {{ $pr['kelas'] }}">{{ $pr['status'] }}</span>
                     @endif
                   </td>
-                  <td><a href="{{ route('rapor.nilai.grid', $p->id) }}" class="btn btn-primary btn-sm text-nowrap btn-isi-nilai" @if (isset($pilihanAgama[$p->id])) data-pintu="agama" data-sumber="{{ $p->id }}" @elseif (isset($pilihanSeni[$p->id])) data-pintu="seni" data-sumber="{{ $p->id }}" @endif><i class="ri ri-edit-line me-1"></i>Isi Nilai</a></td>
+                  <td>
+                    @if (isset($pilihanSeni[$p->id]) && !empty($pilihanSeni[$p->id]['langsung']))
+                      {{-- Cabang seni sudah dipilih: Isi langsung menuju
+                           pengampu cabangnya; Ganti membuka modal pilihan. --}}
+                      <div class="d-flex gap-2">
+                        <a href="{{ $pilihanSeni[$p->id]['langsung'] }}" class="btn btn-primary btn-sm text-nowrap"><i class="ri ri-edit-line me-1"></i>Isi Nilai</a>
+                        <button type="button" class="btn btn-outline-secondary btn-sm text-nowrap btn-ganti-seni" data-sumber="{{ $p->id }}"><i class="ri ri-exchange-line me-1"></i>Ganti</button>
+                      </div>
+                    @else
+                      <a href="{{ route('rapor.nilai.grid', $p->id) }}" class="btn btn-primary btn-sm text-nowrap btn-isi-nilai" @if (isset($pilihanAgama[$p->id])) data-pintu="agama" data-sumber="{{ $p->id }}" @elseif (isset($pilihanSeni[$p->id])) data-pintu="seni" data-sumber="{{ $p->id }}" @endif><i class="ri ri-edit-line me-1"></i>Isi Nilai</a>
+                    @endif
+                  </td>
                 </tr>
               @endforeach
             </tbody>
@@ -94,6 +105,9 @@
         </div>
         <div class="modal-body">
           <p class="text-muted" id="pintu-seni-konteks"></p>
+          <div class="alert alert-warning py-2 d-none" id="pintu-seni-peringatan">
+            <strong>Mengganti cabang tidak memindahkan nilai.</strong> Nilai yang sudah terisi di cabang lama tetap tercatat dan tercetak sebagai cabang lama — yang berubah hanya tujuan tombol Isi Nilai mulai sekarang. Bila cabang baru juga diisi untuk siswa yang sama, rapor, leger, dan SKL siswa itu dapat memuat dua baris seni. Ganti hanya bila pilihan sebelumnya memang keliru.
+          </div>
           <div class="alert alert-danger py-2 d-none" id="pintu-seni-galat"></div>
           <div class="d-grid gap-2" id="pintu-seni-daftar"></div>
           <hr>
@@ -146,7 +160,12 @@
         b.className = 'btn btn-outline-primary d-flex justify-content-between align-items-center';
         b.innerHTML = '<span></span><span class="badge bg-label-primary"></span>';
         b.children[0].textContent = pil.label;
-        b.children[1].textContent = pil.jumlah ? pil.jumlah + ' siswa' : (pil.catatan || '');
+        if (pil.terpilih) {
+          b.children[1].textContent = 'Sedang dipakai';
+          b.children[1].className = 'badge bg-label-success';
+        } else {
+          b.children[1].textContent = pil.jumlah ? pil.jumlah + ' siswa' : (pil.catatan || '');
+        }
         if (pil.catatan) {
           b.disabled = true;
           b.title = pil.catatan;
@@ -189,10 +208,11 @@
         bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-pintu-agama')).show();
       }
 
-      function bukaSeni(sumber, data) {
+      function bukaSeni(sumber, data, modeGanti) {
         if (!data) return;
         document.getElementById('pintu-seni-konteks').textContent = data.konteks;
         document.getElementById('pintu-seni-galat').classList.add('d-none');
+        document.getElementById('pintu-seni-peringatan').classList.toggle('d-none', !modeGanti);
         var daftar = document.getElementById('pintu-seni-daftar');
         daftar.innerHTML = '';
         data.pilihan.forEach(function (pil) {
@@ -200,6 +220,13 @@
         });
         bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-pintu-seni')).show();
       }
+
+      document.querySelectorAll('.btn-ganti-seni').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var sumber = btn.getAttribute('data-sumber');
+          bukaSeni(sumber, dataSeni[sumber], true);
+        });
+      });
 
     });
   </script>

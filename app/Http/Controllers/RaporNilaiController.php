@@ -465,6 +465,7 @@ class RaporNilaiController extends Controller
       && (int) ($x->mapping?->mapel_master_id) === (int) $cabang->id);
     if ($milikSaya) {
       return [
+        'cabang_id' => (int) $cabang->id,
         'label' => $label,
         'jumlah' => $jumlah,
         'url' => route('rapor.nilai.grid', $milikSaya->id),
@@ -478,6 +479,7 @@ class RaporNilaiController extends Controller
       ->exists();
 
     return [
+      'cabang_id' => (int) $cabang->id,
       'label' => $label,
       'jumlah' => $jumlah,
       'url' => null,
@@ -620,12 +622,33 @@ class RaporNilaiController extends Controller
       return null;
     }
 
+    $pilihan = $cabang
+      ->map(fn ($c) => $this->pilihanCabangPengampu($pengampu, $c, $pengampuSaya))
+      ->values()->all();
+
+    // Cabang terpilih (perintah pemilik 2026-12-09): sesudah
+    // guru memilih pertama kali, tombol Isi Nilai pada baris
+    // induk langsung menuju pengampu cabang itu dan modal
+    // tidak muncul lagi; mengganti lewat tombol Ganti. Baris
+    // induk warisan yang masih memegang nilai akhir sendiri
+    // tidak dialihkan — halaman nilainya tetap tujuannya.
+    $terpilih = $pengampu->cabang_terpilih_id ? (int) $pengampu->cabang_terpilih_id : null;
+    $langsung = null;
+    if ($terpilih && !RaporNilaiAkhir::where('pengampu_id', $pengampu->id)->exists()) {
+      foreach ($pilihan as $i => $pil) {
+        if (($pil['cabang_id'] ?? null) === $terpilih) {
+          $pilihan[$i]['terpilih'] = true;
+          $langsung = $pil['url'] ?? null;
+        }
+      }
+    }
+
     return [
       'konteks' => 'Cabang seni apa yang diajarkan di kelas '
         . ($pengampu->rombel?->nama_rombel ?? '-') . '? Nilai diisi pada mapel cabang tersebut.',
-      'pilihan' => $cabang
-        ->map(fn ($c) => $this->pilihanCabangPengampu($pengampu, $c, $pengampuSaya))
-        ->values()->all(),
+      'pilihan' => $pilihan,
+      'terpilih' => $terpilih,
+      'langsung' => $langsung,
     ];
   }
 
@@ -1390,7 +1413,14 @@ class RaporNilaiController extends Controller
       return response()->json(['message' => 'Mapel cabang seni yang dipilih tidak dikenal.'], 422);
     }
 
-    return $this->arahkanKePengampuCabang($pengampu, $target, 'Mapel cabang ini');
+    $hasil = $this->arahkanKePengampuCabang($pengampu, $target, 'Mapel cabang ini');
+    if ($hasil->getStatusCode() === 200) {
+      // Ingat pilihan ini: tombol Isi Nilai pada baris induk
+      // selanjutnya langsung menuju cabang tersebut.
+      $pengampu->update(['cabang_terpilih_id' => $target->id]);
+    }
+
+    return $hasil;
   }
 
   /** Pesan penolakan bila kelola target pengampu ini terkunci, null bila bebas. */
