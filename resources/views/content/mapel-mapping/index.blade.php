@@ -672,11 +672,22 @@
         // ── Nonaktif/aktifkan pokok untuk sekolah sendiri ─────────────────
         document.querySelectorAll('.btn-nonaktif').forEach(btn => {
           btn.addEventListener('click', async function() {
+            const idKlik = this.dataset.id;
             try {
-              const res = await apiFetch(`${baseUrl}/${this.dataset.id}/nonaktif`, 'POST', {});
+              const res = await apiFetch(`${baseUrl}/${idKlik}/nonaktif`, 'POST', {});
               const data = await res.json();
               if (!res.ok) throw new Error(data.message || 'Gagal mengubah status mapel.');
               toastSukses(data.message);
+              // Samakan state lokal dengan jawaban server:
+              // refreshTable() hanya menggambar ulang dari
+              // state (tidak memuat ulang), jadi tanpa ini
+              // ikon mata & redup baris tidak pernah berubah
+              // walau status di server sudah berganti.
+              (state.kelompok || []).forEach(grp => {
+                (grp.rows || []).forEach(r => {
+                  if (String(r.id) === String(idKlik)) r.nonaktif = !!data.nonaktif;
+                });
+              });
               refreshTable();
             } catch (err) {
               toastError(err.message);
@@ -1063,7 +1074,7 @@
           if (!res.ok) throw new Error(data.message || 'Gagal menyalin mapel tambahan.');
           toastSukses(data.message);
           bootstrap.Modal.getInstance(document.getElementById('modal-salin-tambahan')).hide();
-          refreshTable();
+          loadData();
         } catch (err) {
           toastError(err.message);
         } finally {
