@@ -230,9 +230,14 @@ class RaporEkskulKelasController extends Controller
       ->firstOrFail();
 
     $terpilih = $kelas->peserta()->pluck('anggota_rombel_id')->all();
+    // Hanya siswa AKTIF (patokan yang sama dengan daftar
+    // siswa utama): siswa yang sudah mutasi/keluar/lulus
+    // baris anggota rombelnya masih ada, tetapi tidak boleh
+    // dipilih menjadi anggota baru.
     $siswa = RombelAnggota::with('siswa')
       ->where('rombel_id', $rombel->id)
       ->where('semester_id', $kelas->semester_id)
+      ->whereHas('siswa.registrasiTerbaru', fn ($q) => $q->where('status', 'aktif'))
       ->get()
       ->sortBy(fn ($a) => $a->siswa?->nama_siswa ?? '')
       ->map(fn ($a) => [
@@ -265,9 +270,10 @@ class RaporEkskulKelasController extends Controller
     $anggota = RombelAnggota::whereIn('id', $dicentang)
       ->where('semester_id', $kelas->semester_id)
       ->whereHas('rombel', fn ($q) => $q->where('sekolah_id', $kelas->sekolah_id))
+      ->whereHas('siswa.registrasiTerbaru', fn ($q) => $q->where('status', 'aktif'))
       ->get();
     if ($anggota->count() !== count($dicentang)) {
-      return back()->with('error', 'Sebagian siswa yang dipilih tidak ditemukan pada semester kelas ini.');
+      return back()->with('error', 'Sebagian siswa yang dipilih tidak ditemukan di antara siswa aktif pada semester kelas ini.');
     }
 
     $rombelTerkunci = $anggota->pluck('rombel_id')->unique()
