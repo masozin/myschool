@@ -116,18 +116,14 @@
           </div>
           <div class="col-12 col-md-6">
             <div class="form-floating form-floating-outline">
-              <input type="text" name="cari" id="rb-cari" class="form-control" value="{{ ($cariUtuh ?? false) ? ' ' . request('cari') . ' ' : request('cari') }}"
+              <input type="text" name="cari" id="rb-cari" class="form-control" value="{{ request('cari') }}"
                 placeholder="Nama barang, kode barang, kode rekening…">
               <label for="rb-cari">Pencarian</label>
             </div>
             <div class="form-text">Mengikuti Cara Cari Nama di atas; kode barang &amp; kode rekening selalu
               dicocokkan apa adanya. Sesudah mencari, daftar Kode Rekening menyempit ke rekening yang ada
-              hasilnya. Mengapit kata dengan spasi — misalnya &quot; pel &quot; — mencocokkan kata itu
-              secara utuh, tidak menyeret kata yang lebih panjang.
-              @if ($cariUtuh ?? false)
-                <span class="badge bg-label-primary ms-1">Kata utuh aktif</span>
-              @endif
-            </div>
+              hasilnya. Kode khusus per kata: &quot;kata&quot; = kata utuh, kata* = berawalan,
+              *kata = berakhiran, *kata* = mengandung, #kata = kecualikan. Kode bisa digabung: printer #tinta, print* #scan*, print*er (satu kata berawalan print berakhiran er).</div>
           </div>
           <div class="col-12 col-md-6">
             <div class="form-floating form-floating-outline">

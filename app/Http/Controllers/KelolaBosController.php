@@ -1083,7 +1083,6 @@ class KelolaBosController extends Controller
         'tahunTerpilih' => null,
         'terbatasRekening' => false,
         'bisaDibatasiRekening' => false,
-        'cariUtuh' => false,
       ]);
     }
 
@@ -1122,30 +1121,12 @@ class KelolaBosController extends Controller
     $tanpaCari = $request->input('tanpa');
     $adaCari = $request->filled('cari') || $request->filled('tanpa');
 
-    // Kata utuh: kata pencarian yang DIAPIT spasi pada
-    // isian mentahnya (mis. " pel ") berarti kata itu
-    // dicocokkan secara utuh. Isian mentah dibaca dari
-    // string kueri karena kerangka memangkas spasi
-    // isian secara bawaan sebelum sampai ke sini;
-    // pilihan diteruskan sebagai parameter utuh=1
-    // (digabungkan ke permintaan) agar tidak hilang
-    // saat berpindah halaman atau mengurutkan.
-    $kueriMentah = [];
-    parse_str((string) ($request->getQueryString() ?? ''), $kueriMentah);
-    $cariMentah = $kueriMentah['cari'] ?? null;
-    $cariUtuh = $request->input('utuh') === '1'
-      || (is_string($cariMentah) && strlen($cariMentah) > 2
-        && str_starts_with($cariMentah, ' ') && str_ends_with($cariMentah, ' ')
-        && trim($cariMentah) !== '');
-    if ($cariUtuh) {
-      $request->merge(['utuh' => '1']);
-    }
 
     $kodeRekeningAda = BosRefAcuanBarang::query()
       ->when($terbatasRekening, fn($x) => $x->whereIn('kode_rekening', $rekeningTerpakai))
       ->when($tahunEfektif !== null, fn($x) => $x->where('tahun', $tahunEfektif))
       ->when($adaCari, function ($x) use ($request, $modeCari, $tanpaCari) {
-        $this->terapkanCariBarang($x, $request->input('cari'), $modeCari, $tanpaCari, $cariUtuh);
+        $this->terapkanCariBarang($x, $request->input('cari'), $modeCari, $tanpaCari);
       })
       ->distinct()->orderBy('kode_rekening')->pluck('kode_rekening')
       ->filter()->values()->all();
@@ -1169,7 +1150,7 @@ class KelolaBosController extends Controller
       ->when($request->filled('blok'), fn($x) => $x->where('blok_id', 'like', $request->input('blok') . '%'))
       ->when($request->filled('rekening'), fn($x) => $x->where('kode_rekening', $request->input('rekening')))
       ->when($adaCari, function ($x) use ($request, $modeCari, $tanpaCari) {
-        $this->terapkanCariBarang($x, $request->input('cari'), $modeCari, $tanpaCari, $cariUtuh);
+        $this->terapkanCariBarang($x, $request->input('cari'), $modeCari, $tanpaCari);
       });
 
     // Urutan Nama menurut NAMA BARANG ASLI (potongan
@@ -1288,7 +1269,6 @@ class KelolaBosController extends Controller
       'bisaTulisAlias' => $this->bisaTulisAlias(),
       'terbatasRekening' => $terbatasRekening,
       'bisaDibatasiRekening' => $rekeningTerpakai !== [],
-      'cariUtuh' => $cariUtuh,
     ]);
   }
 
@@ -1316,14 +1296,25 @@ class KelolaBosController extends Controller
    * mesin lain sasaran nama barang jatuh ke nama
    * lengkap.
    *
-   * Kata utuh ($utuh): setiap kata pencarian harus
-   * berdiri sendiri persis sama pada sasaran — tanda
-   * pisah (spasi, -, /, kurung) diseragamkan menjadi
-   * spasi lalu kata dicari sebagai " kata " di dalam
-   * sasaran yang diapit spasi. Sasaran mengikuti mode
-   * (nama barang / nama lengkap) seperti biasa.
+   * Kode khusus per kata pada isian pencarian:
+   *   "kata" / "dua kata" = kata/frasa utuh berdiri
+   *     sendiri; kata* = ada kata berawalan kata itu;
+   *     *kata = ada kata berakhiran kata itu;
+   *     *kata* = mengandung kata itu di mana saja;
+   *     #kata = kecualikan (setara isian $tanpa);
+   *     # menerima pola juga: #kata* = tidak ada
+   *     kata berawalan kata itu, #"kata" = tanpa
+   *     kata utuh itu. Tanda * di tengah (kata*akhir)
+   *     berarti SATU kata yang berawalan kata dan
+   *     berakhiran akhir. Semua istilah positif
+   *     harus cocok sekaligus (DAN), pengecualian
+   *     menyaring hasil akhirnya.
+   *   Kata biasa mengikuti mode di atas. Untuk kode
+   *   utuh/awalan/akhiran, tanda pisah pada sasaran
+   *   (-, /, kurung) diseragamkan menjadi spasi dan
+   *   sasaran diapit spasi sebelum dicocokkan.
    */
-  private function terapkanCariBarang($kueri, mixed $cari, string $mode = 'kata-barang', mixed $tanpa = null, bool $utuh = false): void
+  private function terapkanCariBarang($kueri, mixed $cari, string $mode = 'kata-barang', mixed $tanpa = null): void
   {
     $cari = trim((string) ($cari ?? ''));
     $tanpa = trim((string) ($tanpa ?? ''));
@@ -1341,22 +1332,90 @@ class KelolaBosController extends Controller
     $modeKata = str_starts_with($mode, 'kata');
     $esc = fn(string $teks) => str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $teks);
 
+    $polaGlob = function (string $token) use ($esc): string {
+      return '% ' . implode('%', array_map($esc, explode('*', $token))) . ' %';
+    };
+    preg_match_all('/(#)?"([^"]+)"|(\S+)/u', $cari, $cocok, PREG_SET_ORDER);
+    $istilah = [];
+    $kecualiMentah = [];
+    $kecualiPola = [];
     if ($tanpa !== '') {
-      $kueri->whereRaw("{$sasaran} NOT LIKE ?", ['%' . $esc($tanpa) . '%']);
+      $kecualiMentah[] = $tanpa;
     }
-    if ($cari === '') {
+    foreach ($cocok as $c) {
+      $negasi = ($c[1] ?? '') === '#';
+      if (($c[2] ?? '') !== '') {
+        if ($negasi) {
+          $kecualiPola[] = '% ' . $esc($c[2]) . ' %';
+        } else {
+          $istilah[] = ['utuh', $c[2]];
+        }
+        continue;
+      }
+      $token = $c[3] ?? '';
+      if ($token === '') {
+        continue;
+      }
+      if (!$negasi && str_starts_with($token, '#') && strlen($token) > 1) {
+        $negasi = true;
+        $token = substr($token, 1);
+      }
+      if ($token === '') {
+        continue;
+      }
+      if ($negasi) {
+        if (str_contains($token, '*')) {
+          $kecualiPola[] = $polaGlob($token);
+        } else {
+          $kecualiMentah[] = $token;
+        }
+        continue;
+      }
+      $diAwal = str_starts_with($token, '*');
+      $diAkhir = str_ends_with($token, '*') && strlen($token) > 1;
+      $inti = trim($token, '*');
+      if ($inti === '') {
+        continue;
+      }
+      if (str_contains($inti, '*')) {
+        $istilah[] = ['glob', $token];
+      } elseif ($diAwal && $diAkhir) {
+        $istilah[] = ['mengandung', $inti];
+      } elseif ($diAwal) {
+        $istilah[] = ['akhiran', $inti];
+      } elseif ($diAkhir) {
+        $istilah[] = ['awalan', $inti];
+      } else {
+        $istilah[] = ['biasa', $token];
+      }
+    }
+    $norm = "CONCAT(' ', REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE({$sasaran}, '-', ' '), '/', ' '), '(', ' '), ')', ' '), '[', ' '), ']', ' '), ' ')";
+    foreach ($kecualiMentah as $kataKecuali) {
+      $kueri->whereRaw("{$sasaran} NOT LIKE ?", ['%' . $esc($kataKecuali) . '%']);
+    }
+    foreach ($kecualiPola as $polaKecuali) {
+      $kueri->whereRaw("{$norm} NOT LIKE ?", [$polaKecuali]);
+    }
+    if ($istilah === []) {
       return;
     }
 
-    $kataList = preg_split('/\s+/', $cari) ?: [];
-    $kueri->where(function ($y) use ($cari, $kataList, $sasaran, $modeKata, $esc, $utuh) {
+    $kueri->where(function ($y) use ($cari, $istilah, $sasaran, $norm, $modeKata, $esc, $polaGlob) {
       $y->where('id_barang', 'like', '%' . $cari . '%')
         ->orWhere('kode_rekening', 'like', '%' . $cari . '%')
-        ->orWhere(function ($z) use ($kataList, $sasaran, $modeKata, $esc, $utuh) {
-          foreach ($kataList as $kata) {
+        ->orWhere(function ($z) use ($istilah, $sasaran, $norm, $modeKata, $esc, $polaGlob) {
+          foreach ($istilah as [$jenis, $kata]) {
             $e = $esc($kata);
-            if ($utuh) {
-              $z->whereRaw("CONCAT(' ', REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE({$sasaran}, '-', ' '), '/', ' '), '(', ' '), ')', ' '), '[', ' '), ']', ' '), ' ') LIKE ?", ['% ' . $e . ' %']);
+            if ($jenis === 'utuh') {
+              $z->whereRaw("{$norm} LIKE ?", ['% ' . $e . ' %']);
+            } elseif ($jenis === 'awalan') {
+              $z->whereRaw("{$norm} LIKE ?", ['% ' . $e . '%']);
+            } elseif ($jenis === 'akhiran') {
+              $z->whereRaw("{$norm} LIKE ?", ['%' . $e . ' %']);
+            } elseif ($jenis === 'glob') {
+              $z->whereRaw("{$norm} LIKE ?", [$polaGlob($kata)]);
+            } elseif ($jenis === 'mengandung') {
+              $z->whereRaw("{$sasaran} LIKE ?", ['%' . $e . '%']);
             } elseif (!$modeKata) {
               $z->whereRaw("{$sasaran} LIKE ?", ['%' . $e . '%']);
             } else {
