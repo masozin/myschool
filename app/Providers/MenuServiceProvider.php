@@ -53,6 +53,29 @@ class MenuServiceProvider extends ServiceProvider
           $horizontalMenuData->menu = $this->cabutMenuNilaiEkskul($horizontalMenuData->menu);
         }
 
+        // Menu Rapor Kelas hanya untuk Guru yang benar-benar
+        // wali kelas di semester aktif, dan Nilai Kokurikuler
+        // hanya untuk Guru yang mengoordinasikan kelompok
+        // kokurikuler semester ini (perintah pemilik 2026-12-09):
+        // bagi guru lain kedua halaman itu selalu kosong. Peran
+        // pemantau (Admin/Operator/Kepala Sekolah) tidak disentuh.
+        if (
+          $user->hasRole('Guru')
+          && !$user->hasAnyRole(['Admin', 'Operator Sekolah', 'Kepala Sekolah'])
+        ) {
+          $cabut = [];
+          if (!$this->guruAdalahWaliKelas($user)) {
+            $cabut[] = 'rapor.kelas';
+          }
+          if (!$this->guruKoordinatorKoku($user)) {
+            $cabut[] = 'rapor.koku.nilai';
+          }
+          if ($cabut !== []) {
+            $verticalMenuData->menu   = $this->cabutMenuSlug($verticalMenuData->menu, $cabut);
+            $horizontalMenuData->menu = $this->cabutMenuSlug($horizontalMenuData->menu, $cabut);
+          }
+        }
+
         // Inject menu rombel dinamis untuk Guru
         if (Auth::user()->hasRole('Guru') && Auth::user()->ptk) {
           $semesterId = Session::get('semester_id');
@@ -296,6 +319,88 @@ class MenuServiceProvider extends ServiceProvider
     foreach ($menu as $item) {
       if (isset($item->submenu) && is_array($item->submenu)) {
         $item->submenu = $this->cabutMenuNilaiEkskul($item->submenu);
+      }
+    }
+
+    $menu = array_values(array_filter(
+      $menu,
+      fn ($item) => !(isset($item->submenu) && is_array($item->submenu)
+        && empty($item->submenu) && empty($item->url))
+    ));
+
+    $hasil = [];
+    foreach ($menu as $i => $item) {
+      if (isset($item->menuHeader)) {
+        $berikut = $menu[$i + 1] ?? null;
+        if ($berikut === null || isset($berikut->menuHeader)) {
+          continue;
+        }
+      }
+      $hasil[] = $item;
+    }
+
+    return $hasil;
+  }
+
+  /** Semester kerja untuk saringan menu: sesi, lalu yang aktif, lalu terbaru. */
+  private function semesterMenu(): ?\\App\\Models\\Semester
+  {
+    return \\App\\Models\\Semester::sessionSemester()
+      ?? \\App\\Models\\Semester::where('is_active', true)->first()
+      ?? \\App\\Models\\Semester::orderByDesc('id')->first();
+  }
+
+  /** Id seluruh PTK milik user (bisa lebih dari satu sekolah). */
+  private function ptkIdsMenu($user): array
+  {
+    return \\App\\Models\\Ptk::where('user_id', $user->id)->pluck('id')->all();
+  }
+
+  /** Apakah Guru ini wali kelas minimal satu rombel di semester aktif? */
+  private function guruAdalahWaliKelas($user): bool
+  {
+    $semester = $this->semesterMenu();
+    $ptkIds = $this->ptkIdsMenu($user);
+    if (!$semester || $ptkIds === []) {
+      return false;
+    }
+
+    return Rombel::whereIn('ptk_id', $ptkIds)
+      ->where('semester_id', $semester->id)
+      ->exists();
+  }
+
+  /** Apakah Guru ini mengoordinasikan minimal satu kelompok kokurikuler di semester aktif? */
+  private function guruKoordinatorKoku($user): bool
+  {
+    $semester = $this->semesterMenu();
+    $ptkIds = $this->ptkIdsMenu($user);
+    if (!$semester || $ptkIds === []) {
+      return false;
+    }
+
+    return \\App\\Models\\RaporKokuKelompok::whereIn('koordinator_ptk_id', $ptkIds)
+      ->where('semester_id', $semester->id)
+      ->exists();
+  }
+
+  /**
+   * Buang item-item menu berdasarkan slug (dipakai saringan
+   * Rapor Kelas & Nilai Kokurikuler), termasuk induk yang
+   * submenunya menjadi kosong dan header section yang
+   * kehilangan seluruh isinya. Pola yang sama dengan
+   * cabutMenuKelulusan/cabutMenuNilaiEkskul.
+   */
+  private function cabutMenuSlug(array $menu, array $slugs): array
+  {
+    $menu = array_values(array_filter(
+      $menu,
+      fn ($item) => !in_array($item->slug ?? '', $slugs, true)
+    ));
+
+    foreach ($menu as $item) {
+      if (isset($item->submenu) && is_array($item->submenu)) {
+        $item->submenu = $this->cabutMenuSlug($item->submenu, $slugs);
       }
     }
 
