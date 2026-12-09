@@ -1174,6 +1174,47 @@ class KelolaBosController extends Controller
     // kode barang gabungan dipecah kepala + ekor (ekor
     // = kode rekening tanpa titik). Kata pencarian
     // disorot dengan <mark> pada nama barang & kode.
+    // Kolom Kode Kegiatan: kegiatan yang benar-benar
+    // pernah dipakai membelanjakan barang ini di kertas
+    // kerja (semua sekolah pada basis data ini) —
+    // pertama menurut barang persisnya (id_barang),
+    // cadangannya menurut rekening barang itu; yang
+    // ditampilkan yang paling sering dipakai. Kode
+    // hanya dipakai bila kode itu ada di daftar
+    // kegiatan tahun katalog barangnya, karena makna
+    // kode kegiatan bisa bergeser antar tahun; nama
+    // kegiatannya diambil dari tahun yang sama.
+    $halamanIni = $baris->getCollection();
+    $hitungPasangan = function (string $kolom, array $nilai) {
+      if ($nilai === []) {
+        return collect();
+      }
+      return BosRapbs::query()
+        ->join('bos_ref_kode', 'bos_ref_kode.id_ref_kode', '=', 'bos_rapbs.id_ref_kode')
+        ->whereIn('bos_rapbs.' . $kolom, $nilai)
+        ->groupBy('bos_rapbs.' . $kolom, 'bos_ref_kode.id_kode')
+        ->selectRaw('bos_rapbs.' . $kolom . ' as kunci, bos_ref_kode.id_kode as kode_kegiatan, COUNT(*) as jumlah')
+        ->orderByDesc('jumlah')
+        ->get()
+        ->groupBy('kunci');
+    };
+    $pasanganBarang = $hitungPasangan('id_barang', $halamanIni->pluck('id_barang')->filter()->unique()->all());
+    $pasanganRekening = $hitungPasangan('kode_rekening', $halamanIni->pluck('kode_rekening')->filter()->unique()->all());
+    $kodeKandidat = collect($pasanganBarang)->flatten()
+      ->merge(collect($pasanganRekening)->flatten())
+      ->pluck('kode_kegiatan')->unique()->all();
+    $namaKegiatan = [];
+    $tahunHalaman = $halamanIni->pluck('tahun')->filter()->unique()->all();
+    if ($kodeKandidat !== [] && $tahunHalaman !== []) {
+      foreach (BosRefKode::whereIn('id_kode', $kodeKandidat)->whereIn('tahun', $tahunHalaman)->get(['id_kode', 'uraian_kode', 'tahun']) as $rk) {
+        $namaKegiatan[(int) $rk->tahun][$rk->id_kode] = $rk->uraian_kode;
+      }
+    }
+    $namaRekeningTahun = [];
+    foreach (BosRefRekening::whereIn('kode_rekening', $halamanIni->pluck('kode_rekening')->filter()->unique()->all())->get(['kode_rekening', 'nama_rekening', 'tahun']) as $rr) {
+      $namaRekeningTahun[$rr->kode_rekening][(int) $rr->tahun] = $rr->nama_rekening;
+    }
+
     $cari = $request->input('cari');
     foreach ($baris->getCollection() as $b) {
       $nama = (string) ($b->nama_barang ?? '');
@@ -1193,11 +1234,25 @@ class KelolaBosController extends Controller
         ? (str_ends_with($modeCari, 'lengkap') ? $this->sorotTeks($jalur, $cari) : e($jalur))
         : null;
 
-      $bagianKode = explode('-', (string) ($b->id_barang ?? ''), 2);
-      $b->kode_html = $this->sorotTeks($bagianKode[0] !== '' ? $bagianKode[0] : '-', $cari);
-      $b->kode_ekor_html = isset($bagianKode[1]) && $bagianKode[1] !== ''
-        ? $this->sorotTeks($bagianKode[1], $cari) : null;
       $b->rekening_html = $this->sorotTeks((string) ($b->kode_rekening ?? '-'), $cari);
+      $perKode = $namaRekeningTahun[$b->kode_rekening] ?? [];
+      $b->nama_rekening = $perKode[(int) $b->tahun] ?? ($perKode === [] ? null : end($perKode));
+      $kegiatanTerpilih = null;
+      foreach ([$pasanganBarang->get($b->id_barang), $pasanganRekening->get($b->kode_rekening)] as $daftarPasangan) {
+        if (!$daftarPasangan) {
+          continue;
+        }
+        foreach ($daftarPasangan as $pasangan) {
+          if (isset($namaKegiatan[(int) $b->tahun][$pasangan->kode_kegiatan])) {
+            $kegiatanTerpilih = $pasangan;
+            break 2;
+          }
+        }
+      }
+      $b->kegiatan_kode = $kegiatanTerpilih?->kode_kegiatan;
+      $b->kegiatan_nama = $kegiatanTerpilih
+        ? ($namaKegiatan[(int) $b->tahun][$kegiatanTerpilih->kode_kegiatan] ?? null) : null;
+      $b->kegiatan_jumlah = $kegiatanTerpilih?->jumlah;
     }
 
     return view('content.kelola-bos.referensi-barang', $konteks + [
