@@ -1658,6 +1658,92 @@ class RaporNilaiController extends Controller
     ]);
   }
 
+  /** Jumlah target per semester ke- untuk pilihan salin di modal Kelola Target. */
+  public function salinInfoTarget(int $pengampuId)
+  {
+    $pengampu = $this->muatPengampu($pengampuId);
+    [$semester, $semesterKe, $fase, $mapelMasterId] = $this->konteksKisi($pengampu);
+    $tingkat = (int) ($pengampu->rombel?->tingkat ?? 1);
+    $jumlah = [];
+    foreach ([1, 2] as $ke) {
+      $jumlah[$ke] = RaporTargetCapaian::where('sekolah_id', $pengampu->sekolah_id)
+        ->where('mapel_master_id', $mapelMasterId)
+        ->where('tingkat', $tingkat)
+        ->where('semester_ke', $ke)
+        ->count();
+    }
+
+    return response()->json([
+      'semester_ini' => $semesterKe,
+      'jumlah' => $jumlah,
+    ]);
+  }
+
+  /**
+   * Salin target capaian dari semester lain untuk mapel +
+   * tingkat pengampu ini — fitur salin halaman Target lama,
+   * dihidupkan lagi di dalam modal Kelola Target (perintah
+   * pemilik 2026-12-09). Tujuan selalu bank semester ini;
+   * target yang teksnya sudah ada di tujuan dilewati.
+   */
+  public function salinTarget(Request $request, int $pengampuId)
+  {
+    $pengampu = $this->muatPengampu($pengampuId);
+    if ($galat = $this->galatKunciTarget($pengampu, 'menyalin')) {
+      return response()->json(['message' => $galat], 422);
+    }
+    if ($galat = $this->galatIndukPayung($pengampu)) {
+      return response()->json(['message' => 'Tidak bisa ' . $galat], 422);
+    }
+    $data = $request->validate([
+      'semester_sumber' => ['required', 'integer', 'in:1,2'],
+    ]);
+    [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets] =
+      $this->konteksKisi($pengampu);
+    $sumberKe = (int) $data['semester_sumber'];
+    if ($sumberKe === $semesterKe) {
+      return response()->json(['message' => 'Semester sumber sama dengan semester ini — pilih semester yang lain.'], 422);
+    }
+    $tingkat = (int) ($pengampu->rombel?->tingkat ?? 1);
+    $sumber = RaporTargetCapaian::where('sekolah_id', $pengampu->sekolah_id)
+      ->where('mapel_master_id', $mapelMasterId)
+      ->where('tingkat', $tingkat)
+      ->where('semester_ke', $sumberKe)
+      ->orderBy('urutan')->orderBy('id')
+      ->get();
+    if ($sumber->isEmpty()) {
+      return response()->json(['message' => 'Bank target semester sumber masih kosong — belum ada yang bisa disalin.'], 422);
+    }
+    $teksAda = $targets->pluck('teks')->all();
+    $urutan = $targets->count();
+    $tersalin = 0;
+    foreach ($sumber as $t) {
+      if (in_array($t->teks, $teksAda, true)) {
+        continue;
+      }
+      RaporTargetCapaian::create([
+        'sekolah_id' => $pengampu->sekolah_id,
+        'mapel_master_id' => $mapelMasterId,
+        'tingkat' => $tingkat,
+        'semester_ke' => $semesterKe,
+        'kode' => $t->kode,
+        'teks' => $t->teks,
+        'urutan' => $urutan++,
+      ]);
+      $teksAda[] = $t->teks;
+      $tersalin++;
+    }
+
+    return response()->json([
+      'message' => $tersalin > 0
+        ? "Berhasil menyalin {$tersalin} target capaian dari semester sumber."
+        : 'Semua target dari semester sumber sudah ada di bank ini — tidak ada yang disalin.',
+      'tersalin' => $tersalin,
+      'dilewati' => $sumber->count() - $tersalin,
+      'targets' => $this->daftarTargetJson($pengampu),
+    ]);
+  }
+
   public function updatePenilaian(Request $request, int $pengampuId, int $penilaianId)
   {
     $pengampu = $this->muatPengampu($pengampuId);

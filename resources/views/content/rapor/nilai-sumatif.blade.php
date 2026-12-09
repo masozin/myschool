@@ -301,7 +301,8 @@
                tersendiri di atas modal daftar ini (perintah
                pemilik 2026-12-09) agar teks target leluasa. --}}
           @if (!$targetTerkunci)
-            <div class="d-flex justify-content-end mb-3">
+            <div class="d-flex justify-content-end gap-2 mb-3">
+              <button type="button" class="btn btn-outline-secondary" id="btn-buka-salin-target"><i class="ri ri-file-copy-line me-1"></i>Salin dari Semester Lain</button>
               <button type="button" class="btn btn-primary" id="btn-buka-tambah-target"><i class="ri ri-add-line me-1"></i>Tambah Target</button>
             </div>
           @endif
@@ -346,6 +347,31 @@
         <div class="modal-footer">
           <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
           <button type="submit" class="btn btn-primary" id="btn-kelola-simpan">Tambah Target</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  {{-- Modal salin target capaian dari semester lain, bertumpuk
+       di atas modal Kelola Target Capaian --}}
+  <div class="modal fade" id="modal-salin-target" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+      <form id="form-salin-target" class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Salin Target dari Semester Lain</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <div class="modal-body">
+          <div class="alert alert-danger py-2 d-none" id="salin-target-galat"></div>
+          <div class="mb-0">
+            <label class="form-label" for="salin-semester">Semester sumber</label>
+            <select id="salin-semester" class="form-select"></select>
+            <div class="form-text">Target disalin untuk mapel dan tingkat kelas ini, masuk ke bank semester yang sedang dibuka. Target yang teksnya sudah ada di bank ini dilewati.</div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+          <button type="submit" class="btn btn-primary" id="btn-salin-simpan"><i class="ri ri-file-copy-line me-1"></i>Salin Target</button>
         </div>
       </form>
     </div>
@@ -681,6 +707,72 @@
         } else if (window.confirm('Hapus target ini?')) {
           kirimHapus();
         }
+      }
+      var btnSalin = document.getElementById('btn-buka-salin-target');
+      var modalSalinEl = document.getElementById('modal-salin-target');
+      var formSalin = document.getElementById('form-salin-target');
+      var selSalin = document.getElementById('salin-semester');
+      var galatSalin = document.getElementById('salin-target-galat');
+      var btnSalinSimpan = document.getElementById('btn-salin-simpan');
+      var urlSalinInfo = @json(route('rapor.nilai.target.salin_info', $pengampu->id));
+      var urlSalin = @json(route('rapor.nilai.target.salin', $pengampu->id));
+      function namaSemesterKe(ke) { return ke === 2 ? 'Semester Genap' : 'Semester Ganjil'; }
+      if (btnSalin && modalSalinEl && formSalin) {
+        btnSalin.addEventListener('click', function () {
+          galatSalin.classList.add('d-none');
+          selSalin.innerHTML = '<option value="">Memuat jumlah target…</option>';
+          btnSalinSimpan.disabled = true;
+          bootstrap.Modal.getOrCreateInstance(modalSalinEl).show();
+          fetch(urlSalinInfo, { headers: { 'Accept': 'application/json' } })
+            .then(function (r) { return r.json(); })
+            .then(function (j) {
+              selSalin.innerHTML = '';
+              [1, 2].forEach(function (ke) {
+                var jml = (j.jumlah && j.jumlah[ke]) || 0;
+                var opt = document.createElement('option');
+                opt.value = ke;
+                opt.textContent = namaSemesterKe(ke) + ' — ' + jml + ' target capaian';
+                if (ke === j.semester_ini) {
+                  opt.textContent += ' (semester ini)';
+                  opt.disabled = true;
+                } else if (jml === 0) {
+                  opt.disabled = true;
+                } else {
+                  opt.selected = true;
+                }
+                selSalin.appendChild(opt);
+              });
+              btnSalinSimpan.disabled = !selSalin.value;
+            })
+            .catch(function () {
+              selSalin.innerHTML = '<option value="">Gagal memuat — tutup lalu coba lagi</option>';
+            });
+        });
+        formSalin.addEventListener('submit', function (e) {
+          e.preventDefault();
+          galatSalin.classList.add('d-none');
+          if (!selSalin.value) return;
+          btnSalinSimpan.disabled = true;
+          fetch(urlSalin, { method: 'POST', headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify({ semester_sumber: parseInt(selSalin.value, 10) }) })
+            .then(function (r) {
+              return r.json().then(function (j) { return { ok: r.ok, data: j }; });
+            }).then(function (hasil) {
+              btnSalinSimpan.disabled = false;
+              if (!hasil.ok) {
+                galatSalin.textContent = hasil.data.message || 'Target belum bisa disalin.';
+                galatSalin.classList.remove('d-none');
+                return;
+              }
+              if (hasil.data.targets) terapkanTargets(hasil.data.targets);
+              var m = bootstrap.Modal.getInstance(modalSalinEl);
+              if (m) m.hide();
+              toastOk(hasil.data.message || 'Target capaian disalin.');
+            }).catch(function () {
+              btnSalinSimpan.disabled = false;
+              galatSalin.textContent = 'Terjadi gangguan saat menyalin target. Coba lagi.';
+              galatSalin.classList.remove('d-none');
+            });
+        });
       }
       gambarDaftar();
     });

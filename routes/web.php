@@ -425,6 +425,8 @@ Route::controller(RaporNilaiController::class)
     Route::post('/nilai/{pengampuId}/target-cepat', 'storeTargetCepat')->name('rapor.nilai.target_cepat');
     Route::put('/nilai/{pengampuId}/target/{targetId}', 'updateTargetCepat')->name('rapor.nilai.target.update');
     Route::delete('/nilai/{pengampuId}/target/{targetId}', 'destroyTargetCepat')->name('rapor.nilai.target.destroy');
+    Route::get('/nilai/{pengampuId}/target/salin-info', 'salinInfoTarget')->name('rapor.nilai.target.salin_info');
+    Route::post('/nilai/{pengampuId}/target/salin', 'salinTarget')->name('rapor.nilai.target.salin');
     Route::post('/nilai/{pengampuId}/cabang', 'aturCabang')->name('rapor.nilai.cabang');
     Route::post('/nilai/{pengampuId}/agama-pengampu', 'buatPengampuAgama')->name('rapor.nilai.agama_pengampu');
     Route::post('/nilai/{pengampuId}/seni-pengampu', 'buatPengampuSeni')->name('rapor.nilai.seni_pengampu');
