@@ -453,6 +453,7 @@
     (function() {
       // Popover penjelasan pada kartu ringkasan.
       function mulaiPopover() {
+        if (typeof bootstrap === 'undefined' || !bootstrap.Popover) return;
         document.querySelectorAll('[data-bs-toggle="popover"]').forEach(function(el) {
           if (el.dataset.popoverAktif) return;
           el.dataset.popoverAktif = '1';
@@ -460,6 +461,7 @@
         });
       }
       mulaiPopover();
+      document.addEventListener('DOMContentLoaded', mulaiPopover);
 
       // Saringan otomatis tanpa tombol Saring (pola yang
       // sama dengan halaman BKU): ubah pilihan atau ketik
