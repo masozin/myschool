@@ -39,6 +39,7 @@ use App\Http\Controllers\RombelController;
 use App\Http\Controllers\SekolahController;
 use App\Http\Controllers\SekolahLogoController;
 use App\Http\Controllers\PembaruanController;
+use App\Http\Controllers\BackupDataController;
 use App\Http\Controllers\SekolahProfilController;
 use App\Http\Controllers\SemesterController;
 use App\Http\Controllers\SiswaController;
@@ -227,6 +228,24 @@ Route::controller(PembaruanController::class)
     Route::get('/', 'index')->name('index');
     Route::post('/terapkan', 'terapkan')->name('terapkan');
     Route::post('/pulihkan', 'pulihkan')->name('pulihkan');
+  });
+
+/*
+|--------------------------------------------------------------------------
+| BACKUP DATA (Admin) — unduh salinan database terkompres
+| (.sql.gz) atau backup lengkap (.zip: database + berkas
+| unggahan). Path 'backup-data' dikecualikan dari kunci
+| semester global supaya backup tetap bisa dibuat kapan pun.
+|--------------------------------------------------------------------------
+*/
+Route::controller(BackupDataController::class)
+  ->prefix('backup-data')
+  ->name('backup-data.')
+  ->middleware(['auth:sanctum', 'role:Admin'])
+  ->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::post('/database', 'database')->name('database');
+    Route::post('/lengkap', 'lengkap')->name('lengkap');
   });
 
 

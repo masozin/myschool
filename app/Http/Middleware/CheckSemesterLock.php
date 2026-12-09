@@ -48,6 +48,7 @@ class CheckSemesterLock
     'kalender-pendidikan',
     'surat-keluar',
     'pembaruan',
+    'backup-data',
     'up',
   ];
 

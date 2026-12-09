@@ -566,6 +566,15 @@
       "roles": [
         "Admin"
       ]
+    },
+    {
+      "url": "/backup-data",
+      "icon": "menu-icon icon-base ri ri-database-2-line",
+      "name": "Backup Data",
+      "slug": "backup-data.index",
+      "roles": [
+        "Admin"
+      ]
     }
   ]
 }
