@@ -196,6 +196,11 @@
                   @else
                     {!! $b->rekening_html !!}
                   @endif
+                  @if (!($b->rekening_ada ?? true))
+                    <div><span class="badge bg-label-danger"
+                        title="Kode rekening ini tidak ada di daftar rekening ARKAS tahun {{ $b->tahun }}. Barang tetap bisa dianggarkan: masukkan namanya di ARKAS di bawah rekening pengganti yang sesuai.">Tidak
+                        ada di ARKAS</span></div>
+                  @endif
                 </td>
                 <td>{{ $b->satuan ?? '-' }}</td>
                 <td class="text-end fw-semibold">{{ $b->harga_barang !== null ? number_format($b->harga_barang, 0, ',', '.') : '-' }}</td>

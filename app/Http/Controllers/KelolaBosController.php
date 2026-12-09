@@ -1238,6 +1238,11 @@ class KelolaBosController extends Controller
       $b->rekening_html = $this->sorotTeks((string) ($b->kode_rekening ?? '-'), $cari);
       $perKode = $namaRekeningTahun[$b->kode_rekening] ?? [];
       $b->nama_rekening = $perKode[(int) $b->tahun] ?? ($perKode === [] ? null : end($perKode));
+      // Sah di ARKAS hanya bila kode rekeningnya ada di
+      // daftar rekening (ref_rekening) pada tahun
+      // katalog barang itu sendiri; katalog nasional
+      // memuat kode dari bagan yang lebih luas.
+      $b->rekening_ada = isset($perKode[(int) $b->tahun]);
       $kegiatanTerpilih = null;
       foreach ([$pasanganBarang->get($b->id_barang), $pasanganRekening->get($b->kode_rekening)] as $daftarPasangan) {
         if (!$daftarPasangan) {
