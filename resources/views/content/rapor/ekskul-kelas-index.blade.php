@@ -219,6 +219,9 @@
         form.action = '{{ url('rapor/ekskul/kelas') }}/' + btn.dataset.id;
         document.getElementById('ubah-nama').value = btn.dataset.nama;
         document.getElementById('ubah-pembina').value = btn.dataset.pembina;
+        if (window.jQuery) {
+          $('#ubah-pembina').trigger('change');
+        }
         document.getElementById('ubah-sk').value = btn.dataset.sk;
         document.getElementById('ubah-jam').value = btn.dataset.jam;
         new bootstrap.Modal(document.getElementById('modal-ubah-kelas')).show();

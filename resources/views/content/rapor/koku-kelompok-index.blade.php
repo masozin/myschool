@@ -163,6 +163,9 @@
         form.action = '{{ url('rapor/koku/kelompok') }}/' + btn.dataset.id;
         document.getElementById('ubah-nama').value = btn.dataset.nama;
         document.getElementById('ubah-koordinator').value = btn.dataset.koordinator;
+        if (window.jQuery) {
+          $('#ubah-koordinator').trigger('change');
+        }
         new bootstrap.Modal(document.getElementById('modal-ubah-kelompok')).show();
       });
     });
