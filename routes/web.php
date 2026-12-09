@@ -462,6 +462,9 @@ Route::controller(RaporKokuKelompokController::class)
     Route::delete('/kelompok/{id}', 'destroy')->name('rapor.koku.kelompok.destroy');
     Route::get('/kelompok/{id}/anggota', 'anggota')->name('rapor.koku.kelompok.anggota');
     Route::post('/kelompok/{id}/anggota', 'simpanAnggota')->name('rapor.koku.kelompok.anggota.simpan');
+    Route::get('/kelompok/{id}/anggota/rombel/{rombelId}', 'daftarSiswaRombel')->name('rapor.koku.kelompok.anggota.rombel');
+    Route::delete('/kelompok/{id}/anggota/{anggotaId}', 'hapusAnggota')->name('rapor.koku.kelompok.anggota.hapus');
+    Route::post('/kelompok/{id}/anggota/hapus-massal', 'hapusMassal')->name('rapor.koku.kelompok.anggota.hapus_massal');
   });
 
 Route::controller(RaporKokuNilaiController::class)
