@@ -170,7 +170,7 @@ class RaporKokuKelompokController extends Controller
 
     $anggotaRombel = collect();
     if ($rombel) {
-      $anggotaRombel = RombelAnggota::with('siswa')
+      $anggotaRombel = RombelAnggota::with('siswa.registrasiTerbaru')
         ->where('rombel_id', $rombel->id)
         ->where('semester_id', $kelompok->semester_id)
         ->get()
@@ -211,17 +211,34 @@ class RaporKokuKelompokController extends Controller
     $anggotaRombelIds = RombelAnggota::where('rombel_id', $rombelId)
       ->where('semester_id', $kelompok->semester_id)->pluck('id')->all();
 
+    // Siswa yang sudah tidak aktif (mutasi/keluar/lulus) tidak
+    // boleh DITAMBAH sebagai anggota baru — patokan yang sama
+    // dengan daftar siswa utama. Yang sudah terlanjur anggota
+    // tetap boleh dicentang/dihilangkan centangnya seperti
+    // biasa (penghapusan di bawah tidak berubah).
+    $anggotaAktifIds = RombelAnggota::where('rombel_id', $rombelId)
+      ->where('semester_id', $kelompok->semester_id)
+      ->whereHas('siswa.registrasiTerbaru', fn ($q) => $q->where('status', 'aktif'))
+      ->pluck('id')->all();
+    $sudahAnggotaIds = RaporKokuKelompokAnggota::where('kelompok_id', $kelompok->id)
+      ->whereIn('anggota_rombel_id', $anggotaRombelIds)
+      ->pluck('anggota_rombel_id')->all();
+
     RaporKokuKelompokAnggota::where('kelompok_id', $kelompok->id)
       ->whereIn('anggota_rombel_id', $anggotaRombelIds)
       ->whereNotIn('anggota_rombel_id', $dicentang)
       ->delete();
     foreach ($dicentang as $anggotaId) {
-      if (in_array($anggotaId, $anggotaRombelIds, true)) {
-        RaporKokuKelompokAnggota::firstOrCreate([
-          'kelompok_id' => $kelompok->id,
-          'anggota_rombel_id' => $anggotaId,
-        ]);
+      if (!in_array($anggotaId, $anggotaRombelIds, true)) {
+        continue;
       }
+      if (!in_array($anggotaId, $anggotaAktifIds, true) && !in_array($anggotaId, $sudahAnggotaIds, true)) {
+        continue;
+      }
+      RaporKokuKelompokAnggota::firstOrCreate([
+        'kelompok_id' => $kelompok->id,
+        'anggota_rombel_id' => $anggotaId,
+      ]);
     }
 
     return back()->with('success', 'Anggota kelompok disimpan.');

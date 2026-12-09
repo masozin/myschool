@@ -66,8 +66,10 @@
               <tbody>
                 @foreach ($anggotaRombel as $a)
                   <tr>
-                    <td><input type="checkbox" class="form-check-input centang-anggota" name="anggota_ids[]" value="{{ $a->id }}" @if (in_array($a->id, $terpilih, true)) checked @endif></td>
-                    <td>{{ $a->siswa?->nama_siswa ?? '-' }}</td>
+                    @php($sudahAnggotaBaris = in_array($a->id, $terpilih, true))
+                    @php($aktifBaris = ($a->siswa?->registrasiTerbaru?->status ?? null) === 'aktif')
+                    <td><input type="checkbox" class="form-check-input centang-anggota" name="anggota_ids[]" value="{{ $a->id }}" @if ($sudahAnggotaBaris) checked @endif @if (!$aktifBaris && !$sudahAnggotaBaris) disabled @endif></td>
+                    <td>{{ $a->siswa?->nama_siswa ?? '-' }} @if (!$aktifBaris) <span class="badge bg-label-secondary">Sudah tidak aktif</span> @endif</td>
                     <td>{{ $a->siswa?->nisn ?? '-' }}</td>
                   </tr>
                 @endforeach
