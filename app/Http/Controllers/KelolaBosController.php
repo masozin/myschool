@@ -1083,6 +1083,7 @@ class KelolaBosController extends Controller
         'tahunTerpilih' => null,
         'terbatasRekening' => false,
         'bisaDibatasiRekening' => false,
+        'cariUtuh' => false,
       ]);
     }
 
@@ -1121,11 +1122,30 @@ class KelolaBosController extends Controller
     $tanpaCari = $request->input('tanpa');
     $adaCari = $request->filled('cari') || $request->filled('tanpa');
 
+    // Kata utuh: kata pencarian yang DIAPIT spasi pada
+    // isian mentahnya (mis. " pel ") berarti kata itu
+    // dicocokkan secara utuh. Isian mentah dibaca dari
+    // string kueri karena kerangka memangkas spasi
+    // isian secara bawaan sebelum sampai ke sini;
+    // pilihan diteruskan sebagai parameter utuh=1
+    // (digabungkan ke permintaan) agar tidak hilang
+    // saat berpindah halaman atau mengurutkan.
+    $kueriMentah = [];
+    parse_str((string) ($request->getQueryString() ?? ''), $kueriMentah);
+    $cariMentah = $kueriMentah['cari'] ?? null;
+    $cariUtuh = $request->input('utuh') === '1'
+      || (is_string($cariMentah) && strlen($cariMentah) > 2
+        && str_starts_with($cariMentah, ' ') && str_ends_with($cariMentah, ' ')
+        && trim($cariMentah) !== '');
+    if ($cariUtuh) {
+      $request->merge(['utuh' => '1']);
+    }
+
     $kodeRekeningAda = BosRefAcuanBarang::query()
       ->when($terbatasRekening, fn($x) => $x->whereIn('kode_rekening', $rekeningTerpakai))
       ->when($tahunEfektif !== null, fn($x) => $x->where('tahun', $tahunEfektif))
       ->when($adaCari, function ($x) use ($request, $modeCari, $tanpaCari) {
-        $this->terapkanCariBarang($x, $request->input('cari'), $modeCari, $tanpaCari);
+        $this->terapkanCariBarang($x, $request->input('cari'), $modeCari, $tanpaCari, $cariUtuh);
       })
       ->distinct()->orderBy('kode_rekening')->pluck('kode_rekening')
       ->filter()->values()->all();
@@ -1149,7 +1169,7 @@ class KelolaBosController extends Controller
       ->when($request->filled('blok'), fn($x) => $x->where('blok_id', 'like', $request->input('blok') . '%'))
       ->when($request->filled('rekening'), fn($x) => $x->where('kode_rekening', $request->input('rekening')))
       ->when($adaCari, function ($x) use ($request, $modeCari, $tanpaCari) {
-        $this->terapkanCariBarang($x, $request->input('cari'), $modeCari, $tanpaCari);
+        $this->terapkanCariBarang($x, $request->input('cari'), $modeCari, $tanpaCari, $cariUtuh);
       });
 
     // Urutan Nama menurut NAMA BARANG ASLI (potongan
@@ -1268,6 +1288,7 @@ class KelolaBosController extends Controller
       'bisaTulisAlias' => $this->bisaTulisAlias(),
       'terbatasRekening' => $terbatasRekening,
       'bisaDibatasiRekening' => $rekeningTerpakai !== [],
+      'cariUtuh' => $cariUtuh,
     ]);
   }
 
@@ -1294,8 +1315,15 @@ class KelolaBosController extends Controller
    * SUBSTRING_INDEX hanya ada di MySQL/MariaDB; di
    * mesin lain sasaran nama barang jatuh ke nama
    * lengkap.
+   *
+   * Kata utuh ($utuh): setiap kata pencarian harus
+   * berdiri sendiri persis sama pada sasaran — tanda
+   * pisah (spasi, -, /, kurung) diseragamkan menjadi
+   * spasi lalu kata dicari sebagai " kata " di dalam
+   * sasaran yang diapit spasi. Sasaran mengikuti mode
+   * (nama barang / nama lengkap) seperti biasa.
    */
-  private function terapkanCariBarang($kueri, mixed $cari, string $mode = 'kata-barang', mixed $tanpa = null): void
+  private function terapkanCariBarang($kueri, mixed $cari, string $mode = 'kata-barang', mixed $tanpa = null, bool $utuh = false): void
   {
     $cari = trim((string) ($cari ?? ''));
     $tanpa = trim((string) ($tanpa ?? ''));
@@ -1321,13 +1349,15 @@ class KelolaBosController extends Controller
     }
 
     $kataList = preg_split('/\s+/', $cari) ?: [];
-    $kueri->where(function ($y) use ($cari, $kataList, $sasaran, $modeKata, $esc) {
+    $kueri->where(function ($y) use ($cari, $kataList, $sasaran, $modeKata, $esc, $utuh) {
       $y->where('id_barang', 'like', '%' . $cari . '%')
         ->orWhere('kode_rekening', 'like', '%' . $cari . '%')
-        ->orWhere(function ($z) use ($kataList, $sasaran, $modeKata, $esc) {
+        ->orWhere(function ($z) use ($kataList, $sasaran, $modeKata, $esc, $utuh) {
           foreach ($kataList as $kata) {
             $e = $esc($kata);
-            if (!$modeKata) {
+            if ($utuh) {
+              $z->whereRaw("CONCAT(' ', REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE({$sasaran}, '-', ' '), '/', ' '), '(', ' '), ')', ' '), '[', ' '), ']', ' '), ' ') LIKE ?", ['% ' . $e . ' %']);
+            } elseif (!$modeKata) {
               $z->whereRaw("{$sasaran} LIKE ?", ['%' . $e . '%']);
             } else {
               $z->where(function ($w) use ($e, $sasaran) {
