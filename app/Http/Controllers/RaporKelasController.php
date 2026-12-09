@@ -730,6 +730,49 @@ class RaporKelasController extends Controller
       $nilaiEkskulPerSiswa[$ne->anggota_rombel_id][$ne->kelas_ekskul_id] = true;
     }
 
+    // Peta mapel wajib periksa. Mapel induk PAYUNG (agama
+    // netral & seni gabungan) tidak pernah menyimpan nilai
+    // sendiri — nilainya tinggal di master cabangnya — jadi
+    // induk tidak diperiksa sebagai mapel tersendiri: agama
+    // dinilai lewat cabang sesuai agama siswa, seni lewat
+    // cabang terpilih pengampunya. Tanpa ini induk selalu
+    // terbaca kurang dan finalisasi tidak pernah lolos.
+    $masterBiasa = [];
+    $indukAgama = null;
+    $indukSeniPengampu = null;
+    foreach ($pengampu as $p) {
+      $master = $p->mapping?->masterMapel;
+      if (!$master) {
+        continue;
+      }
+      if (($master->grup_induk ?? null) === 'AGAMA' && $master->indukAgama() && $this->varianAgamaMaster($master) === null) {
+        $indukAgama = $master;
+        continue;
+      }
+      if ($master->indukSeni()) {
+        $indukSeniPengampu = $p;
+        continue;
+      }
+      $masterBiasa[$master->id] = $master;
+    }
+    // Keluarga cabang agama: cabang yang tertaut ke induk
+    // digabung cabang yang sudah ber-pengampu di rombel ini.
+    $cabangAgama = [];
+    if ($indukAgama) {
+      foreach ($indukAgama->cabang as $m) {
+        if ($this->varianAgamaMaster($m) !== null) {
+          $cabangAgama[$m->id] = $m;
+        }
+      }
+      foreach ($masterBiasa as $m) {
+        if (($m->grup_induk ?? null) === 'AGAMA' && $this->varianAgamaMaster($m) !== null) {
+          $cabangAgama[$m->id] = $m;
+        }
+      }
+    }
+    $indukSeniMaster = $indukSeniPengampu?->mapping?->masterMapel;
+    $seniTerpilih = $indukSeniPengampu?->cabangTerpilih;
+
     $cek = [];
     $jmlSiap = 0;
     foreach ($anggota as $a) {
@@ -737,11 +780,36 @@ class RaporKelasController extends Controller
       $kurangMapel = [];
       $deskripsiKurang = [];
       $semuaFinal = true;
-      foreach ($pengampu as $p) {
-        $master = $p->mapping?->masterMapel;
-        if (!$master) {
-          continue;
+
+      $wajib = $masterBiasa;
+      if ($indukAgama) {
+        if ($agamaSiswa !== null) {
+          $cabangSiswa = null;
+          foreach ($cabangAgama as $m) {
+            if ($this->varianAgamaMaster($m) === $agamaSiswa) {
+              $cabangSiswa = $m;
+              break;
+            }
+          }
+          // Agama siswa tidak punya master cabang: yang
+          // ditandai kurang adalah induknya (nilainya memang
+          // belum bisa diisi di mana pun).
+          $wajib[$cabangSiswa?->id ?? $indukAgama->id] = $cabangSiswa ?? $indukAgama;
+        } elseif ($cabangAgama === []) {
+          $wajib[$indukAgama->id] = $indukAgama;
+        } else {
+          // Agama siswa tidak terbaca: semua cabang keluarga
+          // wajib diperiksa (semantik lama pemeriksaan varian).
+          foreach ($cabangAgama as $m) {
+            $wajib[$m->id] = $m;
+          }
         }
+      }
+      if ($indukSeniPengampu && $indukSeniMaster) {
+        $wajib[$seniTerpilih?->id ?? $indukSeniMaster->id] = $seniTerpilih ?? $indukSeniMaster;
+      }
+
+      foreach ($wajib as $master) {
         $varian = $this->varianAgamaMaster($master);
         if ($varian !== null && $agamaSiswa !== null && $agamaSiswa !== $varian) {
           continue; // varian agama lain — bukan kewajiban siswa ini
