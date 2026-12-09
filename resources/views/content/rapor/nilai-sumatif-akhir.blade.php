@@ -25,11 +25,13 @@
     .kisi-scroll thead .kolom-no, .kisi-scroll thead .kolom-nama { z-index: 4; }
   </style>
 
-  <div class="alert alert-info">
-    Anda sedang menginput <strong>Nilai Sumatif Akhir</strong> untuk pelajaran
-    <strong>{{ $pengampu->namaMapelTampil() }}</strong>, kelas
-    <strong>{{ $pengampu->rombel?->nama_rombel }}</strong>,
-    {{ $semester?->semester }} {{ $semester?->tahun_pelajaran }}.
+  {{-- Tombol kembali di atas, sebelah kiri keterangan halaman
+       (perintah pemilik 2026-12-09); keterangan dipersingkat. --}}
+  <div class="d-flex align-items-center gap-3 mb-4">
+    <a href="{{ route('rapor.nilai.grid', $pengampu->id) }}" class="btn btn-outline-secondary btn-sm text-nowrap"><i class="ri ri-arrow-left-line me-1"></i>Kembali</a>
+    <div class="alert alert-info mb-0 flex-grow-1">
+      <strong>Nilai Sumatif Akhir</strong> {{ $pengampu->namaMapelTampil() }} kelas {{ $pengampu->rombel?->nama_rombel }}
+    </div>
   </div>
 
   <div class="card mb-4">
@@ -37,7 +39,6 @@
       <h5 class="card-title mb-0">
         Input Nilai Sumatif Akhir — {{ $pengampu->namaMapelTampil() }} — {{ $pengampu->rombel?->nama_rombel }}
       </h5>
-      <a href="{{ route('rapor.nilai.grid', $pengampu->id) }}" class="btn btn-outline-secondary btn-sm">Kembali ke Pratinjau</a>
     </div>
     <div class="card-body">
       <p class="text-muted mb-0">
