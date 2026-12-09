@@ -80,6 +80,11 @@ Route::controller(WilayahController::class)->group(function () {
 Route::get('/', [WebSekolahController::class, 'beranda'])->name('web-sekolah.beranda');
 Route::get('/dashboard', fn() => redirect()->route('home'));
 
+// Penjaga sesi: dipanggil berkala oleh halaman yang terbuka
+// (layouts/sections/scripts) agar sesi tidak kedaluwarsa di
+// tengah pekerjaan. Tanpa isi; kehadirannya yang penting.
+Route::get('/sesi-ping', fn() => response()->noContent())->name('sesi.ping');
+
 // Cek SKHU Publik
 Route::get('/validasi-kelulusan', [ValidasiKelulusan::class, 'index'])->name('validasi-kelulusan.index');
 

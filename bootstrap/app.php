@@ -6,6 +6,7 @@ use App\Http\Middleware\SemesterSessionMiddleware;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Session\TokenMismatchException;
 
 return Application::configure(basePath: dirname(__DIR__))
   ->withRouting(
@@ -45,5 +46,21 @@ return Application::configure(basePath: dirname(__DIR__))
       return response()->view('errors.fitur-nonaktif', [
         'kodeFitur' => $e->kodeFitur,
       ], 403);
+    });
+
+    // Sesi kedaluwarsa (419 Page Expired): jangan tampilkan
+    // halaman polos bawaan Laravel. Tampilkan halaman khusus
+    // errors/419 yang menjelaskan keadaan dan menyediakan
+    // tombol Masuk Kembali / Ke Halaman Utama — keduanya
+    // tautan biasa, jadi tidak membawa token basi. Permintaan
+    // AJAX/JSON tetap menerima 419 berisi pesan.
+    $exceptions->render(function (TokenMismatchException $e, $request) {
+      if ($request->expectsJson()) {
+        return response()->json([
+          'message' => 'Sesi Anda telah berakhir karena lama tidak digunakan. Muat ulang halaman lalu coba lagi.',
+        ], 419);
+      }
+
+      return response()->view('errors.419', [], 419);
     });
   })->create();

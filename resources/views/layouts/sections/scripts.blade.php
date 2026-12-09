@@ -56,3 +56,14 @@
     }
   }, { passive: true });
 </script>
+
+<script>
+  // Penjaga sesi: selama ada halaman aplikasi yang terbuka
+  // (termasuk halaman masuk), sesi diperpanjang berkala agar
+  // tidak kedaluwarsa saat aplikasi lama dibiarkan — kedaluwarsa
+  // itulah yang memunculkan Page Expired ketika pengguna
+  // akhirnya menekan tombol Masuk/Keluar atau menyimpan.
+  setInterval(function () {
+    fetch('{{ route('sesi.ping') }}', { credentials: 'same-origin' }).catch(function () {});
+  }, 15 * 60 * 1000);
+</script>
