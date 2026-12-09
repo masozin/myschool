@@ -53,8 +53,10 @@ class MenuServiceProvider extends ServiceProvider
           $horizontalMenuData->menu = $this->cabutMenuNilaiEkskul($horizontalMenuData->menu);
         }
 
-        // Menu Rapor Kelas hanya untuk Guru yang benar-benar
-        // wali kelas di semester aktif, dan Nilai Kokurikuler
+        // Menu Rapor Kelas & Leger Rapor hanya untuk Guru yang
+        // benar-benar wali kelas di semester aktif (leger pun
+        // halamannya hanya melayani rombel wali sendiri), dan
+        // Nilai Kokurikuler
         // hanya untuk Guru yang mengoordinasikan kelompok
         // kokurikuler semester ini (perintah pemilik 2026-12-09):
         // bagi guru lain kedua halaman itu selalu kosong. Peran
@@ -66,6 +68,7 @@ class MenuServiceProvider extends ServiceProvider
           $cabut = [];
           if (!$this->guruAdalahWaliKelas($user)) {
             $cabut[] = 'rapor.kelas';
+            $cabut[] = 'rapor.leger';
           }
           if (!$this->guruKoordinatorKoku($user)) {
             $cabut[] = 'rapor.koku.nilai';
