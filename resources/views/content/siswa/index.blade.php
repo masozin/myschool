@@ -71,6 +71,7 @@
     @unless (isset($rombel))
     <!-- Tampilan Layar Sedang & Besar (sm ke atas) -->
     <div class="d-none d-sm-flex gap-2">
+      @hasanyrole('Admin|Operator Sekolah')
       <button id="tambah-siswa" class="btn btn-primary btn-sm" data-bs-toggle="modal"
         data-bs-target="#modal-form-siswa">
         <i class="ri ri-add-line me-1"></i>
@@ -80,6 +81,7 @@
         <i class="ri ri-file-excel-line me-1"></i>
         <span class="d-none d-lg-inline-block">Impor Siswa</span>
       </button>
+      @endhasanyrole
       @hasanyrole('Admin|Operator Sekolah')
       <a href="{{ route('siswa.impor-dapodik.index') }}" class="btn btn-warning btn-sm">
         <i class="ri ri-refresh-line me-1"></i>
@@ -105,6 +107,7 @@
         <i class="ri ri-more-2-fill me-1"></i> Menu
       </button>
       <ul class="dropdown-menu dropdown-menu-end">
+        @hasanyrole('Admin|Operator Sekolah')
         <li>
           <button class="dropdown-item text-primary btn-tambah-siswa" data-bs-toggle="modal"
             data-bs-target="#modal-form-siswa">
@@ -116,6 +119,7 @@
             <i class="ri ri-file-excel-line me-2"></i> Impor Siswa
           </button>
         </li>
+        @endhasanyrole
         @hasanyrole('Admin|Operator Sekolah')
         <li>
           <a class="dropdown-item text-warning" href="{{ route('siswa.impor-dapodik.index') }}">
@@ -1012,12 +1016,14 @@
                       title="Detail Siswa">
                       <i class="ri ri-eye-line icon-18px"></i>
                     </a>
+                    ${full.boleh_edit ? `
                     <button class="btn btn-icon btn-text-secondary btn-sm rounded-pill edit-record sem-lock"
                       data-id="${full.id}"
                       data-bs-toggle="modal" data-bs-target="#modal-form-siswa"
                       title="Edit Siswa">
                       <i class="ri ri-edit-box-line icon-18px text-primary"></i>
-                    </button>
+                    </button>` : ''}
+                    ${full.boleh_status ? `
                     <button class="btn btn-icon btn-text-secondary btn-sm rounded-pill update-status-btn sem-lock"
                       title="status"
                       data-id="${full.id}"
@@ -1025,7 +1031,7 @@
                       data-tgl-keluar="${tglKeluar}"
                       data-bs-toggle="modal" data-bs-target="#modal-status-siswa">
                       <i class="ri ri-logout-circle-r-line icon-18px text-danger"></i>
-                    </button>
+                    </button>` : ''}
                   </div>`;
             }
           }

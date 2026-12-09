@@ -274,7 +274,7 @@ Route::controller(SiswaDapodikController::class)
 Route::controller(SiswaController::class)
   ->prefix('siswa')
   ->name('siswa.')
-  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah|Guru'])
+  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah|Guru|Kepala Sekolah|Bendahara'])
   ->group(function () {
     Route::get('/', 'index')->name('index');
     Route::get('/{id}/show', 'show')->name('show');
