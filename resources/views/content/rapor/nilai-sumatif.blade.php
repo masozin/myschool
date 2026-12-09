@@ -294,24 +294,17 @@
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
         </div>
         <div class="modal-body">
-          <div class="alert alert-danger py-2 d-none" id="kelola-target-galat"></div>
           @if ($targetTerkunci)
             <div class="alert alert-warning py-2">Daftar ini hanya untuk dilihat: nilai mapel ini sudah dikirim atau rombel sudah difinalisasi, sehingga target tidak bisa ditambah, diubah, atau dihapus.</div>
           @endif
-          <form id="form-kelola-target" class="row g-2 align-items-end mb-3">
-            <div class="col-md-3">
-              <label class="form-label" for="kelola-kode">Kode (boleh kosong)</label>
-              <input type="text" id="kelola-kode" class="form-control" maxlength="20" placeholder="mis. KD.1" @if ($targetTerkunci) disabled @endif>
+          {{-- Isian tambah/ubah target kini di modal formulir
+               tersendiri di atas modal daftar ini (perintah
+               pemilik 2026-12-09) agar teks target leluasa. --}}
+          @if (!$targetTerkunci)
+            <div class="d-flex justify-content-end mb-3">
+              <button type="button" class="btn btn-primary" id="btn-buka-tambah-target"><i class="ri ri-add-line me-1"></i>Tambah Target</button>
             </div>
-            <div class="col-md-6">
-              <label class="form-label" for="kelola-teks">Teks Target Capaian</label>
-              <input type="text" id="kelola-teks" class="form-control" maxlength="500" placeholder="teks target capaian" @if ($targetTerkunci) disabled @endif>
-            </div>
-            <div class="col-md-3 d-flex gap-2">
-              <button type="submit" class="btn btn-primary flex-grow-1" id="btn-kelola-simpan" @if ($targetTerkunci) disabled @endif>Tambah Target</button>
-              <button type="button" class="btn btn-outline-secondary d-none" id="btn-kelola-batal">Batal</button>
-            </div>
-          </form>
+          @endif
           <div class="table-responsive">
             <table class="table table-sm align-middle mb-0">
               <thead>
@@ -327,6 +320,34 @@
           <p class="text-muted small mt-2 mb-0">Target yang sedang dipakai penilaian tidak bisa dihapus. Perubahan di sini langsung memperbarui pilihan target pada Tambah &amp; Ubah Penilaian.</p>
         </div>
       </div>
+    </div>
+  </div>
+
+  {{-- Modal formulir target capaian (tambah & ubah), bertumpuk
+       di atas modal Kelola Target Capaian --}}
+  <div class="modal fade" id="modal-form-target" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+      <form id="form-kelola-target" class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="judul-form-target">Tambah Target Capaian</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <div class="modal-body">
+          <div class="alert alert-danger py-2 d-none" id="kelola-target-galat"></div>
+          <div class="mb-3">
+            <label class="form-label" for="kelola-kode">Kode (boleh kosong)</label>
+            <input type="text" id="kelola-kode" class="form-control" maxlength="20" placeholder="mis. KD.1">
+          </div>
+          <div class="mb-0">
+            <label class="form-label" for="kelola-teks">Teks Target Capaian</label>
+            <textarea id="kelola-teks" class="form-control" rows="3" maxlength="500" placeholder="teks target capaian" required></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+          <button type="submit" class="btn btn-primary" id="btn-kelola-simpan">Tambah Target</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -490,7 +511,9 @@
       var inKode = document.getElementById('kelola-kode');
       var inTeks = document.getElementById('kelola-teks');
       var btnSimpan = document.getElementById('btn-kelola-simpan');
-      var btnBatal = document.getElementById('btn-kelola-batal');
+      var modalFormEl = document.getElementById('modal-form-target');
+      var judulForm = document.getElementById('judul-form-target');
+      var btnTambahBaru = document.getElementById('btn-buka-tambah-target');
       var editId = null;
       var csrf = '{{ csrf_token() }}';
       var urlTambah = @json(route('rapor.nilai.target_cepat', $pengampu->id));
@@ -574,7 +597,15 @@
         editId = null;
         form.reset();
         btnSimpan.textContent = 'Tambah Target';
-        btnBatal.classList.add('d-none');
+        if (judulForm) judulForm.textContent = 'Tambah Target Capaian';
+      }
+      function bukaFormTarget() {
+        galat.classList.add('d-none');
+        bootstrap.Modal.getOrCreateInstance(modalFormEl).show();
+      }
+      function tutupFormTarget() {
+        var m = bootstrap.Modal.getInstance(modalFormEl);
+        if (m) m.hide();
       }
       function mulaiUbah(id) {
         var t = stateTarget.find(function (x) { return x.id === id; });
@@ -583,10 +614,18 @@
         inKode.value = t.kode || '';
         inTeks.value = t.teks || '';
         btnSimpan.textContent = 'Simpan Perubahan';
-        btnBatal.classList.remove('d-none');
-        inTeks.focus();
+        if (judulForm) judulForm.textContent = 'Ubah Target Capaian';
+        bukaFormTarget();
       }
-      btnBatal.addEventListener('click', modeTambah);
+      if (btnTambahBaru) {
+        btnTambahBaru.addEventListener('click', function () {
+          modeTambah();
+          bukaFormTarget();
+        });
+      }
+      if (modalFormEl) {
+        modalFormEl.addEventListener('shown.bs.modal', function () { inTeks.focus(); });
+      }
       form.addEventListener('submit', function (e) {
         e.preventDefault();
         galat.classList.add('d-none');
@@ -610,6 +649,7 @@
           }
           if (hasil.data.targets) terapkanTargets(hasil.data.targets);
           toastOk(sedangUbah ? (hasil.data.message || 'Target capaian diperbarui.') : 'Target capaian ditambahkan.');
+          tutupFormTarget();
           modeTambah();
         }).catch(function () {
           btnSimpan.disabled = false;
