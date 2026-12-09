@@ -253,6 +253,77 @@ class RaporNilaiController extends Controller
         ->values();
     }
 
+    // Baris cabang agama yang terjangkau lewat modal pada
+    // baris induknya juga tidak ditampilkan terpisah
+    // (perintah pemilik 2026-12-09): berbeda dengan seni,
+    // modal pilihan agama TETAP muncul setiap kali Isi Nilai
+    // ditekan — kelas campuran memang mengharuskan guru
+    // memilih agama yang akan diisi — tetapi daftar cukup
+    // memuat baris induknya. Progres baris induk = gabungan
+    // seluruh cabang agama milik guru itu di rombel tersebut.
+    // Induk warisan yang masih memegang nilai akhir sendiri
+    // tidak diganggu: baris-barisnya tampil seperti biasa.
+    $sembunyiAgama = [];
+    foreach ($pilihanAgama as $indukId => $a) {
+      if (!empty($naPerPengampu[$indukId])) {
+        continue;
+      }
+      $cabangIds = [];
+      foreach ($a['pilihan'] ?? [] as $pil) {
+        if (!empty($pil['pengampu_id'])) {
+          $cabangIds[] = (int) $pil['pengampu_id'];
+        }
+      }
+      if ($cabangIds === []) {
+        continue;
+      }
+      $totalLayak = 0;
+      $terisiGab = 0;
+      $finalGab = 0;
+      $selTotalGab = 0;
+      $selTerisiGab = 0;
+      foreach ($cabangIds as $cid) {
+        $cp = $pengampu->firstWhere('id', $cid);
+        if (!$cp) {
+          continue;
+        }
+        $totalLayak += max(0, ($siswaPerRombel[$cp->rombel_id] ?? 0) - count($this->blokirAgama($cp)));
+        $naC = $naPerPengampu[$cid] ?? [];
+        $terisiGab += (int) ($naC['draf'] ?? 0) + (int) ($naC['final'] ?? 0);
+        $finalGab += (int) ($naC['final'] ?? 0);
+        $selTotalGab += $progres[$cid]['sel_total'] ?? 0;
+        $selTerisiGab += $progres[$cid]['sel_terisi'] ?? 0;
+        $sembunyiAgama[] = $cid;
+      }
+      if ($totalLayak > 0 || $selTotalGab > 0) {
+        $indukPengampu = $pengampu->firstWhere('id', $indukId);
+        if ($totalLayak > 0 && $finalGab >= $totalLayak) {
+          $statusGab = isset($finalisasiPerRombel[$indukPengampu?->rombel_id]) ? 'FINAL' : 'Dikirim';
+          $kelasGab = 'bg-success';
+        } elseif ($totalLayak > 0 && $terisiGab >= $totalLayak && $selTerisiGab >= $selTotalGab) {
+          $statusGab = 'Lengkap, belum final';
+          $kelasGab = 'bg-label-primary';
+        } elseif ($terisiGab > 0 || $selTerisiGab > 0) {
+          $statusGab = 'Sedang diisi';
+          $kelasGab = 'bg-label-warning';
+        } else {
+          $statusGab = 'Belum diisi';
+          $kelasGab = 'bg-label-secondary';
+        }
+        $progres[$indukId] = [
+          'total' => $totalLayak, 'terisi' => $terisiGab,
+          'sel_total' => $selTotalGab, 'sel_terisi' => $selTerisiGab,
+          'persen' => $selTotalGab > 0 ? (int) round($selTerisiGab / $selTotalGab * 100) : 0,
+          'status' => $statusGab, 'kelas' => $kelasGab,
+        ];
+      }
+    }
+    if ($sembunyiAgama) {
+      $pengampu = $pengampu
+        ->reject(fn ($p) => in_array($p->id, $sembunyiAgama, true))
+        ->values();
+    }
+
     return view('content.rapor.nilai-index', compact('semester', 'pengampu', 'progres', 'pilihanAgama', 'pilihanSeni'));
   }
 
