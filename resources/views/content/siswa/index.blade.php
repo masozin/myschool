@@ -57,15 +57,15 @@
       </select>
       @endhasrole
 
-      @hasrole('Operator Sekolah')
+      @if (!empty($rombels) && !isset($rombel))
       <select id="filter_rombel" class="form-select form-select-sm" style="width:150px">
         <option value="">Semua Rombel</option>
         @foreach ($rombels as $r)
-        <option value="{{ $r->id }}">{{ $r->nama_rombel }}</option>
+        <option value="{{ $r->id }}" @selected(($rombelBawaanId ?? null) == $r->id)>{{ $r->nama_rombel }}</option>
         @endforeach
         <option value="Tanpa Rombel">Tanpa Rombel</option>
       </select>
-      @endhasrole
+      @endif
     </div>
 
     @unless (isset($rombel))

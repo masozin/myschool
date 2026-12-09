@@ -71,7 +71,7 @@ class MenuServiceProvider extends ServiceProvider
           $pintasan[] = (object) [
             'icon' => 'menu-icon icon-base ri ri-team-line',
             'name' => 'Data Siswa',
-            'slug' => 'siswa.pintasan',
+            'slug' => 'siswa',
             'url' => '/siswa',
           ];
         }
@@ -222,21 +222,21 @@ class MenuServiceProvider extends ServiceProvider
       (object) [
         'icon' => 'menu-icon icon-base ri ri-calendar-check-line',
         'name' => 'Presensi',
-        'slug' => 'wali.kelas.presensi',
+        'slug' => 'presensi.index',
         'url' => '/presensi',
         'url_check' => '/presensi',
       ],
       (object) [
         'icon' => 'menu-icon icon-base ri ri-file-list-3-line',
         'name' => 'Rekap Presensi',
-        'slug' => 'wali.kelas.rekap',
+        'slug' => 'presensi.rekap',
         'url' => '/presensi/rekap',
         'url_check' => '/presensi/rekap',
       ],
       (object) [
         'icon' => 'menu-icon icon-base ri ri-book-open-line',
         'name' => 'Rapor Kelas',
-        'slug' => 'wali.kelas.rapor',
+        'slug' => 'rapor.kelas',
         'url' => '/rapor/kelas',
         'url_check' => '/rapor/kelas',
       ],

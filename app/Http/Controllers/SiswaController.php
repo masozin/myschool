@@ -51,7 +51,19 @@ class SiswaController extends Controller
     // pilihan sekolah tujuan mutasi masuk
     $semuaSekolah = Sekolah::with('detailTerbaru')->get();
 
-    return view('content.siswa.index', compact('sekolahs', 'rombels', 'semuaSekolah'));
+    // Bawaan pilihan rombel: guru yang wali kelas mulai dari
+    // rombel pertamanya (perintah pemilik 2026-12-09); peran
+    // lain mulai dari semua rombel.
+    $rombelBawaanId = null;
+    if ($user->hasRole('Guru') && $user->ptk) {
+      $rombelBawaanId = Rombel::where('ptk_id', $user->ptk->id)
+        ->where('semester_id', $semesterId)
+        ->orderBy('tingkat')
+        ->orderBy('nama_rombel')
+        ->value('id');
+    }
+
+    return view('content.siswa.index', compact('sekolahs', 'rombels', 'semuaSekolah', 'rombelBawaanId'));
   }
 
   public function show($id)
