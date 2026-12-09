@@ -508,6 +508,7 @@ Route::controller(RaporEkskulKelasController::class)
     Route::post('/kelas/{id}/peserta', 'simpanPeserta')->name('rapor.ekskul.kelas.peserta.simpan');
     Route::get('/kelas/{id}/peserta/rombel/{rombelId}', 'daftarSiswaRombel')->name('rapor.ekskul.kelas.peserta.rombel');
     Route::delete('/kelas/{id}/peserta/{pesertaId}', 'hapusPeserta')->name('rapor.ekskul.kelas.peserta.hapus');
+    Route::post('/kelas/{id}/peserta/hapus-massal', 'hapusMassal')->name('rapor.ekskul.kelas.peserta.hapus_massal');
   });
 
 Route::controller(RaporEkskulNilaiController::class)

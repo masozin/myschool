@@ -291,8 +291,8 @@ class RaporEkskulKelasController extends Controller
     return back()->with('success', "Anggota kelas ekskul ditambahkan: {$baru} siswa baru" . ($baru < $anggota->count() ? ' (sisanya sudah menjadi anggota)' : '') . '.');
   }
 
-  /** Keluarkan satu anggota dari kelas ekskul. */
-  public function hapusPeserta(int $id, int $pesertaId)
+  /** Keluarkan satu anggota dari kelas ekskul (AJAX: tanpa muat ulang). */
+  public function hapusPeserta(Request $request, int $id, int $pesertaId)
   {
     $this->pastikanAkses();
     $kelas = $this->muatKelas($id);
@@ -301,12 +301,49 @@ class RaporEkskulKelasController extends Controller
       ->findOrFail($pesertaId);
     $rombelId = (int) ($peserta->anggotaRombel?->rombel_id ?? 0);
     if ($rombelId && $this->rombelSudahFinalisasi($rombelId, (int) $kelas->semester_id)) {
-      return back()->with('error', 'Anggota ini tidak bisa dikeluarkan: rapor rombelnya sudah difinalisasi. Buka kunci finalisasi rombel tersebut dulu bila memang perlu mengubah peserta.');
+      $pesan = 'Anggota ini tidak bisa dikeluarkan: rapor rombelnya sudah difinalisasi. Buka kunci finalisasi rombel tersebut dulu bila memang perlu mengubah peserta.';
+      if ($request->expectsJson()) {
+        return response()->json(['ok' => false, 'pesan' => $pesan], 422);
+      }
+      return back()->with('error', $pesan);
     }
     $nama = $peserta->anggotaRombel?->siswa?->nama_siswa ?? 'Siswa';
     $peserta->delete();
 
+    if ($request->expectsJson()) {
+      return response()->json(['ok' => true, 'nama' => $nama]);
+    }
+
     return back()->with('success', "Anggota dikeluarkan: {$nama}. Nilai ekskul yang sudah terlanjur tersimpan tetap ada di data rapor siswa.");
   }
 
+  /** Keluarkan banyak anggota sekaligus dari daftar tercentang (AJAX). */
+  public function hapusMassal(Request $request, int $id)
+  {
+    $this->pastikanAkses();
+    $kelas = $this->muatKelas($id);
+    $ids = array_values(array_unique(array_map('intval', (array) $request->input('peserta_ids', []))));
+    if ($ids === []) {
+      return response()->json(['ok' => false, 'pesan' => 'Belum ada anggota yang dipilih.'], 422);
+    }
+
+    $peserta = $kelas->peserta()
+      ->with(['anggotaRombel.siswa', 'anggotaRombel.rombel'])
+      ->whereIn('id', $ids)->get();
+    if ($peserta->count() !== count($ids)) {
+      return response()->json(['ok' => false, 'pesan' => 'Sebagian anggota tidak ditemukan di kelas ini.'], 422);
+    }
+
+    $terkunci = $peserta->first(fn ($p) => ($p->anggotaRombel?->rombel_id ?? 0)
+      && $this->rombelSudahFinalisasi((int) $p->anggotaRombel->rombel_id, (int) $kelas->semester_id));
+    if ($terkunci) {
+      $namaRombel = $terkunci->anggotaRombel?->rombel?->nama_rombel ?? '-';
+      return response()->json(['ok' => false, 'pesan' => "Ada anggota dari rombel {$namaRombel} yang rapornya sudah difinalisasi — keanggotaannya tidak bisa diubah. Buka kunci finalisasi rombel itu dulu, atau batalkan pilihan pada anggota tersebut."], 422);
+    }
+
+    $jumlah = $peserta->count();
+    $kelas->peserta()->whereIn('id', $ids)->delete();
+
+    return response()->json(['ok' => true, 'terhapus' => $jumlah]);
+  }
 }

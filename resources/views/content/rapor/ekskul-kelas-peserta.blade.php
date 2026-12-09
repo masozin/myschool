@@ -32,23 +32,26 @@
     <div class="card-body">
       <p class="text-muted">
         Pembina: <strong>{{ $kelas->pembina?->nama_ptk ?? '— belum ditunjuk —' }}</strong>.
-        Saat ini kelas berisi <strong>{{ $anggotaSaatIni->count() }} siswa</strong>.
+        Saat ini kelas berisi <strong id="jumlah-anggota">{{ $anggotaSaatIni->count() }}</strong> siswa.
         Mengeluarkan anggota memakai tombol Hapus pada barisnya; anggota dari rombel yang rapornya
         sudah difinalisasi tidak bisa diubah keanggotaannya.
       </p>
 
-      @if ($anggotaSaatIni->isEmpty())
-        <p class="text-muted mb-0">Belum ada anggota. Klik <strong>Tambah Anggota</strong> untuk memilih siswa dari rombel mana pun.</p>
-      @else
+      <p id="anggota-kosong" class="text-muted mb-0 @if ($anggotaSaatIni->isNotEmpty()) d-none @endif">Belum ada anggota. Klik <strong>Tambah Anggota</strong> untuk memilih siswa dari rombel mana pun.</p>
+      <div id="wadah-tabel-anggota" @if ($anggotaSaatIni->isEmpty()) class="d-none" @endif>
+        <div class="mb-3">
+          <button type="button" class="btn btn-danger btn-sm" id="btn-hapus-terpilih" disabled><i class="ri ri-delete-bin-line me-1"></i>Hapus Terpilih (<span id="jumlah-terpilih-hapus">0</span>)</button>
+        </div>
         <div class="table-responsive">
-          <table class="table table-sm align-middle mb-0">
+          <table class="table table-sm align-middle mb-0" id="tabel-anggota">
             <thead>
-              <tr><th style="width:3.5rem">No</th><th>Nama Siswa</th><th>Rombel Asal</th><th style="width:7rem">Aksi</th></tr>
+              <tr><th style="width:3rem"><input type="checkbox" class="form-check-input" id="centang-semua-anggota"></th><th style="width:3.5rem">No</th><th>Nama Siswa</th><th>Rombel Asal</th><th style="width:7rem">Aksi</th></tr>
             </thead>
             <tbody>
               @foreach ($anggotaSaatIni as $p)
                 @php($terkunciBaris = in_array((int) ($p->anggotaRombel?->rombel_id ?? 0), $rombelFinalisasi, true))
-                <tr>
+                <tr data-peserta-id="{{ $p->id }}">
+                  <td><input type="checkbox" class="form-check-input centang-anggota" value="{{ $p->id }}" @if ($terkunciBaris) disabled @endif></td>
                   <td>{{ $loop->iteration }}</td>
                   <td>{{ $p->anggotaRombel?->siswa?->nama_siswa ?? '-' }}</td>
                   <td>{{ $p->anggotaRombel?->rombel?->nama_rombel ?? '-' }}</td>
@@ -68,7 +71,7 @@
             </tbody>
           </table>
         </div>
-      @endif
+      </div>
     </div>
   </div>
 
@@ -92,10 +95,6 @@
               <label for="modal-pilih-rombel">Rombel</label>
             </div>
             <div id="modal-info-kunci" class="alert alert-warning py-2 d-none">Rapor rombel ini sudah <strong>difinalisasi</strong> — pesertanya tidak bisa diubah.</div>
-            <div class="form-check mb-2">
-              <input type="checkbox" class="form-check-input" id="modal-centang-semua">
-              <label class="form-check-label" for="modal-centang-semua">Centang semua</label>
-            </div>
             <div id="modal-daftar-siswa" style="max-height:320px;overflow-y:auto">
               <p class="text-muted mb-0">Memuat daftar siswa…</p>
             </div>
@@ -120,7 +119,7 @@
       var selRombel = document.getElementById('modal-pilih-rombel');
       var wadah = document.getElementById('modal-daftar-siswa');
       var infoKunci = document.getElementById('modal-info-kunci');
-      var centangSemua = document.getElementById('modal-centang-semua');
+      function kotakSemua() { return wadah.querySelector('#modal-centang-semua'); }
       var jumlahEl = document.getElementById('jumlah-terpilih');
       var btnSimpan = document.getElementById('btn-simpan-anggota');
 
@@ -136,17 +135,17 @@
       }
 
       function segarkanCentangSemua() {
+        var semua = kotakSemua();
+        if (!semua) return;
         var aktif = wadah.querySelectorAll('.centang-siswa:not([disabled])');
         var n = 0;
         aktif.forEach(function (k) { if (k.checked) n++; });
-        centangSemua.checked = aktif.length > 0 && n === aktif.length;
+        semua.checked = aktif.length > 0 && n === aktif.length;
       }
 
       function muatRombel(rombelId) {
         wadah.innerHTML = '<p class="text-muted mb-0">Memuat daftar siswa…</p>';
         infoKunci.classList.add('d-none');
-        centangSemua.checked = false;
-        centangSemua.disabled = true;
         fetch(urlRombel.replace('ROMBELID', rombelId), { headers: { 'Accept': 'application/json' } })
           .then(function (r) { return r.json(); })
           .then(function (data) {
@@ -155,7 +154,7 @@
               wadah.innerHTML = '<p class="text-muted mb-0">Tidak ada siswa di rombel ini.</p>';
               return;
             }
-            var html = '<table class="table table-sm table-hover align-middle mb-0"><thead><tr><th style="width:3rem"></th><th>Nama Siswa</th><th style="width:10rem">NISN</th><th style="width:9rem"></th></tr></thead><tbody>';
+            var html = '<table class="table table-sm table-hover align-middle mb-0"><thead><tr><th style="width:3rem"><input type="checkbox" class="form-check-input" id="modal-centang-semua"' + (data.terkunci ? ' disabled' : '') + '></th><th>Nama Siswa</th><th style="width:10rem">NISN</th><th style="width:9rem"></th></tr></thead><tbody>';
             data.siswa.forEach(function (s) {
               var nonaktif = s.sudah_anggota || data.terkunci;
               var dicentang = s.sudah_anggota || pilihan.has(s.anggota_id);
@@ -168,7 +167,17 @@
             });
             html += '</tbody></table>';
             wadah.innerHTML = html;
-            centangSemua.disabled = data.terkunci;
+            var semuaBaru = kotakSemua();
+            if (semuaBaru) {
+              semuaBaru.addEventListener('change', function () {
+                wadah.querySelectorAll('.centang-siswa:not([disabled])').forEach(function (k) {
+                  k.checked = semuaBaru.checked;
+                  var idK = parseInt(k.value, 10);
+                  if (k.checked) pilihan.set(idK, true); else pilihan.delete(idK);
+                });
+                segarkanJumlah();
+              });
+            }
             wadah.querySelectorAll('.centang-siswa').forEach(function (k) {
               k.addEventListener('change', function () {
                 var id = parseInt(k.value, 10);
@@ -183,15 +192,6 @@
             wadah.innerHTML = '<p class="text-danger mb-0">Gagal memuat daftar siswa. Coba ganti rombel lalu kembali lagi.</p>';
           });
       }
-
-      centangSemua.addEventListener('change', function () {
-        wadah.querySelectorAll('.centang-siswa:not([disabled])').forEach(function (k) {
-          k.checked = centangSemua.checked;
-          var id = parseInt(k.value, 10);
-          if (k.checked) pilihan.set(id, true); else pilihan.delete(id);
-        });
-        segarkanJumlah();
-      });
 
       if (selRombel) {
         selRombel.addEventListener('change', function () { muatRombel(selRombel.value); });
@@ -212,26 +212,122 @@
         });
       });
 
+      // ── Daftar anggota: hapus tanpa muat ulang ──────────────────
+      var csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+      var urlHapusMassal = @json(route('rapor.ekskul.kelas.peserta.hapus_massal', $kelas->id));
+      var tombolMassal = document.getElementById('btn-hapus-terpilih');
+      var jumlahMassal = document.getElementById('jumlah-terpilih-hapus');
+      var kepalaCentang = document.getElementById('centang-semua-anggota');
+
+      function swalBerhasil(teks) {
+        if (window.Swal) {
+          Swal.fire({ title: 'Berhasil', text: teks, icon: 'success', confirmButtonText: 'OK', customClass: { confirmButton: 'btn btn-primary' }, buttonsStyling: false });
+        }
+      }
+      function swalGagal(teks) {
+        if (window.Swal) {
+          Swal.fire({ title: 'Tidak Bisa', text: teks, icon: 'error', confirmButtonText: 'OK', customClass: { confirmButton: 'btn btn-primary' }, buttonsStyling: false });
+        } else {
+          window.alert(teks);
+        }
+      }
+      function konfirmasiHapus(teks) {
+        if (window.Swal) {
+          return Swal.fire({
+            title: 'Keluarkan Anggota', text: teks, icon: 'warning',
+            showCancelButton: true, confirmButtonText: 'Ya, Keluarkan', cancelButtonText: 'Batal',
+            customClass: { confirmButton: 'btn btn-danger me-2', cancelButton: 'btn btn-outline-secondary' },
+            buttonsStyling: false
+          }).then(function (h) { return h.isConfirmed; });
+        }
+        return Promise.resolve(window.confirm(teks));
+      }
+      function bacaJson(r) {
+        return r.json().then(function (j) { return { okHttp: r.ok, j: j }; });
+      }
+
+      function segarkanTombolMassal() {
+        var kotakAktif = document.querySelectorAll('.centang-anggota:not([disabled])');
+        var dipilih = document.querySelectorAll('.centang-anggota:checked');
+        if (jumlahMassal) jumlahMassal.textContent = dipilih.length;
+        if (tombolMassal) tombolMassal.disabled = dipilih.length === 0;
+        if (kepalaCentang) {
+          var n = 0;
+          kotakAktif.forEach(function (k) { if (k.checked) n++; });
+          kepalaCentang.checked = kotakAktif.length > 0 && n === kotakAktif.length;
+          kepalaCentang.indeterminate = n > 0 && n < kotakAktif.length;
+        }
+      }
+
+      function segarkanDaftar() {
+        var baris = document.querySelectorAll('#tabel-anggota tbody tr');
+        baris.forEach(function (tr, i) { tr.children[1].textContent = i + 1; });
+        var elJumlah = document.getElementById('jumlah-anggota');
+        if (elJumlah) elJumlah.textContent = baris.length;
+        var kosong = baris.length === 0;
+        var wadahTabel = document.getElementById('wadah-tabel-anggota');
+        var elKosong = document.getElementById('anggota-kosong');
+        if (wadahTabel) wadahTabel.classList.toggle('d-none', kosong);
+        if (elKosong) elKosong.classList.toggle('d-none', !kosong);
+        segarkanTombolMassal();
+      }
+
+      if (kepalaCentang) {
+        kepalaCentang.addEventListener('change', function () {
+          document.querySelectorAll('.centang-anggota:not([disabled])').forEach(function (k) { k.checked = kepalaCentang.checked; });
+          segarkanTombolMassal();
+        });
+      }
+      document.querySelectorAll('.centang-anggota').forEach(function (k) {
+        k.addEventListener('change', segarkanTombolMassal);
+      });
+
       document.querySelectorAll('.form-hapus-anggota').forEach(function (form) {
         form.addEventListener('submit', function (e) {
           e.preventDefault();
           var nama = form.getAttribute('data-nama') || 'siswa ini';
-          if (window.Swal) {
-            Swal.fire({
-              title: 'Keluarkan Anggota',
-              text: 'Keluarkan ' + nama + ' dari kelas ekskul ini?',
-              icon: 'warning',
-              showCancelButton: true,
-              confirmButtonText: 'Ya, Keluarkan',
-              cancelButtonText: 'Batal',
-              customClass: { confirmButton: 'btn btn-danger me-2', cancelButton: 'btn btn-outline-secondary' },
-              buttonsStyling: false
-            }).then(function (hasil) { if (hasil.isConfirmed) form.submit(); });
-          } else if (window.confirm('Keluarkan ' + nama + ' dari kelas ekskul ini?')) {
-            form.submit();
-          }
+          konfirmasiHapus('Keluarkan ' + nama + ' dari kelas ekskul ini?').then(function (jadi) {
+            if (!jadi) return;
+            fetch(form.action, { method: 'POST', headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken }, body: new FormData(form) })
+              .then(bacaJson)
+              .then(function (hasil) {
+                if (!hasil.okHttp || !hasil.j.ok) { swalGagal(hasil.j.pesan || 'Gagal mengeluarkan anggota.'); return; }
+                var tr = form.closest('tr');
+                if (tr) tr.remove();
+                segarkanDaftar();
+                swalBerhasil('Anggota dikeluarkan: ' + (hasil.j.nama || nama) + '.');
+              })
+              .catch(function () { swalGagal('Gagal menghubungi server.'); });
+          });
         });
       });
+
+      if (tombolMassal) {
+        tombolMassal.addEventListener('click', function () {
+          var ids = [];
+          document.querySelectorAll('.centang-anggota:checked').forEach(function (k) { ids.push(parseInt(k.value, 10)); });
+          if (!ids.length) return;
+          konfirmasiHapus('Keluarkan ' + ids.length + ' anggota terpilih dari kelas ekskul ini?').then(function (jadi) {
+            if (!jadi) return;
+            fetch(urlHapusMassal, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+              body: JSON.stringify({ peserta_ids: ids })
+            })
+              .then(bacaJson)
+              .then(function (hasil) {
+                if (!hasil.okHttp || !hasil.j.ok) { swalGagal(hasil.j.pesan || 'Gagal mengeluarkan anggota.'); return; }
+                ids.forEach(function (id) {
+                  var tr = document.querySelector('tr[data-peserta-id="' + id + '"]');
+                  if (tr) tr.remove();
+                });
+                segarkanDaftar();
+                swalBerhasil(hasil.j.terhapus + ' anggota dikeluarkan.');
+              })
+              .catch(function () { swalGagal('Gagal menghubungi server.'); });
+          });
+        });
+      }
 
       segarkanJumlah();
     })();
