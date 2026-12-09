@@ -343,17 +343,17 @@ class MenuServiceProvider extends ServiceProvider
   }
 
   /** Semester kerja untuk saringan menu: sesi, lalu yang aktif, lalu terbaru. */
-  private function semesterMenu(): ?\App\\Models\\Semester
+  private function semesterMenu(): ?\App\Models\Semester
   {
-    return \App\\Models\\Semester::sessionSemester()
-      ?? \App\\Models\\Semester::where('is_active', true)->first()
-      ?? \App\\Models\\Semester::orderByDesc('id')->first();
+    return \App\Models\Semester::sessionSemester()
+      ?? \App\Models\Semester::where('is_active', true)->first()
+      ?? \App\Models\Semester::orderByDesc('id')->first();
   }
 
   /** Id seluruh PTK milik user (bisa lebih dari satu sekolah). */
   private function ptkIdsMenu($user): array
   {
-    return \App\\Models\\Ptk::where('user_id', $user->id)->pluck('id')->all();
+    return \App\Models\Ptk::where('user_id', $user->id)->pluck('id')->all();
   }
 
   /** Apakah Guru ini wali kelas minimal satu rombel di semester aktif? */
@@ -379,7 +379,7 @@ class MenuServiceProvider extends ServiceProvider
       return false;
     }
 
-    return \App\\Models\\RaporKokuKelompok::whereIn('koordinator_ptk_id', $ptkIds)
+    return \App\Models\RaporKokuKelompok::whereIn('koordinator_ptk_id', $ptkIds)
       ->where('semester_id', $semester->id)
       ->exists();
   }
