@@ -773,6 +773,34 @@ class RaporKelasController extends Controller
     $indukSeniMaster = $indukSeniPengampu?->mapping?->masterMapel;
     $seniTerpilih = $indukSeniPengampu?->cabangTerpilih;
 
+    // Cabang seni yang DITINGGALKAN — dulu dipilih lalu
+    // diganti, dan nilainya sudah dibersihkan sampai habis —
+    // tidak lagi wajib diperiksa: bukan cabang terpilih
+    // induk dan tidak menyimpan nilai akhir apa pun di
+    // rombel ini. Tanpa ini, sisa pengampu kosongnya
+    // membuat finalisasi tersendat selamanya sesudah guru
+    // membetulkan pilihan cabang yang salah. Cabang yang
+    // masih bernilai tetap wajib (nilainya ikut tercetak).
+    if ($indukSeniPengampu) {
+      $terpilihId = $indukSeniPengampu->cabang_terpilih_id;
+      foreach (array_keys($masterBiasa) as $mid) {
+        $m = $masterBiasa[$mid];
+        if (($m->grup_induk ?? null) !== 'SENI' || $mid === $terpilihId) {
+          continue;
+        }
+        $adaNa = false;
+        foreach ($naPerSiswa as $perSiswa) {
+          if (isset($perSiswa[$mid])) {
+            $adaNa = true;
+            break;
+          }
+        }
+        if (!$adaNa) {
+          unset($masterBiasa[$mid]);
+        }
+      }
+    }
+
     $cek = [];
     $jmlSiap = 0;
     foreach ($anggota as $a) {
