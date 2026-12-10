@@ -3,11 +3,11 @@
 @section('title', 'Konfigurasi SKL')
 
 @section('vendor-style')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss'])
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/flatpickr/flatpickr.scss'])
 @endsection
 
 @section('vendor-script')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js'])
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/flatpickr/flatpickr.js'])
 @endsection
 
 @section('content')
@@ -128,8 +128,8 @@
               <label class="form-label fw-semibold">
                 <i class="icon-base ri ri-calendar-line me-1"></i>Tanggal Terbit Default
               </label>
-              <input type="date" name="tanggal_terbit"
-                class="form-control @error('tanggal_terbit') is-invalid @enderror" style="max-width:220px"
+              <input type="text" name="tanggal_terbit"
+                class="form-control flatpickr-date @error('tanggal_terbit') is-invalid @enderror" style="max-width:220px" placeholder="DD/MM/YYYY"
                 value="{{ old('tanggal_terbit', $konfigurasi->tanggal_terbit?->format('Y-m-d')) }}">
               <div class="form-text">
                 Tanggal default yang akan otomatis terisi saat membuat nomor SKL.
@@ -198,6 +198,16 @@
     }
 
     document.addEventListener('DOMContentLoaded', function() {
+      if (window.flatpickr) {
+        document.querySelectorAll('.flatpickr-date').forEach(function (el) {
+          flatpickr(el, {
+            dateFormat: 'Y-m-d',
+            altInput: true,
+            altFormat: 'd/m/Y',
+            allowInput: true
+          });
+        });
+      }
       // Live preview lokasi & tanggal
       const inputTempat = document.querySelector('input[name="tempat_terbit"]');
       const inputTanggal = document.querySelector('input[name="tanggal_terbit"]');

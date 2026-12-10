@@ -3,11 +3,11 @@
 @section('title', 'Tanggal & Penomoran SKHU')
 
 @section('vendor-style')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss'])
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/flatpickr/flatpickr.scss'])
 @endsection
 
 @section('vendor-script')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js'])
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/flatpickr/flatpickr.js'])
 @endsection
 
 @section('content')
@@ -43,17 +43,17 @@
         <div class="card-body">
           <div class="mb-3">
             <label class="form-label" for="tanggal_mulai_ujian">Tanggal Mulai Ujian</label>
-            <input type="date" class="form-control" id="tanggal_mulai_ujian"
+            <input type="text" class="form-control flatpickr-date" id="tanggal_mulai_ujian" placeholder="DD/MM/YYYY"
               value="{{ $prefill['tanggal_mulai_ujian']?->format('Y-m-d') }}">
           </div>
           <div class="mb-3">
             <label class="form-label" for="tanggal_selesai_ujian">Tanggal Selesai Ujian</label>
-            <input type="date" class="form-control" id="tanggal_selesai_ujian"
+            <input type="text" class="form-control flatpickr-date" id="tanggal_selesai_ujian" placeholder="DD/MM/YYYY"
               value="{{ $prefill['tanggal_selesai_ujian']?->format('Y-m-d') }}">
           </div>
           <div class="mb-3">
             <label class="form-label" for="tanggal_terbit">Tanggal Terbit SKHU</label>
-            <input type="date" class="form-control" id="tanggal_terbit"
+            <input type="text" class="form-control flatpickr-date" id="tanggal_terbit" placeholder="DD/MM/YYYY"
               value="{{ $prefill['tanggal_terbit']?->format('Y-m-d') }}">
           </div>
           <div>
@@ -156,6 +156,16 @@
   <script>
     document.addEventListener('DOMContentLoaded', function() {
       const csrf = document.querySelector('meta[name="csrf-token"]').content;
+      if (window.flatpickr) {
+        document.querySelectorAll('.flatpickr-date').forEach(function (el) {
+          flatpickr(el, {
+            dateFormat: 'Y-m-d',
+            altInput: true,
+            altFormat: 'd/m/Y',
+            allowInput: true
+          });
+        });
+      }
       const siswaList = @json($siswaList);
 
       const el = id => document.getElementById(id);

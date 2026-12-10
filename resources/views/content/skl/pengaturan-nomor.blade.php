@@ -2,6 +2,14 @@
 
 @section('title', 'Tanggal & Penomoran SKL')
 
+@section('vendor-style')
+  @vite(['resources/assets/vendor/libs/flatpickr/flatpickr.scss'])
+@endsection
+
+@section('vendor-script')
+  @vite(['resources/assets/vendor/libs/flatpickr/flatpickr.js'])
+@endsection
+
 @section('content')
 
   <div class="d-flex align-items-center gap-3 mb-4">
@@ -43,7 +51,7 @@
             </div>
             <div>
               <label class="form-label" for="input-tanggal">Tanggal Terbit (massal)</label>
-              <input type="date" name="tanggal_terbit" id="input-tanggal" class="form-control"
+              <input type="text" name="tanggal_terbit" id="input-tanggal" class="form-control flatpickr-date" placeholder="DD/MM/YYYY"
                 value="{{ $konfigurasi?->tanggal_terbit?->format('Y-m-d') }}">
               <small class="text-muted">Diterapkan ke semua SKL yang belum disetujui, dan disimpan sebagai tanggal
                 default. Kosongkan bila tidak ingin mengubah tanggal.</small>
@@ -256,6 +264,20 @@
       }).then(() => {
         if (res.ok) location.reload();
       });
+    });
+  </script>
+  <script>
+    document.addEventListener('DOMContentLoaded', function() {
+      if (window.flatpickr) {
+        document.querySelectorAll('.flatpickr-date').forEach(function (el) {
+          flatpickr(el, {
+            dateFormat: 'Y-m-d',
+            altInput: true,
+            altFormat: 'd/m/Y',
+            allowInput: true
+          });
+        });
+      }
     });
   </script>
 @endsection

@@ -662,7 +662,7 @@
             <div class="row g-3">
               <div class="col-md-6">
                 <div class="form-floating form-floating-outline">
-                  <input type="date" name="tanggal_diterima" id="mutasi_tanggal" class="form-control"
+                  <input type="text" name="tanggal_diterima" id="mutasi_tanggal" class="form-control flatpickr-date" placeholder="DD/MM/YYYY"
                     value="{{ now()->format('Y-m-d') }}" required />
                   <label for="mutasi_tanggal">Tanggal Diterima</label>
                 </div>
@@ -847,6 +847,20 @@
         static: true
       });
     });
+
+    // ── Flatpickr untuk form mutasi masuk (tanggal diterima) ────
+    const formMutasiMasuk = document.getElementById('form-mutasi-masuk');
+    if (formMutasiMasuk && window.flatpickr) {
+      formMutasiMasuk.querySelectorAll('.flatpickr-date').forEach(el => {
+        flatpickr(el, {
+          dateFormat: 'Y-m-d',
+          altInput: true,
+          altFormat: 'd/m/Y',
+          allowInput: true,
+          static: true
+        });
+      });
+    }
 
     // Custom filter: cocokkan berdasarkan rombel_id, bukan teks nama rombel yang dirender
     $.fn.dataTable.ext.search.push(function(settings, searchData, dataIndex, rowData) {

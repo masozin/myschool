@@ -3,11 +3,11 @@
 @section('title', 'Cetak Kartu Peserta Ujian')
 
 @section('vendor-style')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss'])
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/flatpickr/flatpickr.scss'])
 @endsection
 
 @section('vendor-script')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js'])
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/flatpickr/flatpickr.js'])
 @endsection
 
 @section('content')
@@ -204,7 +204,7 @@
               </div>
               <div class="col-6">
                 <div class="form-floating form-floating-outline">
-                  <input type="date" name="titimangsa_tanggal" class="form-control" required
+                  <input type="text" name="titimangsa_tanggal" class="form-control flatpickr-date" required placeholder="DD/MM/YYYY"
                     value="{{ old('titimangsa_tanggal', $bawaan['titimangsa_tanggal']) }}">
                   <label for="titimangsa_tanggal">Titimangsa — Tanggal</label>
                 </div>
@@ -312,6 +312,16 @@
 @section('page-script')
   <script>
     document.addEventListener('DOMContentLoaded', function() {
+      if (window.flatpickr) {
+        document.querySelectorAll('.flatpickr-date').forEach(function (el) {
+          flatpickr(el, {
+            dateFormat: 'Y-m-d',
+            altInput: true,
+            altFormat: 'd/m/Y',
+            allowInput: true
+          });
+        });
+      }
 
       let allSiswa = [];
       let selectedIds = new Set();
@@ -556,7 +566,17 @@
         if (!data) return;
         fieldTeks.forEach(n => {
           const el = formCetak.querySelector(`[name="${n}"]`);
-          if (el && typeof data[n] === 'string') el.value = data[n];
+          if (el && typeof data[n] === 'string') {
+            if (el._flatpickr) {
+              if (data[n]) {
+                el._flatpickr.setDate(data[n], false);
+              } else {
+                el._flatpickr.clear();
+              }
+            } else {
+              el.value = data[n];
+            }
+          }
         });
         fieldCentang.forEach(n => {
           const el = formCetak.querySelector(`[name="${n}"]`);

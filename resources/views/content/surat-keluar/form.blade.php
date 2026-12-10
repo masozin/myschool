@@ -2,6 +2,14 @@
 
 @section('title', $surat ? 'Ubah Surat Keluar' : 'Buat Surat Keluar')
 
+@section('vendor-style')
+  @vite(['resources/assets/vendor/libs/flatpickr/flatpickr.scss'])
+@endsection
+
+@section('vendor-script')
+  @vite(['resources/assets/vendor/libs/flatpickr/flatpickr.js'])
+@endsection
+
 @section('content')
 
   @if (session('success'))
@@ -64,7 +72,7 @@
           <div class="row g-4">
             <div class="col-md-3">
               <label class="form-label">Tanggal Surat <span class="text-danger">*</span></label>
-              <input type="date" name="tanggal_surat" class="form-control"
+              <input type="text" name="tanggal_surat" class="form-control flatpickr-date" placeholder="DD/MM/YYYY"
                 value="{{ old('tanggal_surat', $surat ? $surat->tanggal_surat?->format('Y-m-d') : now()->format('Y-m-d')) }}" required>
             </div>
             <div class="col-md-3">
@@ -301,5 +309,19 @@
       });
       perbarui();
     })();
+  </script>
+  <script>
+    document.addEventListener('DOMContentLoaded', function() {
+      if (window.flatpickr) {
+        document.querySelectorAll('.flatpickr-date').forEach(function (el) {
+          flatpickr(el, {
+            dateFormat: 'Y-m-d',
+            altInput: true,
+            altFormat: 'd/m/Y',
+            allowInput: true
+          });
+        });
+      }
+    });
   </script>
 @endsection
