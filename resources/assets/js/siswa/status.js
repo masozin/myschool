@@ -14,7 +14,7 @@ export function initStatusModal() {
 
   // Init flatpickr pada field tanggal
   const flatpickrFields = formUpdateStatus.querySelectorAll('.flatpickr-date');
-  flatpickrFields.forEach(el => flatpickr(el, { dateFormat: 'Y-m-d', monthSelectorType: 'static', static: true }));
+  flatpickrFields.forEach(el => flatpickr(el, { dateFormat: 'Y-m-d', altInput: true, altFormat: 'd/m/Y', allowInput: true, monthSelectorType: 'static', static: true }));
 
   // Toggle container tambahan saat status berubah
   selectStatus.addEventListener('change', () => toggleStatusDetail(selectStatus.value));

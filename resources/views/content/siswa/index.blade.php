@@ -286,7 +286,7 @@
                     <div class="col-sm-6 form-control-validation">
                       <div class="form-floating form-floating-outline">
                         <input type="text" name="tgl_lahir" id="tgl_lahir" class="form-control flatpickr-date"
-                          placeholder="YYYY-MM-DD" />
+                          placeholder="DD/MM/YYYY" />
                         <label for="tgl_lahir">Tanggal Lahir</label>
                       </div>
                     </div>
@@ -514,7 +514,7 @@
                     <div class="col-sm-6 form-control-validation">
                       <div class="form-floating form-floating-outline">
                         <input type="text" name="tanggal_diterima" id="tanggal_diterima"
-                          class="form-control flatpickr-date" />
+                          class="form-control flatpickr-date" placeholder="DD/MM/YYYY" />
                         <label for="tanggal_diterima">Tanggal Diterima</label>
                       </div>
                     </div>
@@ -583,7 +583,7 @@
             <div id="container-tgl-keluar" class="col-12 d-none">
               <div class="form-floating form-floating-outline">
                 <input type="text" name="tanggal_keluar" id="tanggal_keluar_status"
-                  class="form-control flatpickr-date" placeholder="YYYY-MM-DD" />
+                  class="form-control flatpickr-date" placeholder="DD/MM/YYYY" />
                 <label for="tanggal_keluar_status">Tanggal Status</label>
               </div>
             </div>
@@ -843,6 +843,9 @@
     formStatusSiswa.querySelectorAll('.flatpickr-date').forEach(el => {
       flatpickr(el, {
         dateFormat: 'Y-m-d',
+        altInput: true,
+        altFormat: 'd/m/Y',
+        allowInput: true,
         monthSelectorType: 'static',
         static: true
       });
@@ -1732,6 +1735,9 @@
     formTambahSiswa.querySelectorAll('.flatpickr-date').forEach(el => {
       flatpickr(el, {
         dateFormat: 'Y-m-d',
+        altInput: true,
+        altFormat: 'd/m/Y',
+        allowInput: true,
         static: true
       });
     });
