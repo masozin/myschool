@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\TeksCapaian;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -36,6 +37,6 @@ class RaporPenilaian extends Model
   /** Frasa untuk deskripsi rapor: teks target tanpa titik akhir. */
   public function getRingkasanAttribute(): string
   {
-    return rtrim(trim((string) ($this->target?->teks ?? $this->target_teks)), '.');
+    return TeksCapaian::ringkas($this->target?->teks ?? $this->target_teks);
   }
 }
