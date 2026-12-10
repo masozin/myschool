@@ -6,11 +6,13 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Tanda capaian manual guru pada satu sel kisi sumatif
- * (pengampu + anggota rombel + penilaian). Hanya sel yang
- * diubah guru dari bawaan hitungan batas yang punya baris di
- * sini; tidak adanya baris berarti sel itu mengikuti otomatis.
- * Nilai tanda: 'tercapai' | 'peningkatan'.
+ * Tanda tingkat capaian manual guru pada satu sel kisi
+ * sumatif (pengampu + anggota rombel + penilaian). Hanya sel
+ * yang diubah guru dari bawaan skala yang punya baris di
+ * sini; tidak adanya baris berarti sel itu mengikuti
+ * otomatis. Nilai tanda adalah salah satu dari 5 tingkat:
+ * 'peningkatan' | 'cukup' | 'baik' | 'sangat_baik' |
+ * 'istimewa'.
  */
 class RaporTandaCapaian extends Model
 {

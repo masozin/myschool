@@ -43,11 +43,51 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 class RaporNilaiController extends Controller
 {
   /**
-   * Selisih nilai terhadap batas ketercapaian agar capaian
-   * terkuat disebut "penguasaan yang sangat baik" (selain
-   * itu "baik"). Aturan tetap di kode, bukan pengaturan.
+   * Skala tingkat penguasaan (keputusan pemilik 2026-12-10):
+   * ruang nilai DI ATAS batas ketercapaian satu penilaian
+   * (100 - batas) dibagi 4 pita sama lebar — cukup, baik,
+   * sangat baik, istimewa — sehingga setiap penilaian, berapa
+   * pun batasnya, dapat mencapai tingkat tertinggi. Di bawah
+   * batas tingkatnya "peningkatan" (perlu peningkatan). Guru
+   * dapat menandai tingkat lain secara manual per sel lewat
+   * dropdown di kisi sumatif; tanda manual selalu menang atas
+   * hitungan skala ini.
    */
-  private const SELISIH_SANGAT_BAIK = 10;
+  private const KATA_TINGKAT = [
+    'cukup' => 'cukup',
+    'baik' => 'baik',
+    'sangat_baik' => 'sangat baik',
+    'istimewa' => 'istimewa',
+  ];
+
+  /** Urutan tingkat dari terendah ke tertinggi. */
+  private const PERINGKAT_TINGKAT = [
+    'peningkatan' => 0,
+    'cukup' => 1,
+    'baik' => 2,
+    'sangat_baik' => 3,
+    'istimewa' => 4,
+  ];
+
+  /** Tingkat hitungan satu nilai terhadap batasnya (skala di atas). */
+  private function tingkatDariNilai(float $nilai, ?float $batas): string
+  {
+    if ($batas === null) {
+      // Penilaian lama tanpa batas: tingkat tengah sebagai
+      // pengaman (perilaku lama menyebutnya "baik").
+      return 'baik';
+    }
+    if ($nilai < $batas) {
+      return 'peningkatan';
+    }
+    $interval = (100.0 - $batas) / 4;
+    if ($interval <= 0) {
+      return 'istimewa';
+    }
+    $pita = (int) floor(($nilai - $batas) / $interval + 0.000000001);
+
+    return ['cukup', 'baik', 'sangat_baik', 'istimewa'][max(0, min(3, $pita))];
+  }
 
   private function pastikanAkses(): void
   {
@@ -875,14 +915,21 @@ class RaporNilaiController extends Controller
 
   /**
    * Peta tanda capaian manual satu pengampu:
-   * [anggota_rombel_id][penilaian_id] => 'tercapai'|'peningkatan'.
-   * Hanya sel yang diubah guru dari bawaan batas yang tercatat;
+   * [anggota_rombel_id][penilaian_id] => tingkat manual guru
+   * ('peningkatan'|'cukup'|'baik'|'sangat_baik'|'istimewa').
+   * Hanya sel yang diubah guru dari bawaan skala yang tercatat;
    * sel tanpa entri berarti mengikuti hitungan otomatis.
    */
   private function petaTanda(Pengampu $pengampu): array
   {
     $peta = [];
     foreach (RaporTandaCapaian::where('pengampu_id', $pengampu->id)->get() as $t) {
+      // Nilai di luar 5 tingkat (mis. 'tercapai' dari rancangan
+      // 2 pilihan sehari sebelumnya) diabaikan — sel itu
+      // diperlakukan mengikuti otomatis.
+      if (!isset(self::PERINGKAT_TINGKAT[$t->tanda])) {
+        continue;
+      }
       $peta[$t->anggota_rombel_id][$t->penilaian_id] = $t->tanda;
     }
 
@@ -1271,8 +1318,20 @@ class RaporNilaiController extends Controller
 
     $tandaMap = $this->petaTanda($pengampu);
 
+    // Tingkat otomatis tiap sel (dari nilai terhadap batas)
+    // sebagai isi bawaan dropdown tingkat di kisi.
+    $otomatisMap = [];
+    foreach ($anggota as $a) {
+      foreach ($penilaians as $p) {
+        $v = $nilai[$a->id]['P'][$p->id] ?? null;
+        $otomatisMap[$a->id][$p->id] = $v === null
+          ? 'baik'
+          : $this->tingkatDariNilai((float) $v, $p->batas !== null ? (float) $p->batas : null);
+      }
+    }
+
     return view('content.rapor.nilai-sumatif', compact(
-      'pengampu', 'semester', 'semesterKe', 'targets', 'penilaians', 'anggota', 'nilai', 'blokirAgama', 'akhir', 'sudahFinalisasi', 'pesanPayung', 'tandaMap'
+      'pengampu', 'semester', 'semesterKe', 'targets', 'penilaians', 'anggota', 'nilai', 'blokirAgama', 'akhir', 'sudahFinalisasi', 'pesanPayung', 'tandaMap', 'otomatisMap'
     ));
   }
 
@@ -1345,10 +1404,10 @@ class RaporNilaiController extends Controller
             'sumatif', null, $p->target_id, (int) $penilaianId, $mentah, $tersimpan, $terkunci, $terblokir);
         }
       }
-      // Tanda capaian manual: klien hanya mengirim sel yang
-      // tandanya berubah dari simpanan. Nilai 'tercapai' /
-      // 'peningkatan' = tanda manual; nilai lain (termasuk
-      // string kosong) = hapus tanda, kembali ke otomatis.
+      // Tanda tingkat manual: klien hanya mengirim sel yang
+      // tandanya berubah dari simpanan. Nilai salah satu dari
+      // 5 tingkat = tanda manual; nilai lain (termasuk string
+      // kosong) = hapus tanda, kembali ke otomatis.
       // Penjaganya sama dengan sel nilai: anggota sah, siswa
       // FINAL dilewati, siswa beda agama dilewati.
       $blokirTanda = $this->blokirAgama($pengampu);
@@ -1364,7 +1423,7 @@ class RaporNilaiController extends Controller
           if (in_array($anggotaId, $finalIds, true) || isset($blokirTanda[$anggotaId])) {
             continue;
           }
-          $diinginkan = in_array($diinginkan, ['tercapai', 'peningkatan'], true) ? $diinginkan : null;
+          $diinginkan = in_array($diinginkan, ['peningkatan', 'cukup', 'baik', 'sangat_baik', 'istimewa'], true) ? $diinginkan : null;
           $lama = $petaTandaAda[$anggotaId . ':' . $penilaianId] ?? null;
           if ($diinginkan === null) {
             if ($lama) {
@@ -2385,15 +2444,16 @@ class RaporNilaiController extends Controller
    * Susun SEPASANG deskripsi seperti di eRapor: [tertinggi,
    * terendah]. Setiap capaian dinilai terhadap BATAS
    * KETERCAPAIAN penilaiannya sendiri (kini wajib diisi;
-   * penilaian lama yang terlanjur tanpa batas dinilai dari
-   * angka mentahnya sebagai pengaman): selisih nilai - batas
-   * menentukan capaian tertinggi (selisih terbesar) dan
-   * capaian yang perlu penguatan (selisih negatif, terjauh
-   * dari batas). Nilai kecil pada penilaian berbatas rendah
-   * dapat menjadi tertinggi; nilai besar pada penilaian
-   * berbatas tinggi dapat perlu penguatan. Capaian tertinggi
-   * disebut "sangat baik" bila selisihnya mencapai
-   * SELISIH_SANGAT_BAIK di atas batasnya, selain itu "baik".
+   * penilaian lama yang terlanjur tanpa batas dinilai tingkat
+   * tengah sebagai pengaman). TINGKAT efektif tiap capaian —
+   * tanda manual guru bila ada, selain itu hitungan skala
+   * tingkatDariNilai — menentukan kalimatnya: capaian dengan
+   * tingkat tertinggi menjadi kalimat penguasaan dengan kata
+   * tingkatnya ("Menunjukkan penguasaan yang sangat baik
+   * dalam ..."), dan capaian bertingkat "peningkatan" menjadi
+   * kalimat "Perlu penguatan dalam ...". Bila semua capaian
+   * perlu peningkatan, yang terdekat ke batasnya disebut
+   * "Mulai menunjukkan perkembangan".
    */
   private function susunPasanganDeskripsi(array $skorItem, $items, array $tanda = []): array
   {
@@ -2423,81 +2483,60 @@ class RaporNilaiController extends Controller
 
       return $b['nilai'] <=> $a['nilai'];
     });
-    // Tanda manual guru (perintah pemilik 2026-12-10): item
-    // bertanda 'tercapai' SELALU menjadi capaian tertinggi dan
-    // bertanda 'peningkatan' SELALU menjadi perlu penguatan —
-    // sisi yang sudah ditandai guru tidak dipilih otomatis
-    // lagi. Sisi yang tidak ditandai mengikuti aturan otomatis
-    // lama persis, dengan item bertanda sisi sebaliknya
-    // dikeluarkan dari pemilihan otomatisnya.
-    $manualTinggi = array_values(array_filter($berisi, fn ($b) => $b['tanda'] === 'tercapai'));
-    $manualRendah = array_values(array_filter($berisi, fn ($b) => $b['tanda'] === 'peningkatan'));
+    // Tingkat efektif tiap item (keputusan pemilik 2026-12-10):
+    // tanda manual guru dari dropdown 5 tingkat bila ada,
+    // selain itu tingkat hitungan skala dari nilai terhadap
+    // batas item itu sendiri.
+    foreach ($berisi as &$b) {
+      $manual = $b['tanda'];
+      $b['tingkat'] = ($manual !== null && isset(self::PERINGKAT_TINGKAT[$manual]))
+        ? $manual
+        : $this->tingkatDariNilai($b['nilai'], $b['batas']);
+    }
+    unset($b);
 
-    // ── Capaian tertinggi ──────────────────────────────────
+    // ── Capaian tertinggi: item dengan tingkat efektif
+    // tertinggi (di luar "peningkatan"); kata kalimatnya
+    // adalah kata tingkat itu sendiri.
+    $kandidat = array_values(array_filter($berisi, fn ($b) => $b['tingkat'] !== 'peningkatan'));
     $idTertinggi = [];
-    if ($manualTinggi !== []) {
-      $manualBerbatas = false;
-      foreach ($manualTinggi as $p) {
-        if ($p['batas'] !== null) {
-          $manualBerbatas = true;
-          break;
-        }
-      }
-      $kata = ($manualBerbatas && $manualTinggi[0]['selisih'] >= self::SELISIH_SANGAT_BAIK) ? 'sangat baik' : 'baik';
-      $tertinggi = "Menunjukkan penguasaan yang {$kata} dalam "
-        . $this->gabungDaftar(array_map(fn ($b) => $b['tp']->ringkasan, array_slice($manualTinggi, 0, 2))) . '.';
-      $idTertinggi = array_map(fn ($b) => $b['tp']->id, $manualTinggi);
-    } else {
-      $kandidat = array_values(array_filter($berisi, fn ($b) => $b['tanda'] !== 'peningkatan'));
-      if ($kandidat === []) {
+    if ($kandidat === []) {
+      // Semua capaian perlu peningkatan. Satu-satunya capaian
+      // tidak dipuji sama sekali (perilaku lama); selain itu
+      // yang terdekat ke batasnya disebut mulai berkembang.
+      if (count($berisi) === 1) {
         $tertinggi = null;
-      } elseif ($kandidat[0]['selisih'] < -0.0001 && count($kandidat) === 1) {
-        // Satu-satunya capaian dan ia berada di bawah
-        // batasnya: tidak ada yang dipuji (perilaku lama).
-        $tertinggi = null;
-      } elseif ($kandidat[0]['selisih'] < -0.0001) {
-        // Semua capaian berada di bawah batasnya masing-masing.
-        $tertinggi = 'Mulai menunjukkan perkembangan dalam ' . $kandidat[0]['tp']->ringkasan . '.';
-        $selisihTop = $kandidat[0]['selisih'];
+      } else {
+        $tertinggi = 'Mulai menunjukkan perkembangan dalam ' . $berisi[0]['tp']->ringkasan . '.';
+        $selisihTop = $berisi[0]['selisih'];
         $idTertinggi = array_map(
           fn ($b) => $b['tp']->id,
-          array_filter($kandidat, fn ($b) => abs($b['selisih'] - $selisihTop) < 0.0001)
+          array_filter($berisi, fn ($b) => abs($b['selisih'] - $selisihTop) < 0.0001)
         );
-      } else {
-        $selisihMaks = $kandidat[0]['selisih'];
-        $puncak = array_values(array_filter($kandidat, fn ($b) => abs($b['selisih'] - $selisihMaks) < 0.0001));
-        $puncakBerbatas = false;
-        foreach ($puncak as $p) {
-          if ($p['batas'] !== null) {
-            $puncakBerbatas = true;
-            break;
-          }
-        }
-        $kata = ($puncakBerbatas && $selisihMaks >= self::SELISIH_SANGAT_BAIK) ? 'sangat baik' : 'baik';
-        $tertinggi = "Menunjukkan penguasaan yang {$kata} dalam "
-          . $this->gabungDaftar(array_map(fn ($b) => $b['tp']->ringkasan, array_slice($puncak, 0, 2))) . '.';
-        $idTertinggi = array_map(fn ($b) => $b['tp']->id, $puncak);
       }
+    } else {
+      $peringkatTop = max(array_map(fn ($b) => self::PERINGKAT_TINGKAT[$b['tingkat']], $kandidat));
+      $grupTop = array_values(array_filter(
+        $kandidat,
+        fn ($b) => self::PERINGKAT_TINGKAT[$b['tingkat']] === $peringkatTop
+      ));
+      $kata = self::KATA_TINGKAT[$grupTop[0]['tingkat']];
+      $tertinggi = "Menunjukkan penguasaan yang {$kata} dalam "
+        . $this->gabungDaftar(array_map(fn ($b) => $b['tp']->ringkasan, array_slice($grupTop, 0, 2))) . '.';
+      $idTertinggi = array_map(fn ($b) => $b['tp']->id, $grupTop);
     }
 
-    // ── Capaian perlu penguatan ────────────────────────────
-    if ($manualRendah !== []) {
-      $urutRendah = $manualRendah;
-      usort($urutRendah, fn ($a, $b) => $a['selisih'] <=> $b['selisih']);
-      $terendah = 'Perlu penguatan dalam '
-        . $this->gabungDaftar(array_map(fn ($b) => $b['tp']->ringkasan, array_slice($urutRendah, 0, 2))) . '.';
-    } else {
-      // Capaian di bawah batasnya: terjauh dari batas lebih
-      // dulu, di luar yang sudah menjadi capaian tertinggi.
-      $bawah = array_values(array_filter(
-        $berisi,
-        fn ($b) => $b['selisih'] < -0.0001 && !in_array($b['tp']->id, $idTertinggi, true)
-      ));
-      usort($bawah, fn ($a, $b) => $a['selisih'] <=> $b['selisih']);
-      $terendah = $bawah !== []
-        ? 'Perlu penguatan dalam ' . $this->gabungDaftar(array_map(fn ($b) => $b['tp']->ringkasan, array_slice($bawah, 0, 2))) . '.'
-        : null;
-    }
+    // ── Capaian perlu penguatan: item bertingkat
+    // "peningkatan", terjauh dari batasnya lebih dulu, di
+    // luar yang sudah menjadi capaian tertinggi.
+    $grupRendah = array_values(array_filter(
+      $berisi,
+      fn ($b) => $b['tingkat'] === 'peningkatan' && !in_array($b['tp']->id, $idTertinggi, true)
+    ));
+    usort($grupRendah, fn ($a, $b) => $a['selisih'] <=> $b['selisih']);
+    $terendah = $grupRendah !== []
+      ? 'Perlu penguatan dalam ' . $this->gabungDaftar(array_map(fn ($b) => $b['tp']->ringkasan, array_slice($grupRendah, 0, 2))) . '.'
+      : null;
 
     return [$tertinggi, $terendah];
   }
@@ -2543,10 +2582,12 @@ class RaporNilaiController extends Controller
     $kalimat = [];
     $terkuat = array_filter($berisi, fn ($b) => $b['nilai'] === $maks);
     $ringkasanKuat = array_map(fn ($b) => $b['tp']->ringkasan, array_slice(array_values($terkuat), 0, 2));
-    // "Sangat baik" dari selisih capaian terkuat terhadap batasnya
-    // sendiri (item tanpa batas tidak bisa dinilai selisihnya).
-    $batasKuat = $berisi[0]['batas'];
-    $kata = ($batasKuat !== null && ($maks - $batasKuat) >= self::SELISIH_SANGAT_BAIK) ? 'sangat baik' : 'baik';
+    // Kata tingkat capaian terkuat dari skala tingkat
+    // terhadap batasnya sendiri; tingkat "peningkatan"
+    // (terkuat pun masih di bawah batas) disebut "baik"
+    // seperti perilaku lama jalur warisan ini.
+    $tingkatKuat = $this->tingkatDariNilai((float) $berisi[0]['nilai'], $berisi[0]['batas']);
+    $kata = self::KATA_TINGKAT[$tingkatKuat] ?? 'baik';
     $kalimat[] = "Menunjukkan penguasaan yang {$kata} dalam " . $this->gabungDaftar($ringkasanKuat) . '.';
 
     $perlu = array_filter($berisi, function ($b) use ($min, $maks) {

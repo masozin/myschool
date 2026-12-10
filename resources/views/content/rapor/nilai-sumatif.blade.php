@@ -36,13 +36,16 @@
     .kisi-scroll .kolom-no { position: sticky; left: 0; z-index: 2; background-color: var(--bs-body-bg); }
     .kisi-scroll .kolom-nama { position: sticky; left: 3rem; z-index: 2; background-color: var(--bs-body-bg); box-shadow: 4px 0 6px -4px rgba(0, 0, 0, .25); }
     .kisi-scroll thead .kolom-no, .kisi-scroll thead .kolom-nama { z-index: 4; }
-    /* Dropdown tanda capaian di bawah isian nilai: redup saat
-       mengikuti hitungan otomatis; berwarna tebal saat guru
-       menandainya manual (hijau tercapai, merah perlu
-       peningkatan). Ikon reset hanya tampil pada sel manual. */
+    /* Dropdown tingkat capaian di bawah isian nilai: redup
+       saat mengikuti hitungan otomatis; berwarna tebal sesuai
+       tingkatnya saat guru menandai manual. Ikon reset hanya
+       tampil pada sel manual. */
     .select-tanda { color: var(--bs-secondary-color); }
-    .select-tanda.tanda-manual-tercapai { color: var(--bs-success); border-color: var(--bs-success); font-weight: 600; }
     .select-tanda.tanda-manual-peningkatan { color: var(--bs-danger); border-color: var(--bs-danger); font-weight: 600; }
+    .select-tanda.tanda-manual-cukup { color: #997404; border-color: var(--bs-warning); font-weight: 600; }
+    .select-tanda.tanda-manual-baik { color: var(--bs-primary); border-color: var(--bs-primary); font-weight: 600; }
+    .select-tanda.tanda-manual-sangat_baik { color: var(--bs-success); border-color: var(--bs-success); font-weight: 600; }
+    .select-tanda.tanda-manual-istimewa { color: #6f42c1; border-color: #6f42c1; font-weight: 600; }
     .btn-reset-tanda { line-height: 1; padding: .25rem .35rem; }
   </style>
 
@@ -73,9 +76,10 @@
         Setiap kolom adalah satu <strong>penilaian</strong> (satu target capaian, dengan batas dan bobotnya sendiri).
         Tekan <strong>Tambah Penilaian</strong> untuk menambah kolom. Nilai akhir di kolom paling kanan
         ter-update otomatis setiap kali Anda menyimpan.
-        Di bawah tiap isian nilai ada pilihan <strong>Tercapai / Perlu Peningkatan</strong> sebagai bahan
-        deskripsi rapor: isinya mengikuti nilai terhadap batas secara otomatis, tetapi dapat Anda ubah
-        manual — tanda manual Anda yang dipakai menyusun deskripsi dan tampil berwarna.
+        Di bawah tiap isian nilai ada pilihan <strong>tingkat capaian</strong> (Perlu Peningkatan / Cukup / Baik /
+        Sangat Baik / Istimewa) sebagai bahan deskripsi rapor: isinya dihitung otomatis dari posisi nilai
+        terhadap batas penilaian itu, tetapi dapat Anda ubah manual — tanda manual Anda yang dipakai
+        menyusun deskripsi dan tampil berwarna.
         Ikon <i class="ri ri-restart-line"></i> di sampingnya mengembalikan sel itu ke otomatis.
       </p>
       @if ($penilaians->isEmpty())
@@ -155,20 +159,24 @@
                     @foreach ($penilaians as $p)
                       @php($nilaiSel = $nilai[$a->id]['P'][$p->id] ?? null)
                       @php($tandaSel = $tandaMap[$a->id][$p->id] ?? null)
-                      @php($autoSel = ($nilaiSel === null || $p->batas === null || (float) $nilaiSel >= (float) $p->batas) ? 'tercapai' : 'peningkatan')
+                      @php($autoSel = $otomatisMap[$a->id][$p->id] ?? 'baik')
+                      @php($tampilSel = $tandaSel ?? $autoSel)
                       @php($selTerkunci = $bedaAgama || $sudahFinal || ($sudahFinalisasi ?? false))
                       <td>
                         <input type="number" step="0.01" min="0" max="100" class="form-control form-control-sm"
                           name="nilai[{{ $a->id }}][{{ $p->id }}]"
                           value="{{ $nilaiSel ?? '' }}" @if ($bedaAgama) disabled @endif @if ($sudahFinal) readonly @endif @if (($sudahFinalisasi ?? false)) disabled @endif>
                         <div class="d-flex align-items-center gap-1 mt-1">
-                          <select class="form-select form-select-sm select-tanda @if ($tandaSel === 'tercapai') tanda-manual-tercapai @elseif ($tandaSel === 'peningkatan') tanda-manual-peningkatan @endif"
+                          <select class="form-select form-select-sm select-tanda @if ($tandaSel) tanda-manual-{{ $tandaSel }} @endif"
                             data-anggota="{{ $a->id }}" data-penilaian="{{ $p->id }}" data-batas="{{ $p->batas ?? '' }}"
                             data-tanda="{{ $tandaSel ?? '' }}" data-otomatis="{{ $autoSel }}"
-                            title="Tanda capaian untuk deskripsi: mengikuti nilai terhadap batas, dapat diubah manual"
+                            title="Tingkat capaian untuk deskripsi: dihitung dari nilai terhadap batas, dapat diubah manual"
                             @if ($selTerkunci) disabled @endif>
-                            <option value="tercapai" @selected(($tandaSel ?? $autoSel) === 'tercapai')>Tercapai</option>
-                            <option value="peningkatan" @selected(($tandaSel ?? $autoSel) === 'peningkatan')>Perlu Peningkatan</option>
+                            <option value="peningkatan" @selected($tampilSel === 'peningkatan')>Perlu Peningkatan</option>
+                            <option value="cukup" @selected($tampilSel === 'cukup')>Cukup</option>
+                            <option value="baik" @selected($tampilSel === 'baik')>Baik</option>
+                            <option value="sangat_baik" @selected($tampilSel === 'sangat_baik')>Sangat Baik</option>
+                            <option value="istimewa" @selected($tampilSel === 'istimewa')>Istimewa</option>
                           </select>
                           <button type="button" class="btn btn-outline-secondary btn-reset-tanda @if (!$tandaSel) d-none @endif"
                             title="Hapus tanda manual sel ini (kembali ke otomatis)" @if ($selTerkunci) disabled @endif>
@@ -572,16 +580,28 @@
         }
       }
       function autoDariNilai(v, batas) {
-        if (v === '' || v === null || v === undefined) return 'tercapai';
+        // Cerminan tingkatDariNilai di server: tanpa nilai /
+        // tanpa batas -> tingkat tengah 'baik'; di bawah batas
+        // -> 'peningkatan'; di atasnya ruang (100 - batas)
+        // dibagi 4 pita: cukup, baik, sangat_baik, istimewa.
+        if (v === '' || v === null || v === undefined) return 'baik';
         var n = parseFloat(v);
-        if (isNaN(n)) return 'tercapai';
-        if (batas === '' || batas === null || batas === undefined) return 'tercapai';
-        return n >= parseFloat(batas) ? 'tercapai' : 'peningkatan';
+        if (isNaN(n)) return 'baik';
+        if (batas === '' || batas === null || batas === undefined) return 'baik';
+        var b = parseFloat(batas);
+        if (n < b) return 'peningkatan';
+        var interval = (100 - b) / 4;
+        if (interval <= 0) return 'istimewa';
+        var pita = Math.floor((n - b) / interval + 0.000000001);
+        pita = Math.max(0, Math.min(3, pita));
+        return ['cukup', 'baik', 'sangat_baik', 'istimewa'][pita];
       }
+      var DAFTAR_TINGKAT = ['peningkatan', 'cukup', 'baik', 'sangat_baik', 'istimewa'];
       function lukisSelTanda(sel) {
         var manual = sel.value !== sel.dataset.otomatis;
-        sel.classList.toggle('tanda-manual-tercapai', manual && sel.value === 'tercapai');
-        sel.classList.toggle('tanda-manual-peningkatan', manual && sel.value === 'peningkatan');
+        DAFTAR_TINGKAT.forEach(function (t) {
+          sel.classList.toggle('tanda-manual-' + t, manual && sel.value === t);
+        });
         var td = sel.closest('td');
         var btn = td ? td.querySelector('.btn-reset-tanda') : null;
         if (btn) btn.classList.toggle('d-none', !manual);
