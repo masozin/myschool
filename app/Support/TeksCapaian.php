@@ -41,8 +41,25 @@ class TeksCapaian
    * dipakai ringkas() (bacaan — menjangkau data lama) dan
    * jalur simpan target (teks tersimpan ikut rapi). Isi kata
    * dan huruf besar/kecil tidak diubah — itu urusan ringkas().
+   *
+   * Dua rasa: bersihkan() untuk FRASA yang disisipkan di
+   * tengah kalimat (target capaian — tanda baca akhir
+   * dibuang), bersihkanKalimat() untuk KALIMAT utuh yang
+   * tercetak apa adanya (deskripsi manual, narasi
+   * kokurikuler, keterangan ekskul, catatan wali — titik
+   * akhir dipertahankan, titik ganda dirapikan).
    */
   public static function bersihkan(?string $teks): string
+  {
+    return self::sapu($teks, true);
+  }
+
+  public static function bersihkanKalimat(?string $teks): string
+  {
+    return self::sapu($teks, false);
+  }
+
+  private static function sapu(?string $teks, bool $frasa): string
   {
     $s = (string) $teks;
     // Karakter tak terlihat & kendali (selain whitespace).
@@ -68,9 +85,16 @@ class TeksCapaian
     if (mb_strlen($s) >= 2 && str_starts_with($s, '"') && str_ends_with($s, '"')) {
       $s = trim(mb_substr($s, 1, -1));
     }
-    // Tanda baca akhir tidak dipakai: frasa ini disisipkan di
-    // tengah kalimat deskripsi yang titiknya ditambah templat.
-    $s = rtrim($s, '.,;:');
+    if ($frasa) {
+      // Tanda baca akhir tidak dipakai: frasa ini disisipkan
+      // di tengah kalimat deskripsi yang titiknya ditambah
+      // templat.
+      $s = rtrim($s, '.,;:');
+    } else {
+      // Kalimat utuh: tanda akhir dipertahankan; titik ganda
+      // bekas tempelan dirapikan menjadi satu.
+      $s = preg_replace('/\.{2,}$/', '.', $s) ?? $s;
+    }
 
     return trim($s);
   }

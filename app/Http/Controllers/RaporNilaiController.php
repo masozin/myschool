@@ -2951,8 +2951,11 @@ class RaporNilaiController extends Controller
     if ($baris->status !== 'draf') {
       return response()->json(['ok' => false, 'pesan' => 'Nilai siswa ini sudah dikirim — deskripsinya terkunci.'], 422);
     }
-    $teksTinggi = trim((string) $request->input('tertinggi', ''));
-    $teksRendah = trim((string) $request->input('terendah', ''));
+    // Sanitasi tempelan: deskripsi manual tercetak apa adanya
+    // di rapor, jadi sapu markdown/ganti baris/kotoran tempelan
+    // lain; titik akhir kalimat dipertahankan.
+    $teksTinggi = TeksCapaian::bersihkanKalimat((string) $request->input('tertinggi', ''));
+    $teksRendah = TeksCapaian::bersihkanKalimat((string) $request->input('terendah', ''));
     $baruTinggi = $teksTinggi === '' ? null : $teksTinggi;
     $baruRendah = $teksRendah === '' ? null : $teksRendah;
     if ($baruTinggi !== $baris->deskripsi_tertinggi || $baruRendah !== $baris->deskripsi_terendah) {

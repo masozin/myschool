@@ -9,6 +9,7 @@ use App\Models\RaporNilaiEkskul;
 use App\Models\Rombel;
 use App\Models\RombelAnggota;
 use App\Models\Semester;
+use App\Support\TeksCapaian;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -251,7 +252,7 @@ class RaporEkskulNilaiController extends Controller
           continue;
         }
         $p = $isianPredikat[$a->id] ?? '';
-        $ket = trim((string) ($isianKet[$a->id] ?? ''));
+        $ket = TeksCapaian::bersihkanKalimat((string) ($isianKet[$a->id] ?? ''));
         if (!array_key_exists($p, RaporNilaiEkskul::PREDIKAT) && $ket === '') {
           RaporNilaiEkskul::where('anggota_rombel_id', $a->id)
             ->where('ekskul_id', $kelas->ekskul_id)
@@ -548,7 +549,7 @@ class RaporEkskulNilaiController extends Controller
             'siswa_id' => $a->siswa_id,
             'kelas_ekskul_id' => $kelas->id,
             'predikat' => $isi['predikat'] ?? null,
-            'keterangan' => ($isi['keterangan'] ?? '') === '' ? null : $isi['keterangan'],
+            'keterangan' => ($isi['keterangan'] ?? '') === '' ? null : TeksCapaian::bersihkanKalimat((string) $isi['keterangan']),
           ]
         );
         $tersimpan++;

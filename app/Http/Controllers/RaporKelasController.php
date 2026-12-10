@@ -20,6 +20,7 @@ use App\Models\Rombel;
 use App\Models\RombelAnggota;
 use App\Models\Sekolah;
 use App\Models\Semester;
+use App\Support\TeksCapaian;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -586,7 +587,8 @@ class RaporKelasController extends Controller
         // kehadiran tidak menimpa catatan/keputusan, dan sebaliknya.
         $nilai = ['sekolah_id' => $rombel->sekolah_id, 'siswa_id' => $a->siswa_id];
         if (array_key_exists('catatan', $isi)) {
-          $nilai['catatan_wali'] = $teks($isi['catatan']);
+          $catatanBersih = TeksCapaian::bersihkanKalimat((string) $isi['catatan']);
+          $nilai['catatan_wali'] = $catatanBersih === '' ? null : $catatanBersih;
         }
         if (array_key_exists('kenaikan_status', $isi)) {
           $nilai['kenaikan_status'] = $teks($isi['kenaikan_status']);

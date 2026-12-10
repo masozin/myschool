@@ -13,6 +13,7 @@ use App\Models\RaporKokurikulerNarasi;
 use App\Models\RaporProfilDimensi;
 use App\Models\RombelAnggota;
 use App\Models\Semester;
+use App\Support\TeksCapaian;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -224,7 +225,7 @@ class RaporKokuNilaiController extends Controller
       'kelompok_id' => $kelompok->id,
       'tema_id' => $data['tema_id'] ?: null,
       'nama' => $data['nama'],
-      'tujuan' => $data['tujuan'] ?? null,
+      'tujuan' => isset($data['tujuan']) ? (TeksCapaian::bersihkanKalimat($data['tujuan']) ?: null) : null,
       'urutan' => (int) $kelompok->kegiatan()->max('urutan') + 1,
     ]);
 
@@ -242,7 +243,7 @@ class RaporKokuNilaiController extends Controller
     $kegiatan->update([
       'tema_id' => $data['tema_id'] ?: null,
       'nama' => $data['nama'],
-      'tujuan' => $data['tujuan'] ?? null,
+      'tujuan' => isset($data['tujuan']) ? (TeksCapaian::bersihkanKalimat($data['tujuan']) ?: null) : null,
     ]);
 
     return back()->with('success', 'Kegiatan diperbarui.');
@@ -634,6 +635,7 @@ class RaporKokuNilaiController extends Controller
         if (!$a || isset($terkunci[$a->id])) {
           continue;
         }
+        $teks = TeksCapaian::bersihkanKalimat((string) $teks);
         RaporKokurikulerNarasi::updateOrCreate(
           ['anggota_rombel_id' => $a->id, 'semester_id' => $kelompok->semester_id],
           [
@@ -776,7 +778,7 @@ class RaporKokuNilaiController extends Controller
       if (!array_key_exists($a->id, $isian) || isset($terkunci[$a->id])) {
         continue;
       }
-      $teks = trim((string) $isian[$a->id]);
+      $teks = TeksCapaian::bersihkanKalimat((string) $isian[$a->id]);
       RaporKokurikulerNarasi::updateOrCreate(
         ['anggota_rombel_id' => $a->id, 'semester_id' => $kelompok->semester_id],
         [

@@ -10,6 +10,7 @@ use App\Models\SuratKategori;
 use App\Models\SuratKeluar;
 use App\Support\KopSekolah;
 use App\Support\NomorSurat;
+use App\Support\TeksCapaian;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -180,6 +181,13 @@ class SuratPindahController extends Controller
       'alasan' => 'nullable|string|max:250',
       'catatan' => 'nullable|string|max:500',
     ]);
+
+    // Catatan ikut tercetak dan dibekukan di snapshot, jadi
+    // sapu kotoran tempelan (ganti baris, markdown, dsb.)
+    // sebelum surat diterbitkan; titik akhir dipertahankan.
+    $data['catatan'] = isset($data['catatan'])
+      ? (TeksCapaian::bersihkanKalimat($data['catatan']) ?: null)
+      : null;
 
     $dasar = $this->dataDasar($registrasi);
     $kategori = $this->kategoriPindah((int) $registrasi->sekolah_id);
