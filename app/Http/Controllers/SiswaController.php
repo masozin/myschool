@@ -45,6 +45,8 @@ class SiswaController extends Controller
     if (!$user->hasRole('Admin') && $user->ptk) {
       $rombels = Rombel::where('sekolah_id', $user->ptk->sekolah_id)
         ->where('semester_id', $semesterId)
+        ->orderBy('tingkat')
+        ->orderBy('nama_rombel')
         ->get();
     }
     // Semua sekolah: untuk dropdown tujuan mutasi keluar dan
@@ -63,7 +65,13 @@ class SiswaController extends Controller
         ->value('id');
     }
 
-    return view('content.siswa.index', compact('sekolahs', 'rombels', 'semuaSekolah', 'rombelBawaanId'));
+    // Wali kelas murni (Guru tanpa peran Admin/Operator) tidak
+    // boleh mengubah NISN & NIS saat mengedit siswa (perintah
+    // pemilik 2026-12-10): formulir mengunci kedua kolom dan
+    // update() memaksa nilai tersimpan.
+    $nisnNisTerkunci = $user->hasRole('Guru') && !$user->hasAnyRole(['Admin', 'Operator Sekolah']);
+
+    return view('content.siswa.index', compact('sekolahs', 'rombels', 'semuaSekolah', 'rombelBawaanId', 'nisnNisTerkunci'));
   }
 
   public function show($id)
@@ -484,6 +492,17 @@ class SiswaController extends Controller
     // 1. Ambil data siswa & registrasi
     $siswa = Siswa::findOrFail($id);
     $registrasi = SiswaRegistrasi::where('siswa_id', $id)->firstOrFail();
+
+    // Wali kelas murni tidak boleh mengubah NISN & NIS: paksa
+    // nilai tersimpan sebelum validasi, apa pun yang dikirim
+    // formulir (perintah pemilik 2026-12-10).
+    $user = Auth::user();
+    if ($user->hasRole('Guru') && !$user->hasAnyRole(['Admin', 'Operator Sekolah'])) {
+      $request->merge([
+        'nisn' => $siswa->nisn,
+        'nis' => $registrasi->nis,
+      ]);
+    }
 
     // 2. CEK KONDISI: Apakah siswa sudah terdaftar di tabel_anggota_rombel?
     $isLocked = RombelAnggota::where('siswa_id', $id)->exists();

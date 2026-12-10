@@ -44,7 +44,10 @@ class AppServiceProvider extends ServiceProvider
     });
 
     View::composer('auth.login', function ($view) {
-      $view->with('semesters', \App\Models\Semester::orderBy('id', 'desc')->get());
+      // Urutan kronologis sejati memakai kode_semester (sama
+      // seperti halaman Data Semester) — urutan id bisa berantakan
+      // bila semester lama dibuat belakangan.
+      $view->with('semesters', \App\Models\Semester::orderBy('kode_semester', 'desc')->get());
     });
 
     // Kirim $nama_semester dan $isEditable ke semua view

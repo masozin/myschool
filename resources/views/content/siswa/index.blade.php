@@ -1267,6 +1267,10 @@
       }
 
       // Edit siswa
+      // Wali kelas murni tidak boleh mengubah NISN & NIS saat
+      // mengedit siswa (server juga memaksa nilai tersimpan).
+      const nisnNisTerkunci = {{ ($nisnNisTerkunci ?? false) ? 'true' : 'false' }};
+
       // Isi kolom tanggal flatpickr: wajib lewat setDate/clear agar
       // tampilan dd/mm/yyyy (input alt) ikut berubah — menetapkan
       // .value langsung hanya mengubah input asli yang tersembunyi,
@@ -1358,6 +1362,16 @@
               const reg = data.siswa_registrasi[0];
               formTambahSiswa.querySelector('[name="nisn"]').value = data.nisn ?? '';
               formTambahSiswa.querySelector('[name="nis"]').value = reg.nis ?? '';
+              if (nisnNisTerkunci) {
+                ['nisn', 'nis'].forEach(function(nama) {
+                  const el = formTambahSiswa.querySelector(`[name="${nama}"]`);
+                  if (el) {
+                    el.readOnly = true;
+                    el.classList.add('bg-light');
+                    el.title = 'Tidak dapat diubah oleh wali kelas';
+                  }
+                });
+              }
               formTambahSiswa.querySelector('[name="jenis_pendaftaran"]').value = reg.jenis_pendaftaran ??
                 '';
               formTambahSiswa.querySelector('[name="tingkat"]').value = reg.tingkat ?? '';
@@ -2159,6 +2173,16 @@
       // di layar saat modal dibuka untuk siswa berikutnya.
       formTambahSiswa.querySelectorAll('.flatpickr-date').forEach(el => {
         if (el._flatpickr) el._flatpickr.clear();
+      });
+      // Lepas kunci NISN & NIS dari mode edit wali kelas supaya
+      // mode tambah siswa berikutnya bersih.
+      ['nisn', 'nis'].forEach(function(nama) {
+        const el = formTambahSiswa.querySelector(`[name="${nama}"]`);
+        if (el) {
+          el.readOnly = false;
+          el.classList.remove('bg-light');
+          el.removeAttribute('title');
+        }
       });
       fv.forEach(instance => instance?.resetForm(true));
       if ($.fn.select2) $('.select2').val(null).trigger('change');
