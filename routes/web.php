@@ -416,10 +416,10 @@ Route::controller(RaporNilaiController::class)
     Route::get('/nilai', 'index')->name('rapor.nilai');
     Route::get('/nilai/{pengampuId}', 'grid')->name('rapor.nilai.grid');
     Route::post('/nilai/{pengampuId}/bobot', 'simpanBobot')->name('rapor.nilai.bobot');
-    Route::get('/nilai/{pengampuId}/deskripsi', 'gridDeskripsi')->name('rapor.nilai.deskripsi');
     Route::post('/nilai/{pengampuId}/kirim', 'kirim')->name('rapor.nilai.kirim');
     Route::post('/nilai/{pengampuId}/batal-kirim', 'batalKirim')->name('rapor.nilai.batal_kirim');
     Route::post('/nilai/{pengampuId}/deskripsi/reset', 'resetDeskripsi')->name('rapor.nilai.deskripsi.reset');
+    Route::post('/nilai/{pengampuId}/deskripsi/simpan-satu', 'simpanDeskripsiSatu')->name('rapor.nilai.deskripsi.simpan_satu');
     Route::get('/nilai/{pengampuId}/impor', 'impor')->name('rapor.nilai.impor');
     Route::get('/nilai/{pengampuId}/impor/template', 'templateImpor')->name('rapor.nilai.impor.template');
     Route::post('/nilai/{pengampuId}/impor/pratinjau', 'pratinjauImpor')->name('rapor.nilai.impor.pratinjau');
@@ -445,7 +445,6 @@ Route::controller(RaporNilaiController::class)
     Route::post('/nilai/{pengampuId}/konversi/pratinjau', 'konversiPratinjau')->name('rapor.nilai.konversi.pratinjau');
     Route::post('/nilai/{pengampuId}/konversi/terapkan', 'konversiTerapkan')->name('rapor.nilai.konversi.terapkan');
     Route::post('/nilai/{pengampuId}/hitung', 'hitung')->name('rapor.nilai.hitung');
-    Route::post('/nilai/{pengampuId}/akhir', 'simpanAkhir')->name('rapor.nilai.akhir');
   });
 
 /*

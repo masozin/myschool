@@ -1297,9 +1297,33 @@ class RaporNilaiController extends Controller
 
     $pesanPayung = $this->galatIndukPayung($pengampu);
 
+    // Peta deskripsi per siswa untuk modal sunting di
+    // Pratinjau (penggabungan halaman Deskripsi ke Pratinjau,
+    // keputusan pemilik 2026-12-10): teks tertinggi/terendah
+    // + keadaan kunci barisnya. Baris lama yang deskripsinya
+    // belum terpecah dua menampilkan teks gabungannya sebagai
+    // capaian tertinggi.
+    $deskMap = [];
+    foreach ($anggota as $a) {
+      $na = $akhir[$a->id] ?? null;
+      if (!$na || $na->nilai_akhir === null) {
+        continue;
+      }
+      $tinggi = $na->deskripsi_tertinggi;
+      if ($tinggi === null && $na->deskripsi_terendah === null) {
+        $tinggi = $na->deskripsi;
+      }
+      $deskMap[$a->id] = [
+        'tertinggi' => $tinggi,
+        'terendah' => $na->deskripsi_terendah,
+        'manual' => (bool) $na->deskripsi_manual,
+        'terkunci' => $na->status === 'final' || $sudahFinalisasi || (bool) $pesanPayung,
+      ];
+    }
+
     return view('content.rapor.nilai-grid', compact(
       'pengampu', 'semester', 'semesterKe', 'fase', 'tps', 'anggota', 'nilai',
-      'akhir', 'targets', 'penilaians', 'ringkasan', 'bobotSet', 'langkah', 'sudahFinalisasi', 'pesanPayung'
+      'akhir', 'targets', 'penilaians', 'ringkasan', 'bobotSet', 'langkah', 'sudahFinalisasi', 'pesanPayung', 'deskMap'
     ));
   }
 
@@ -1319,13 +1343,15 @@ class RaporNilaiController extends Controller
     $tandaMap = $this->petaTanda($pengampu);
 
     // Tingkat otomatis tiap sel (dari nilai terhadap batas)
-    // sebagai isi bawaan dropdown tingkat di kisi.
+    // sebagai isi bawaan dropdown tingkat di kisi. Sel tanpa
+    // nilai tingkatnya kosong ('') — dropdown menampilkan
+    // tanda pisah sampai nilai diisi.
     $otomatisMap = [];
     foreach ($anggota as $a) {
       foreach ($penilaians as $p) {
         $v = $nilai[$a->id]['P'][$p->id] ?? null;
         $otomatisMap[$a->id][$p->id] = $v === null
-          ? 'baik'
+          ? ''
           : $this->tingkatDariNilai((float) $v, $p->batas !== null ? (float) $p->batas : null);
       }
     }
@@ -2639,38 +2665,6 @@ class RaporNilaiController extends Controller
       . rtrim(rtrim(number_format((float) $data['bobot_sumatif_akhir'], 2, '.', ''), '0'), '.') . '.');
   }
 
-  /** Halaman tersendiri: nilai rapor & deskripsi capaian. */
-  public function gridDeskripsi(int $pengampuId)
-  {
-    $pengampu = $this->muatPengampu($pengampuId);
-    [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians, $bobotSet] =
-      $this->konteksKisi($pengampu);
-    $anggota = $this->saringAnggotaAktif($anggota, $pengampu);
-
-    $deskripsiTampil = [];
-    foreach ($anggota as $a) {
-      $na = $akhir[$a->id] ?? null;
-      $tinggi = $na?->deskripsi_tertinggi;
-      if ($na && $tinggi === null && $na->deskripsi_terendah === null) {
-        // Baris lama (sebelum deskripsi dipecah dua): teks
-        // gabungannya ditampilkan sebagai capaian tertinggi.
-        $tinggi = $na->deskripsi;
-      }
-      $deskripsiTampil[$a->id] = [
-        'tertinggi' => $tinggi,
-        'terendah' => $na?->deskripsi_terendah,
-      ];
-    }
-
-    $sudahFinalisasi = RaporFinalisasiRombel::where('rombel_id', $pengampu->rombel_id)
-      ->where('semester_id', $pengampu->semester_id)
-      ->exists();
-
-    return view('content.rapor.nilai-deskripsi', compact(
-      'pengampu', 'semester', 'semesterKe', 'fase', 'anggota', 'akhir', 'bobotSet', 'deskripsiTampil', 'sudahFinalisasi'
-    ));
-  }
-
   /**
    * Tombol Kirim: kunci salinan nilai rapor pengampu ini —
    * semua baris draf menjadi FINAL (tidak dapat diubah lagi;
@@ -2939,35 +2933,38 @@ class RaporNilaiController extends Controller
   }
 
   /**
-   * Simpan deskripsi (halaman Deskripsi & Nilai Rapor): dua teks
-   * capaian tertinggi & terendah apa adanya. Nilai akhir TIDAK
-   * diubah di sini. Baris yang teksnya berubah ditandai
+   * Simpan deskripsi SATU siswa dari modal sunting di halaman
+   * Pratinjau (AJAX; penggabungan halaman Deskripsi ke
+   * Pratinjau, keputusan pemilik 2026-12-10): dua teks capaian
+   * tertinggi & terendah apa adanya. Nilai akhir TIDAK diubah
+   * di sini. Teks yang berubah menandai barisnya
    * deskripsi_manual agar tidak ditimpa hitung otomatis.
+   * Menggantikan simpan massal halaman Deskripsi lama.
    */
-  public function simpanAkhir(Request $request, int $pengampuId)
+  public function simpanDeskripsiSatu(Request $request, int $pengampuId)
   {
     $pengampu = $this->muatPengampu($pengampuId);
-    if ($tolak = $this->tolakBilaRombelFinalisasi($pengampu, 'menyimpan deskripsi')) {
-      return $tolak;
+    if ($this->rombelSudahFinalisasi($pengampu)) {
+      return response()->json(['ok' => false, 'pesan' => 'Rombel ini sudah difinalisasi wali kelas — deskripsi tidak dapat diubah lagi.'], 422);
     }
-    if ($tolak = $this->tolakBilaIndukPayung($pengampu, 'menyimpan deskripsi')) {
-      return $tolak;
+    if ($galat = $this->galatIndukPayung($pengampu)) {
+      return response()->json(['ok' => false, 'pesan' => ucfirst($galat)], 422);
     }
     [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians, $bobotSet] =
       $this->konteksKisi($pengampu);
-    $tersimpan = 0;
-    foreach ((array) $request->input('akhir', []) as $anggotaId => $isi) {
-      $baris = $akhir[(int) $anggotaId] ?? null;
-      if (!$baris || $baris->status !== 'draf') {
-        continue;
-      }
-      $teksTinggi = trim((string) ($isi['tertinggi'] ?? ''));
-      $teksRendah = trim((string) ($isi['terendah'] ?? ''));
-      $baruTinggi = $teksTinggi === '' ? null : $teksTinggi;
-      $baruRendah = $teksRendah === '' ? null : $teksRendah;
-      if ($baruTinggi === $baris->deskripsi_tertinggi && $baruRendah === $baris->deskripsi_terendah) {
-        continue; // tidak berubah — tanda suntingannya dibiarkan
-      }
+    $anggotaId = (int) $request->input('anggota_id');
+    $baris = $akhir[$anggotaId] ?? null;
+    if (!$baris) {
+      return response()->json(['ok' => false, 'pesan' => 'Nilai akhir siswa ini belum ada. Tekan Hitung Ulang dulu.'], 422);
+    }
+    if ($baris->status !== 'draf') {
+      return response()->json(['ok' => false, 'pesan' => 'Nilai siswa ini sudah dikirim — deskripsinya terkunci.'], 422);
+    }
+    $teksTinggi = trim((string) $request->input('tertinggi', ''));
+    $teksRendah = trim((string) $request->input('terendah', ''));
+    $baruTinggi = $teksTinggi === '' ? null : $teksTinggi;
+    $baruRendah = $teksRendah === '' ? null : $teksRendah;
+    if ($baruTinggi !== $baris->deskripsi_tertinggi || $baruRendah !== $baris->deskripsi_terendah) {
       $baris->deskripsi_tertinggi = $baruTinggi;
       $baris->deskripsi_terendah = $baruRendah;
       $baris->deskripsi = $this->gabungPasangan($baris->deskripsi_tertinggi, $baris->deskripsi_terendah);
@@ -2975,31 +2972,53 @@ class RaporNilaiController extends Controller
       // menimpa deskripsinya lagi sampai guru me-reset-nya.
       $baris->deskripsi_manual = true;
       $baris->save();
-      $tersimpan++;
     }
 
-    return back()->with('success', "Pengaturan deskripsi tersimpan untuk {$tersimpan} siswa.");
+    return response()->json([
+      'ok' => true,
+      'pesan' => 'Deskripsi siswa tersimpan.',
+      'tertinggi' => $baris->deskripsi_tertinggi,
+      'terendah' => $baris->deskripsi_terendah,
+      'manual' => (bool) $baris->deskripsi_manual,
+    ]);
   }
 
   /** Reset deskripsi satu siswa kembali ke otomatis (tanda suntingan dicabut). */
   public function resetDeskripsi(Request $request, int $pengampuId)
   {
     $pengampu = $this->muatPengampu($pengampuId);
-    if ($tolak = $this->tolakBilaRombelFinalisasi($pengampu, 'mengatur ulang deskripsi')) {
-      return $tolak;
-    }
-    if ($tolak = $this->tolakBilaIndukPayung($pengampu, 'mengatur ulang deskripsi')) {
-      return $tolak;
+    // Pemanggil AJAX (tombol reset di Pratinjau) menerima
+    // jawaban JSON berisi teks hasil susunan ulang; pemanggil
+    // biasa tetap dialihkan dengan pesan kilat.
+    $ajax = $request->ajax() || $request->expectsJson();
+    if ($ajax) {
+      if ($this->rombelSudahFinalisasi($pengampu)) {
+        return response()->json(['ok' => false, 'pesan' => 'Rombel ini sudah difinalisasi wali kelas — deskripsi tidak dapat diatur ulang.'], 422);
+      }
+      if ($galat = $this->galatIndukPayung($pengampu)) {
+        return response()->json(['ok' => false, 'pesan' => ucfirst($galat)], 422);
+      }
+    } else {
+      if ($tolak = $this->tolakBilaRombelFinalisasi($pengampu, 'mengatur ulang deskripsi')) {
+        return $tolak;
+      }
+      if ($tolak = $this->tolakBilaIndukPayung($pengampu, 'mengatur ulang deskripsi')) {
+        return $tolak;
+      }
     }
     [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians, $bobotSet] =
       $this->konteksKisi($pengampu);
     $anggotaId = (int) $request->input('anggota_id');
     $baris = $akhir[$anggotaId] ?? null;
     if (!$baris) {
-      return back()->with('error', 'Nilai akhir siswa ini belum ada. Tekan Hitung dulu.');
+      return $ajax
+        ? response()->json(['ok' => false, 'pesan' => 'Nilai akhir siswa ini belum ada. Tekan Hitung Ulang dulu.'], 422)
+        : back()->with('error', 'Nilai akhir siswa ini belum ada. Tekan Hitung dulu.');
     }
     if ($baris->status !== 'draf') {
-      return back()->with('error', 'Nilai siswa ini sudah dikirim dan tidak dapat direset.');
+      return $ajax
+        ? response()->json(['ok' => false, 'pesan' => 'Nilai siswa ini sudah dikirim dan tidak dapat direset.'], 422)
+        : back()->with('error', 'Nilai siswa ini sudah dikirim dan tidak dapat direset.');
     }
     $komp = $this->komponenSiswa($nilai[$anggotaId] ?? [], $penilaians, $bobotSet['sumatif'], $bobotSet['sumatif_akhir']);
     [$skorItem, $items] = $this->itemCapaian($nilai[$anggotaId] ?? [], $penilaians, $targets);
@@ -3014,6 +3033,16 @@ class RaporNilaiController extends Controller
     }
     $baris->deskripsi_manual = false;
     $baris->save();
+
+    if ($ajax) {
+      return response()->json([
+        'ok' => true,
+        'pesan' => 'Deskripsi siswa direset ke susunan otomatis.',
+        'tertinggi' => $baris->deskripsi_tertinggi,
+        'terendah' => $baris->deskripsi_terendah,
+        'manual' => false,
+      ]);
+    }
 
     return back()->with('success', 'Deskripsi siswa direset ke susunan otomatis.');
   }

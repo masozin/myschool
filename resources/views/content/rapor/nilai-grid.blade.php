@@ -2,7 +2,25 @@
 
 @section('title', 'Pratinjau Nilai Rapor')
 
+@section('vendor-style')
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/notyf/notyf.scss'])
+@endsection
+
+@section('vendor-script')
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/notyf/notyf.js'])
+@endsection
+
 @section('content')
+  @include('content.rapor.partials.konfirmasi-ajax')
+  @include('content.rapor.partials.penanda-proses')
+
+  <style>
+    /* Kalimat perlu penguatan pada deskripsi pratinjau diberi
+       warna pembeda agar mudah dipindai guru (keputusan
+       pemilik 2026-12-10; hanya di layar — cetakan rapor
+       tetap hitam). */
+    .desk-perlu { color: var(--bs-danger); }
+  </style>
 
   @if (session('success'))
     <div class="alert alert-success">{{ session('success') }}</div>
@@ -69,15 +87,15 @@
           <div class="border rounded p-3 h-100">
             <div class="d-flex align-items-center gap-2 mb-1">
               <span class="badge bg-primary rounded-pill">3</span>
-              <strong>Deskripsi &amp; Kirim</strong>
+              <strong>Kirim Nilai Rapor</strong>
               @if ($langkah['total'] > 0 && $langkah['final'] >= $langkah['total'])
                 <span class="badge bg-success ms-auto">{{ ($sudahFinalisasi ?? false) ? 'Sudah FINAL' : 'Sudah Dikirim' }}</span>
               @elseif ($langkah['total'] > 0 && $langkah['na'] >= $langkah['total'] && $langkah['sa'] >= $langkah['total'] && $langkah['penilaian_lengkap'])
                 <span class="badge bg-label-primary ms-auto">Siap dikirim</span>
               @endif
             </div>
-            <p class="text-muted small mb-2">Nilai rapor terbentuk untuk {{ $langkah['na'] }} dari {{ $langkah['total'] }} siswa @if ($langkah['final'] > 0) — {{ $langkah['final'] }} {{ ($sudahFinalisasi ?? false) ? 'sudah FINAL' : 'sudah dikirim' }} @endif. Periksa deskripsinya, lalu kunci dengan tombol Kirim di sana.</p>
-            <a href="{{ route('rapor.nilai.deskripsi', $pengampu->id) }}" class="btn btn-primary btn-sm"><i class="ri ri-file-text-line me-1"></i>Periksa &amp; Kirim</a>
+            <p class="text-muted small mb-2">Nilai rapor terbentuk untuk {{ $langkah['na'] }} dari {{ $langkah['total'] }} siswa @if ($langkah['final'] > 0) — {{ $langkah['final'] }} {{ ($sudahFinalisasi ?? false) ? 'sudah FINAL' : 'sudah dikirim' }} @endif. Periksa deskripsinya di tabel Pratinjau Nilai di bawah, lalu kunci dengan tombol Kirim di bagian Kirim Nilai Rapor.</p>
+            <a href="#bagian-kirim" class="btn btn-primary btn-sm"><i class="ri ri-send-plane-line me-1"></i>Kirim Nilai</a>
           </div>
         </div>
       </div>
@@ -115,6 +133,7 @@
               <th class="text-end" style="width:7.5rem">Sumatif Akhir</th>
               <th class="text-end" style="width:8rem">Nilai Rapor</th>
               <th style="min-width:24rem">Deskripsi</th>
+              <th style="width:6rem">Aksi</th>
             </tr>
           </thead>
           <tbody>
@@ -140,12 +159,28 @@
                     @endif
                   @endif
                 </td>
-                <td>
-                  @if (isset($akhir[$a->id]) && $akhir[$a->id]->deskripsi)
-                    <span class="text-muted" title="{{ $akhir[$a->id]->deskripsi }}">{{ \Illuminate\Support\Str::limit($akhir[$a->id]->deskripsi, 260) }}</span>
-                  @endif
-                  @if (!isset($akhir[$a->id]) || !$akhir[$a->id]->deskripsi)
+                <td class="sel-deskripsi" data-anggota="{{ $a->id }}">
+                  @if (isset($deskMap[$a->id]))
+                    @if ($deskMap[$a->id]['tertinggi'])
+                      <span class="desk-tinggi">{{ \Illuminate\Support\Str::limit($deskMap[$a->id]['tertinggi'], 200) }}</span>
+                    @endif
+                    @if ($deskMap[$a->id]['terendah'])
+                      <span class="desk-perlu">{{ \Illuminate\Support\Str::limit($deskMap[$a->id]['terendah'], 200) }}</span>
+                    @endif
+                    @if (!$deskMap[$a->id]['tertinggi'] && !$deskMap[$a->id]['terendah'])
+                      <span class="text-muted">-</span>
+                    @endif
+                    @if ($deskMap[$a->id]['manual'])
+                      <span class="badge bg-info lencana-sunting">Disunting</span>
+                    @endif
+                  @else
                     <span class="text-muted">-</span>
+                  @endif
+                </td>
+                <td>
+                  @if (isset($deskMap[$a->id]))
+                    <button type="button" class="btn btn-sm btn-outline-primary btn-edit-desk" data-anggota="{{ $a->id }}" data-nama="{{ $a->siswa?->nama_siswa ?? '-' }}" title="Lihat / sunting deskripsi siswa ini"><i class="ri ri-edit-line"></i></button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary btn-reset-desk" data-anggota="{{ $a->id }}" data-nama="{{ $a->siswa?->nama_siswa ?? '-' }}" title="Reset deskripsi ke susunan otomatis" @if ($deskMap[$a->id]['terkunci']) disabled @endif><i class="ri ri-refresh-line"></i></button>
                   @endif
                 </td>
               </tr>
@@ -156,9 +191,78 @@
       <p class="text-muted mb-0">
         Nilai Sumatif adalah rata-rata tertimbang bobot dari semua penilaian sumatif siswa.
         Nilai Rapor tersimpan dan dihitung ulang otomatis setiap kali nilai atau bobot disimpan —
-        tanda "pratinjau" hanya muncul bila nilai rapor belum tersimpan. Kunci nilai dengan
-        tombol Kirim di halaman <strong>Deskripsi &amp; Nilai Rapor</strong>.
+        tanda "pratinjau" hanya muncul bila nilai rapor belum tersimpan. Deskripsi dapat disunting
+        per siswa lewat tombol pensil di kolom Aksi; kalimat berwarna merah adalah capaian yang
+        perlu penguatan. Kunci nilai dengan tombol Kirim pada bagian
+        <strong>Kirim Nilai Rapor</strong> di bawah.
       </p>
+    </div>
+  </div>
+
+  <div class="card mb-4" id="bagian-kirim">
+    <div class="card-header"><h5 class="card-title mb-0">Kirim Nilai Rapor</h5></div>
+    <div class="card-body">
+      @php($adaFinalKirim = collect($akhir)->contains(fn ($x) => $x && $x->status === 'final'))
+      @php($jmlTerkirimKirim = collect($akhir)->where('status', 'final')->count())
+      @php($semuaTerkirimKirim = $anggota->isNotEmpty() && $jmlTerkirimKirim >= $anggota->count())
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <p class="text-muted mb-0" style="max-width:38rem">
+          Tombol <strong>Kirim</strong> mengunci salinan nilai rapor pengampu ini: semua nilai berstatus
+          Draf menjadi terkirim dan terkunci, tidak dapat diubah lagi. Kirim akan ditolak selama masih ada penilaian
+          sumatif atau sumatif akhir yang kosong. Selama rombel belum difinalisasi wali kelas,
+          kirim masih dapat dibatalkan dengan tombol <strong>Batalkan Kirim</strong>; sesudah finalisasi,
+          pembukaan kunci hanya lewat admin/operator di halaman Rapor Kelas.
+        </p>
+        <div class="d-flex flex-wrap gap-2">
+          <form method="POST" action="{{ route('rapor.nilai.hitung', $pengampu->id) }}" class="form-proses">
+            @csrf
+            <button type="submit" class="btn btn-outline-primary" @if (($sudahFinalisasi ?? false) || $semuaTerkirimKirim || ($pesanPayung ?? null)) disabled @endif><i class="ri ri-calculator-line me-1"></i>Hitung Ulang</button>
+          </form>
+          @if ($adaFinalKirim && !$sudahFinalisasi)
+            <form class="form-konfirmasi-ajax" method="POST" action="{{ route('rapor.nilai.batal_kirim', $pengampu->id) }}" data-judul="Batalkan Kirim" data-pesan="Batalkan kirim pengampu ini? Nilai yang sudah dikirim kembali menjadi Draf dan dapat diubah lagi." data-tombol="Ya, Batalkan" data-bahaya="1">
+              @csrf
+              <button type="submit" class="btn btn-outline-warning"><i class="ri ri-arrow-go-back-line me-1"></i>Batalkan Kirim</button>
+            </form>
+          @endif
+          <form class="form-konfirmasi-ajax" method="POST" action="{{ route('rapor.nilai.kirim', $pengampu->id) }}" data-judul="Kirim Nilai Rapor" data-pesan="Kirim dan kunci nilai rapor pengampu ini? Nilai berstatus Draf akan menjadi terkirim dan terkunci, tidak dapat diubah lagi." data-tombol="Ya, Kirim & Kunci">
+            @csrf
+            <button type="submit" class="btn btn-warning" @if (($sudahFinalisasi ?? false) || $semuaTerkirimKirim || ($pesanPayung ?? null)) disabled @endif><i class="ri ri-send-plane-line me-1"></i>Kirim &amp; Kunci Nilai</button>
+          </form>
+        </div>
+      </div>
+      @if ($semuaTerkirimKirim && !$sudahFinalisasi)
+        <p class="text-warning small mt-2 mb-0">Semua nilai rapor pengampu ini sudah dikirim — tombol Kirim nonaktif karena tidak ada nilai draf yang tersisa. Gunakan Batalkan Kirim bila perlu mengubah nilai.</p>
+      @endif
+      @if ($adaFinalKirim && $sudahFinalisasi)
+        <p class="text-muted small mt-2 mb-0">Rombel ini sudah difinalisasi wali kelas — kirim tidak dapat dibatalkan lagi dari halaman ini.</p>
+      @endif
+    </div>
+  </div>
+
+  {{-- Modal sunting deskripsi per siswa --}}
+  <div class="modal fade" id="modal-edit-deskripsi" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Deskripsi — <span id="edit-desk-nama">Siswa</span></h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label" for="edit-desk-tertinggi">Deskripsi Capaian Tertinggi</label>
+            <textarea class="form-control" id="edit-desk-tertinggi" rows="3" maxlength="500"></textarea>
+          </div>
+          <div class="mb-0">
+            <label class="form-label text-danger" for="edit-desk-terendah">Deskripsi Capaian Terendah (Perlu Penguatan)</label>
+            <textarea class="form-control" id="edit-desk-terendah" rows="3" maxlength="500"></textarea>
+          </div>
+          <p class="text-muted small mt-3 mb-0" id="edit-desk-petunjuk">Deskripsi yang disunting tidak ditimpa hitung otomatis, sampai Anda me-reset-nya dengan tombol reset pada baris siswa.</p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Tutup</button>
+          <button type="button" class="btn btn-primary" id="edit-desk-simpan">Simpan Deskripsi</button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -369,6 +473,163 @@
         }).catch(function () {
           btnProses.disabled = false;
           tampilGalat('Gagal membuat pratinjau.');
+        });
+      });
+    });
+  </script>
+
+  <script>
+    // Sunting & reset deskripsi per siswa dari Pratinjau
+    // (penggabungan halaman Deskripsi ke Pratinjau, keputusan
+    // pemilik 2026-12-10): semua lewat AJAX dan baris tabel
+    // diperbarui di tempat, tanpa muat ulang halaman.
+    document.addEventListener('DOMContentLoaded', function () {
+      var DESK_SISWA = @json($deskMap);
+      var urlSimpanSatu = @json(route('rapor.nilai.deskripsi.simpan_satu', $pengampu->id));
+      var urlReset = @json(route('rapor.nilai.deskripsi.reset', $pengampu->id));
+      var token = @json(csrf_token());
+      var notyfDesk = null;
+      if (typeof Notyf !== 'undefined') {
+        notyfDesk = new Notyf({ duration: 3000, ripple: true, dismissible: true, position: { x: 'right', y: 'top' } });
+      }
+      var idAktif = null;
+
+      function potong(teks) {
+        if (!teks) return '';
+        return teks.length > 200 ? teks.slice(0, 200).trimEnd() + '...' : teks;
+      }
+      function segarkanBaris(id, data) {
+        var sel = document.querySelector('.sel-deskripsi[data-anggota="' + id + '"]');
+        if (!sel) return;
+        sel.textContent = '';
+        var ada = false;
+        if (data.tertinggi) {
+          var s1 = document.createElement('span');
+          s1.className = 'desk-tinggi';
+          s1.textContent = potong(data.tertinggi);
+          sel.appendChild(s1);
+          ada = true;
+        }
+        if (data.terendah) {
+          if (ada) sel.appendChild(document.createTextNode(' '));
+          var s2 = document.createElement('span');
+          s2.className = 'desk-perlu';
+          s2.textContent = potong(data.terendah);
+          sel.appendChild(s2);
+          ada = true;
+        }
+        if (!ada) {
+          var sm = document.createElement('span');
+          sm.className = 'text-muted';
+          sm.textContent = '-';
+          sel.appendChild(sm);
+        }
+        if (data.manual) {
+          sel.appendChild(document.createTextNode(' '));
+          var bd = document.createElement('span');
+          bd.className = 'badge bg-info lencana-sunting';
+          bd.textContent = 'Disunting';
+          sel.appendChild(bd);
+        }
+        if (DESK_SISWA[id]) {
+          DESK_SISWA[id].tertinggi = data.tertinggi;
+          DESK_SISWA[id].terendah = data.terendah;
+          DESK_SISWA[id].manual = !!data.manual;
+        }
+      }
+      function kirimForm(url, fields) {
+        var fd = new FormData();
+        fd.append('_token', token);
+        Object.keys(fields).forEach(function (k) { fd.append(k, fields[k]); });
+        return fetch(url, {
+          method: 'POST',
+          headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+          body: fd
+        }).then(function (r) {
+          return r.json().catch(function () { return { ok: false, pesan: 'Jawaban server tidak terbaca.' }; });
+        });
+      }
+      function gagal(pesan) {
+        if (typeof Swal !== 'undefined') {
+          Swal.fire({ icon: 'error', title: 'Tidak Berhasil', text: pesan || 'Terjadi kesalahan.' });
+        } else if (notyfDesk) {
+          notyfDesk.error(pesan || 'Terjadi kesalahan.');
+        }
+      }
+
+      // Buka modal sunting: isi dari peta deskripsi; baris
+      // terkunci hanya dapat dibaca (prinsip kunci: tindakan
+      // mengubah yang dikunci, bukan jalan melihatnya).
+      document.querySelectorAll('.btn-edit-desk').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var id = btn.getAttribute('data-anggota');
+          var data = DESK_SISWA[id];
+          if (!data) return;
+          idAktif = id;
+          document.getElementById('edit-desk-nama').textContent = btn.getAttribute('data-nama') || 'Siswa';
+          var ta1 = document.getElementById('edit-desk-tertinggi');
+          var ta2 = document.getElementById('edit-desk-terendah');
+          ta1.value = data.tertinggi || '';
+          ta2.value = data.terendah || '';
+          var kunci = !!data.terkunci;
+          ta1.readOnly = kunci;
+          ta2.readOnly = kunci;
+          document.getElementById('edit-desk-simpan').classList.toggle('d-none', kunci);
+          document.getElementById('edit-desk-petunjuk').classList.toggle('d-none', kunci);
+          if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-edit-deskripsi')).show();
+          }
+        });
+      });
+
+      document.getElementById('edit-desk-simpan').addEventListener('click', function () {
+        if (!idAktif) return;
+        var btn = this;
+        btn.disabled = true;
+        kirimForm(urlSimpanSatu, {
+          anggota_id: idAktif,
+          tertinggi: document.getElementById('edit-desk-tertinggi').value,
+          terendah: document.getElementById('edit-desk-terendah').value
+        }).then(function (data) {
+          btn.disabled = false;
+          if (!data.ok) { gagal(data.pesan); return; }
+          segarkanBaris(idAktif, data);
+          if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+            var inst = bootstrap.Modal.getInstance(document.getElementById('modal-edit-deskripsi'));
+            if (inst) inst.hide();
+          }
+          if (notyfDesk) notyfDesk.success(data.pesan || 'Deskripsi tersimpan.');
+        }).catch(function () {
+          btn.disabled = false;
+          gagal('Koneksi gagal. Coba lagi.');
+        });
+      });
+
+      // Reset per baris: konfirmasi SweetAlert lalu AJAX.
+      document.querySelectorAll('.btn-reset-desk').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var id = btn.getAttribute('data-anggota');
+          var nama = btn.getAttribute('data-nama') || 'siswa ini';
+          function jalankan() {
+            kirimForm(urlReset, { anggota_id: id }).then(function (data) {
+              if (!data.ok) { gagal(data.pesan); return; }
+              segarkanBaris(id, data);
+              if (notyfDesk) notyfDesk.success(data.pesan || 'Deskripsi direset ke susunan otomatis.');
+            }).catch(function () { gagal('Koneksi gagal. Coba lagi.'); });
+          }
+          if (typeof Swal !== 'undefined') {
+            Swal.fire({
+              icon: 'warning',
+              title: 'Reset Deskripsi',
+              text: 'Reset deskripsi ' + nama + ' ke susunan otomatis?',
+              showCancelButton: true,
+              confirmButtonText: 'Ya, Reset',
+              cancelButtonText: 'Batal',
+              confirmButtonColor: '#ff3e1d'
+            }).then(function (hasil) { if (hasil.isConfirmed) jalankan(); });
+          } else {
+            jalankan();
+          }
         });
       });
     });

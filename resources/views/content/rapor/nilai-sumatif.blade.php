@@ -159,7 +159,7 @@
                     @foreach ($penilaians as $p)
                       @php($nilaiSel = $nilai[$a->id]['P'][$p->id] ?? null)
                       @php($tandaSel = $tandaMap[$a->id][$p->id] ?? null)
-                      @php($autoSel = $otomatisMap[$a->id][$p->id] ?? 'baik')
+                      @php($autoSel = $otomatisMap[$a->id][$p->id] ?? '')
                       @php($tampilSel = $tandaSel ?? $autoSel)
                       @php($selTerkunci = $bedaAgama || $sudahFinal || ($sudahFinalisasi ?? false))
                       <td>
@@ -172,6 +172,7 @@
                             data-tanda="{{ $tandaSel ?? '' }}" data-otomatis="{{ $autoSel }}"
                             title="Tingkat capaian untuk deskripsi: dihitung dari nilai terhadap batas, dapat diubah manual"
                             @if ($selTerkunci) disabled @endif>
+                            <option value="" @selected($tampilSel === '')>—</option>
                             <option value="peningkatan" @selected($tampilSel === 'peningkatan')>Perlu Peningkatan</option>
                             <option value="cukup" @selected($tampilSel === 'cukup')>Cukup</option>
                             <option value="baik" @selected($tampilSel === 'baik')>Baik</option>
@@ -580,13 +581,14 @@
         }
       }
       function autoDariNilai(v, batas) {
-        // Cerminan tingkatDariNilai di server: tanpa nilai /
-        // tanpa batas -> tingkat tengah 'baik'; di bawah batas
-        // -> 'peningkatan'; di atasnya ruang (100 - batas)
-        // dibagi 4 pita: cukup, baik, sangat_baik, istimewa.
-        if (v === '' || v === null || v === undefined) return 'baik';
+        // Cerminan tingkatDariNilai di server: tanpa nilai ->
+        // kosong ('', dropdown menampilkan tanda pisah); tanpa
+        // batas -> tingkat tengah 'baik'; di bawah batas ->
+        // 'peningkatan'; di atasnya ruang (100 - batas) dibagi
+        // 4 pita: cukup, baik, sangat_baik, istimewa.
+        if (v === '' || v === null || v === undefined) return '';
         var n = parseFloat(v);
-        if (isNaN(n)) return 'baik';
+        if (isNaN(n)) return '';
         if (batas === '' || batas === null || batas === undefined) return 'baik';
         var b = parseFloat(batas);
         if (n < b) return 'peningkatan';
