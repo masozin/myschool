@@ -1260,6 +1260,23 @@
       }
 
       // Edit siswa
+      // Isi kolom tanggal flatpickr: wajib lewat setDate/clear agar
+      // tampilan dd/mm/yyyy (input alt) ikut berubah — menetapkan
+      // .value langsung hanya mengubah input asli yang tersembunyi,
+      // sehingga di layar kolomnya tampak kosong.
+      function isiTanggal(el, nilai) {
+        if (!el) return;
+        if (el._flatpickr) {
+          if (nilai) {
+            el._flatpickr.setDate(nilai, false);
+          } else {
+            el._flatpickr.clear();
+          }
+        } else {
+          el.value = nilai ?? '';
+        }
+      }
+
       const editBtn = e.target.closest('.edit-record');
       if (editBtn) {
         window.siswa.saveMode = 'edit';
@@ -1293,7 +1310,7 @@
             formTambahSiswa.querySelector('[name="jenis_kelamin"]').value = data.jenis_kelamin ?? '';
             formTambahSiswa.querySelector('[name="agama"]').value = data.agama ?? '';
             formTambahSiswa.querySelector('[name="tempat_lahir"]').value = data.tempat_lahir ?? '';
-            formTambahSiswa.querySelector('[name="tgl_lahir"]').value = data.tgl_lahir ?? '';
+            isiTanggal(formTambahSiswa.querySelector('[name="tgl_lahir"]'), data.tgl_lahir);
             formTambahSiswa.querySelector('[name="alamat"]').value = data.alamat ?? '';
             formTambahSiswa.querySelector('[name="province_id"]').value = data.province_id ?? '';
             formTambahSiswa.querySelector('[name="regency_id"]').value = data.regency_id ?? '';
@@ -1337,7 +1354,7 @@
               formTambahSiswa.querySelector('[name="jenis_pendaftaran"]').value = reg.jenis_pendaftaran ??
                 '';
               formTambahSiswa.querySelector('[name="tingkat"]').value = reg.tingkat ?? '';
-              formTambahSiswa.querySelector('[name="tanggal_diterima"]').value = reg.tanggal_diterima ?? '';
+              isiTanggal(formTambahSiswa.querySelector('[name="tanggal_diterima"]'), reg.tanggal_diterima);
 
               const inputTingkat = formTambahSiswa.querySelector('[name="tingkat"]');
               const tglDiterima = formTambahSiswa.querySelector('[name="tanggal_diterima"]');
@@ -1352,6 +1369,10 @@
                 inputTingkat.classList.remove('bg-light');
                 tglDiterima.readOnly = false;
                 tglDiterima.classList.remove('bg-light');
+              }
+              // Kunci juga kolom tanggal yang terlihat (input alt flatpickr)
+              if (tglDiterima._flatpickr && tglDiterima._flatpickr.altInput) {
+                tglDiterima._flatpickr.altInput.disabled = isLocked;
               }
             }
           }
@@ -2126,6 +2147,12 @@
     // ── Reset modal saat ditutup ────────────────────────────────────────────
     modalElement?.addEventListener('hide.bs.modal', function() {
       formTambahSiswa.reset();
+      // reset() bawaan tidak menyentuh tampilan flatpickr — kosongkan
+      // lewat clear() agar tanggal siswa sebelumnya tidak tertinggal
+      // di layar saat modal dibuka untuk siswa berikutnya.
+      formTambahSiswa.querySelectorAll('.flatpickr-date').forEach(el => {
+        if (el._flatpickr) el._flatpickr.clear();
+      });
       fv.forEach(instance => instance?.resetForm(true));
       if ($.fn.select2) $('.select2').val(null).trigger('change');
       validationStepper.to(1);
