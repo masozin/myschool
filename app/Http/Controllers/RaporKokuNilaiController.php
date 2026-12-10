@@ -69,10 +69,17 @@ class RaporKokuNilaiController extends Controller
   private function anggotaKelompok(RaporKokuKelompok $kelompok)
   {
     return $kelompok->anggota()
-      ->with('anggotaRombel.siswa')
+      ->with(['anggotaRombel.siswa', 'anggotaRombel.siswa.registrasiTerbaru'])
       ->get()
       ->map(fn ($ka) => $ka->anggotaRombel)
       ->filter()
+      // Siswa yang sudah tidak aktif (registrasi terakhir bukan
+      // 'aktif') tidak ditampilkan dan tidak dinilai lagi di
+      // kelompok ini; nilai & deskripsi tersimpan tetap tercetak.
+      ->reject(function ($a) {
+        $status = $a->siswa?->registrasiTerbaru?->status;
+        return $status !== null && $status !== 'aktif';
+      })
       ->sortBy(fn ($a) => $a->siswa?->nama_siswa ?? '')
       ->values();
   }

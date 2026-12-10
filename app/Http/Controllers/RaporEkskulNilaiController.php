@@ -100,10 +100,17 @@ class RaporEkskulNilaiController extends Controller
   private function pesertaKelas(RaporKelasEkskul $kelas)
   {
     $peserta = $kelas->peserta()
-      ->with('anggotaRombel.siswa')
+      ->with(['anggotaRombel.siswa', 'anggotaRombel.siswa.registrasiTerbaru'])
       ->get()
       ->map(fn ($p) => $p->anggotaRombel)
       ->filter()
+      // Siswa yang sudah tidak aktif (registrasi terakhir bukan
+      // 'aktif') tidak ditampilkan dan tidak dinilai lagi di
+      // kelas ekskul ini; nilai tersimpan tetap tercetak.
+      ->reject(function ($a) {
+        $status = $a->siswa?->registrasiTerbaru?->status;
+        return $status !== null && $status !== 'aktif';
+      })
       ->sortBy(fn ($a) => $a->siswa?->nama_siswa ?? '')
       ->values();
     if ($this->peranDiKelas($kelas) === 'wali') {

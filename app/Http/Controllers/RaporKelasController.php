@@ -148,10 +148,21 @@ class RaporKelasController extends Controller
 
   private function anggota(Rombel $rombel)
   {
-    return RombelAnggota::with('siswa')
+    // Siswa yang sudah tidak aktif (registrasi terakhir bukan
+    // 'aktif' — keluar/pindah/lulus di tengah semester) tidak
+    // ditampilkan pada halaman isian wali kelas dan tidak ikut
+    // diperiksa kelengkapannya: mereka bukan lagi anggota kelas
+    // berjalan. Nilai & pelengkap yang sudah tersimpan tidak
+    // dihapus dan tetap tercetak. Siswa tanpa baris registrasi
+    // dianggap aktif.
+    return RombelAnggota::with(['siswa', 'siswa.registrasiTerbaru'])
       ->where('rombel_id', $rombel->id)
       ->where('semester_id', $rombel->semester_id)
       ->get()
+      ->filter(function ($a) {
+        $status = $a->siswa?->registrasiTerbaru?->status;
+        return $status === null || $status === 'aktif';
+      })
       ->sortBy(fn ($a) => $a->siswa?->nama_siswa ?? '')
       ->values();
   }
@@ -681,6 +692,19 @@ class RaporKelasController extends Controller
    */
   private function hitungKelengkapan(Rombel $rombel, $anggota, bool $semesterGenap): array
   {
+    // Siswa yang sudah tidak aktif (registrasi terakhir bukan
+    // 'aktif' — keluar/pindah/lulus di tengah semester) bukan
+    // lagi tanggungan kelengkapan rombel ini: dikeluarkan dari
+    // pemeriksaan, sejalan dengan halaman input nilai guru,
+    // supaya finalisasi tidak terkunci oleh siswa yang sudah
+    // tidak ada di kelas. Nilai mereka yang sudah tersimpan
+    // tetap tercetak di rapor/leger.
+    $anggota->loadMissing('siswa.registrasiTerbaru');
+    $anggota = $anggota->filter(function ($a) {
+      $status = $a->siswa?->registrasiTerbaru?->status;
+      return $status === null || $status === 'aktif';
+    })->values();
+
     $anggotaIds = $anggota->pluck('id')->all();
 
     $pengampu = Pengampu::with(['mapping.masterMapel'])

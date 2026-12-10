@@ -358,7 +358,7 @@ class RaporNilaiController extends Controller
       ->orderBy('urutan')->orderBy('id')
       ->get();
 
-    $anggota = RombelAnggota::with('siswa')
+    $anggota = RombelAnggota::with(['siswa', 'siswa.registrasiTerbaru'])
       ->where('rombel_id', $pengampu->rombel_id)
       ->where('semester_id', $pengampu->semester_id)
       ->get()
@@ -452,6 +452,53 @@ class RaporNilaiController extends Controller
     return RombelAnggota::where('rombel_id', $pengampu->rombel_id)
       ->where('semester_id', $pengampu->semester_id)
       ->pluck('siswa_id', 'id');
+  }
+
+  /** @var array<int, array<int, string>> cache siswa nonaktif per pengampu */
+  private array $nonAktifCache = [];
+
+  /**
+   * Siswa yang sudah TIDAK AKTIF di rombel ini: registrasi
+   * terakhirnya bukan 'aktif' (keluar/pindah/lulus di tengah
+   * semester). Baris keanggotaannya masih ada, tetapi ia bukan
+   * lagi anggota kelas berjalan — disembunyikan dari halaman
+   * input nilai dan dilewati penjaga Kirim serta Hitung, sama
+   * seperti siswa terblokir agama dilewati pada jalurnya. Nilai
+   * yang sudah terlanjur tersimpan TIDAK dihapus dan tetap
+   * tercetak di rapor/leger. Siswa tanpa baris registrasi sama
+   * sekali dianggap aktif: data registrasi yang belum lengkap
+   * bukan alasan menyembunyikan siswa dari gurunya.
+   * Mengembalikan [anggotaId => status].
+   */
+  private function siswaNonAktif(Pengampu $pengampu): array
+  {
+    if (isset($this->nonAktifCache[$pengampu->id])) {
+      return $this->nonAktifCache[$pengampu->id];
+    }
+    $hasil = [];
+    $anggota = RombelAnggota::with('siswa.registrasiTerbaru')
+      ->where('rombel_id', $pengampu->rombel_id)
+      ->where('semester_id', $pengampu->semester_id)
+      ->get();
+    foreach ($anggota as $a) {
+      $status = $a->siswa?->registrasiTerbaru?->status;
+      if ($status !== null && $status !== 'aktif') {
+        $hasil[$a->id] = (string) $status;
+      }
+    }
+
+    return $this->nonAktifCache[$pengampu->id] = $hasil;
+  }
+
+  /** Buang siswa nonaktif dari daftar anggota untuk tampilan kisi. */
+  private function saringAnggotaAktif($anggota, Pengampu $pengampu)
+  {
+    $nonAktif = $this->siswaNonAktif($pengampu);
+    if ($nonAktif === []) {
+      return $anggota;
+    }
+
+    return $anggota->reject(fn ($a) => isset($nonAktif[$a->id]))->values();
   }
 
   // ── Penjaga agama (mapel grup induk AGAMA) ───────────────────
@@ -1131,6 +1178,7 @@ class RaporNilaiController extends Controller
     $pengampu = $this->muatPengampu($pengampuId);
     [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians, $bobotSet] =
       $this->konteksKisi($pengampu);
+    $anggota = $this->saringAnggotaAktif($anggota, $pengampu);
 
     $ringkasan = [];
     foreach ($anggota as $a) {
@@ -1188,6 +1236,7 @@ class RaporNilaiController extends Controller
     $pengampu = $this->muatPengampu($pengampuId);
     [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians, $bobotSet] =
       $this->konteksKisi($pengampu);
+    $anggota = $this->saringAnggotaAktif($anggota, $pengampu);
 
     $blokirAgama = $this->blokirAgama($pengampu);
 
@@ -1812,6 +1861,7 @@ class RaporNilaiController extends Controller
     $pengampu = $this->muatPengampu($pengampuId);
     [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians, $bobotSet] =
       $this->konteksKisi($pengampu);
+    $anggota = $this->saringAnggotaAktif($anggota, $pengampu);
 
     $blokirAgama = $this->blokirAgama($pengampu);
 
@@ -2362,6 +2412,7 @@ class RaporNilaiController extends Controller
     $pengampu = $this->muatPengampu($pengampuId);
     [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians, $bobotSet] =
       $this->konteksKisi($pengampu);
+    $anggota = $this->saringAnggotaAktif($anggota, $pengampu);
 
     $deskripsiTampil = [];
     foreach ($anggota as $a) {
@@ -2411,12 +2462,16 @@ class RaporNilaiController extends Controller
     [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians, $bobotSet] =
       $this->konteksKisi($pengampu);
     $blokir = $this->blokirAgama($pengampu);
+    $nonAktif = $this->siswaNonAktif($pengampu);
     $selKosong = 0;
     $saKosong = 0;
     $nrKosong = 0;
     $deskKosong = 0;
     foreach ($anggota as $a) {
       if (isset($blokir[$a->id])) {
+        continue;
+      }
+      if (isset($nonAktif[$a->id])) {
         continue;
       }
       $selKosong += max(0, $penilaians->count() - count($nilai[$a->id]['P'] ?? []));
@@ -2538,12 +2593,19 @@ class RaporNilaiController extends Controller
       $this->konteksKisi($pengampu);
 
     $blokir = $this->blokirAgama($pengampu);
+    $nonAktif = $this->siswaNonAktif($pengampu);
     $terhitung = 0;
     DB::transaction(function () use (
-      $pengampu, $anggota, $nilai, $tps, $targets, $penilaians, $bobotSet, $mapelMasterId, $blokir, $hanyaAnggota, &$terhitung
+      $pengampu, $anggota, $nilai, $tps, $targets, $penilaians, $bobotSet, $mapelMasterId, $blokir, $nonAktif, $hanyaAnggota, &$terhitung
     ) {
       foreach ($anggota as $a) {
         if ($hanyaAnggota !== null && !in_array($a->id, $hanyaAnggota, true)) {
+          continue;
+        }
+        // Siswa nonaktif dilewati seluruhnya: nilai rapornya
+        // tidak dibentuk, tidak pula dikosongkan — yang sudah
+        // tersimpan tetap apa adanya dan tetap tercetak.
+        if (isset($nonAktif[$a->id])) {
           continue;
         }
         // Penjaga agama: siswa beda agama diperlakukan seperti
