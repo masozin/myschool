@@ -11,6 +11,7 @@ use App\Models\RaporNilai;
 use App\Models\RaporNilaiAkhir;
 use App\Models\RaporPengaturanPengampu;
 use App\Models\RaporPenilaian;
+use App\Models\RaporTandaCapaian;
 use App\Models\RaporTargetCapaian;
 use App\Models\RaporTp;
 use App\Models\RombelAnggota;
@@ -872,6 +873,22 @@ class RaporNilaiController extends Controller
     $tersimpan++;
   }
 
+  /**
+   * Peta tanda capaian manual satu pengampu:
+   * [anggota_rombel_id][penilaian_id] => 'tercapai'|'peningkatan'.
+   * Hanya sel yang diubah guru dari bawaan batas yang tercatat;
+   * sel tanpa entri berarti mengikuti hitungan otomatis.
+   */
+  private function petaTanda(Pengampu $pengampu): array
+  {
+    $peta = [];
+    foreach (RaporTandaCapaian::where('pengampu_id', $pengampu->id)->get() as $t) {
+      $peta[$t->anggota_rombel_id][$t->penilaian_id] = $t->tanda;
+    }
+
+    return $peta;
+  }
+
   // ── SIMPAN MASSAL KISI (Optimalisasi A, 2026-12-02) ─────────
   // Jalur lama menyimpan tiap sel dengan updateOrCreate (2 query
   // per sel) lalu menghitung ulang sekelas. Jalur massal ini:
@@ -1252,8 +1269,10 @@ class RaporNilaiController extends Controller
 
     $pesanPayung = $this->galatIndukPayung($pengampu);
 
+    $tandaMap = $this->petaTanda($pengampu);
+
     return view('content.rapor.nilai-sumatif', compact(
-      'pengampu', 'semester', 'semesterKe', 'targets', 'penilaians', 'anggota', 'nilai', 'blokirAgama', 'akhir', 'sudahFinalisasi', 'pesanPayung'
+      'pengampu', 'semester', 'semesterKe', 'targets', 'penilaians', 'anggota', 'nilai', 'blokirAgama', 'akhir', 'sudahFinalisasi', 'pesanPayung', 'tandaMap'
     ));
   }
 
@@ -1311,7 +1330,9 @@ class RaporNilaiController extends Controller
     $terkunci = 0;
     $terblokir = 0;
     $berubah = [];
-    DB::transaction(function () use ($request, $pengampu, $finalIds, $penilaians, &$tersimpan, &$terkunci, &$terblokir, &$berubah) {
+    $tandaBerubah = 0;
+    $tandaBerubahIds = [];
+    DB::transaction(function () use ($request, $pengampu, $finalIds, $penilaians, &$tersimpan, &$terkunci, &$terblokir, &$berubah, &$tandaBerubah, &$tandaBerubahIds) {
       $anggotaMap = $this->anggotaMap($pengampu);
       $keranjang = $this->keranjangBaru($pengampu);
       foreach ((array) $request->input('nilai', []) as $anggotaId => $perPenilaian) {
@@ -1324,9 +1345,55 @@ class RaporNilaiController extends Controller
             'sumatif', null, $p->target_id, (int) $penilaianId, $mentah, $tersimpan, $terkunci, $terblokir);
         }
       }
+      // Tanda capaian manual: klien hanya mengirim sel yang
+      // tandanya berubah dari simpanan. Nilai 'tercapai' /
+      // 'peningkatan' = tanda manual; nilai lain (termasuk
+      // string kosong) = hapus tanda, kembali ke otomatis.
+      // Penjaganya sama dengan sel nilai: anggota sah, siswa
+      // FINAL dilewati, siswa beda agama dilewati.
+      $blokirTanda = $this->blokirAgama($pengampu);
+      $petaTandaAda = RaporTandaCapaian::where('pengampu_id', $pengampu->id)
+        ->get()->keyBy(fn ($t) => $t->anggota_rombel_id . ':' . $t->penilaian_id);
+      foreach ((array) $request->input('tanda', []) as $anggotaId => $perPenilaian) {
+        foreach ((array) $perPenilaian as $penilaianId => $diinginkan) {
+          $anggotaId = (int) $anggotaId;
+          $penilaianId = (int) $penilaianId;
+          if (!isset($anggotaMap[$anggotaId]) || !isset($penilaians[$penilaianId])) {
+            continue;
+          }
+          if (in_array($anggotaId, $finalIds, true) || isset($blokirTanda[$anggotaId])) {
+            continue;
+          }
+          $diinginkan = in_array($diinginkan, ['tercapai', 'peningkatan'], true) ? $diinginkan : null;
+          $lama = $petaTandaAda[$anggotaId . ':' . $penilaianId] ?? null;
+          if ($diinginkan === null) {
+            if ($lama) {
+              $lama->delete();
+              $tandaBerubah++;
+              $tandaBerubahIds[$anggotaId] = true;
+            }
+            continue;
+          }
+          if ($lama && $lama->tanda === $diinginkan) {
+            continue;
+          }
+          RaporTandaCapaian::updateOrCreate(
+            ['pengampu_id' => $pengampu->id, 'anggota_rombel_id' => $anggotaId, 'penilaian_id' => $penilaianId],
+            ['sekolah_id' => $pengampu->sekolah_id, 'semester_id' => $pengampu->semester_id, 'siswa_id' => $anggotaMap[$anggotaId], 'tanda' => $diinginkan]
+          );
+          $tandaBerubah++;
+          $tandaBerubahIds[$anggotaId] = true;
+        }
+      }
       $this->eksekusiMassal($keranjang);
       $berubah = array_keys($keranjang['berubah']);
     });
+
+    // Siswa yang hanya berubah tandanya pun dihitung ulang
+    // deskripsinya.
+    if ($tandaBerubahIds !== []) {
+      $berubah = array_values(array_unique(array_merge($berubah, array_keys($tandaBerubahIds))));
+    }
 
     // Hitung ulang HANYA siswa yang selnya berubah.
     if ($berubah !== []) {
@@ -1334,6 +1401,9 @@ class RaporNilaiController extends Controller
     }
 
     [$pesan, $semuaDilewati] = $this->pesanSimpanKisi('Nilai sumatif', $tersimpan, $terkunci, $terblokir);
+    if ($tandaBerubah > 0) {
+      $pesan .= " {$tandaBerubah} tanda capaian manual diperbarui.";
+    }
 
     if ($request->ajax()) {
       // Sertakan NA terbaru siswa yang berubah agar kolom
@@ -1349,6 +1419,82 @@ class RaporNilaiController extends Controller
     }
 
     return back()->with($semuaDilewati ? 'error' : 'success', $pesan);
+  }
+
+  /**
+   * Reset tanda capaian manual SATU sel kembali ke otomatis
+   * (AJAX dari ikon reset pada kisi sumatif). Deskripsi siswa
+   * itu langsung dihitung ulang dari nilai tersimpan.
+   */
+  public function resetTanda(Request $request, int $pengampuId)
+  {
+    $pengampu = $this->muatPengampu($pengampuId);
+    if ($this->rombelSudahFinalisasi($pengampu)) {
+      return response()->json(['ok' => false, 'pesan' => 'Tidak bisa mengatur ulang tanda: rombel ini sudah difinalisasi wali kelas sehingga seluruh isian rapornya terkunci.'], 422);
+    }
+    if ($galat = $this->galatIndukPayung($pengampu)) {
+      return response()->json(['ok' => false, 'pesan' => ucfirst($galat)], 422);
+    }
+    $anggotaId = (int) $request->input('anggota_id');
+    $penilaianId = (int) $request->input('penilaian_id');
+    $anggotaMap = $this->anggotaMap($pengampu);
+    if (!isset($anggotaMap[$anggotaId])) {
+      return response()->json(['ok' => false, 'pesan' => 'Siswa tidak ditemukan pada pengampu ini.'], 422);
+    }
+    $mapelMasterId = $pengampu->mapping?->mapel_master_id;
+    if (in_array($anggotaId, $this->idFinal($mapelMasterId), true)) {
+      return response()->json(['ok' => false, 'pesan' => 'Nilai rapor siswa ini sudah dikirim dan terkunci — tandanya tidak dapat diatur ulang.'], 422);
+    }
+    $terhapus = RaporTandaCapaian::where('pengampu_id', $pengampu->id)
+      ->where('anggota_rombel_id', $anggotaId)
+      ->where('penilaian_id', $penilaianId)
+      ->delete();
+    if ($terhapus > 0) {
+      $this->hitungSemua($pengampu, [$anggotaId]);
+    }
+
+    return response()->json(['ok' => true, 'pesan' => 'Tanda manual sel ini dihapus — kembali mengikuti hitungan otomatis.']);
+  }
+
+  /**
+   * Reset SEMUA tanda capaian manual satu pengampu kembali ke
+   * otomatis (AJAX dari tombol toolbar kisi sumatif). Tanda
+   * milik siswa yang nilai rapornya sudah dikirim
+   * DIPERTAHANKAN — menghapusnya akan mengubah dasar
+   * deskripsi bila kirimnya kelak dibatalkan.
+   */
+  public function resetSemuaTanda(Request $request, int $pengampuId)
+  {
+    $pengampu = $this->muatPengampu($pengampuId);
+    if ($this->rombelSudahFinalisasi($pengampu)) {
+      return response()->json(['ok' => false, 'pesan' => 'Tidak bisa mengatur ulang tanda: rombel ini sudah difinalisasi wali kelas sehingga seluruh isian rapornya terkunci.'], 422);
+    }
+    if ($galat = $this->galatIndukPayung($pengampu)) {
+      return response()->json(['ok' => false, 'pesan' => ucfirst($galat)], 422);
+    }
+    $mapelMasterId = $pengampu->mapping?->mapel_master_id;
+    $finalIds = $this->idFinal($mapelMasterId);
+    $terhapus = 0;
+    $dipertahankan = 0;
+    $terpengaruh = [];
+    foreach (RaporTandaCapaian::where('pengampu_id', $pengampu->id)->get() as $t) {
+      if (in_array($t->anggota_rombel_id, $finalIds, true)) {
+        $dipertahankan++;
+        continue;
+      }
+      $t->delete();
+      $terhapus++;
+      $terpengaruh[$t->anggota_rombel_id] = true;
+    }
+    if ($terpengaruh !== []) {
+      $this->hitungSemua($pengampu, array_keys($terpengaruh));
+    }
+    $pesan = "{$terhapus} tanda capaian manual dihapus — semuanya kembali mengikuti hitungan otomatis.";
+    if ($dipertahankan > 0) {
+      $pesan .= " {$dipertahankan} tanda milik siswa yang sudah dikirim dipertahankan (terkunci).";
+    }
+
+    return response()->json(['ok' => true, 'pesan' => $pesan, 'terhapus' => $terhapus]);
   }
 
   /**
@@ -2249,7 +2395,7 @@ class RaporNilaiController extends Controller
    * disebut "sangat baik" bila selisihnya mencapai
    * SELISIH_SANGAT_BAIK di atas batasnya, selain itu "baik".
    */
-  private function susunPasanganDeskripsi(array $skorItem, $items): array
+  private function susunPasanganDeskripsi(array $skorItem, $items, array $tanda = []): array
   {
     $berisi = [];
     foreach ($items as $item) {
@@ -2262,6 +2408,7 @@ class RaporNilaiController extends Controller
           'nilai' => $nilai,
           'batas' => $batas,
           'selisih' => $batas !== null ? $nilai - $batas : $nilai,
+          'tanda' => $tanda[$item->id] ?? null,
         ];
       }
     }
@@ -2276,46 +2423,83 @@ class RaporNilaiController extends Controller
 
       return $b['nilai'] <=> $a['nilai'];
     });
-    $selisihMaks = $berisi[0]['selisih'];
-    $puncak = array_values(array_filter($berisi, fn ($b) => abs($b['selisih'] - $selisihMaks) < 0.0001));
-    $idPuncak = array_map(fn ($b) => $b['tp']->id, $puncak);
+    // Tanda manual guru (perintah pemilik 2026-12-10): item
+    // bertanda 'tercapai' SELALU menjadi capaian tertinggi dan
+    // bertanda 'peningkatan' SELALU menjadi perlu penguatan —
+    // sisi yang sudah ditandai guru tidak dipilih otomatis
+    // lagi. Sisi yang tidak ditandai mengikuti aturan otomatis
+    // lama persis, dengan item bertanda sisi sebaliknya
+    // dikeluarkan dari pemilihan otomatisnya.
+    $manualTinggi = array_values(array_filter($berisi, fn ($b) => $b['tanda'] === 'tercapai'));
+    $manualRendah = array_values(array_filter($berisi, fn ($b) => $b['tanda'] === 'peningkatan'));
 
-    // Capaian di bawah batasnya: terjauh dari batas lebih dulu.
-    $bawah = array_values(array_filter(
-      $berisi,
-      fn ($b) => $b['selisih'] < -0.0001 && !in_array($b['tp']->id, $idPuncak, true)
-    ));
-    usort($bawah, fn ($a, $b) => $a['selisih'] <=> $b['selisih']);
-    $kalimatKuatkan = $bawah !== []
-      ? 'Perlu penguatan dalam ' . $this->gabungDaftar(array_map(fn ($b) => $b['tp']->ringkasan, array_slice($bawah, 0, 2))) . '.'
-      : null;
-
-    if ($selisihMaks < -0.0001) {
-      // Semua capaian berada di bawah batasnya masing-masing.
-      if (count($berisi) === 1) {
-        return [null, 'Perlu penguatan dalam ' . $berisi[0]['tp']->ringkasan . '.'];
+    // ── Capaian tertinggi ──────────────────────────────────
+    $idTertinggi = [];
+    if ($manualTinggi !== []) {
+      $manualBerbatas = false;
+      foreach ($manualTinggi as $p) {
+        if ($p['batas'] !== null) {
+          $manualBerbatas = true;
+          break;
+        }
       }
-
-      return [
-        'Mulai menunjukkan perkembangan dalam ' . $puncak[0]['tp']->ringkasan . '.',
-        $kalimatKuatkan,
-      ];
+      $kata = ($manualBerbatas && $manualTinggi[0]['selisih'] >= self::SELISIH_SANGAT_BAIK) ? 'sangat baik' : 'baik';
+      $tertinggi = "Menunjukkan penguasaan yang {$kata} dalam "
+        . $this->gabungDaftar(array_map(fn ($b) => $b['tp']->ringkasan, array_slice($manualTinggi, 0, 2))) . '.';
+      $idTertinggi = array_map(fn ($b) => $b['tp']->id, $manualTinggi);
+    } else {
+      $kandidat = array_values(array_filter($berisi, fn ($b) => $b['tanda'] !== 'peningkatan'));
+      if ($kandidat === []) {
+        $tertinggi = null;
+      } elseif ($kandidat[0]['selisih'] < -0.0001 && count($kandidat) === 1) {
+        // Satu-satunya capaian dan ia berada di bawah
+        // batasnya: tidak ada yang dipuji (perilaku lama).
+        $tertinggi = null;
+      } elseif ($kandidat[0]['selisih'] < -0.0001) {
+        // Semua capaian berada di bawah batasnya masing-masing.
+        $tertinggi = 'Mulai menunjukkan perkembangan dalam ' . $kandidat[0]['tp']->ringkasan . '.';
+        $selisihTop = $kandidat[0]['selisih'];
+        $idTertinggi = array_map(
+          fn ($b) => $b['tp']->id,
+          array_filter($kandidat, fn ($b) => abs($b['selisih'] - $selisihTop) < 0.0001)
+        );
+      } else {
+        $selisihMaks = $kandidat[0]['selisih'];
+        $puncak = array_values(array_filter($kandidat, fn ($b) => abs($b['selisih'] - $selisihMaks) < 0.0001));
+        $puncakBerbatas = false;
+        foreach ($puncak as $p) {
+          if ($p['batas'] !== null) {
+            $puncakBerbatas = true;
+            break;
+          }
+        }
+        $kata = ($puncakBerbatas && $selisihMaks >= self::SELISIH_SANGAT_BAIK) ? 'sangat baik' : 'baik';
+        $tertinggi = "Menunjukkan penguasaan yang {$kata} dalam "
+          . $this->gabungDaftar(array_map(fn ($b) => $b['tp']->ringkasan, array_slice($puncak, 0, 2))) . '.';
+        $idTertinggi = array_map(fn ($b) => $b['tp']->id, $puncak);
+      }
     }
 
-    $puncakBerbatas = false;
-    foreach ($puncak as $p) {
-      if ($p['batas'] !== null) {
-        $puncakBerbatas = true;
-        break;
-      }
+    // ── Capaian perlu penguatan ────────────────────────────
+    if ($manualRendah !== []) {
+      $urutRendah = $manualRendah;
+      usort($urutRendah, fn ($a, $b) => $a['selisih'] <=> $b['selisih']);
+      $terendah = 'Perlu penguatan dalam '
+        . $this->gabungDaftar(array_map(fn ($b) => $b['tp']->ringkasan, array_slice($urutRendah, 0, 2))) . '.';
+    } else {
+      // Capaian di bawah batasnya: terjauh dari batas lebih
+      // dulu, di luar yang sudah menjadi capaian tertinggi.
+      $bawah = array_values(array_filter(
+        $berisi,
+        fn ($b) => $b['selisih'] < -0.0001 && !in_array($b['tp']->id, $idTertinggi, true)
+      ));
+      usort($bawah, fn ($a, $b) => $a['selisih'] <=> $b['selisih']);
+      $terendah = $bawah !== []
+        ? 'Perlu penguatan dalam ' . $this->gabungDaftar(array_map(fn ($b) => $b['tp']->ringkasan, array_slice($bawah, 0, 2))) . '.'
+        : null;
     }
-    $kata = ($puncakBerbatas && $selisihMaks >= self::SELISIH_SANGAT_BAIK) ? 'sangat baik' : 'baik';
-    $namaPuncak = array_map(fn ($b) => $b['tp']->ringkasan, array_slice($puncak, 0, 2));
 
-    return [
-      "Menunjukkan penguasaan yang {$kata} dalam " . $this->gabungDaftar($namaPuncak) . '.',
-      $kalimatKuatkan,
-    ];
+    return [$tertinggi, $terendah];
   }
 
   /** Gabung pasangan deskripsi menjadi teks tunggal (untuk cetak). */
@@ -2602,9 +2786,10 @@ class RaporNilaiController extends Controller
 
     $blokir = $this->blokirAgama($pengampu);
     $nonAktif = $this->siswaNonAktif($pengampu);
+    $tandaMap = $this->petaTanda($pengampu);
     $terhitung = 0;
     DB::transaction(function () use (
-      $pengampu, $anggota, $nilai, $tps, $targets, $penilaians, $bobotSet, $mapelMasterId, $blokir, $nonAktif, $hanyaAnggota, &$terhitung
+      $pengampu, $anggota, $nilai, $tps, $targets, $penilaians, $bobotSet, $mapelMasterId, $blokir, $nonAktif, $tandaMap, $hanyaAnggota, &$terhitung
     ) {
       foreach ($anggota as $a) {
         if ($hanyaAnggota !== null && !in_array($a->id, $hanyaAnggota, true)) {
@@ -2650,8 +2835,12 @@ class RaporNilaiController extends Controller
         if (!$baris->deskripsi_manual) {
           [$skorItem, $items] = $this->itemCapaian($nilai[$a->id] ?? [], $penilaians, $targets);
           if ($skorItem !== []) {
+            $tandaSiswa = [];
+            foreach (($tandaMap[$a->id] ?? []) as $penilaianId => $tanda) {
+              $tandaSiswa['p' . $penilaianId] = $tanda;
+            }
             [$baris->deskripsi_tertinggi, $baris->deskripsi_terendah] =
-              $this->susunPasanganDeskripsi($skorItem, $items);
+              $this->susunPasanganDeskripsi($skorItem, $items, $tandaSiswa);
           } else {
             $perTp = [];
             foreach (($nilai[$a->id]['F'] ?? []) as $tpId => $v) {
@@ -2774,8 +2963,12 @@ class RaporNilaiController extends Controller
     $komp = $this->komponenSiswa($nilai[$anggotaId] ?? [], $penilaians, $bobotSet['sumatif'], $bobotSet['sumatif_akhir']);
     [$skorItem, $items] = $this->itemCapaian($nilai[$anggotaId] ?? [], $penilaians, $targets);
     if ($skorItem !== []) {
+      $tandaSiswa = [];
+      foreach (($this->petaTanda($pengampu)[$anggotaId] ?? []) as $penilaianId => $tanda) {
+        $tandaSiswa['p' . $penilaianId] = $tanda;
+      }
       [$baris->deskripsi_tertinggi, $baris->deskripsi_terendah] =
-        $this->susunPasanganDeskripsi($skorItem, $items);
+        $this->susunPasanganDeskripsi($skorItem, $items, $tandaSiswa);
       $baris->deskripsi = $this->gabungPasangan($baris->deskripsi_tertinggi, $baris->deskripsi_terendah);
     }
     $baris->deskripsi_manual = false;

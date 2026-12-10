@@ -36,6 +36,14 @@
     .kisi-scroll .kolom-no { position: sticky; left: 0; z-index: 2; background-color: var(--bs-body-bg); }
     .kisi-scroll .kolom-nama { position: sticky; left: 3rem; z-index: 2; background-color: var(--bs-body-bg); box-shadow: 4px 0 6px -4px rgba(0, 0, 0, .25); }
     .kisi-scroll thead .kolom-no, .kisi-scroll thead .kolom-nama { z-index: 4; }
+    /* Dropdown tanda capaian di bawah isian nilai: redup saat
+       mengikuti hitungan otomatis; berwarna tebal saat guru
+       menandainya manual (hijau tercapai, merah perlu
+       peningkatan). Ikon reset hanya tampil pada sel manual. */
+    .select-tanda { color: var(--bs-secondary-color); }
+    .select-tanda.tanda-manual-tercapai { color: var(--bs-success); border-color: var(--bs-success); font-weight: 600; }
+    .select-tanda.tanda-manual-peningkatan { color: var(--bs-danger); border-color: var(--bs-danger); font-weight: 600; }
+    .btn-reset-tanda { line-height: 1; padding: .25rem .35rem; }
   </style>
 
   {{-- Tombol kembali di atas, sebelah kiri keterangan halaman
@@ -65,6 +73,10 @@
         Setiap kolom adalah satu <strong>penilaian</strong> (satu target capaian, dengan batas dan bobotnya sendiri).
         Tekan <strong>Tambah Penilaian</strong> untuk menambah kolom. Nilai akhir di kolom paling kanan
         ter-update otomatis setiap kali Anda menyimpan.
+        Di bawah tiap isian nilai ada pilihan <strong>Tercapai / Perlu Peningkatan</strong> sebagai bahan
+        deskripsi rapor: isinya mengikuti nilai terhadap batas secara otomatis, tetapi dapat Anda ubah
+        manual — tanda manual Anda yang dipakai menyusun deskripsi dan tampil berwarna.
+        Ikon <i class="ri ri-restart-line"></i> di sampingnya mengembalikan sel itu ke otomatis.
       </p>
       @if ($penilaians->isEmpty())
         <div class="alert alert-warning mt-3 mb-0">Belum ada penilaian. Tekan Tambah Penilaian untuk membuat yang pertama.</div>
@@ -96,6 +108,9 @@
           <div class="d-flex align-items-center mb-3">
             <button type="submit" class="btn btn-primary btn-simpan-kisi @if ($jmlFinal >= $anggota->count() || ($sudahFinalisasi ?? false)) d-none @endif">Simpan Nilai Sumatif</button>
             <span class="status-simpan-kisi ms-2 small text-muted" role="status"></span>
+            <button type="button" id="btn-reset-semua-tanda" class="btn btn-outline-secondary btn-sm ms-auto @if (empty($tandaMap) || $jmlFinal >= $anggota->count() || ($sudahFinalisasi ?? false)) d-none @endif">
+              <i class="ri ri-restart-line me-1"></i>Reset Semua Tanda Manual
+            </button>
           </div>
           <div class="table-responsive kisi-scroll">
             <table class="table table-sm table-bordered align-middle">
@@ -104,7 +119,7 @@
                   <th class="kolom-no" style="width:3rem">No</th>
                   <th class="kolom-nama" style="min-width:13rem">Nama</th>
                   @foreach ($penilaians as $p)
-                    <th style="min-width:8rem" title="{{ $p->target_teks }}">
+                    <th style="min-width:11rem" title="{{ $p->target_teks }}">
                       <div>{{ $p->target?->kode ?: 'Penilaian ' . $loop->iteration }}</div>
                       <div class="fw-normal text-muted" style="font-size:.75rem">
                         Batas: {{ $p->batas !== null ? rtrim(rtrim(number_format((float) $p->batas, 2, '.', ''), '0'), '.') : '-' }}
@@ -138,10 +153,28 @@
                       @endif
                     </td>
                     @foreach ($penilaians as $p)
+                      @php($nilaiSel = $nilai[$a->id]['P'][$p->id] ?? null)
+                      @php($tandaSel = $tandaMap[$a->id][$p->id] ?? null)
+                      @php($autoSel = ($nilaiSel === null || $p->batas === null || (float) $nilaiSel >= (float) $p->batas) ? 'tercapai' : 'peningkatan')
+                      @php($selTerkunci = $bedaAgama || $sudahFinal || ($sudahFinalisasi ?? false))
                       <td>
                         <input type="number" step="0.01" min="0" max="100" class="form-control form-control-sm"
                           name="nilai[{{ $a->id }}][{{ $p->id }}]"
-                          value="{{ $nilai[$a->id]['P'][$p->id] ?? '' }}" @if ($bedaAgama) disabled @endif @if ($sudahFinal) readonly @endif @if (($sudahFinalisasi ?? false)) disabled @endif>
+                          value="{{ $nilaiSel ?? '' }}" @if ($bedaAgama) disabled @endif @if ($sudahFinal) readonly @endif @if (($sudahFinalisasi ?? false)) disabled @endif>
+                        <div class="d-flex align-items-center gap-1 mt-1">
+                          <select class="form-select form-select-sm select-tanda @if ($tandaSel === 'tercapai') tanda-manual-tercapai @elseif ($tandaSel === 'peningkatan') tanda-manual-peningkatan @endif"
+                            data-anggota="{{ $a->id }}" data-penilaian="{{ $p->id }}" data-batas="{{ $p->batas ?? '' }}"
+                            data-tanda="{{ $tandaSel ?? '' }}" data-otomatis="{{ $autoSel }}"
+                            title="Tanda capaian untuk deskripsi: mengikuti nilai terhadap batas, dapat diubah manual"
+                            @if ($selTerkunci) disabled @endif>
+                            <option value="tercapai" @selected(($tandaSel ?? $autoSel) === 'tercapai')>Tercapai</option>
+                            <option value="peningkatan" @selected(($tandaSel ?? $autoSel) === 'peningkatan')>Perlu Peningkatan</option>
+                          </select>
+                          <button type="button" class="btn btn-outline-secondary btn-reset-tanda @if (!$tandaSel) d-none @endif"
+                            title="Hapus tanda manual sel ini (kembali ke otomatis)" @if ($selTerkunci) disabled @endif>
+                            <i class="ri ri-restart-line"></i>
+                          </button>
+                        </div>
                       </td>
                     @endforeach
                     <td class="text-end fw-semibold" data-na-untuk="{{ $a->id }}">{{ isset($akhir[$a->id]) && $akhir[$a->id]->nilai_akhir !== null ? (int) round((float) $akhir[$a->id]->nilai_akhir) : '–' }}</td>
@@ -471,9 +504,23 @@
         btns.forEach(function (b) { b.disabled = true; });
         statusEls.forEach(function (s) { s.classList.remove('text-warning', 'fw-semibold'); });
         setStatus('Menyimpan…');
+        var fd = new FormData(form);
+        // Sertakan perubahan tanda capaian manual: hanya sel
+        // yang keadaan manualnya berubah dari simpanan yang
+        // dikirim (nilai kosong = hapus tanda, kembali
+        // otomatis). Keadaan barunya ditandai agar disahkan ke
+        // dataset sesudah simpan berhasil.
+        form.querySelectorAll('.select-tanda').forEach(function (sel) {
+          if (sel.disabled) return;
+          var diinginkan = sel.value !== sel.dataset.otomatis ? sel.value : '';
+          if (diinginkan !== (sel.dataset.tanda || '')) {
+            fd.append('tanda[' + sel.dataset.anggota + '][' + sel.dataset.penilaian + ']', diinginkan);
+            sel.dataset.perluSinkron = diinginkan;
+          }
+        });
         fetch(form.action, {
           method: 'POST',
-          body: new FormData(form),
+          body: fd,
           headers: { 'X-Requested-With': 'XMLHttpRequest' }
         }).then(function (r) {
           if (!r.ok) throw new Error('gagal');
@@ -487,11 +534,149 @@
               if (sel) sel.textContent = (j.na[id] === null || j.na[id] === undefined) ? '–' : Math.round(parseFloat(j.na[id]));
             });
           }
+          form.querySelectorAll('.select-tanda[data-perlu-sinkron]').forEach(function (sel) {
+            sel.dataset.tanda = sel.dataset.perluSinkron;
+            delete sel.dataset.perluSinkron;
+          });
+          segarkanTombolResetSemua();
           btns.forEach(function (b) { b.disabled = false; });
         }).catch(function () {
           form.submit();
         });
       });
+
+      // ── Tanda capaian manual (dropdown di bawah isian nilai) ──
+      // Bawaan dropdown dihitung dari nilai terhadap batas
+      // penilaian; yang disimpan server HANYA pilihan guru yang
+      // menyimpang dari bawaan itu (tanda manual). Sel manual
+      // tampil berwarna dan memunculkan ikon reset.
+      var urlResetTanda = @json(route('rapor.nilai.tanda.reset', $pengampu->id));
+      var urlResetSemuaTanda = @json(route('rapor.nilai.tanda.reset_semua', $pengampu->id));
+      var csrfTanda = '{{ csrf_token() }}';
+      var notyfTanda = null;
+      function notifTanda(sukses, pesan) {
+        if (typeof Notyf !== 'undefined') {
+          if (!notyfTanda) notyfTanda = new Notyf({ duration: 3000, ripple: true, dismissible: true, position: { x: 'right', y: 'top' } });
+          if (sukses) notyfTanda.success(pesan); else notyfTanda.error(pesan);
+          return;
+        }
+        if (typeof Swal !== 'undefined') {
+          if (sukses) Swal.fire({ icon: 'success', title: 'Berhasil', text: pesan, timer: 2000, showConfirmButton: false });
+          else Swal.fire({ icon: 'error', title: 'Gagal', text: pesan });
+        }
+      }
+      function autoDariNilai(v, batas) {
+        if (v === '' || v === null || v === undefined) return 'tercapai';
+        var n = parseFloat(v);
+        if (isNaN(n)) return 'tercapai';
+        if (batas === '' || batas === null || batas === undefined) return 'tercapai';
+        return n >= parseFloat(batas) ? 'tercapai' : 'peningkatan';
+      }
+      function lukisSelTanda(sel) {
+        var manual = sel.value !== sel.dataset.otomatis;
+        sel.classList.toggle('tanda-manual-tercapai', manual && sel.value === 'tercapai');
+        sel.classList.toggle('tanda-manual-peningkatan', manual && sel.value === 'peningkatan');
+        var td = sel.closest('td');
+        var btn = td ? td.querySelector('.btn-reset-tanda') : null;
+        if (btn) btn.classList.toggle('d-none', !manual);
+      }
+      function segarkanTombolResetSemua() {
+        var btn = document.getElementById('btn-reset-semua-tanda');
+        if (!btn) return;
+        var ada = false;
+        form.querySelectorAll('.select-tanda').forEach(function (s) { if (s.dataset.tanda) ada = true; });
+        btn.classList.toggle('d-none', !ada);
+      }
+      // Pilihan guru berubah → warnai / munculkan ikon reset.
+      form.addEventListener('change', function (e) {
+        if (e.target.classList && e.target.classList.contains('select-tanda')) lukisSelTanda(e.target);
+      });
+      // Nilai berubah → bawaan dropdown sel yang belum manual
+      // ikut nilai terbaru; pilihan manual tidak diganggu.
+      form.addEventListener('input', function (e) {
+        var inp = e.target;
+        if (!inp || inp.tagName !== 'INPUT' || !inp.name || inp.name.indexOf('nilai[') !== 0) return;
+        var td = inp.closest('td');
+        var sel = td ? td.querySelector('.select-tanda') : null;
+        if (!sel || sel.disabled) return;
+        var sedangOtomatis = sel.value === sel.dataset.otomatis;
+        sel.dataset.otomatis = autoDariNilai(inp.value, sel.dataset.batas);
+        if (sedangOtomatis) sel.value = sel.dataset.otomatis;
+        lukisSelTanda(sel);
+      });
+      // Ikon reset per sel: sel yang sudah tersimpan manual
+      // direset lewat server (deskripsi langsung dihitung
+      // ulang); perubahan yang belum disimpan cukup dibatalkan
+      // di tempat.
+      form.addEventListener('click', function (e) {
+        var btn = e.target.closest ? e.target.closest('.btn-reset-tanda') : null;
+        if (!btn || btn.disabled) return;
+        var td = btn.closest('td');
+        var sel = td ? td.querySelector('.select-tanda') : null;
+        if (!sel) return;
+        var kembalikan = function () {
+          sel.value = sel.dataset.otomatis;
+          sel.dataset.tanda = '';
+          lukisSelTanda(sel);
+          segarkanTombolResetSemua();
+        };
+        if (!sel.dataset.tanda) { kembalikan(); return; }
+        btn.disabled = true;
+        fetch(urlResetTanda, {
+          method: 'POST',
+          headers: { 'X-CSRF-TOKEN': csrfTanda, 'Accept': 'application/json', 'Content-Type': 'application/json' },
+          body: JSON.stringify({ anggota_id: parseInt(sel.dataset.anggota, 10), penilaian_id: parseInt(sel.dataset.penilaian, 10) })
+        }).then(function (r) {
+          return r.json().then(function (j) { return { ok: r.ok && !!j.ok, pesan: j.pesan }; });
+        }).then(function (h) {
+          btn.disabled = false;
+          if (h.ok) { kembalikan(); notifTanda(true, h.pesan || 'Tanda manual dihapus.'); }
+          else notifTanda(false, h.pesan || 'Tanda tidak dapat diatur ulang.');
+        }).catch(function () {
+          btn.disabled = false;
+          notifTanda(false, 'Terjadi gangguan saat mengatur ulang tanda.');
+        });
+      });
+      // Tombol Reset Semua Tanda Manual di toolbar.
+      var btnResetSemua = document.getElementById('btn-reset-semua-tanda');
+      if (btnResetSemua) {
+        btnResetSemua.addEventListener('click', function () {
+          var jalankan = function () {
+            btnResetSemua.disabled = true;
+            fetch(urlResetSemuaTanda, {
+              method: 'POST',
+              headers: { 'X-CSRF-TOKEN': csrfTanda, 'Accept': 'application/json' }
+            }).then(function (r) {
+              return r.json().then(function (j) { return { ok: r.ok && !!j.ok, pesan: j.pesan }; });
+            }).then(function (h) {
+              btnResetSemua.disabled = false;
+              if (!h.ok) { notifTanda(false, h.pesan || 'Tanda tidak dapat diatur ulang.'); return; }
+              // Sel terkunci (sudah dikirim) tandanya
+              // dipertahankan server — tampilannya dibiarkan.
+              form.querySelectorAll('.select-tanda').forEach(function (sel) {
+                if (sel.disabled) return;
+                sel.dataset.tanda = '';
+                sel.value = sel.dataset.otomatis;
+                lukisSelTanda(sel);
+              });
+              segarkanTombolResetSemua();
+              notifTanda(true, h.pesan || 'Semua tanda manual dihapus.');
+            }).catch(function () {
+              btnResetSemua.disabled = false;
+              notifTanda(false, 'Terjadi gangguan saat mengatur ulang tanda.');
+            });
+          };
+          if (typeof Swal !== 'undefined') {
+            Swal.fire({
+              icon: 'warning', title: 'Reset Semua Tanda Manual?',
+              html: 'Seluruh tanda capaian manual pada pengampu ini dihapus dan deskripsi kembali disusun dari hitungan otomatis. Tanda milik siswa yang sudah dikirim tidak ikut terhapus.',
+              showCancelButton: true, confirmButtonText: 'Ya, Reset Semua', cancelButtonText: 'Batal'
+            }).then(function (hasil) { if (hasil.isConfirmed) jalankan(); });
+          } else {
+            jalankan();
+          }
+        });
+      }
 
       // Tombol panah = pindah kotak isian, BUKAN menaikkan /
       // menurunkan angka: atas/bawah pindah baris pada kolom

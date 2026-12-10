@@ -426,6 +426,8 @@ Route::controller(RaporNilaiController::class)
     Route::post('/nilai/{pengampuId}/impor/terapkan', 'terapkanImpor')->name('rapor.nilai.impor.terapkan');
     Route::get('/nilai/{pengampuId}/sumatif', 'gridSumatif')->name('rapor.nilai.sumatif');
     Route::post('/nilai/{pengampuId}/sumatif', 'simpanSumatif')->name('rapor.nilai.sumatif.simpan');
+    Route::post('/nilai/{pengampuId}/tanda/reset', 'resetTanda')->name('rapor.nilai.tanda.reset');
+    Route::post('/nilai/{pengampuId}/tanda/reset-semua', 'resetSemuaTanda')->name('rapor.nilai.tanda.reset_semua');
     Route::post('/nilai/{pengampuId}/penilaian', 'storePenilaian')->name('rapor.nilai.penilaian.store');
     Route::post('/nilai/{pengampuId}/target-cepat', 'storeTargetCepat')->name('rapor.nilai.target_cepat');
     Route::put('/nilai/{pengampuId}/target/{targetId}', 'updateTargetCepat')->name('rapor.nilai.target.update');
