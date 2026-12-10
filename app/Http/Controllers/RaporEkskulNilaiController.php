@@ -123,6 +123,20 @@ class RaporEkskulNilaiController extends Controller
     return $peserta;
   }
 
+  /**
+   * Syarat hitung label jumlah peserta di daftar kelas: hanya
+   * siswa aktif (registrasi terakhir 'aktif' atau belum punya
+   * registrasi sama sekali) — sama seperti saringan
+   * pesertaKelas(), supaya label sama dengan isi halaman
+   * penilaiannya.
+   */
+  private function saringHitungAktif($q)
+  {
+    return $q->whereHas('anggotaRombel.siswa', fn ($q2) => $q2
+      ->where(fn ($q3) => $q3->whereDoesntHave('registrasiTerbaru')
+        ->orWhereHas('registrasiTerbaru', fn ($q4) => $q4->where('status', 'aktif'))));
+  }
+
   public function index()
   {
     $semester = $this->semesterAktif();
@@ -131,7 +145,7 @@ class RaporEkskulNilaiController extends Controller
     $kelasWaliList = collect();
     if ($ptk && $semester) {
       $kelasList = RaporKelasEkskul::with(['ekskul', 'rombel'])
-        ->withCount('peserta')
+        ->withCount(['peserta' => fn ($q) => $this->saringHitungAktif($q)])
         ->where('pembina_ptk_id', $ptk->id)
         ->where('semester_id', $semester->id)
         ->orderBy('nama')->get();
@@ -145,7 +159,7 @@ class RaporEkskulNilaiController extends Controller
           ->where('semester_id', $semester->id)
           ->where('pembina_ptk_id', '!=', $ptk->id)
           ->whereHas('peserta.anggotaRombel', fn ($q) => $q->whereIn('rombel_id', $rombelIds))
-          ->withCount(['peserta' => fn ($q) => $q->whereHas('anggotaRombel', fn ($q2) => $q2->whereIn('rombel_id', $rombelIds))])
+          ->withCount(['peserta' => fn ($q) => $this->saringHitungAktif($q->whereHas('anggotaRombel', fn ($q2) => $q2->whereIn('rombel_id', $rombelIds)))])
           ->orderBy('nama')->get();
       }
     }

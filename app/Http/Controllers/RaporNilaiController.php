@@ -171,14 +171,21 @@ class RaporNilaiController extends Controller
       $finalisasiPerRombel = RaporFinalisasiRombel::whereIn('rombel_id', $pengampu->pluck('rombel_id')->unique()->all())
         ->where('semester_id', $semester->id)->pluck('rombel_id')->flip()->all();
       foreach ($pengampu as $p) {
-        $total = $siswaPerRombel[$p->rombel_id] ?? 0;
+        // Ambang status & progres dihitung dari siswa AKTIF saja:
+        // siswa nonaktif tidak tampil di kisi dan tidak dinilai
+        // lagi, jadi tidak boleh ikut menahan status 'Lengkap'.
+        // Blokir agama dihitung di luar siswa nonaktif supaya
+        // siswa yang memenuhi keduanya tidak terkurang dua kali.
+        $nonAktif = $this->siswaNonAktif($p);
+        $blokir = array_diff_key($this->blokirAgama($p), $nonAktif);
+        $total = max(0, ($siswaPerRombel[$p->rombel_id] ?? 0) - count($nonAktif));
         $na = $naPerPengampu[$p->id] ?? [];
         $draf = (int) ($na['draf'] ?? 0);
         $final = (int) ($na['final'] ?? 0);
         $terisi = $draf + $final;
         $saTerisi = $saPerPengampu[$p->id] ?? 0;
         $jmlPenilaian = $penilaianPerPengampu[$p->id] ?? 0;
-        $selDiharapkan = $jmlPenilaian * max(0, $total - count($this->blokirAgama($p)));
+        $selDiharapkan = $jmlPenilaian * max(0, $total - count($blokir));
         $penilaianLengkap = $jmlPenilaian > 0 && ($selPerPengampu[$p->id] ?? 0) >= $selDiharapkan;
         $status = 'Belum diisi';
         $kelas = 'bg-label-secondary';
@@ -205,7 +212,7 @@ class RaporNilaiController extends Controller
         // 2026-12-03): berapa dari seluruh sel isian nilai
         // (penilaian sumatif + sumatif akhir, untuk siswa yang
         // tidak terblokir agama) yang sudah ada nilainya.
-        $selTotal = ($jmlPenilaian + 1) * max(0, $total - count($this->blokirAgama($p)));
+        $selTotal = ($jmlPenilaian + 1) * max(0, $total - count($blokir));
         $selTerisi = ($selPerPengampu[$p->id] ?? 0) + $saTerisi;
         $progres[$p->id] = [
           'total' => $total, 'terisi' => $terisi,
@@ -287,7 +294,8 @@ class RaporNilaiController extends Controller
         if (!$cp) {
           continue;
         }
-        $totalLayak += max(0, ($siswaPerRombel[$cp->rombel_id] ?? 0) - count($this->blokirAgama($cp)));
+        $dilewatiCabang = $this->siswaNonAktif($cp) + $this->blokirAgama($cp);
+        $totalLayak += max(0, ($siswaPerRombel[$cp->rombel_id] ?? 0) - count($dilewatiCabang));
         $naC = $naPerPengampu[$cid] ?? [];
         $terisiGab += (int) ($naC['draf'] ?? 0) + (int) ($naC['final'] ?? 0);
         $finalGab += (int) ($naC['final'] ?? 0);

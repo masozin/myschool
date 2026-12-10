@@ -109,13 +109,27 @@ class RaporKokuNilaiController extends Controller
     return $terkunci;
   }
 
+  /**
+   * Syarat hitung label jumlah anggota di daftar kelompok:
+   * hanya siswa aktif (registrasi terakhir 'aktif' atau belum
+   * punya registrasi sama sekali) — sama seperti saringan
+   * anggotaKelompok(), supaya label sama dengan isi halaman
+   * penilaiannya.
+   */
+  private function saringHitungAktif($q)
+  {
+    return $q->whereHas('anggotaRombel.siswa', fn ($q2) => $q2
+      ->where(fn ($q3) => $q3->whereDoesntHave('registrasiTerbaru')
+        ->orWhereHas('registrasiTerbaru', fn ($q4) => $q4->where('status', 'aktif'))));
+  }
+
   public function index()
   {
     $semester = $this->semesterAktif();
     $ptk = $this->ptkSaya();
     $kelompoks = collect();
     if ($ptk && $semester) {
-      $kelompoks = RaporKokuKelompok::withCount('anggota')
+      $kelompoks = RaporKokuKelompok::withCount(['anggota' => fn ($q) => $this->saringHitungAktif($q)])
         ->withCount('kegiatan')
         ->where('koordinator_ptk_id', $ptk->id)
         ->where('semester_id', $semester->id)
