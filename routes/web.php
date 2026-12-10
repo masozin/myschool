@@ -703,11 +703,19 @@ Route::controller(RombelAnggotaController::class)
   ->group(function () {
     Route::get('/{rombel_id}/list', 'rombelAnggota')->name('list');
     Route::get('/{rombel_id}/tersedia', 'listSiswaTersedia')->name('tersedia');
-    Route::get('/{siswa_id}/riwayat', 'riwayatSiswa')->name('riwayat');
     Route::post('/', 'store')->name('store');
     Route::post('/hapus-massal', 'destroyMassal')->name('hapus-massal');
     Route::delete('/{id}', 'destroy')->name('destroy');
   });
+
+// Riwayat rombel pada halaman Detail Siswa: bacaan murni, jadi
+// terbuka bagi semua peran staf yang boleh membuka Detail Siswa.
+// (Sebelumnya rute ini ikut grup Admin|Operator di atas, sehingga
+// guru/kepala sekolah/bendahara selalu menerima 403 dan halaman
+// menampilkannya sebagai riwayat kosong.)
+Route::get('anggota-rombel/{siswa_id}/riwayat', [RombelAnggotaController::class, 'riwayatSiswa'])
+  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah|Guru|Kepala Sekolah|Bendahara'])
+  ->name('anggota-rombel.riwayat');
 
 
 /*
