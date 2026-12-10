@@ -48,7 +48,7 @@
         </a>
       </div>
       @if ($semuaTerkunci ?? false)
-        <div class="alert alert-warning mt-3 mb-0">Semua nilai rapor pengampu ini sudah <strong>dikirim</strong> (atau terblokir agama) — impor dikunci. Batalkan kirim dulu di halaman Deskripsi &amp; Nilai Rapor bila memang perlu mengubah nilai.</div>
+        <div class="alert alert-warning mt-3 mb-0">Semua nilai rapor pengampu ini sudah <strong>dikirim</strong> (atau terblokir agama) — impor dikunci. Batalkan kirim dulu di halaman Pratinjau (bagian Kirim Nilai Rapor) bila memang perlu mengubah nilai.</div>
       @endif
       @if ($sudahFinalisasi ?? false)
         <div class="alert alert-danger mt-3 mb-0">Rombel ini sudah <strong>difinalisasi</strong> wali kelas — impor dikunci. Minta admin/operator membuka kunci finalisasi di halaman Rapor Kelas bila memang perlu mengubah nilai.</div>

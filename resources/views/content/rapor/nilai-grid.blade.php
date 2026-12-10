@@ -52,7 +52,7 @@
         — ubah lewat tombol Atur Bobot.
       </p>
       <div class="row g-3 mb-3">
-        <div class="col-md-4">
+        <div class="col-md-6">
           <div class="border rounded p-3 h-100">
             <div class="d-flex align-items-center gap-2 mb-1">
               <span class="badge bg-primary rounded-pill">1</span>
@@ -70,7 +70,7 @@
             <a href="{{ route('rapor.nilai.sumatif', $pengampu->id) }}" class="btn btn-primary btn-sm"><i class="ri ri-edit-line me-1"></i>Isi Sumatif</a>
           </div>
         </div>
-        <div class="col-md-4">
+        <div class="col-md-6">
           <div class="border rounded p-3 h-100">
             <div class="d-flex align-items-center gap-2 mb-1">
               <span class="badge bg-primary rounded-pill">2</span>
@@ -83,21 +83,6 @@
             <a href="{{ route('rapor.nilai.sumatif_akhir', $pengampu->id) }}" class="btn btn-primary btn-sm"><i class="ri ri-edit-line me-1"></i>Isi Sumatif Akhir</a>
           </div>
         </div>
-        <div class="col-md-4">
-          <div class="border rounded p-3 h-100">
-            <div class="d-flex align-items-center gap-2 mb-1">
-              <span class="badge bg-primary rounded-pill">3</span>
-              <strong>Kirim Nilai Rapor</strong>
-              @if ($langkah['total'] > 0 && $langkah['final'] >= $langkah['total'])
-                <span class="badge bg-success ms-auto">{{ ($sudahFinalisasi ?? false) ? 'Sudah FINAL' : 'Sudah Dikirim' }}</span>
-              @elseif ($langkah['total'] > 0 && $langkah['na'] >= $langkah['total'] && $langkah['sa'] >= $langkah['total'] && $langkah['penilaian_lengkap'])
-                <span class="badge bg-label-primary ms-auto">Siap dikirim</span>
-              @endif
-            </div>
-            <p class="text-muted small mb-2">Nilai rapor terbentuk untuk {{ $langkah['na'] }} dari {{ $langkah['total'] }} siswa @if ($langkah['final'] > 0) — {{ $langkah['final'] }} {{ ($sudahFinalisasi ?? false) ? 'sudah FINAL' : 'sudah dikirim' }} @endif. Periksa deskripsinya di tabel Pratinjau Nilai di bawah, lalu kunci dengan tombol Kirim di bagian Kirim Nilai Rapor.</p>
-            <a href="#bagian-kirim" class="btn btn-primary btn-sm"><i class="ri ri-send-plane-line me-1"></i>Kirim Nilai</a>
-          </div>
-        </div>
       </div>
       <div class="d-flex flex-wrap gap-2">
         <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modal-bobot" @if ((($langkah['final'] ?? 0) > 0) || ($sudahFinalisasi ?? false)) disabled @endif><i class="ri ri-scales-line me-1"></i>Atur Bobot</button>
@@ -105,7 +90,7 @@
         <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modal-konversi" @if ((($langkah['final'] ?? 0) > 0) || ($sudahFinalisasi ?? false)) disabled @endif><i class="ri ri-exchange-line me-1"></i>Konversi Nilai</button>
       </div>
       @if (($langkah['final'] ?? 0) > 0)
-        <div class="alert alert-info mt-3 mb-0 py-2">Bobot dan Konversi dikunci karena pengampu ini sudah dikirim. Batalkan kirim dulu di halaman Deskripsi &amp; Nilai Rapor bila perlu mengubahnya.</div>
+        <div class="alert alert-info mt-3 mb-0 py-2">Bobot dan Konversi dikunci karena pengampu ini sudah dikirim. Batalkan kirim dulu di bagian Kirim Nilai Rapor di bawah bila perlu mengubahnya.</div>
       @endif
       @if ($sudahFinalisasi ?? false)
         <div class="alert alert-danger mt-3 mb-0 py-2">Rombel ini sudah <strong>difinalisasi</strong> wali kelas — seluruh isian pengampu ini terkunci. Minta admin/operator membuka kunci finalisasi di halaman Rapor Kelas bila memang perlu mengubah nilai.</div>
@@ -214,10 +199,6 @@
           pembukaan kunci hanya lewat admin/operator di halaman Rapor Kelas.
         </p>
         <div class="d-flex flex-wrap gap-2">
-          <form method="POST" action="{{ route('rapor.nilai.hitung', $pengampu->id) }}" class="form-proses">
-            @csrf
-            <button type="submit" class="btn btn-outline-primary" @if (($sudahFinalisasi ?? false) || $semuaTerkirimKirim || ($pesanPayung ?? null)) disabled @endif><i class="ri ri-calculator-line me-1"></i>Hitung Ulang</button>
-          </form>
           @if ($adaFinalKirim && !$sudahFinalisasi)
             <form class="form-konfirmasi-ajax" method="POST" action="{{ route('rapor.nilai.batal_kirim', $pengampu->id) }}" data-judul="Batalkan Kirim" data-pesan="Batalkan kirim pengampu ini? Nilai yang sudah dikirim kembali menjadi Draf dan dapat diubah lagi." data-tombol="Ya, Batalkan" data-bahaya="1">
               @csrf

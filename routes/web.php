@@ -444,7 +444,6 @@ Route::controller(RaporNilaiController::class)
     Route::post('/nilai/{pengampuId}/konversi/data', 'konversiData')->name('rapor.nilai.konversi.data');
     Route::post('/nilai/{pengampuId}/konversi/pratinjau', 'konversiPratinjau')->name('rapor.nilai.konversi.pratinjau');
     Route::post('/nilai/{pengampuId}/konversi/terapkan', 'konversiTerapkan')->name('rapor.nilai.konversi.terapkan');
-    Route::post('/nilai/{pengampuId}/hitung', 'hitung')->name('rapor.nilai.hitung');
   });
 
 /*

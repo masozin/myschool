@@ -86,7 +86,7 @@
         <div class="alert alert-warning mt-3 mb-0">Belum ada penilaian. Tekan Tambah Penilaian untuk membuat yang pertama.</div>
       @endif
       @if ($adaFinal)
-        <div class="alert alert-info mt-3 mb-0 py-2">Struktur penilaian dikunci karena pengampu ini sudah dikirim (nilai rapornya sudah dikirim): tambah, ubah, dan hapus penilaian tidak bisa dilakukan. Batalkan kirim dulu di halaman Deskripsi &amp; Nilai Rapor bila perlu mengubahnya.</div>
+        <div class="alert alert-info mt-3 mb-0 py-2">Struktur penilaian dikunci karena pengampu ini sudah dikirim (nilai rapornya sudah dikirim): tambah, ubah, dan hapus penilaian tidak bisa dilakukan. Batalkan kirim dulu di halaman Pratinjau (bagian Kirim Nilai Rapor) bila perlu mengubahnya.</div>
       @endif
     </div>
   </div>
@@ -103,9 +103,9 @@
           @if ($jmlFinal > 0)
             <div class="alert alert-warning py-2">
               @if ($jmlFinal >= $anggota->count())
-                Seluruh nilai rapor pengampu ini sudah <strong>dikirim</strong> dan terkunci — tidak ada sel yang bisa diubah. Untuk mengubahnya, batalkan kirim di halaman Deskripsi &amp; Nilai Rapor (selama rombel belum difinalisasi wali kelas).
+                Seluruh nilai rapor pengampu ini sudah <strong>dikirim</strong> dan terkunci — tidak ada sel yang bisa diubah. Untuk mengubahnya, batalkan kirim di halaman Pratinjau (bagian Kirim Nilai Rapor) (selama rombel belum difinalisasi wali kelas).
               @else
-                {{ $jmlFinal }} siswa nilai rapornya sudah <strong>dikirim</strong> — selnya terkunci dan tidak bisa diubah. Untuk mengubahnya, batalkan kirim di halaman Deskripsi &amp; Nilai Rapor (selama rombel belum difinalisasi wali kelas).
+                {{ $jmlFinal }} siswa nilai rapornya sudah <strong>dikirim</strong> — selnya terkunci dan tidak bisa diubah. Untuk mengubahnya, batalkan kirim di halaman Pratinjau (bagian Kirim Nilai Rapor) (selama rombel belum difinalisasi wali kelas).
               @endif
             </div>
           @endif

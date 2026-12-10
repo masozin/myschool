@@ -1380,7 +1380,7 @@ class RaporNilaiController extends Controller
       }
       $pesan = 'Tidak ada yang disimpan — semua sel dilewati: ' . implode('; ', $alasan) . '.';
       if ($terkunci > 0) {
-        $pesan .= ' Untuk mengubah nilai yang sudah dikirim, batalkan kirim dulu di halaman Deskripsi & Nilai Rapor (selama rombel belum difinalisasi wali kelas).';
+        $pesan .= ' Untuk mengubah nilai yang sudah dikirim, batalkan kirim dulu di halaman Pratinjau (bagian Kirim Nilai Rapor) (selama rombel belum difinalisasi wali kelas).';
       }
 
       return [$pesan, true];
@@ -1617,7 +1617,7 @@ class RaporNilaiController extends Controller
       return null;
     }
 
-    return back()->with('error', "Tidak bisa {$aksi}: pengampu ini sudah dikirim (nilai rapornya terkunci) sehingga struktur penilaiannya dikunci. Batalkan kirim dulu di halaman Deskripsi & Nilai Rapor bila memang perlu mengubahnya (selama rombel belum difinalisasi wali kelas).");
+    return back()->with('error', "Tidak bisa {$aksi}: pengampu ini sudah dikirim (nilai rapornya terkunci) sehingga struktur penilaiannya dikunci. Batalkan kirim dulu di halaman Pratinjau (bagian Kirim Nilai Rapor) bila memang perlu mengubahnya (selama rombel belum difinalisasi wali kelas).");
   }
 
   /**
@@ -1908,6 +1908,22 @@ class RaporNilaiController extends Controller
       'kode' => $data['kode'] ?? null,
       'teks' => $data['teks'],
     ]);
+
+    // Teks target adalah sumber frasa deskripsi (ringkasan
+    // penilaian membaca teks bank): deskripsi tersimpan yang
+    // memakai target ini menjadi basi begitu teksnya berubah,
+    // jadi pengampu pemakainya dihitung ulang sekarang juga —
+    // baris terkirim dan deskripsi manual tidak disentuh
+    // hitungSemua; pengampu payung dan rombel terfinalisasi
+    // dilewati. Penutupan celah terakhir ini yang membuat
+    // tombol Hitung manual tidak lagi diperlukan (2026-12-10).
+    $pengampuIds = RaporPenilaian::where('target_id', $target->id)->pluck('pengampu_id')->unique();
+    foreach (Pengampu::whereIn('id', $pengampuIds)->get() as $pemakai) {
+      if ($this->galatIndukPayung($pemakai) || $this->rombelSudahFinalisasi($pemakai)) {
+        continue;
+      }
+      $this->hitungSemua($pemakai);
+    }
 
     return response()->json([
       'message' => 'Target capaian diperbarui.',
@@ -2270,7 +2286,7 @@ class RaporNilaiController extends Controller
     }
     [$smt, $smtKe, $faseX, $mmId, $tpsX, $anggotaX, $nilaiX, $akhirX] = $this->konteksKisi($pengampu);
     if ($this->imporTerkunciPenuh($anggotaX, $akhirX, $this->blokirAgama($pengampu))) {
-      return back()->with('error', 'Impor tidak bisa dilakukan: semua nilai rapor pengampu ini sudah dikirim (atau terblokir agama). Batalkan kirim dulu di halaman Deskripsi & Nilai Rapor bila memang perlu mengubah nilai.');
+      return back()->with('error', 'Impor tidak bisa dilakukan: semua nilai rapor pengampu ini sudah dikirim (atau terblokir agama). Batalkan kirim dulu di halaman Pratinjau (bagian Kirim Nilai Rapor) bila memang perlu mengubah nilai.');
     }
     $request->validate(['file_excel' => 'required|file|mimes:xlsx,xls|max:5120']);
     [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir, $targets, $penilaians, $bobotSet] =
@@ -2732,7 +2748,7 @@ class RaporNilaiController extends Controller
         $kurang[] = "nilai rapor belum terbentuk untuk {$nrKosong} siswa";
       }
       if ($deskKosong > 0) {
-        $kurang[] = "deskripsi capaian masih kosong untuk {$deskKosong} siswa (isi minimal satu penilaian sumatif agar tersusun otomatis, atau tulis manual di halaman Deskripsi & Nilai Rapor)";
+        $kurang[] = "deskripsi capaian masih kosong untuk {$deskKosong} siswa (isi minimal satu penilaian sumatif agar tersusun otomatis, atau tulis manual lewat tombol pensil di halaman Pratinjau)";
       }
 
       return back()->with('error', 'Kirim ditolak — isian belum lengkap: ' . implode('; ', $kurang) . '. Lengkapi dulu, lalu kirim lagi.');
@@ -2894,44 +2910,6 @@ class RaporNilaiController extends Controller
     return $terhitung;
   }
 
-  public function hitung(Request $request, int $pengampuId)
-  {
-    $pengampu = $this->muatPengampu($pengampuId);
-    if ($tolak = $this->tolakBilaRombelFinalisasi($pengampu, 'menghitung nilai rapor')) {
-      return $tolak;
-    }
-    if ($tolak = $this->tolakBilaIndukPayung($pengampu, 'menghitung nilai rapor')) {
-      return $tolak;
-    }
-    $terhitung = $this->hitungSemua($pengampu);
-
-    // Pesan jujur (dilaporkan pemilik 2026-12-03): hitung ulang
-    // melewati nilai yang sudah dikirim — laporkan terus terang
-    // bila tidak ada satu pun yang terhitung, jangan berbunyi
-    // sukses untuk 0 siswa.
-    $mapelMasterId = $pengampu->mapping?->mapel_master_id;
-    $jmlTerkirim = 0;
-    if ($mapelMasterId) {
-      $anggotaIds = RombelAnggota::where('rombel_id', $pengampu->rombel_id)
-        ->where('semester_id', $pengampu->semester_id)->pluck('id');
-      $jmlTerkirim = RaporNilaiAkhir::where('mapel_master_id', $mapelMasterId)
-        ->whereIn('anggota_rombel_id', $anggotaIds)
-        ->where('status', 'final')->whereNotNull('nilai_akhir')->count();
-    }
-    if ($terhitung === 0 && $jmlTerkirim > 0) {
-      return back()->with('error', "Tidak ada yang dihitung ulang — {$jmlTerkirim} nilai rapor pengampu ini sudah dikirim dan terkunci, sehingga hitung ulang melewatinya. Batalkan kirim dulu di halaman ini bila memang perlu menghitung ulang (selama rombel belum difinalisasi wali kelas).");
-    }
-    if ($terhitung === 0) {
-      return back()->with('error', 'Tidak ada yang dihitung — belum ada nilai sumatif atau sumatif akhir yang terisi untuk pengampu ini.');
-    }
-    $pesan = "Nilai rapor dihitung untuk {$terhitung} siswa, murni dari nilai sumatif (tertimbang bobot penilaian) + sumatif akhir.";
-    if ($jmlTerkirim > 0) {
-      $pesan .= " {$jmlTerkirim} siswa yang sudah dikirim dilewati (terkunci).";
-    }
-
-    return back()->with('success', $pesan);
-  }
-
   /**
    * Simpan deskripsi SATU siswa dari modal sunting di halaman
    * Pratinjau (AJAX; penggabungan halaman Deskripsi ke
@@ -2955,7 +2933,7 @@ class RaporNilaiController extends Controller
     $anggotaId = (int) $request->input('anggota_id');
     $baris = $akhir[$anggotaId] ?? null;
     if (!$baris) {
-      return response()->json(['ok' => false, 'pesan' => 'Nilai akhir siswa ini belum ada. Tekan Hitung Ulang dulu.'], 422);
+      return response()->json(['ok' => false, 'pesan' => 'Nilai akhir siswa ini belum ada. Isi nilai sumatifnya dulu.'], 422);
     }
     if ($baris->status !== 'draf') {
       return response()->json(['ok' => false, 'pesan' => 'Nilai siswa ini sudah dikirim — deskripsinya terkunci.'], 422);
@@ -3012,8 +2990,8 @@ class RaporNilaiController extends Controller
     $baris = $akhir[$anggotaId] ?? null;
     if (!$baris) {
       return $ajax
-        ? response()->json(['ok' => false, 'pesan' => 'Nilai akhir siswa ini belum ada. Tekan Hitung Ulang dulu.'], 422)
-        : back()->with('error', 'Nilai akhir siswa ini belum ada. Tekan Hitung dulu.');
+        ? response()->json(['ok' => false, 'pesan' => 'Nilai akhir siswa ini belum ada. Isi nilai sumatifnya dulu.'], 422)
+        : back()->with('error', 'Nilai akhir siswa ini belum ada. Isi nilai sumatifnya dulu.');
     }
     if ($baris->status !== 'draf') {
       return $ajax
