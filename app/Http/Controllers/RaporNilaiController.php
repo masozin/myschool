@@ -17,6 +17,7 @@ use App\Models\RaporTp;
 use App\Models\RombelAnggota;
 use App\Models\Sekolah;
 use App\Models\Semester;
+use App\Support\TeksCapaian;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -1861,6 +1862,13 @@ class RaporNilaiController extends Controller
       'kode' => ['nullable', 'string', 'max:20'],
       'teks' => ['required', 'string', 'max:500'],
     ]);
+    // Teks target lazimnya tempelan PDF/internet/AI: sapu
+    // ganti baris, markdown, peluru daftar, dan kotoran
+    // tempelan lain sebelum disimpan (2026-12-10).
+    $teksBersih = TeksCapaian::bersihkan($data['teks']);
+    if ($teksBersih === '') {
+      return response()->json(['message' => 'Teks target kosong sesudah dibersihkan dari karakter tempelan. Tulis frasa targetnya.'], 422);
+    }
 
     $target = RaporTargetCapaian::create([
       'sekolah_id' => $pengampu->sekolah_id,
@@ -1868,7 +1876,7 @@ class RaporNilaiController extends Controller
       'tingkat' => (int) ($pengampu->rombel?->tingkat ?? 1),
       'semester_ke' => $semesterKe,
       'kode' => $data['kode'] ?? null,
-      'teks' => $data['teks'],
+      'teks' => $teksBersih,
       'urutan' => $targets->count(),
     ]);
 
@@ -1904,9 +1912,14 @@ class RaporNilaiController extends Controller
       'kode' => ['nullable', 'string', 'max:20'],
       'teks' => ['required', 'string', 'max:500'],
     ]);
+    // Sanitasi tempelan sama seperti saat target dibuat.
+    $teksBersih = TeksCapaian::bersihkan($data['teks']);
+    if ($teksBersih === '') {
+      return response()->json(['message' => 'Teks target kosong sesudah dibersihkan dari karakter tempelan. Tulis frasa targetnya.'], 422);
+    }
     $target->update([
       'kode' => $data['kode'] ?? null,
-      'teks' => $data['teks'],
+      'teks' => $teksBersih,
     ]);
 
     // Teks target adalah sumber frasa deskripsi (ringkasan
