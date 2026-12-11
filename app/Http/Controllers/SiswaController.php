@@ -821,6 +821,14 @@ class SiswaController extends Controller
       })
       ->get();
 
+    // Usia dihitung per tanggal pilihan (bawaan hari ini) —
+    // mis. untuk laporan keadaan siswa per 31 Desember.
+    $perTanggal = \Carbon\Carbon::today();
+    if ($request->filled('tanggal')) {
+      $request->validate(['tanggal' => 'date']);
+      $perTanggal = \Carbon\Carbon::parse($request->input('tanggal'))->startOfDay();
+    }
+
     $pivot = []; // [tingkat][usia] = count
     $usiaSet = [];
     $sudahDihitung = [];
@@ -834,7 +842,9 @@ class SiswaController extends Controller
       if (isset($sudahDihitung[$kunci])) continue;
       $sudahDihitung[$kunci] = true;
 
-      $usia = \Carbon\Carbon::parse($a->siswa->tgl_lahir)->age;
+      $tglLahir = \Carbon\Carbon::parse($a->siswa->tgl_lahir);
+      if ($tglLahir->gt($perTanggal)) continue; // belum lahir pada tanggal itu
+      $usia = (int) $tglLahir->diffInYears($perTanggal);
 
       $pivot[$tingkat][$usia] = ($pivot[$tingkat][$usia] ?? 0) + 1;
       $usiaSet[$usia] = true;
@@ -869,6 +879,7 @@ class SiswaController extends Controller
     }
 
     return response()->json([
+      'tanggal'    => $perTanggal->toDateString(),
       'usiaList'   => $usiaList,
       'rows'       => $rows,
       'colTotals'  => $colTotals,

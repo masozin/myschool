@@ -8,11 +8,11 @@
 @section('title', 'Dashboard')
 
 @section('vendor-style')
-  @vite(['resources/assets/vendor/libs/apex-charts/apex-charts.scss'])
+  @vite(['resources/assets/vendor/libs/apex-charts/apex-charts.scss', 'resources/assets/vendor/libs/flatpickr/flatpickr.scss'])
 @endsection
 
 @section('vendor-script')
-  @vite(['resources/assets/vendor/libs/apex-charts/apexcharts.js', 'resources/assets/vendor/libs/chartjs/chartjs.js'])
+  @vite(['resources/assets/vendor/libs/apex-charts/apexcharts.js', 'resources/assets/vendor/libs/chartjs/chartjs.js', 'resources/assets/vendor/libs/flatpickr/flatpickr.js'])
 @endsection
 
 @section('page-style')
@@ -733,8 +733,13 @@
             </span>
             <div>
               <h5 class="mb-0">Pivot Siswa: Tingkat &times; Usia</h5>
-              <small class="text-muted">Tingkat dari rombel semester tampilan, usia dari tanggal lahir. Siswa
-                tanpa tanggal lahir tidak masuk pivot ini.</small>
+              <small class="text-muted">Usia dihitung per tanggal pilihan. Siswa tanpa tanggal lahir tidak
+                masuk pivot ini.</small>
+            </div>
+            <div class="ms-auto" style="min-width: 180px;">
+              <label class="form-label mb-1" for="pivot-usia-tanggal">Usia per tanggal</label>
+              <input type="text" class="form-control flatpickr-date" id="pivot-usia-tanggal" placeholder="DD/MM/YYYY"
+                value="{{ now()->format('Y-m-d') }}" />
             </div>
           </div>
           <div id="pivot-tingkat-usia" class="table-responsive db-pivot">
@@ -746,7 +751,8 @@
   </div>
   {{-- /ROW 4 --}}
 
-  {{-- ── ROW 5 : Riwayat Login ── --}}
+  {{-- ── ROW 5 : Riwayat Login (Operator & Kepala Sekolah saja) ── --}}
+  @if ($bolehLihatRiwayatLogin ?? false)
   <div class="row g-6">
     <div class="col-12">
       <div class="card db-card">
@@ -820,6 +826,7 @@
       </div>
     </div>
   </div>
+  @endif
 
 @endsection
 
@@ -861,12 +868,13 @@
       setInterval(updateClock, 1000);
 
       // ── Pivot Tingkat × Usia ────────────────────────────────────────
-      async function loadPivotUsia() {
+      async function loadPivotUsia(tanggal) {
         const container = document.getElementById('pivot-tingkat-usia');
         if (!container) return;
 
         try {
-          const response = await fetch("{{ route('siswa.stats-pivot-usia') }}");
+          const url = "{{ route('siswa.stats-pivot-usia') }}" + (tanggal ? '?tanggal=' + encodeURIComponent(tanggal) : '');
+          const response = await fetch(url);
           const json = await response.json();
 
           if (!json.rows.length) {
@@ -900,7 +908,19 @@
           container.innerHTML = '<div class="text-center text-danger py-4">Gagal memuat data.</div>';
         }
       }
-      loadPivotUsia();
+      const inputTanggalPivot = document.getElementById('pivot-usia-tanggal');
+      if (inputTanggalPivot && window.flatpickr) {
+        flatpickr(inputTanggalPivot, {
+          dateFormat: 'Y-m-d',
+          altInput: true,
+          altFormat: 'd/m/Y',
+          allowInput: true,
+          onChange: function() {
+            loadPivotUsia(inputTanggalPivot.value);
+          }
+        });
+      }
+      loadPivotUsia(inputTanggalPivot ? inputTanggalPivot.value : null);
 
       // ── Pivot Tingkat × Agama ───────────────────────────────────────
       async function loadPivotAgama() {

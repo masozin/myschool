@@ -60,7 +60,11 @@ class DashboardController extends Controller
     $isAdmin = $user->hasRole('Admin'); // sesuaikan dengan implementasi role di project Anda
     $ptk = Ptk::where('user_id', $user->id)->first();
 
-    $data = compact('user', 'ptk', 'isAdmin');
+    // Riwayat login hanya untuk Operator Sekolah dan Kepala
+    // Sekolah (keputusan pemilik 2026-12-12) — peran lain,
+    // termasuk Admin, tidak melihatnya di dashboard.
+    $bolehLihatRiwayatLogin = $user->hasAnyRole(['Operator Sekolah', 'Kepala Sekolah']);
+    $data = compact('user', 'ptk', 'isAdmin', 'bolehLihatRiwayatLogin');
 
     // Info hari ini — kaldik & ulang tahun PTK, aturan bersama
     // dengan aplikasi mobile (App\Support\InfoHariIni).
@@ -102,22 +106,26 @@ class DashboardController extends Controller
         ->groupBy('jenjang')
         ->pluck('total', 'jenjang');
 
-      $data['riwayatLogin'] = User::with('ptk.sekolah')
-        ->whereNotNull('last_login_at')
-        ->latest('last_login_at')
-        ->take(10)
-        ->get();
+      if ($bolehLihatRiwayatLogin) {
+        $data['riwayatLogin'] = User::with('ptk.sekolah')
+          ->whereNotNull('last_login_at')
+          ->latest('last_login_at')
+          ->take(10)
+          ->get();
+      }
     } else {
       // Data spesifik sekolah untuk operator/kepala sekolah
       $sekolah = $user->ptk?->sekolah ?? null;
       $sekolahId = $sekolah?->id;
 
-      $data['riwayatLogin'] = User::with('ptk')
-        ->whereHas('ptk', fn($q) => $q->where('sekolah_id', $sekolahId))
-        ->whereNotNull('last_login_at')
-        ->latest('last_login_at')
-        ->take(10)
-        ->get();
+      if ($bolehLihatRiwayatLogin) {
+        $data['riwayatLogin'] = User::with('ptk')
+          ->whereHas('ptk', fn($q) => $q->where('sekolah_id', $sekolahId))
+          ->whereNotNull('last_login_at')
+          ->latest('last_login_at')
+          ->take(10)
+          ->get();
+      }
 
       if ($sekolah) {
         $data['sekolah']         = $sekolah;
