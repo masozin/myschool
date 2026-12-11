@@ -138,7 +138,16 @@ class RaporStatusController extends Controller
 
     $anggotaIds = RombelAnggota::where('rombel_id', $rombel->id)
       ->where('semester_id', $rombel->semester_id)->pluck('id');
-    $jumlahSiswa = $anggotaIds->count();
+    // Siswa nonaktif (registrasi terakhir bukan 'aktif') tidak
+    // lagi diisi nilainya: penyebut kelengkapan memakai siswa
+    // aktif saja, menyamai halaman input — tanpa ini mapel yang
+    // sebenarnya tuntas terbaca belum lengkap selamanya
+    // (dilaporkan pemilik 2026-12-11).
+    $anggotaAktifIds = RombelAnggota::with('siswa.registrasiTerbaru')
+      ->whereIn('id', $anggotaIds)->get()
+      ->filter(fn ($a) => ($a->siswa?->registrasiTerbaru?->status ?? 'aktif') === 'aktif')
+      ->pluck('id')->all();
+    $jumlahSiswa = count($anggotaAktifIds);
 
     $pengampu = Pengampu::with(['ptk', 'mapping.masterMapel', 'cabangMaster'])
       ->where('rombel_id', $rombel->id)
@@ -196,7 +205,7 @@ class RaporStatusController extends Controller
       }
     }
     $agamaPerAnggota = RombelAnggota::with('siswa:id,agama')
-      ->whereIn('id', $anggotaIds)->get()
+      ->whereIn('id', $anggotaAktifIds)->get()
       ->mapWithKeys(fn ($a) => [$a->id => $a->siswa?->agama])->all();
 
     $baris = [];
@@ -216,13 +225,31 @@ class RaporStatusController extends Controller
           }
         }
       }
-      $selTotal = (($penilaianPerPengampu[$p->id] ?? 0) + 1) * max(0, $jumlahSiswa - $terblokir);
+      // Pengampu induk payung (agama/seni) tidak menampung nilai
+      // sendiri — nilainya tinggal di pengampu cabang. Baris
+      // kosongnya hanya terbaca 'belum diisi' 0% selamanya dan
+      // menyesatkan pantauan (dilaporkan pemilik 2026-12-11:
+      // 'Pendidikan Agama dan Budi Pekerti' 0/37 di samping
+      // cabang Islam yang terisi). Sembunyikan, kecuali masih
+      // ada nilai lama yang tinggal di induk itu.
+      $master = $p->mapping?->masterMapel;
+      if (($master?->is_gabungan ?? false) && $draf + $final === 0 && $sudahIsi === 0) {
+        continue;
+      }
+
+      // Penyebut status = siswa yang berhak atas mapel ini:
+      // siswa aktif dikurangi yang terblokir agama. Cabang agama
+      // di kelas campuran tidak akan pernah mencapai jumlah
+      // seluruh siswa, jadi membandingkannya ke sana membuat
+      // statusnya tidak pernah 'Lengkap'.
+      $berhak = max(0, $jumlahSiswa - $terblokir);
+      $selTotal = (($penilaianPerPengampu[$p->id] ?? 0) + 1) * $berhak;
       $selTerisi = ($selPerPengampu[$p->id] ?? 0) + ($saSelPerPengampu[$p->id] ?? 0);
 
       $status = 'Belum diisi';
-      if ($jumlahSiswa > 0 && $final >= $jumlahSiswa) {
+      if ($berhak > 0 && $final >= $berhak) {
         $status = 'Final';
-      } elseif (($draf + $final) >= $jumlahSiswa && $jumlahSiswa > 0) {
+      } elseif ($berhak > 0 && ($draf + $final) >= $berhak) {
         $status = 'Lengkap, belum final';
       } elseif (($draf + $final) > 0 || $sudahIsi > 0) {
         $status = 'Sedang diisi';
@@ -236,7 +263,7 @@ class RaporStatusController extends Controller
         'status' => $status,
         'sel_terisi' => $selTerisi,
         'sel_total' => $selTotal,
-        'persen_sel' => $selTotal > 0 ? (int) round($selTerisi / $selTotal * 100) : 0,
+        'persen_sel' => $selTotal > 0 ? min(100, (int) round($selTerisi / $selTotal * 100)) : 0,
       ];
     }
 
