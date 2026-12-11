@@ -221,6 +221,13 @@ class RaporNilaiController extends Controller
         $nonAktif = $this->siswaNonAktif($p);
         $blokir = array_diff_key($this->blokirAgama($p), $nonAktif);
         $total = max(0, ($siswaPerRombel[$p->rombel_id] ?? 0) - count($nonAktif));
+        // Ambang status memakai siswa yang BERHAK atas mapel ini
+        // (aktif dikurangi terblokir agama), menyamai Status
+        // Nilai: cabang agama yang tampil sendiri di kelas
+        // campuran tidak akan pernah mencapai jumlah seluruh
+        // siswa aktif, jadi statusnya tidak pernah Lengkap/
+        // Dikirim walau semua selnya terisi (sapuan 2026-12-11).
+        $berhak = max(0, $total - count($blokir));
         $na = $naPerPengampu[$p->id] ?? [];
         $draf = (int) ($na['draf'] ?? 0);
         $final = (int) ($na['final'] ?? 0);
@@ -231,19 +238,19 @@ class RaporNilaiController extends Controller
         $penilaianLengkap = $jmlPenilaian > 0 && ($selPerPengampu[$p->id] ?? 0) >= $selDiharapkan;
         $status = 'Belum diisi';
         $kelas = 'bg-label-secondary';
-        if ($total > 0 && $final >= $total) {
+        if ($berhak > 0 && $final >= $berhak) {
           $status = isset($finalisasiPerRombel[$p->rombel_id]) ? 'FINAL' : 'Dikirim';
           $kelas = 'bg-success';
-        } elseif ($total > 0 && $terisi >= $total && $saTerisi >= $total && $penilaianLengkap) {
+        } elseif ($berhak > 0 && $terisi >= $berhak && $saTerisi >= $berhak && $penilaianLengkap) {
           $status = 'Lengkap, belum final';
           $kelas = 'bg-label-primary';
-        } elseif ($total > 0 && $terisi >= $total && $jmlPenilaian > 0 && !$penilaianLengkap) {
+        } elseif ($berhak > 0 && $terisi >= $berhak && $jmlPenilaian > 0 && !$penilaianLengkap) {
           $status = 'Masih ada penilaian kosong';
           $kelas = 'bg-label-warning';
-        } elseif ($total > 0 && $terisi >= $total && $saTerisi < $total) {
+        } elseif ($berhak > 0 && $terisi >= $berhak && $saTerisi < $berhak) {
           $status = 'Nilai rapor terbentuk, SA belum lengkap';
           $kelas = 'bg-label-warning';
-        } elseif ($total > 0 && $terisi >= $total) {
+        } elseif ($berhak > 0 && $terisi >= $berhak) {
           $status = 'Lengkap, belum final';
           $kelas = 'bg-label-primary';
         } elseif ($terisi > 0) {
@@ -259,7 +266,7 @@ class RaporNilaiController extends Controller
         $progres[$p->id] = [
           'total' => $total, 'terisi' => $terisi,
           'sel_total' => $selTotal, 'sel_terisi' => $selTerisi,
-          'persen' => $selTotal > 0 ? (int) round($selTerisi / $selTotal * 100) : 0,
+          'persen' => $selTotal > 0 ? min(100, (int) round($selTerisi / $selTotal * 100)) : 0,
           'status' => $status, 'kelas' => $kelas,
         ];
       }
@@ -363,7 +370,7 @@ class RaporNilaiController extends Controller
         $progres[$indukId] = [
           'total' => $totalLayak, 'terisi' => $terisiGab,
           'sel_total' => $selTotalGab, 'sel_terisi' => $selTerisiGab,
-          'persen' => $selTotalGab > 0 ? (int) round($selTerisiGab / $selTotalGab * 100) : 0,
+          'persen' => $selTotalGab > 0 ? min(100, (int) round($selTerisiGab / $selTotalGab * 100)) : 0,
           'status' => $statusGab, 'kelas' => $kelasGab,
         ];
       }

@@ -232,8 +232,15 @@ class RaporStatusController extends Controller
       // 'Pendidikan Agama dan Budi Pekerti' 0/37 di samping
       // cabang Islam yang terisi). Sembunyikan, kecuali masih
       // ada nilai lama yang tinggal di induk itu.
+      // Penanda payungnya menyamai penjaga galatIndukPayung di
+      // RaporNilaiController (indukAgama tanpa varian / indukSeni),
+      // bukan is_gabungan semata: induk seni berjangkar kode
+      // SENI/SBdP tanpa centang gabungan tetap payung, dan master
+      // gabungan di luar agama/seni yang memang belum diisi tidak
+      // boleh ikut tersembunyi (sapuan 2026-12-11).
       $master = $p->mapping?->masterMapel;
-      if (($master?->is_gabungan ?? false) && $draf + $final === 0 && $sudahIsi === 0) {
+      $payung = $master && (($master->indukAgama() && $varian === null) || $master->indukSeni());
+      if ($payung && $draf + $final === 0 && $sudahIsi === 0) {
         continue;
       }
 
@@ -279,10 +286,24 @@ class RaporStatusController extends Controller
       foreach ($naRows->groupBy('mapel_master_id') as $grup) {
         $draf = $grup->where('status', 'draf')->count();
         $final = $grup->where('status', 'final')->count();
+        // Penyebutnya siswa berhak seperti jalur pengampu di
+        // atas: cabang agama warisan di kelas campuran tidak
+        // pernah mencapai jumlah seluruh siswa aktif.
+        $varian = $this->varianAgamaMaster($grup->first()->mapelMaster);
+        $terblokir = 0;
+        if ($varian !== null) {
+          foreach ($agamaPerAnggota as $agama) {
+            $n = $this->normAgama($agama);
+            if ($n !== null && $n !== $varian) {
+              $terblokir++;
+            }
+          }
+        }
+        $berhak = max(0, $jumlahSiswa - $terblokir);
         $status = 'Belum diisi';
-        if ($jumlahSiswa > 0 && $final >= $jumlahSiswa) {
+        if ($berhak > 0 && $final >= $berhak) {
           $status = 'Final';
-        } elseif ($jumlahSiswa > 0 && ($draf + $final) >= $jumlahSiswa) {
+        } elseif ($berhak > 0 && ($draf + $final) >= $berhak) {
           $status = 'Lengkap, belum final';
         } elseif (($draf + $final) > 0) {
           $status = 'Sedang diisi';
