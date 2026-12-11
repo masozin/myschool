@@ -3,11 +3,11 @@
 @section('title', 'Profil Pengguna')
 
 @section('vendor-style')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/select2/select2.scss'])
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/select2/select2.scss', 'resources/assets/vendor/libs/flatpickr/flatpickr.scss'])
 @endsection
 
 @section('vendor-script')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/select2/select2.js'])
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/select2/select2.js', 'resources/assets/vendor/libs/flatpickr/flatpickr.js'])
 @endsection
 
 @section('content')
@@ -102,6 +102,12 @@
                   <span class="fw-medium text-heading me-2">Jabatan:</span>
                   <span>{{ $user->Ptk->jabatan ?? '-' }}</span>
                 </li>
+                @if (!empty($user->Ptk->peran_tambahan))
+                  <li class="mb-2">
+                    <span class="fw-medium text-heading me-2">Peran Tambahan:</span>
+                    <span>{{ implode(', ', $user->Ptk->peran_tambahan) }}</span>
+                  </li>
+                @endif
                 <li class="mb-2">
                   <span class="fw-medium text-heading me-2">Kepegawaian:</span>
                   <span>{{ $user->Ptk->jenis_kepegawaian ?? '-' }}</span>
@@ -132,13 +138,15 @@
                 <h6 class="fw-medium">Data Akun Aplikasi</h6>
               </div>
 
-              <div class="col-md-6 mb-4">
-                <div class="form-floating form-floating-outline">
-                  <input class="form-control" type="text" id="name" name="name"
-                    value="{{ old('name', $user->name) }}" required />
-                  <label for="name">Nama Lengkap (Akun)</label>
+              @unless ($user->Ptk)
+                <div class="col-md-6 mb-4">
+                  <div class="form-floating form-floating-outline">
+                    <input class="form-control" type="text" id="name" name="name"
+                      value="{{ old('name', $user->name) }}" required />
+                    <label for="name">Nama Lengkap</label>
+                  </div>
                 </div>
-              </div>
+              @endunless
               <div class="col-md-6 mb-4">
                 <div class="form-floating form-floating-outline">
                   <input class="form-control" type="text" id="user_name" name="user_name"
@@ -155,7 +163,8 @@
               </div>
 
               @if ($user->Ptk)
-                <!-- Data PTK -->
+                <!-- Data PTK lengkap milik sendiri; jabatan, peran
+                     tambahan, dan sekolah hanya-baca di sini -->
                 <div class="col-md-12 mt-3 mb-4">
                   <hr>
                   <h6 class="fw-medium">Data Kepegawaian (PTK)</h6>
@@ -165,13 +174,30 @@
                   <div class="form-floating form-floating-outline">
                     <input class="form-control" type="text" id="nama_ptk" name="nama_ptk"
                       value="{{ old('nama_ptk', $user->Ptk->nama_ptk) }}" required />
-                    <label for="nama_ptk">Nama PTK (Beserta Gelar)</label>
+                    <label for="nama_ptk">Nama Lengkap (tanpa gelar)</label>
+                  </div>
+                  <small class="text-muted">Nama ini juga menjadi nama akun Anda.</small>
+                </div>
+
+                <div class="col-md-3 mb-4">
+                  <div class="form-floating form-floating-outline">
+                    <input class="form-control" type="text" id="gelar_depan" name="gelar_depan"
+                      value="{{ old('gelar_depan', $user->Ptk->gelar_depan) }}" />
+                    <label for="gelar_depan">Gelar Depan</label>
+                  </div>
+                </div>
+
+                <div class="col-md-3 mb-4">
+                  <div class="form-floating form-floating-outline">
+                    <input class="form-control" type="text" id="gelar_belakang" name="gelar_belakang"
+                      value="{{ old('gelar_belakang', $user->Ptk->gelar_belakang) }}" />
+                    <label for="gelar_belakang">Gelar Belakang</label>
                   </div>
                 </div>
 
                 <div class="col-md-6 mb-4">
                   <div class="form-floating form-floating-outline">
-                    <input class="form-control" type="text" id="nip" name="nip"
+                    <input class="form-control" type="text" id="nip" name="nip" inputmode="numeric"
                       value="{{ old('nip', $user->Ptk->nip) }}" />
                     <label for="nip">NIP / NUPTK</label>
                   </div>
@@ -179,11 +205,17 @@
 
                 <div class="col-md-6 mb-4">
                   <div class="form-floating form-floating-outline">
+                    <input class="form-control" type="text" id="nik" name="nik" inputmode="numeric"
+                      value="{{ old('nik', $user->Ptk->nik) }}" />
+                    <label for="nik">NIK</label>
+                  </div>
+                </div>
+
+                <div class="col-md-6 mb-4">
+                  <div class="form-floating form-floating-outline">
                     <select id="jenis_kelamin" name="jenis_kelamin" class="form-select">
-                      <option value="L"
-                        {{ old('jenis_kelamin', $user->Ptk->jenis_kelamin) == 'L' ? 'selected' : '' }}>Laki-laki</option>
-                      <option value="P"
-                        {{ old('jenis_kelamin', $user->Ptk->jenis_kelamin) == 'P' ? 'selected' : '' }}>Perempuan</option>
+                      <option value="L" @selected(old('jenis_kelamin', $user->Ptk->jenis_kelamin) === 'L')>Laki-laki</option>
+                      <option value="P" @selected(old('jenis_kelamin', $user->Ptk->jenis_kelamin) === 'P')>Perempuan</option>
                     </select>
                     <label for="jenis_kelamin">Jenis Kelamin</label>
                   </div>
@@ -191,18 +223,94 @@
 
                 <div class="col-md-6 mb-4">
                   <div class="form-floating form-floating-outline">
-                    <input class="form-control" type="text" id="jabatan" name="jabatan"
-                      value="{{ old('jabatan', $user->Ptk->jabatan) }}" />
-                    <label for="jabatan">Jabatan</label>
+                    <select id="jenis_kepegawaian" name="jenis_kepegawaian" class="form-select">
+                      <option value="">pilih jenis kepegawaian</option>
+                      @foreach (['PNS', 'PPPK', 'Honorer'] as $jk)
+                        <option value="{{ $jk }}" @selected(old('jenis_kepegawaian', $user->Ptk->jenis_kepegawaian) === $jk)>{{ $jk }}</option>
+                      @endforeach
+                      @if ($user->Ptk->jenis_kepegawaian && !in_array($user->Ptk->jenis_kepegawaian, ['PNS', 'PPPK', 'Honorer'], true))
+                        <option value="{{ $user->Ptk->jenis_kepegawaian }}" @selected(old('jenis_kepegawaian', $user->Ptk->jenis_kepegawaian) === $user->Ptk->jenis_kepegawaian)>{{ $user->Ptk->jenis_kepegawaian }}</option>
+                      @endif
+                    </select>
+                    <label for="jenis_kepegawaian">Jenis Kepegawaian</label>
                   </div>
                 </div>
 
                 <div class="col-md-6 mb-4">
                   <div class="form-floating form-floating-outline">
-                    <input class="form-control" type="text" id="jenis_kepegawaian" name="jenis_kepegawaian"
-                      value="{{ old('jenis_kepegawaian', $user->Ptk->jenis_kepegawaian) }}" />
-                    <label for="jenis_kepegawaian">Jenis Kepegawaian</label>
+                    <input class="form-control" type="text" id="tempat_lahir" name="tempat_lahir"
+                      value="{{ old('tempat_lahir', $user->Ptk->tempat_lahir) }}" />
+                    <label for="tempat_lahir">Tempat Lahir</label>
                   </div>
+                </div>
+
+                <div class="col-md-6 mb-4">
+                  <div class="form-floating form-floating-outline">
+                    <input type="text" class="form-control flatpickr-date" id="tanggal_lahir" name="tanggal_lahir"
+                      placeholder="DD/MM/YYYY"
+                      value="{{ old('tanggal_lahir', $user->Ptk->tanggal_lahir ? $user->Ptk->tanggal_lahir->format('Y-m-d') : '') }}" />
+                    <label for="tanggal_lahir">Tanggal Lahir</label>
+                  </div>
+                </div>
+
+                <div class="col-md-6 mb-4">
+                  <div class="form-floating form-floating-outline">
+                    <input class="form-control" type="text" id="kode" name="kode"
+                      value="{{ old('kode', $user->Ptk->kode) }}" />
+                    <label for="kode">Kode PTK</label>
+                  </div>
+                </div>
+
+                <div class="col-md-12 mb-4">
+                  <div class="form-floating form-floating-outline">
+                    <textarea class="form-control" id="alamat" name="alamat" rows="2">{{ old('alamat', $user->Ptk->alamat) }}</textarea>
+                    <label for="alamat">Alamat</label>
+                  </div>
+                </div>
+
+                <div class="col-md-6 mb-4">
+                  <div class="form-floating form-floating-outline">
+                    <input class="form-control" type="text" id="no_rekening" name="no_rekening" inputmode="numeric"
+                      value="{{ old('no_rekening', $user->Ptk->no_rekening) }}" />
+                    <label for="no_rekening">No. Rekening</label>
+                  </div>
+                </div>
+
+                <div class="col-md-6 mb-4">
+                  <div class="form-floating form-floating-outline">
+                    <input class="form-control" type="text" id="nama_bank" name="nama_bank"
+                      value="{{ old('nama_bank', $user->Ptk->nama_bank) }}" />
+                    <label for="nama_bank">Nama Bank</label>
+                  </div>
+                </div>
+
+                <div class="col-md-12 mt-3 mb-4">
+                  <hr>
+                  <h6 class="fw-medium">Penugasan (diubah oleh Admin/Operator)</h6>
+                </div>
+
+                <div class="col-md-6 mb-4">
+                  <div class="form-floating form-floating-outline">
+                    <input class="form-control" type="text" value="{{ $user->Ptk->jabatan ?? '-' }}" disabled />
+                    <label>Jabatan</label>
+                  </div>
+                </div>
+
+                <div class="col-md-6 mb-4">
+                  <div class="form-floating form-floating-outline">
+                    <input class="form-control" type="text"
+                      value="{{ !empty($user->Ptk->peran_tambahan) ? implode(', ', $user->Ptk->peran_tambahan) : '-' }}" disabled />
+                    <label>Peran Tambahan</label>
+                  </div>
+                </div>
+
+                <div class="col-md-12 mb-4">
+                  <div class="form-floating form-floating-outline">
+                    <input class="form-control" type="text"
+                      value="{{ $user->Ptk->sekolah?->detailTerbaru?->nama_sekolah ?? '-' }}" disabled />
+                    <label>Sekolah</label>
+                  </div>
+                  <small class="text-muted">Jabatan, peran tambahan, dan sekolah diubah oleh Admin/Operator lewat menu Data PTK.</small>
                 </div>
 
                 <div class="col-md-6 mb-4">
@@ -210,6 +318,12 @@
                   <input class="form-control crop-foto" type="file" id="photo" name="photo"
                     accept="image/png, image/jpeg, image/jpg" data-preview="#photo-preview" />
                   <small class="text-muted">Bisa dipotong 2×3 / 3×4 / 4×6. Maksimal 10 MB, otomatis dikompresi. Format: JPG, PNG.</small>
+                  @if ($user->Ptk->photo)
+                    <div class="form-check mt-2">
+                      <input class="form-check-input" type="checkbox" id="hapus_photo" name="hapus_photo" value="1" />
+                      <label class="form-check-label" for="hapus_photo">Hapus foto saat ini</label>
+                    </div>
+                  @endif
                 </div>
               @else
                 <div class="col-md-12 mb-4">
@@ -294,4 +408,21 @@
   </div>
 
   @include('_partials.crop-foto')
+@endsection
+
+@section('page-script')
+  <script>
+    document.addEventListener('DOMContentLoaded', function() {
+      if (window.flatpickr) {
+        document.querySelectorAll('.flatpickr-date').forEach(function(el) {
+          flatpickr(el, {
+            dateFormat: 'Y-m-d',
+            altInput: true,
+            altFormat: 'd/m/Y',
+            allowInput: true
+          });
+        });
+      }
+    });
+  </script>
 @endsection
