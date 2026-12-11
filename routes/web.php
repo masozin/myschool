@@ -244,8 +244,10 @@ Route::controller(PembaruanController::class)
 |--------------------------------------------------------------------------
 | BACKUP DATA (Admin) — unduh salinan database terkompres
 | (.sql.gz) atau backup lengkap (.zip: database + berkas
-| unggahan). Path 'backup-data' dikecualikan dari kunci
-| semester global supaya backup tetap bisa dibuat kapan pun.
+| unggahan), dan restore database dari berkas backup dengan
+| snapshot otomatis + konfirmasi ketik PULIHKAN. Path
+| 'backup-data' dikecualikan dari kunci semester global
+| supaya backup/restore tetap bisa dilakukan kapan pun.
 |--------------------------------------------------------------------------
 */
 Route::controller(BackupDataController::class)
@@ -256,6 +258,9 @@ Route::controller(BackupDataController::class)
     Route::get('/', 'index')->name('index');
     Route::post('/database', 'database')->name('database');
     Route::post('/lengkap', 'lengkap')->name('lengkap');
+    Route::post('/restore', 'restore')->name('restore');
+    Route::get('/snapshot/{nama}', 'unduhSnapshot')->name('snapshot.unduh');
+    Route::delete('/snapshot/{nama}', 'hapusSnapshot')->name('snapshot.hapus');
   });
 
 

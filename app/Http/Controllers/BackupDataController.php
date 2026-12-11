@@ -19,7 +19,10 @@ use ZipArchive;
  * storage/app/backup-data, diunduh, lalu dihapus dari server
  * (deleteFileAfterSend) — server tidak menumpuk salinan.
  *
- * Pemulihan TIDAK disediakan di aplikasi: berkas .sql.gz
+ * Pemulihan (restore) disediakan di halaman yang sama dengan
+ * pengaman berlapis: pemeriksaan berkas, snapshot otomatis
+ * keadaan saat ini, konfirmasi ketik PULIHKAN, dan laporan
+ * pernyataan yang gagal. Berkas .sql.gz juga tetap bisa
  * diimpor lewat phpMyAdmin/HeidiSQL seperti ekspor biasa.
  */
 class BackupDataController extends Controller
@@ -92,8 +95,10 @@ class BackupDataController extends Controller
       'ukuran_teks' => $this->formatUkuran($ukuranBerkas),
     ];
     $riwayat = $this->bacaRiwayat();
+    $snapshot = $this->daftarSnapshot();
+    $laporanRestore = $this->laporanRestoreTerakhir();
 
-    return view('content.backup.index', compact('infoDb', 'infoBerkas', 'riwayat'));
+    return view('content.backup.index', compact('infoDb', 'infoBerkas', 'riwayat', 'snapshot', 'laporanRestore'));
   }
 
   /** Unduh backup database saja: satu berkas .sql.gz. */
@@ -240,6 +245,331 @@ class BackupDataController extends Controller
 
     $tulis("SET FOREIGN_KEY_CHECKS=1;\n");
     gzclose($gz);
+  }
+
+
+  // ── Restore (keputusan pemilik 2026-12-12; rancangan
+  //    2026-12-09 yang dulu ditunda) ─────────────────────────
+  // Urutan pengaman: (1) berkas diperiksa utuh dulu tanpa
+  // menyentuh database, (2) keadaan database saat ini
+  // di-snapshot otomatis ke folder kerja, (3) pernyataan SQL
+  // dieksekusi satu demi satu dan kegagalan dilaporkan,
+  // bukan berhenti diam-diam. Restore MENGGANTI seluruh isi
+  // database (dump berisi DROP + CREATE + INSERT per tabel).
+
+  public function restore(\Illuminate\Http\Request $request)
+  {
+    @set_time_limit(600);
+    File::ensureDirectoryExists($this->folderKerja());
+
+    $request->validate([
+      'berkas' => 'required|file|max:1048576',
+      'konfirmasi' => 'required|in:PULIHKAN',
+    ], [
+      'konfirmasi.in' => 'Ketik PULIHKAN persis untuk melanjutkan restore.',
+      'berkas.max' => 'Berkas terlalu besar (maksimal 1 GB, dan dibatasi juga pengaturan unggah server).',
+    ]);
+
+    $berkas = $request->file('berkas');
+    $namaAsli = $berkas->getClientOriginalName();
+    $namaKecil = strtolower($namaAsli);
+    $terkompres = str_ends_with($namaKecil, '.sql.gz') || str_ends_with($namaKecil, '.gz');
+    if (!$terkompres && !str_ends_with($namaKecil, '.sql')) {
+      return back()->with('error', 'Berkas harus berupa backup database .sql atau .sql.gz.');
+    }
+
+    // Simpan salinan unggahan di folder kerja selama proses.
+    $pathUnggah = $this->folderKerja() . '/.restore-unggah-' . now()->format('Ymd-His') . ($terkompres ? '.sql.gz' : '.sql');
+    $berkas->move(dirname($pathUnggah), basename($pathUnggah));
+
+    try {
+      // (1) Pemeriksaan berkas: terbaca utuh sampai akhir,
+      // tampak seperti dump SQL, ada tabel yang dibuat.
+      $periksa = $this->periksaBerkasDump($pathUnggah, $terkompres);
+      if ($periksa['galat'] !== null) {
+        return back()->with('error', 'Restore dibatalkan, database tidak disentuh. ' . $periksa['galat']);
+      }
+
+      // (2) Snapshot otomatis keadaan saat ini.
+      $namaSnapshot = 'snapshot-sebelum-restore-' . now()->format('Ymd-His') . '.sql.gz';
+      $pathSnapshot = $this->folderKerja() . '/' . $namaSnapshot;
+      $this->tulisDumpSql($pathSnapshot);
+      $this->catatRiwayat('Snapshot otomatis sebelum restore', $namaSnapshot, (int) File::size($pathSnapshot));
+      $this->pangkasSnapshot();
+
+      // (3) Eksekusi pernyataan demi pernyataan.
+      $mulai = microtime(true);
+      $berhasil = 0;
+      $gagal = [];
+      foreach ($this->bacaPernyataan($pathUnggah, $terkompres) as $pernyataan) {
+        try {
+          DB::unprepared($pernyataan);
+          $berhasil++;
+        } catch (\Throwable $e) {
+          if (count($gagal) < 20) {
+            $gagal[] = [
+              'pernyataan' => mb_substr(trim(preg_replace('/\s+/', ' ', $pernyataan)), 0, 160),
+              'pesan' => mb_substr($e->getMessage(), 0, 300),
+            ];
+          }
+        }
+      }
+      $gagalTotal = $periksa['pernyataan'] - $berhasil;
+      if ($gagalTotal < 0) {
+        $gagalTotal = count($gagal);
+      }
+
+      // Cache izin/peran mengikuti database hasil restore.
+      foreach (['cache:clear', 'view:clear', 'permission:cache-reset'] as $perintah) {
+        try {
+          \Illuminate\Support\Facades\Artisan::call($perintah);
+        } catch (\Throwable $e) {
+          // abaikan: bukan alasan menggagalkan laporan restore
+        }
+      }
+
+      $laporan = [
+        'waktu' => now()->format('d M Y H:i'),
+        'berkas' => $namaAsli,
+        'sumber' => $periksa['sumber'],
+        'tabel' => $periksa['tabel'],
+        'pernyataan' => $periksa['pernyataan'],
+        'berhasil' => $berhasil,
+        'gagal' => max(0, $gagalTotal),
+        'rincian_gagal' => $gagal,
+        'snapshot' => $namaSnapshot,
+        'durasi_detik' => (int) round(microtime(true) - $mulai),
+      ];
+      // Laporan disimpan ke berkas: sesi login ikut terganti
+      // oleh restore (sesi tersimpan di database), jadi laporan
+      // harus tetap terbaca sesudah Admin masuk kembali.
+      File::put($this->folderKerja() . '/restore-terakhir.json', json_encode($laporan, JSON_PRETTY_PRINT));
+      $this->catatRiwayat('Restore dari ' . $namaAsli, $namaAsli, (int) File::size($pathUnggah));
+
+      return redirect()->route('backup-data.index')
+        ->with('success', 'Restore selesai. Laporan lengkapnya ada di halaman ini; bila Anda terkeluar (logout), masuk kembali lalu buka Backup Data.');
+    } finally {
+      File::delete($pathUnggah);
+    }
+  }
+
+  /**
+   * Periksa berkas dump tanpa menyentuh database: aliran
+   * terbaca utuh (gzip tidak rusak), isinya teks SQL yang
+   * memuat CREATE TABLE, dan hitung perkiraan pernyataan.
+   * Mengembalikan [galat, sumber, tabel, pernyataan].
+   */
+  private function periksaBerkasDump(string $path, bool $terkompres): array
+  {
+    $hasil = ['galat' => null, 'sumber' => 'dump SQL', 'tabel' => 0, 'pernyataan' => 0];
+    $aliran = $terkompres ? @gzopen($path, 'rb') : @fopen($path, 'rb');
+    if ($aliran === false) {
+      $hasil['galat'] = 'Berkas tidak bisa dibuka.';
+      return $hasil;
+    }
+
+    $kepala = '';
+    $sisa = '';
+    $totalByte = 0;
+    while (true) {
+      $potong = $terkompres ? gzread($aliran, 1048576) : fread($aliran, 1048576);
+      if ($potong === false) {
+        $hasil['galat'] = 'Berkas rusak di tengah (gzip tidak utuh). Unduh/unggah ulang berkas backup-nya.';
+        break;
+      }
+      if ($potong === '') {
+        break;
+      }
+      $totalByte += strlen($potong);
+      if (strlen($kepala) < 65536) {
+        $kepala .= substr($potong, 0, 65536 - strlen($kepala));
+      }
+      // Hitung penanda pada potongan + sisa ekor agar penanda
+      // yang terpotong di batas potongan tetap terhitung.
+      $teks = $sisa . $potong;
+      $hasil['tabel'] += substr_count(strtoupper($teks), 'CREATE TABLE');
+      $hasil['pernyataan'] += substr_count($teks, ";\n");
+      $sisa = substr($teks, -16);
+    }
+    $terkompres ? gzclose($aliran) : fclose($aliran);
+
+    if ($hasil['galat'] !== null) {
+      return $hasil;
+    }
+    if ($totalByte === 0) {
+      $hasil['galat'] = 'Berkas kosong.';
+      return $hasil;
+    }
+    if (str_contains($kepala, "\0")) {
+      $hasil['galat'] = 'Isi berkas bukan teks SQL (tampak seperti berkas biner). Pastikan yang diunggah berkas .sql/.sql.gz hasil Backup Database.';
+      return $hasil;
+    }
+    if ($hasil['tabel'] === 0) {
+      $hasil['galat'] = 'Tidak ditemukan CREATE TABLE di dalam berkas — ini tampaknya bukan backup database.';
+      return $hasil;
+    }
+    if (str_contains($kepala, 'MySchool — Backup Database')) {
+      $hasil['sumber'] = 'backup MySchool';
+    } elseif (str_contains($kepala, 'phpMyAdmin')) {
+      $hasil['sumber'] = 'ekspor phpMyAdmin';
+    }
+    if ($hasil['pernyataan'] === 0) {
+      $hasil['pernyataan'] = $hasil['tabel'];
+    }
+    return $hasil;
+  }
+
+  /**
+   * Hasilkan pernyataan SQL satu demi satu dari berkas dump,
+   * dialirkan per potong. Pemisah titik koma dihormati hanya
+   * di luar string ('...', "..."), nama berbacktick, dan
+   * komentar (-- ... dan blok). Cukup untuk dump hasil
+   * Backup Database dan ekspor phpMyAdmin biasa; rutin
+   * ber-DELIMITER tidak didukung dan akan terlaporkan gagal.
+   */
+  private function bacaPernyataan(string $path, bool $terkompres): \Generator
+  {
+    $aliran = $terkompres ? gzopen($path, 'rb') : fopen($path, 'rb');
+    $buf = '';
+    $awal = 0;   // awal pernyataan berjalan di $buf
+    $posisi = 0; // indeks berikutnya yang belum dipindai
+    $keadaan = 'normal'; // normal|tunggal|ganda|backtick|komentar-baris|komentar-blok
+    $selesai = false;
+
+    while (!$selesai) {
+      $potong = $terkompres ? gzread($aliran, 262144) : fread($aliran, 262144);
+      if ($potong === false || $potong === '') {
+        $selesai = true;
+      } else {
+        $buf .= $potong;
+      }
+      $n = strlen($buf);
+      // Sisakan 1 karakter terakhir belum dipindai selama masih
+      // ada potongan berikutnya: pasangan dua karakter (mis.
+      // --, /*, kutip ganda) bisa terpotong di batas potongan.
+      $batas = $selesai ? $n : max($posisi, $n - 1);
+      while ($posisi < $batas) {
+        $c = $buf[$posisi];
+        $berikut = $posisi + 1 < $n ? $buf[$posisi + 1] : '';
+        if ($keadaan === 'normal') {
+          if ($c === "'") {
+            $keadaan = 'tunggal';
+          } elseif ($c === '"') {
+            $keadaan = 'ganda';
+          } elseif ($c === '`') {
+            $keadaan = 'backtick';
+          } elseif ($c === '-' && $berikut === '-') {
+            $keadaan = 'komentar-baris';
+            $posisi++;
+          } elseif ($c === '/' && $berikut === '*') {
+            $keadaan = 'komentar-blok';
+            $posisi++;
+          } elseif ($c === ';') {
+            $pernyataan = trim(substr($buf, $awal, $posisi - $awal));
+            if ($pernyataan !== '') {
+              yield $pernyataan;
+            }
+            $awal = $posisi + 1;
+          }
+        } elseif ($keadaan === 'tunggal' || $keadaan === 'ganda') {
+          $kutip = $keadaan === 'tunggal' ? "'" : '"';
+          if ($c === '\\') {
+            $posisi++; // lewati karakter ter-escape
+          } elseif ($c === $kutip) {
+            if ($berikut === $kutip) {
+              $posisi++; // kutip ganda di dalam string
+            } else {
+              $keadaan = 'normal';
+            }
+          }
+        } elseif ($keadaan === 'backtick') {
+          if ($c === '`') {
+            $keadaan = 'normal';
+          }
+        } elseif ($keadaan === 'komentar-baris') {
+          if ($c === "\n") {
+            $keadaan = 'normal';
+          }
+        } elseif ($keadaan === 'komentar-blok') {
+          if ($c === '*' && $berikut === '/') {
+            $keadaan = 'normal';
+            $posisi++;
+          }
+        }
+        $posisi++;
+      }
+      // Buang pernyataan yang sudah dikeluarkan dari buffer.
+      if ($awal > 0) {
+        $buf = substr($buf, $awal);
+        $posisi -= $awal;
+        $awal = 0;
+      }
+    }
+
+    $pernyataan = trim($buf);
+    if ($pernyataan !== '') {
+      yield $pernyataan;
+    }
+    $terkompres ? gzclose($aliran) : fclose($aliran);
+  }
+
+  /** Daftar snapshot pra-restore yang tersimpan di server. */
+  public function daftarSnapshot(): array
+  {
+    $daftar = [];
+    foreach (glob($this->folderKerja() . '/snapshot-sebelum-restore-*.sql.gz') ?: [] as $path) {
+      $daftar[] = [
+        'nama' => basename($path),
+        'waktu' => date('d M Y H:i', (int) filemtime($path)),
+        'ukuran' => $this->formatUkuran((int) File::size($path)),
+        'mtime' => (int) filemtime($path),
+      ];
+    }
+    usort($daftar, fn ($a, $b) => $b['mtime'] <=> $a['mtime']);
+    return $daftar;
+  }
+
+  /** Simpan paling banyak 5 snapshot terbaru. */
+  private function pangkasSnapshot(): void
+  {
+    foreach (array_slice($this->daftarSnapshot(), 5) as $lama) {
+      File::delete($this->folderKerja() . '/' . $lama['nama']);
+    }
+  }
+
+  private function pathSnapshotAman(string $nama): ?string
+  {
+    if (!preg_match('/^snapshot-sebelum-restore-\d{8}-\d{6}\.sql\.gz$/', $nama)) {
+      return null;
+    }
+    $path = $this->folderKerja() . '/' . $nama;
+    return File::exists($path) ? $path : null;
+  }
+
+  public function unduhSnapshot(string $nama)
+  {
+    $path = $this->pathSnapshotAman($nama);
+    abort_if($path === null, 404);
+    return response()->download($path, $nama);
+  }
+
+  public function hapusSnapshot(string $nama)
+  {
+    $path = $this->pathSnapshotAman($nama);
+    abort_if($path === null, 404);
+    File::delete($path);
+    return back()->with('success', 'Snapshot ' . $nama . ' dihapus dari server.');
+  }
+
+  /** Laporan restore terakhir (dari berkas, tahan logout). */
+  public function laporanRestoreTerakhir(): ?array
+  {
+    $path = $this->folderKerja() . '/restore-terakhir.json';
+    if (!File::exists($path)) {
+      return null;
+    }
+    $data = json_decode((string) File::get($path), true);
+    return is_array($data) ? $data : null;
   }
 
   // ── Riwayat backup (JSON kecil di folder kerja) ────────────
