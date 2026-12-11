@@ -3,11 +3,11 @@
 @section('title', 'Data PTK')
 
 @section('vendor-style')
-  @vite(['resources/assets/vendor/libs/animate-css/animate.scss', 'resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/datatables-bs5/datatables.bootstrap5.scss', 'resources/assets/vendor/libs/datatables-responsive-bs5/responsive.bootstrap5.scss', 'resources/assets/vendor/libs/datatables-buttons-bs5/buttons.bootstrap5.scss', 'resources/assets/vendor/libs/select2/select2.scss', 'resources/assets/vendor/libs/@form-validation/form-validation.scss'])
+  @vite(['resources/assets/vendor/libs/animate-css/animate.scss', 'resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/datatables-bs5/datatables.bootstrap5.scss', 'resources/assets/vendor/libs/datatables-responsive-bs5/responsive.bootstrap5.scss', 'resources/assets/vendor/libs/datatables-buttons-bs5/buttons.bootstrap5.scss', 'resources/assets/vendor/libs/select2/select2.scss', 'resources/assets/vendor/libs/@form-validation/form-validation.scss', 'resources/assets/vendor/libs/flatpickr/flatpickr.scss'])
 @endsection
 
 @section('vendor-script')
-  @vite(['resources/assets/vendor/libs/cleave-zen/cleave-zen.js', 'resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/datatables-bs5/datatables-bootstrap5.js', 'resources/assets/vendor/libs/select2/select2.js', 'resources/assets/vendor/libs/@form-validation/popular.js', 'resources/assets/vendor/libs/@form-validation/bootstrap5.js', 'resources/assets/vendor/libs/@form-validation/auto-focus.js'])
+  @vite(['resources/assets/vendor/libs/cleave-zen/cleave-zen.js', 'resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/datatables-bs5/datatables-bootstrap5.js', 'resources/assets/vendor/libs/select2/select2.js', 'resources/assets/vendor/libs/@form-validation/popular.js', 'resources/assets/vendor/libs/@form-validation/bootstrap5.js', 'resources/assets/vendor/libs/@form-validation/auto-focus.js', 'resources/assets/vendor/libs/flatpickr/flatpickr.js'])
 @endsection
 
 @section('content')
@@ -67,7 +67,7 @@
           </div>
           <div class="mb-1" id="status_ptk_tanggal_wrap">
             <label class="form-label" for="status_ptk_tanggal">Tanggal Keluar</label>
-            <input type="date" class="form-control" id="status_ptk_tanggal">
+            <input type="text" class="form-control flatpickr-date" id="status_ptk_tanggal" placeholder="DD/MM/YYYY">
             <small class="text-muted">Wajib diisi untuk status Tidak Aktif dan Pensiun.
               Mengubah kembali ke Aktif akan mengosongkan tanggal ini.</small>
           </div>
@@ -85,6 +85,16 @@
 @section('page-script')
   <script>
     document.addEventListener('DOMContentLoaded', function() {
+      if (window.flatpickr) {
+        document.querySelectorAll('.flatpickr-date').forEach(function (el) {
+          flatpickr(el, {
+            dateFormat: 'Y-m-d',
+            altInput: true,
+            altFormat: 'd/m/Y',
+            allowInput: true
+          });
+        });
+      }
 
       const tabelPtk = document.getElementById('tabel-ptk');
 
@@ -434,7 +444,17 @@
           document.getElementById('status_ptk_nama').textContent = statusBtn.dataset.name;
           const pilihan = document.getElementById('status_ptk_pilihan');
           pilihan.value = statusBtn.dataset.status || 'aktif';
-          document.getElementById('status_ptk_tanggal').value = statusBtn.dataset.tanggal || '';
+          const elTanggalKeluar = document.getElementById('status_ptk_tanggal');
+          const tglKeluar = statusBtn.dataset.tanggal || '';
+          if (elTanggalKeluar._flatpickr) {
+            if (tglKeluar) {
+              elTanggalKeluar._flatpickr.setDate(tglKeluar, false);
+            } else {
+              elTanggalKeluar._flatpickr.clear();
+            }
+          } else {
+            elTanggalKeluar.value = tglKeluar;
+          }
           document.getElementById('status_ptk_tanggal_wrap').style.display =
             pilihan.value === 'aktif' ? 'none' : '';
           new bootstrap.Modal(document.getElementById('modal-status-ptk')).show();

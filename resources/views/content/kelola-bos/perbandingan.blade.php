@@ -283,6 +283,7 @@
       // Popover penjelasan pada kartu ringkasan dan
       // kartu pilihan versi.
       function mulaiPopover() {
+        if (typeof bootstrap === 'undefined' || !bootstrap.Popover) return;
         document.querySelectorAll('[data-bs-toggle="popover"]').forEach(function(el) {
           if (el.dataset.popoverAktif) return;
           el.dataset.popoverAktif = '1';
@@ -290,6 +291,7 @@
         });
       }
       mulaiPopover();
+      document.addEventListener('DOMContentLoaded', mulaiPopover);
 
       // Perbandingan otomatis tanpa tombol Bandingkan
       // (pola yang sama dengan BKU/Kertas Kerja): ubah

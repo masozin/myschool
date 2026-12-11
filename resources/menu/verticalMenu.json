@@ -200,7 +200,8 @@
       "roles": [
         "Operator Sekolah",
         "Guru",
-        "Kepala Sekolah"
+        "Kepala Sekolah",
+        "Pustakawan"
       ],
       "fitur": "jadwal-pelajaran"
     },
@@ -212,16 +213,6 @@
     },
     {
       "menuHeader": "eRapor"
-    },
-    {
-      "name": "Target Capaian",
-      "icon": "menu-icon icon-base ri ri-focus-3-line",
-      "slug": "rapor.target",
-      "url": "rapor/target",
-      "roles": [
-        "Operator Sekolah",
-        "Guru"
-      ]
     },
     {
       "name": "Input Nilai Rapor",
@@ -348,7 +339,8 @@
       "slug": "kartu-pelajar",
       "roles": [
         "Operator Sekolah",
-        "Kepala Sekolah"
+        "Kepala Sekolah",
+        "Pustakawan"
       ],
       "fitur": "kartu-pelajar"
     },
@@ -359,7 +351,8 @@
       "slug": "kartu-ujian",
       "roles": [
         "Operator Sekolah",
-        "Kepala Sekolah"
+        "Kepala Sekolah",
+        "Pustakawan"
       ],
       "fitur": "kartu-ujian"
     },
@@ -372,7 +365,8 @@
         "Admin",
         "Operator Sekolah",
         "Kepala Sekolah",
-        "Guru"
+        "Guru",
+        "Pustakawan"
       ],
       "fitur": "formulir"
     },
@@ -397,7 +391,8 @@
       "roles": [
         "Operator Sekolah",
         "Tata Usaha",
-        "Kepala Sekolah"
+        "Kepala Sekolah",
+        "Pustakawan"
       ],
       "fitur": "surat-keluar"
     },
@@ -573,6 +568,15 @@
       "icon": "menu-icon icon-base ri ri-refresh-line",
       "name": "Pembaruan Aplikasi",
       "slug": "pembaruan.index",
+      "roles": [
+        "Admin"
+      ]
+    },
+    {
+      "url": "/backup-data",
+      "icon": "menu-icon icon-base ri ri-database-2-line",
+      "name": "Backup Data",
+      "slug": "backup-data.index",
       "roles": [
         "Admin"
       ]

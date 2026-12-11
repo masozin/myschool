@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Ptk;
 use App\Models\RaporKokuKelompok;
+use App\Models\RaporFinalisasiRombel;
 use App\Models\RaporKokuKelompokAnggota;
 use App\Models\Rombel;
 use App\Models\RombelAnggota;
@@ -54,6 +55,32 @@ class RaporKokuKelompokController extends Controller
     return RaporKokuKelompok::with('koordinator')->findOrFail($id);
   }
 
+
+  /**
+   * Kunci finalisasi untuk struktur kokurikuler (perintah
+   * pemilik 2026-12-03): rombel yang rapornya sudah difinalisasi
+   * tidak boleh diubah keanggotaannya, dan kelompok yang memiliki
+   * anggota dari rombel terkunci tidak boleh dihapus (hapus
+   * kelompok menghapus nilai koku siswa di dalamnya).
+   */
+  private function rombelSudahFinalisasi(int $rombelId, int $semesterId): bool
+  {
+    return RaporFinalisasiRombel::where('rombel_id', $rombelId)
+      ->where('semester_id', $semesterId)->exists();
+  }
+
+  private function kelompokTerkunci(RaporKokuKelompok $kelompok): bool
+  {
+    $rombelIds = RombelAnggota::whereIn('id', $kelompok->anggota()->pluck('anggota_rombel_id')->all())
+      ->pluck('rombel_id')->unique()->all();
+    if ($rombelIds === []) {
+      return false;
+    }
+
+    return RaporFinalisasiRombel::whereIn('rombel_id', $rombelIds)
+      ->where('semester_id', $kelompok->semester_id)->exists();
+  }
+
   public function index(Request $request)
   {
     $this->pastikanAkses();
@@ -72,8 +99,11 @@ class RaporKokuKelompokController extends Controller
         ->orderBy('nama_ptk')->get();
     }
 
+    $kelompokTerkunci = $kelompoks
+      ->filter(fn ($k) => $this->kelompokTerkunci($k))->pluck('id')->all();
+
     return view('content.rapor.koku-kelompok-index', compact(
-      'sekolah', 'sekolahList', 'semester', 'kelompoks', 'ptkList'
+      'sekolah', 'sekolahList', 'semester', 'kelompoks', 'ptkList', 'kelompokTerkunci'
     ));
   }
 
@@ -119,71 +149,169 @@ class RaporKokuKelompokController extends Controller
   {
     $this->pastikanAkses();
     $kelompok = $this->muatKelompok($id);
+    if ($this->kelompokTerkunci($kelompok)) {
+      return back()->with('error', 'Kelompok ini tidak bisa dihapus: ada rombel anggotanya yang rapornya sudah difinalisasi, dan menghapus kelompok akan menghapus nilai kokurikuler siswanya. Buka kunci finalisasi rombel terkait dulu bila memang harus dihapus.');
+    }
     $kelompok->delete();
 
     return back()->with('success', 'Kelompok kokurikuler dihapus beserta kegiatan & nilainya.');
   }
 
-  /** Halaman anggota: centang siswa dari rombel terpilih. */
-  public function anggota(Request $request, int $id)
+  /** Halaman anggota: daftar anggota saat ini + modal tambah. */
+  public function anggota(int $id)
   {
     $this->pastikanAkses();
     $kelompok = $this->muatKelompok($id);
 
     $rombels = Rombel::where('semester_id', $kelompok->semester_id)
       ->where('sekolah_id', $kelompok->sekolah_id)
-      ->orderBy('nama_rombel')->get();
-    $rombel = $rombels->firstWhere('id', (int) $request->query('rombel')) ?? $rombels->first();
-
-    $anggotaRombel = collect();
-    if ($rombel) {
-      $anggotaRombel = RombelAnggota::with('siswa')
-        ->where('rombel_id', $rombel->id)
-        ->where('semester_id', $kelompok->semester_id)
-        ->get()
-        ->sortBy(fn ($a) => $a->siswa?->nama_siswa ?? '')
-        ->values();
-    }
-    $terpilih = $kelompok->anggota()->pluck('anggota_rombel_id')->all();
+      ->orderBy('tingkat')->orderBy('nama_rombel')->get();
     $anggotaSaatIni = $kelompok->anggota()
       ->with(['anggotaRombel.siswa', 'anggotaRombel.rombel'])
       ->get()
       ->sortBy(fn ($ka) => $ka->anggotaRombel?->siswa?->nama_siswa ?? '')
       ->values();
+    $rombelFinalisasi = RaporFinalisasiRombel::where('semester_id', $kelompok->semester_id)
+      ->pluck('rombel_id')->all();
 
     return view('content.rapor.koku-kelompok-anggota', compact(
-      'kelompok', 'rombels', 'rombel', 'anggotaRombel', 'terpilih', 'anggotaSaatIni'
+      'kelompok', 'rombels', 'anggotaSaatIni', 'rombelFinalisasi'
     ));
   }
 
+  /** Daftar siswa satu rombel untuk modal tambah anggota (JSON). */
+  public function daftarSiswaRombel(int $id, int $rombelId)
+  {
+    $this->pastikanAkses();
+    $kelompok = $this->muatKelompok($id);
+    $rombel = Rombel::where('id', $rombelId)
+      ->where('sekolah_id', $kelompok->sekolah_id)
+      ->where('semester_id', $kelompok->semester_id)
+      ->firstOrFail();
+
+    $terpilih = $kelompok->anggota()->pluck('anggota_rombel_id')->all();
+    $siswa = RombelAnggota::with('siswa.registrasiTerbaru')
+      ->where('rombel_id', $rombel->id)
+      ->where('semester_id', $kelompok->semester_id)
+      ->get()
+      ->sortBy(fn ($a) => $a->siswa?->nama_siswa ?? '')
+      ->values()
+      ->map(fn ($a) => [
+        'anggota_id' => $a->id,
+        'nama' => $a->siswa?->nama_siswa ?? '-',
+        'nisn' => $a->siswa?->nisn ?? '-',
+        'sudah_anggota' => in_array($a->id, $terpilih, true),
+        'aktif' => ($a->siswa?->registrasiTerbaru?->status ?? null) === 'aktif',
+      ])->all();
+
+    return response()->json([
+      'terkunci' => $this->rombelSudahFinalisasi((int) $rombel->id, (int) $kelompok->semester_id),
+      'siswa' => $siswa,
+    ]);
+  }
+
   /**
-   * Simpan anggota untuk rombel yang sedang dibuka saja:
-   * yang tercentang ditambahkan, yang tidak tercentang (dari
-   * rombel ini) dikeluarkan; anggota dari rombel lain utuh.
+   * Tambah anggota dari modal: siswa boleh berasal dari banyak
+   * rombel sekaligus (pilihan menumpuk lintas rombel di sisi
+   * klien). Sifatnya HANYA menambah — mengeluarkan anggota
+   * memakai tombol Hapus per anggota. Siswa yang sudah tidak
+   * aktif tidak bisa ditambah (patokan daftar siswa utama).
    */
   public function simpanAnggota(Request $request, int $id)
   {
     $this->pastikanAkses();
     $kelompok = $this->muatKelompok($id);
-    $rombelId = (int) $request->input('rombel_id');
-    $dicentang = array_map('intval', (array) $request->input('anggota_ids', []));
+    $dicentang = array_values(array_unique(array_map('intval', (array) $request->input('anggota_ids', []))));
+    if ($dicentang === []) {
+      return back()->with('error', 'Belum ada siswa yang dipilih.');
+    }
 
-    $anggotaRombelIds = RombelAnggota::where('rombel_id', $rombelId)
-      ->where('semester_id', $kelompok->semester_id)->pluck('id')->all();
+    $anggota = RombelAnggota::with('rombel')
+      ->whereIn('id', $dicentang)
+      ->where('semester_id', $kelompok->semester_id)
+      ->whereHas('rombel', fn ($q) => $q->where('sekolah_id', $kelompok->sekolah_id))
+      ->whereHas('siswa.registrasiTerbaru', fn ($q) => $q->where('status', 'aktif'))
+      ->get();
+    if ($anggota->count() !== count($dicentang)) {
+      return back()->with('error', 'Sebagian siswa yang dipilih tidak ditemukan di antara siswa aktif pada semester kelompok ini.');
+    }
 
-    RaporKokuKelompokAnggota::where('kelompok_id', $kelompok->id)
-      ->whereIn('anggota_rombel_id', $anggotaRombelIds)
-      ->whereNotIn('anggota_rombel_id', $dicentang)
-      ->delete();
-    foreach ($dicentang as $anggotaId) {
-      if (in_array($anggotaId, $anggotaRombelIds, true)) {
-        RaporKokuKelompokAnggota::firstOrCreate([
-          'kelompok_id' => $kelompok->id,
-          'anggota_rombel_id' => $anggotaId,
-        ]);
+    $terkunci = $anggota->first(fn ($a) => $this->rombelSudahFinalisasi((int) $a->rombel_id, (int) $kelompok->semester_id));
+    if ($terkunci) {
+      $namaRombel = $terkunci->rombel?->nama_rombel ?? '-';
+      return back()->with('error', "Ada siswa dari rombel {$namaRombel} yang rapornya sudah difinalisasi — anggota dari rombel itu tidak bisa diubah. Buka kunci finalisasi rombel tersebut dulu.");
+    }
+
+    $baru = 0;
+    foreach ($anggota as $a) {
+      $baris = RaporKokuKelompokAnggota::firstOrCreate([
+        'kelompok_id' => $kelompok->id,
+        'anggota_rombel_id' => $a->id,
+      ]);
+      if ($baris->wasRecentlyCreated) {
+        $baru++;
       }
     }
 
-    return back()->with('success', 'Anggota kelompok disimpan.');
+    $pesan = $baru > 0
+      ? "{$baru} anggota baru ditambahkan ke kelompok ini."
+      : 'Tidak ada anggota baru — semua siswa yang dipilih sudah menjadi anggota.';
+    return back()->with('success', $pesan);
+  }
+
+  /** Keluarkan satu anggota dari kelompok (AJAX: tanpa muat ulang). */
+  public function hapusAnggota(Request $request, int $id, int $anggotaId)
+  {
+    $this->pastikanAkses();
+    $kelompok = $this->muatKelompok($id);
+    $anggota = $kelompok->anggota()
+      ->with(['anggotaRombel.siswa', 'anggotaRombel.rombel'])
+      ->findOrFail($anggotaId);
+    $rombelId = (int) ($anggota->anggotaRombel?->rombel_id ?? 0);
+    if ($rombelId && $this->rombelSudahFinalisasi($rombelId, (int) $kelompok->semester_id)) {
+      $pesan = 'Anggota ini tidak bisa dikeluarkan: rapor rombelnya sudah difinalisasi. Buka kunci finalisasi rombel tersebut dulu bila memang perlu mengubah anggota.';
+      if ($request->expectsJson()) {
+        return response()->json(['ok' => false, 'pesan' => $pesan], 422);
+      }
+      return back()->with('error', $pesan);
+    }
+    $nama = $anggota->anggotaRombel?->siswa?->nama_siswa ?? 'Siswa';
+    $anggota->delete();
+
+    if ($request->expectsJson()) {
+      return response()->json(['ok' => true, 'nama' => $nama]);
+    }
+
+    return back()->with('success', "Anggota dikeluarkan: {$nama}. Nilai kokurikuler yang sudah terlanjur tersimpan tetap ada di data rapor siswa.");
+  }
+
+  /** Keluarkan banyak anggota sekaligus dari daftar tercentang (AJAX). */
+  public function hapusMassal(Request $request, int $id)
+  {
+    $this->pastikanAkses();
+    $kelompok = $this->muatKelompok($id);
+    $ids = array_values(array_unique(array_map('intval', (array) $request->input('anggota_ids', []))));
+    if ($ids === []) {
+      return response()->json(['ok' => false, 'pesan' => 'Belum ada anggota yang dipilih.'], 422);
+    }
+
+    $anggota = $kelompok->anggota()
+      ->with(['anggotaRombel.siswa', 'anggotaRombel.rombel'])
+      ->whereIn('id', $ids)->get();
+    if ($anggota->count() !== count($ids)) {
+      return response()->json(['ok' => false, 'pesan' => 'Sebagian anggota tidak ditemukan di kelompok ini.'], 422);
+    }
+
+    $terkunci = $anggota->first(fn ($a) => ($a->anggotaRombel?->rombel_id ?? 0)
+      && $this->rombelSudahFinalisasi((int) $a->anggotaRombel->rombel_id, (int) $kelompok->semester_id));
+    if ($terkunci) {
+      $namaRombel = $terkunci->anggotaRombel?->rombel?->nama_rombel ?? '-';
+      return response()->json(['ok' => false, 'pesan' => "Ada anggota dari rombel {$namaRombel} yang rapornya sudah difinalisasi — keanggotaannya tidak bisa diubah. Buka kunci finalisasi rombel itu dulu, atau batalkan pilihan pada anggota tersebut."], 422);
+    }
+
+    $jumlah = $anggota->count();
+    $kelompok->anggota()->whereIn('id', $ids)->delete();
+
+    return response()->json(['ok' => true, 'terhapus' => $jumlah]);
   }
 }

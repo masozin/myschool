@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Exports\RaporLegerExport;
 use App\Models\Ptk;
+use App\Models\RaporFinalisasiRombel;
 use App\Models\RaporNilaiAkhir;
 use App\Models\Rombel;
 use App\Models\RombelAnggota;
@@ -105,14 +106,33 @@ class RaporLegerController extends Controller
       ->sortBy(fn ($a) => $a->siswa?->nama_siswa ?? '')
       ->values();
 
-    $nilai = RaporNilaiAkhir::with(['mapelMaster.kelompok'])
+    $nilai = RaporNilaiAkhir::with(['mapelMaster.kelompok', 'pengampu.cabangMaster'])
       ->whereIn('anggota_rombel_id', $anggota->pluck('id'))
       ->get();
+
+    // Cabang seni pilihan guru per master gabungan di rombel
+    // ini (perintah pemilik 2026-12-08): kolom leger memakai
+    // nama cabangnya, kunci matriksnya tetap id master asal.
+    $petaCabang = [];
+    foreach ($nilai as $n) {
+      if ($n->pengampu?->cabangMaster) {
+        $petaCabang[$n->mapel_master_id] = $n->pengampu->cabangMaster;
+      }
+    }
 
     // Kolom mapel: hanya mapel yang punya nilai di rombel ini,
     // urut kelompok lalu nama.
     $kolom = $nilai->map(fn ($n) => $n->mapelMaster)
       ->filter()->unique('id')
+      ->map(function ($m) use ($petaCabang) {
+        $cabang = $petaCabang[$m->id] ?? null;
+        if ($cabang) {
+          $m = clone $m;
+          $m->nama = $cabang->nama;
+          $m->nama_singkat = $cabang->nama_singkat;
+        }
+        return $m;
+      })
       ->sortBy(fn ($m) => ($m->kelompok?->urutan ?? 99) . $m->nama)
       ->values();
 
@@ -196,6 +216,8 @@ class RaporLegerController extends Controller
       abort(404, 'Rombel tidak ditemukan atau bukan bimbingan Anda.');
     }
     $data = $this->dataLeger($rombel);
+    $data['sudahFinalisasi'] = RaporFinalisasiRombel::where('rombel_id', $rombel->id)
+      ->where('semester_id', $semester->id)->exists();
 
     return view('content.rapor.leger', array_merge(compact('semester', 'rombel'), $data));
   }
@@ -209,6 +231,8 @@ class RaporLegerController extends Controller
       abort(404, 'Rombel tidak ditemukan atau bukan bimbingan Anda.');
     }
     $data = $this->dataLeger($rombel);
+    $sudahFinalisasiExcel = RaporFinalisasiRombel::where('rombel_id', $rombel->id)
+      ->where('semester_id', $semester->id)->exists();
 
     $headings = array_merge(
       ['No', 'Nama Siswa'],
@@ -232,7 +256,7 @@ class RaporLegerController extends Controller
       // hasil akhir tanpa penanda.
       $row[] = !isset($data['statusFinal'][$a->id])
         ? 'Belum ada nilai'
-        : ($data['statusFinal'][$a->id] ? 'FINAL' : 'Draf');
+        : ($data['statusFinal'][$a->id] ? ($sudahFinalisasiExcel ? 'FINAL' : 'Dikirim') : 'Draf');
       $rows[] = $row;
     }
     $rataRow = ['', 'Rata-rata Kelas'];

@@ -3,11 +3,11 @@
 @section('title', $ptk ? 'Ubah PTK' : 'Tambah PTK')
 
 @section('vendor-style')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/select2/select2.scss'])
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/select2/select2.scss', 'resources/assets/vendor/libs/flatpickr/flatpickr.scss'])
 @endsection
 
 @section('vendor-script')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/select2/select2.js'])
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/select2/select2.js', 'resources/assets/vendor/libs/flatpickr/flatpickr.js'])
 @endsection
 
 @section('content')
@@ -94,7 +94,7 @@
           </div>
           <div class="col-12 col-md-6 col-lg-4">
             <div class="form-floating form-floating-outline mb-4">
-              <input type="date" class="form-control" id="tanggal_lahir" name="tanggal_lahir"
+              <input type="text" class="form-control flatpickr-date" id="tanggal_lahir" name="tanggal_lahir" placeholder="DD/MM/YYYY"
                 value="{{ $ptk && $ptk->tanggal_lahir ? $ptk->tanggal_lahir->format('Y-m-d') : '' }}" />
               <label for="tanggal_lahir">Tanggal Lahir (opsional, untuk ucapan ulang tahun)</label>
             </div>
@@ -266,7 +266,7 @@
             </div>
             <div class="col-12 col-md-6 col-lg-4">
               <label class="form-label" for="tmt-baru">TMT</label>
-              <input type="date" class="form-control form-control-sm" id="tmt-baru" />
+              <input type="text" class="form-control form-control-sm flatpickr-date" id="tmt-baru" placeholder="DD/MM/YYYY" />
             </div>
             <div class="col-12 col-md-6 col-lg-4">
               <label class="form-label" for="nomor-sk-baru">Nomor SK (opsional)</label>
@@ -275,7 +275,7 @@
             </div>
             <div class="col-12 col-md-6 col-lg-4">
               <label class="form-label" for="tanggal-sk-baru">Tanggal SK (opsional)</label>
-              <input type="date" class="form-control form-control-sm" id="tanggal-sk-baru" />
+              <input type="text" class="form-control form-control-sm flatpickr-date" id="tanggal-sk-baru" placeholder="DD/MM/YYYY" />
             </div>
           </div>
           <button type="button" id="btn-tambah-pangkat" class="btn btn-outline-primary btn-sm mt-3">
@@ -314,6 +314,16 @@
       const urlSimpan = @json(route('ptk.store'));
       const urlIndeks = @json(route('ptk.index'));
       const csrfToken = () => document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+      if (window.flatpickr) {
+        document.querySelectorAll('.flatpickr-date').forEach(function (el) {
+          flatpickr(el, {
+            dateFormat: 'Y-m-d',
+            altInput: true,
+            altFormat: 'd/m/Y',
+            allowInput: true
+          });
+        });
+      }
 
       // --- Select2 untuk pilihan sekolah (Admin) ---
       if (window.jQuery && $('.select2').length) {
@@ -432,7 +442,12 @@
               throw new Error(res.message || 'Gagal menambah riwayat kepangkatan.');
             }
             idInputPangkat.forEach(idInput => {
-              document.getElementById(idInput).value = '';
+              const elInput = document.getElementById(idInput);
+              if (elInput._flatpickr) {
+                elInput._flatpickr.clear();
+              } else {
+                elInput.value = '';
+              }
             });
             Swal.fire('Berhasil', res.message, 'success');
             muatPangkat(ptkId);

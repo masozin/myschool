@@ -56,3 +56,67 @@
     }
   }, { passive: true });
 </script>
+
+<script>
+  // Penjaga sesi: selama ada halaman aplikasi yang terbuka
+  // (termasuk halaman masuk), sesi diperpanjang berkala agar
+  // tidak kedaluwarsa saat aplikasi lama dibiarkan — kedaluwarsa
+  // itulah yang memunculkan Page Expired ketika pengguna
+  // akhirnya menekan tombol Masuk/Keluar atau menyimpan.
+  setInterval(function () {
+    fetch('{{ route('sesi.ping') }}', { credentials: 'same-origin' }).catch(function () {});
+  }, 15 * 60 * 1000);
+</script>
+
+<script>
+  // Masker ketik untuk semua pemilih tanggal flatpickr yang tampil
+  // dd/mm/yyyy: pengguna boleh mengetik angka saja (25122026) dan
+  // garis miring disisipkan otomatis menjadi 25/12/2026 selagi
+  // mengetik, sehingga isian lolos uraian flatpickr saat Enter atau
+  // pindah kolom. Tanpa masker ini flatpickr hanya menerima ketikan
+  // yang sudah bergaris miring persis. Berlaku untuk semua halaman,
+  // termasuk pemilih yang dibuat belakangan (modal & baris dinamis).
+  (function () {
+    function pasangMasker(inst) {
+      var alt = inst && inst.altInput;
+      if (!alt || alt.dataset.maskerTanggal) return;
+      if (!inst.config || inst.config.altFormat !== 'd/m/Y') return;
+      alt.dataset.maskerTanggal = '1';
+      alt.setAttribute('inputmode', 'numeric');
+      alt.addEventListener('input', function () {
+        var mentah = alt.value;
+        var iso = mentah.match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (iso) mentah = iso[3] + '/' + iso[2] + '/' + iso[1];
+        var angka = mentah.replace(/\D/g, '').slice(0, 8);
+        var hasil = angka;
+        if (angka.length > 4) {
+          hasil = angka.slice(0, 2) + '/' + angka.slice(2, 4) + '/' + angka.slice(4);
+        } else if (angka.length > 2) {
+          hasil = angka.slice(0, 2) + '/' + angka.slice(2);
+        }
+        if (alt.value !== hasil) alt.value = hasil;
+      });
+    }
+    function sapu() {
+      document.querySelectorAll('input.flatpickr-input').forEach(function (el) {
+        if (el._flatpickr) pasangMasker(el._flatpickr);
+      });
+    }
+    var terjadwal = false;
+    function sapuTerjadwal() {
+      if (terjadwal) return;
+      terjadwal = true;
+      setTimeout(function () {
+        terjadwal = false;
+        sapu();
+      }, 100);
+    }
+    document.addEventListener('DOMContentLoaded', sapu);
+    new MutationObserver(sapuTerjadwal).observe(document.documentElement, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['class']
+    });
+  })();
+</script>

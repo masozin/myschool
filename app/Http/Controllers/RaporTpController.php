@@ -8,6 +8,7 @@ use App\Models\Ptk;
 use App\Models\RaporTp;
 use App\Models\Sekolah;
 use App\Models\Semester;
+use App\Support\TeksCapaian;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -223,6 +224,9 @@ class RaporTpController extends Controller
       'ringkasan' => ['required', 'string', 'max:500'],
     ]);
     $this->pastikanKelola((int) $data['mapel_master_id']);
+    // Sanitasi tempelan sama seperti target capaian sumatif.
+    $data['teks'] = TeksCapaian::bersihkan($data['teks']);
+    $data['ringkasan'] = TeksCapaian::bersihkan($data['ringkasan']);
     $data['fase'] = $this->faseDariTingkat((int) $data['tingkat']);
     $data['urutan'] = RaporTp::where('sekolah_id', $data['sekolah_id'])
       ->where('mapel_master_id', $data['mapel_master_id'])
@@ -243,6 +247,8 @@ class RaporTpController extends Controller
       'ringkasan' => ['required', 'string', 'max:500'],
       'urutan' => ['required', 'integer', 'min:0'],
     ]);
+    $data['teks'] = TeksCapaian::bersihkan($data['teks']);
+    $data['ringkasan'] = TeksCapaian::bersihkan($data['ringkasan']);
     $tp->update($data);
 
     return back()->with('success', 'Tujuan Pembelajaran diperbarui.');

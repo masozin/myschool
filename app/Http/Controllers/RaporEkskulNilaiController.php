@@ -9,6 +9,7 @@ use App\Models\RaporNilaiEkskul;
 use App\Models\Rombel;
 use App\Models\RombelAnggota;
 use App\Models\Semester;
+use App\Support\TeksCapaian;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -100,10 +101,17 @@ class RaporEkskulNilaiController extends Controller
   private function pesertaKelas(RaporKelasEkskul $kelas)
   {
     $peserta = $kelas->peserta()
-      ->with('anggotaRombel.siswa')
+      ->with(['anggotaRombel.siswa', 'anggotaRombel.siswa.registrasiTerbaru'])
       ->get()
       ->map(fn ($p) => $p->anggotaRombel)
       ->filter()
+      // Siswa yang sudah tidak aktif (registrasi terakhir bukan
+      // 'aktif') tidak ditampilkan dan tidak dinilai lagi di
+      // kelas ekskul ini; nilai tersimpan tetap tercetak.
+      ->reject(function ($a) {
+        $status = $a->siswa?->registrasiTerbaru?->status;
+        return $status !== null && $status !== 'aktif';
+      })
       ->sortBy(fn ($a) => $a->siswa?->nama_siswa ?? '')
       ->values();
     if ($this->peranDiKelas($kelas) === 'wali') {
@@ -116,6 +124,20 @@ class RaporEkskulNilaiController extends Controller
     return $peserta;
   }
 
+  /**
+   * Syarat hitung label jumlah peserta di daftar kelas: hanya
+   * siswa aktif (registrasi terakhir 'aktif' atau belum punya
+   * registrasi sama sekali) — sama seperti saringan
+   * pesertaKelas(), supaya label sama dengan isi halaman
+   * penilaiannya.
+   */
+  private function saringHitungAktif($q)
+  {
+    return $q->whereHas('anggotaRombel.siswa', fn ($q2) => $q2
+      ->where(fn ($q3) => $q3->whereDoesntHave('registrasiTerbaru')
+        ->orWhereHas('registrasiTerbaru', fn ($q4) => $q4->where('status', 'aktif'))));
+  }
+
   public function index()
   {
     $semester = $this->semesterAktif();
@@ -124,7 +146,7 @@ class RaporEkskulNilaiController extends Controller
     $kelasWaliList = collect();
     if ($ptk && $semester) {
       $kelasList = RaporKelasEkskul::with(['ekskul', 'rombel'])
-        ->withCount('peserta')
+        ->withCount(['peserta' => fn ($q) => $this->saringHitungAktif($q)])
         ->where('pembina_ptk_id', $ptk->id)
         ->where('semester_id', $semester->id)
         ->orderBy('nama')->get();
@@ -138,7 +160,7 @@ class RaporEkskulNilaiController extends Controller
           ->where('semester_id', $semester->id)
           ->where('pembina_ptk_id', '!=', $ptk->id)
           ->whereHas('peserta.anggotaRombel', fn ($q) => $q->whereIn('rombel_id', $rombelIds))
-          ->withCount(['peserta' => fn ($q) => $q->whereHas('anggotaRombel', fn ($q2) => $q2->whereIn('rombel_id', $rombelIds))])
+          ->withCount(['peserta' => fn ($q) => $this->saringHitungAktif($q->whereHas('anggotaRombel', fn ($q2) => $q2->whereIn('rombel_id', $rombelIds)))])
           ->orderBy('nama')->get();
       }
     }
@@ -185,7 +207,9 @@ class RaporEkskulNilaiController extends Controller
     $predikatList = RaporNilaiEkskul::PREDIKAT;
     $peran = $this->peranDiKelas($kelas);
 
-    return view('content.rapor.ekskul-nilai-grid', compact('kelas', 'peserta', 'nilai', 'predikatList', 'peran'));
+    $terkunci = $this->pesertaTerkunciFinalisasi($peserta);
+
+    return view('content.rapor.ekskul-nilai-grid', compact('kelas', 'peserta', 'nilai', 'predikatList', 'peran', 'terkunci'));
   }
 
   /**
@@ -228,7 +252,7 @@ class RaporEkskulNilaiController extends Controller
           continue;
         }
         $p = $isianPredikat[$a->id] ?? '';
-        $ket = trim((string) ($isianKet[$a->id] ?? ''));
+        $ket = TeksCapaian::bersihkanKalimat((string) ($isianKet[$a->id] ?? ''));
         if (!array_key_exists($p, RaporNilaiEkskul::PREDIKAT) && $ket === '') {
           RaporNilaiEkskul::where('anggota_rombel_id', $a->id)
             ->where('ekskul_id', $kelas->ekskul_id)
@@ -301,8 +325,10 @@ class RaporEkskulNilaiController extends Controller
     $pratinjau = session("impor_ekskul_{$kelas->id}");
     $peran = $this->peranDiKelas($kelas);
 
+    $terkunci = $this->pesertaTerkunciFinalisasi($peserta);
+
     return view('content.rapor.ekskul-nilai-impor', compact(
-      'kelas', 'peserta', 'nilai', 'predikatList', 'pratinjau', 'peran'
+      'kelas', 'peserta', 'nilai', 'predikatList', 'pratinjau', 'peran', 'terkunci'
     ));
   }
 
@@ -498,12 +524,18 @@ class RaporEkskulNilaiController extends Controller
       return back()->with('error', 'Tidak ada pratinjau impor yang siap diterapkan. Unggah berkasnya dulu.');
     }
     $peserta = $this->pesertaKelas($kelas)->keyBy('id');
+    $terkunci = $this->pesertaTerkunciFinalisasi($peserta->values());
 
     $tersimpan = 0;
-    DB::transaction(function () use ($kelas, $data, $peserta, &$tersimpan) {
+    $dilewati = 0;
+    DB::transaction(function () use ($kelas, $data, $peserta, $terkunci, &$tersimpan, &$dilewati) {
       foreach ($data['sel'] as $anggotaId => $isi) {
         $a = $peserta->get((int) $anggotaId);
         if (!$a) {
+          continue;
+        }
+        if (isset($terkunci[$a->id])) {
+          $dilewati++;
           continue;
         }
         RaporNilaiEkskul::updateOrCreate(
@@ -517,7 +549,7 @@ class RaporEkskulNilaiController extends Controller
             'siswa_id' => $a->siswa_id,
             'kelas_ekskul_id' => $kelas->id,
             'predikat' => $isi['predikat'] ?? null,
-            'keterangan' => ($isi['keterangan'] ?? '') === '' ? null : $isi['keterangan'],
+            'keterangan' => ($isi['keterangan'] ?? '') === '' ? null : TeksCapaian::bersihkanKalimat((string) $isi['keterangan']),
           ]
         );
         $tersimpan++;
@@ -525,7 +557,16 @@ class RaporEkskulNilaiController extends Controller
     });
     session()->forget("impor_ekskul_{$kelas->id}");
 
+    if ($tersimpan === 0 && $dilewati > 0) {
+      return redirect()->route('rapor.ekskul.nilai.grid', $kelas->id)
+        ->with('error', "Tidak ada yang diterapkan — {$dilewati} peserta dilewati karena rombelnya sudah difinalisasi.");
+    }
+    $pesan = "Impor nilai ekskul diterapkan ({$tersimpan} peserta tersimpan).";
+    if ($dilewati > 0) {
+      $pesan .= " {$dilewati} peserta dilewati karena rombelnya sudah difinalisasi.";
+    }
+
     return redirect()->route('rapor.ekskul.nilai.grid', $kelas->id)
-      ->with('success', "Impor nilai ekskul diterapkan ({$tersimpan} peserta tersimpan).");
+      ->with('success', $pesan);
   }
 }

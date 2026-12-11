@@ -2,7 +2,17 @@
 
 @section('title', 'Impor Nilai Kokurikuler')
 
+@section('vendor-style')
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/notyf/notyf.scss'])
+@endsection
+
+@section('vendor-script')
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/notyf/notyf.js'])
+@endsection
+
 @section('content')
+  @include('content.rapor.partials.konfirmasi-ajax')
+  @include('content.rapor.partials.penanda-proses')
 
   @if (session('success'))
     <div class="alert alert-success">{{ session('success') }}</div>
@@ -43,13 +53,22 @@
             <i class="ri ri-download-2-line me-1"></i>Unduh Template
           </a>
         </div>
-        <form method="POST" action="{{ route('rapor.koku.nilai.impor.pratinjau', $kegiatan->id) }}" enctype="multipart/form-data" class="mt-3">
+        @php($semuaTerkunciKoku = $anggota->isNotEmpty() && count($terkunci ?? []) >= $anggota->count())
+      @if (!empty($terkunci))
+        @if ($semuaTerkunciKoku)
+          <div class="alert alert-danger">Semua siswa di halaman ini berasal dari rombel yang sudah difinalisasi — isiannya terkunci dan tidak dapat diubah. Minta admin/operator membuka kunci finalisasi rombel terkait bila memang perlu mengubahnya.</div>
+        @else
+          <div class="alert alert-warning">Sebagian siswa berasal dari rombel yang sudah difinalisasi — isian mereka terkunci (bertanda &quot;Terkunci&quot;) dan akan dilewati saat menyimpan.</div>
+        @endif
+      @endif
+      <form method="POST" action="{{ route('rapor.koku.nilai.impor.pratinjau', $kegiatan->id) }}" enctype="multipart/form-data" class="mt-3 form-proses">
           @csrf
           <div class="form-floating form-floating-outline mb-3" style="max-width:26rem">
-            <input type="file" name="file_excel" id="file-excel" class="form-control" accept=".xlsx,.xls" required placeholder="Berkas Excel nilai kokurikuler">
+            <input type="file" name="file_excel" id="file-excel" class="form-control" accept=".xlsx,.xls" required placeholder="Berkas Excel nilai kokurikuler" @if ($semuaTerkunciKoku ?? false) disabled @endif>
             <label for="file-excel">Berkas Excel nilai kokurikuler (.xlsx)</label>
           </div>
-          <button type="submit" class="btn btn-primary"><i class="ri ri-upload-2-line me-1"></i>Unggah &amp; Pratinjau</button>
+          <div class="form-text mb-3">Format berkas: .xlsx atau .xls — pakai berkas dari tombol Unduh Template di atas.</div>
+          <button type="submit" class="btn btn-primary" @if ($semuaTerkunciKoku ?? false) disabled @endif><i class="ri ri-upload-2-line me-1"></i>Unggah &amp; Pratinjau</button>
         </form>
       @endif
     </div>
@@ -59,9 +78,9 @@
     <div class="card">
       <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
         <h5 class="card-title mb-0">Pratinjau Impor</h5>
-        <form method="POST" action="{{ route('rapor.koku.nilai.impor.terapkan', $kegiatan->id) }}" onsubmit="return confirm('Terapkan nilai kokurikuler sesuai pratinjau ini?')">
+        <form class="form-konfirmasi-ajax" method="POST" action="{{ route('rapor.koku.nilai.impor.terapkan', $kegiatan->id) }}" data-judul="Terapkan Nilai Kokurikuler" data-pesan="Terapkan nilai kokurikuler sesuai pratinjau ini?" data-tombol="Ya, Terapkan">
           @csrf
-          <button type="submit" class="btn btn-success btn-sm"><i class="ri ri-check-line me-1"></i>Terapkan Impor</button>
+          <button type="submit" class="btn btn-success btn-sm" @if ($semuaTerkunciKoku ?? false) disabled @endif><i class="ri ri-check-line me-1"></i>Terapkan Impor</button>
         </form>
       </div>
       <div class="card-body">

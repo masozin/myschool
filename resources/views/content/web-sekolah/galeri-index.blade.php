@@ -2,6 +2,14 @@
 
 @section('title', 'Galeri Web Sekolah')
 
+@section('vendor-style')
+  @vite(['resources/assets/vendor/libs/flatpickr/flatpickr.scss'])
+@endsection
+
+@section('vendor-script')
+  @vite(['resources/assets/vendor/libs/flatpickr/flatpickr.js'])
+@endsection
+
 @section('content')
   @if (session('success'))
     <div class="alert alert-success alert-dismissible fade show" role="alert">{{ session('success') }}
@@ -140,7 +148,7 @@
               </div>
               <div class="col-12 col-md-5">
                 <label class="form-label" for="album-tanggal">Tanggal Kegiatan</label>
-                <input type="date" id="album-tanggal" name="tanggal" class="form-control">
+                <input type="text" id="album-tanggal" name="tanggal" class="form-control flatpickr-date" placeholder="DD/MM/YYYY">
               </div>
               <div class="col-12 col-md-7">
                 <label class="form-label" for="album-keterangan">Keterangan (opsional)</label>
@@ -205,5 +213,22 @@
         });
       });
     })();
+  </script>
+@endsection
+
+@section('page-script')
+  <script>
+    document.addEventListener('DOMContentLoaded', function() {
+      if (window.flatpickr) {
+        document.querySelectorAll('.flatpickr-date').forEach(function (el) {
+          flatpickr(el, {
+            dateFormat: 'Y-m-d',
+            altInput: true,
+            altFormat: 'd/m/Y',
+            allowInput: true
+          });
+        });
+      }
+    });
   </script>
 @endsection

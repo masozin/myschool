@@ -3,6 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\RaporEkskul;
+use App\Models\RaporFinalisasiRombel;
+use App\Models\RaporKokuNilai;
+use App\Models\Rombel;
+use App\Models\RombelAnggota;
 use App\Models\RaporPengaturan;
 use App\Models\RaporProfilDimensi;
 use App\Models\RaporProfilSubdimensi;
@@ -55,6 +59,52 @@ class RaporPengaturanController extends Controller
       ?? Semester::orderByDesc('id')->first();
   }
 
+  /**
+   * Apakah sekolah+semester ini sudah punya rombel terfinalisasi?
+   * Pengaturan rapor (tanggal & tempat tanda tangan) dibaca live
+   * saat cetak, jadi mengubahnya sesudah ada finalisasi mengubah
+   * rapor yang sudah resmi (audit menyeluruh 2026-12-03).
+   */
+  private function adaFinalisasiSekolahSemester(int $sekolahId, int $semesterId): bool
+  {
+    $rombelIds = Rombel::where('sekolah_id', $sekolahId)->pluck('id')->all();
+    if ($rombelIds === []) {
+      return false;
+    }
+
+    return RaporFinalisasiRombel::whereIn('rombel_id', $rombelIds)
+      ->where('semester_id', $semesterId)->exists();
+  }
+
+  /**
+   * Apakah query baris nilai (model bernilai anggota_rombel_id +
+   * semester_id) menyentuh siswa dari rombel yang sudah
+   * difinalisasi? Dipakai menjaga hapus master yang bercascade
+   * ke nilai (ekskul, dimensi/subdimensi profil).
+   */
+  private function adaNilaiTerfinalisasi($query): bool
+  {
+    $baris = $query->get(['anggota_rombel_id', 'semester_id']);
+    if ($baris->isEmpty()) {
+      return false;
+    }
+    $petaRombel = RombelAnggota::whereIn('id', $baris->pluck('anggota_rombel_id')->unique()->all())
+      ->pluck('rombel_id', 'id')->all();
+    if ($petaRombel === []) {
+      return false;
+    }
+    $final = RaporFinalisasiRombel::whereIn('rombel_id', array_unique(array_values($petaRombel)))
+      ->get()->map(fn ($x) => $x->rombel_id . ':' . $x->semester_id)->flip()->all();
+    foreach ($baris as $b) {
+      $rid = $petaRombel[$b->anggota_rombel_id] ?? null;
+      if ($rid !== null && isset($final[$rid . ':' . $b->semester_id])) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
   public function index(Request $request)
   {
     $this->pastikanAkses();
@@ -76,8 +126,12 @@ class RaporPengaturanController extends Controller
       ? RaporEkskul::where('sekolah_id', $sekolah->id)->orderBy('urutan')->orderBy('id')->get()
       : collect();
 
+    $pengaturanTerkunci = ($sekolah && $semester)
+      ? $this->adaFinalisasiSekolahSemester((int) $sekolah->id, (int) $semester->id)
+      : false;
+
     return view('content.rapor.pengaturan', compact(
-      'sekolah', 'sekolahList', 'semester', 'pengaturan', 'dimensi', 'ekskul'
+      'sekolah', 'sekolahList', 'semester', 'pengaturan', 'dimensi', 'ekskul', 'pengaturanTerkunci'
     ));
   }
 
@@ -90,6 +144,9 @@ class RaporPengaturanController extends Controller
       'tanggal_rapor' => ['nullable', 'date'],
       'tempat' => ['nullable', 'string', 'max:100'],
     ]);
+    if ($this->adaFinalisasiSekolahSemester((int) $data['sekolah_id'], (int) $data['semester_id'])) {
+      return back()->with('error', 'Pengaturan rapor tidak bisa diubah: sudah ada rombel terfinalisasi pada semester ini — tanggal & tempat rapor tercetak di rapor resmi mereka. Buka kunci finalisasi lebih dulu bila memang perlu mengubahnya.');
+    }
     RaporPengaturan::updateOrCreate(
       ['sekolah_id' => $data['sekolah_id'], 'semester_id' => $data['semester_id']],
       $data
@@ -111,7 +168,12 @@ class RaporPengaturanController extends Controller
   public function destroyDimensi(int $id)
   {
     $this->pastikanAdmin();
-    RaporProfilDimensi::findOrFail($id)->delete();
+    $dimensi = RaporProfilDimensi::findOrFail($id);
+    $subIds = $dimensi->subdimensi()->pluck('id')->all();
+    if ($subIds !== [] && $this->adaNilaiTerfinalisasi(RaporKokuNilai::whereIn('subdimensi_id', $subIds))) {
+      return back()->with('error', 'Dimensi ini tidak bisa dihapus: ada nilai kokurikuler milik rombel yang sudah difinalisasi yang akan ikut terhapus. Hapus hanya aman untuk dimensi yang belum bernilai final.');
+    }
+    $dimensi->delete();
 
     return back()->with('success', 'Dimensi dihapus beserta subdimensinya.');
   }
@@ -132,7 +194,11 @@ class RaporPengaturanController extends Controller
   public function destroySubdimensi(int $id)
   {
     $this->pastikanAdmin();
-    RaporProfilSubdimensi::findOrFail($id)->delete();
+    $sub = RaporProfilSubdimensi::findOrFail($id);
+    if ($this->adaNilaiTerfinalisasi(RaporKokuNilai::where('subdimensi_id', $sub->id))) {
+      return back()->with('error', 'Subdimensi ini tidak bisa dihapus: ada nilai kokurikuler milik rombel yang sudah difinalisasi yang akan ikut terhapus.');
+    }
+    $sub->delete();
 
     return back()->with('success', 'Subdimensi dihapus.');
   }
@@ -153,7 +219,11 @@ class RaporPengaturanController extends Controller
   public function destroyEkskul(int $id)
   {
     $this->pastikanAkses();
-    RaporEkskul::findOrFail($id)->delete();
+    $ekskul = RaporEkskul::findOrFail($id);
+    if ($this->adaNilaiTerfinalisasi(RaporNilaiEkskul::where('ekskul_id', $ekskul->id))) {
+      return back()->with('error', 'Ekstrakurikuler ini tidak bisa dihapus: ada nilai ekskul milik rombel yang sudah difinalisasi yang akan ikut terhapus beserta kelas dan pesertanya.');
+    }
+    $ekskul->delete();
 
     return back()->with('success', 'Ekstrakurikuler dihapus.');
   }

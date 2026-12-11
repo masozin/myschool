@@ -14,56 +14,29 @@
 
     .kop {
       text-align: center;
-      line-height: 1;
-    }
-
-    .kop .kop-tengah {
-      text-align: center;
     }
 
     .kop .pem {
-      font-size: 12pt;
+      font-size: 13pt;
       font-weight: bold;
     }
 
     .kop .dinas {
-      font-size: 12pt;
+      font-size: 13pt;
       font-weight: bold;
     }
 
     .kop .sekolah {
-      font-size: 14pt;
+      font-size: 15pt;
       font-weight: bold;
     }
 
-    .kop .npsn {
-      font-size: 10pt;
-    }
-
-    .kop .alamat {
-      font-size: 8pt;
+    .kop .kecil {
+      font-size: 9.5pt;
     }
 
     .kop img {
       width: 100%;
-    }
-
-    .kop .kop-tabel {
-      width: 100%;
-      border-collapse: collapse;
-    }
-
-    .kop .kop-tabel td {
-      vertical-align: middle;
-      padding: 0;
-    }
-
-    .kop .kop-logo {
-      width: 78px;
-    }
-
-    .kop .kop-logo img {
-      width: 72px;
     }
 
     .garis-kop {
@@ -165,6 +138,68 @@
       page-break-after: auto;
     }
   </style>
+  @if (array_intersect($dokumen, ['kib-b', 'kib-e', 'bpk-2022', 'bpk-2024']))
+    {{-- Margin sisi sempit untuk dokumen bertabel
+         sangat lebar (KIB & BPK) agar tabelnya
+         mendapat ruang selebar mungkin. --}}
+    <style>
+      @page {
+        margin: 10mm 0;
+      }
+
+      body {
+        margin: 0 6mm;
+      }
+    </style>
+  @endif
+  @if (array_intersect($dokumen, ['pengantar', 'pernyataan', 'sp3b']))
+    {{-- Surat-surat SPJ (pengantar, pernyataan, SP3B)
+         dirancang pas satu halaman: margin atas-bawah
+         lebih ramping, antarbaris & jarak antarunsur
+         dirapatkan, ruang tanda tangan dipadatkan,
+         dan blok tanda tangan tidak boleh terbelah
+         halaman. --}}
+    <style>
+      @page {
+        margin: 10mm 0 10mm;
+      }
+
+      body {
+        margin: 0 15mm 0 23mm;
+        font-family: 'Times New Roman', 'DejaVu Serif', serif;
+      }
+
+      p {
+        line-height: 1.3;
+        margin: 4px 0;
+      }
+
+      .judul {
+        margin: 8px 0 2px;
+      }
+
+      .nomor {
+        margin-bottom: 10px;
+      }
+
+      .garis-kop {
+        margin: 4px 0 10px;
+      }
+
+      table.data {
+        margin: 6px 0;
+      }
+
+      .ttd {
+        margin-top: 14px;
+        page-break-inside: avoid;
+      }
+
+      .nama-ttd {
+        margin-top: 40px;
+      }
+    </style>
+  @endif
   @if (!array_intersect($dokumen, ['kib-b', 'kib-e', 'bpk-2022', 'bpk-2024', 'data-kas']))
     {{-- Margin dokumen potret (disamakan dengan K7B):
          atas & bawah 15mm, kiri 23mm, kanan 15mm.

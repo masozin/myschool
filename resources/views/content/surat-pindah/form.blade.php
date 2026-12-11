@@ -3,6 +3,14 @@
 
 @section('title', 'Buat Surat Pindah')
 
+@section('vendor-style')
+  @vite(['resources/assets/vendor/libs/flatpickr/flatpickr.scss'])
+@endsection
+
+@section('vendor-script')
+  @vite(['resources/assets/vendor/libs/flatpickr/flatpickr.js'])
+@endsection
+
 @section('content')
 <div class="container-xxl flex-grow-1 container-p-y">
   <h4 class="fw-bold mb-1">Surat Keterangan Pindah Sekolah</h4>
@@ -70,7 +78,7 @@
             @csrf
             <div class="mb-3">
               <label class="form-label" for="tanggal_surat">Tanggal Surat</label>
-              <input type="date" class="form-control" id="tanggal_surat" name="tanggal_surat"
+              <input type="text" class="form-control flatpickr-date" id="tanggal_surat" name="tanggal_surat" placeholder="DD/MM/YYYY"
                 value="{{ old('tanggal_surat', now()->format('Y-m-d')) }}" required>
             </div>
 
@@ -151,6 +159,20 @@
       document.getElementById('pekerjaan_pemohon').value = this.dataset.pekerjaan || '';
       document.getElementById('alamat_pemohon').value = this.dataset.alamat || '';
     });
+  });
+</script>
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    if (window.flatpickr) {
+      document.querySelectorAll('.flatpickr-date').forEach(function(el) {
+        flatpickr(el, {
+          dateFormat: 'Y-m-d',
+          altInput: true,
+          altFormat: 'd/m/Y',
+          allowInput: true
+        });
+      });
+    }
   });
 </script>
 @endsection

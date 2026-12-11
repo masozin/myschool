@@ -3,11 +3,11 @@
 @section('title', 'Cetak Kartu Peserta Ujian')
 
 @section('vendor-style')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss'])
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/flatpickr/flatpickr.scss'])
 @endsection
 
 @section('vendor-script')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js'])
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/flatpickr/flatpickr.js'])
 @endsection
 
 @section('content')
@@ -87,6 +87,17 @@
                     value="{{ old('tahun_pelajaran', $bawaan['tahun_pelajaran']) }}">
                   <label for="tahun_pelajaran">Tahun Pelajaran</label>
                 </div>
+              </div>
+              <div class="col-6">
+                <div class="form-floating form-floating-outline">
+                  <select name="kertas" class="form-select">
+                    <option value="a4" {{ old('kertas', 'a4') === 'a4' ? 'selected' : '' }}>A4 — 8 kartu (4 baris)
+                    </option>
+                    <option value="f4" {{ old('kertas') === 'f4' ? 'selected' : '' }}>F4 — 10 kartu (5 baris)</option>
+                  </select>
+                  <label for="kertas">Ukuran Kertas</label>
+                </div>
+                <small class="text-muted d-block mt-1">F4 memakai margin atas-bawah lebih tipis agar muat 5 baris.</small>
               </div>
               <div class="col-6">
                 <div class="form-floating form-floating-outline">
@@ -193,7 +204,7 @@
               </div>
               <div class="col-6">
                 <div class="form-floating form-floating-outline">
-                  <input type="date" name="titimangsa_tanggal" class="form-control" required
+                  <input type="text" name="titimangsa_tanggal" class="form-control flatpickr-date" required placeholder="DD/MM/YYYY"
                     value="{{ old('titimangsa_tanggal', $bawaan['titimangsa_tanggal']) }}">
                   <label for="titimangsa_tanggal">Titimangsa — Tanggal</label>
                 </div>
@@ -287,6 +298,9 @@
         <button type="submit" id="btn-cetak" class="btn btn-primary ms-auto" disabled>
           <i class="ri ri-printer-line me-1"></i> Cetak PDF (<span id="info-jumlah-dipilih">0</span> siswa)
         </button>
+        <button type="submit" id="btn-excel" class="btn btn-success" formaction="{{ route('kartu-ujian.ekspor.excel') }}" formtarget="_self" disabled>
+          <i class="ri ri-file-excel-2-line me-1"></i> Download Excel
+        </button>
       </div>
     </div>
 
@@ -298,6 +312,16 @@
 @section('page-script')
   <script>
     document.addEventListener('DOMContentLoaded', function() {
+      if (window.flatpickr) {
+        document.querySelectorAll('.flatpickr-date').forEach(function (el) {
+          flatpickr(el, {
+            dateFormat: 'Y-m-d',
+            altInput: true,
+            altFormat: 'd/m/Y',
+            allowInput: true
+          });
+        });
+      }
 
       let allSiswa = [];
       let selectedIds = new Set();
@@ -427,6 +451,7 @@
           'Belum ada siswa dipilih.' :
           `${n} siswa dipilih${judul ? ' • ' + judul : ''}.`;
         document.getElementById('btn-cetak').disabled = n === 0;
+        document.getElementById('btn-excel').disabled = n === 0;
       }
 
       function setBarisTerpilih(tr, id, pilih) {
@@ -504,7 +529,7 @@
       // mengisi ulang dari nol. Pilihan siswa tidak ikut disimpan.
       const kunciPengaturan = 'kartuUjianPengaturan-{{ $sekolahId ?? 0 }}';
       const formCetak = document.getElementById('form-cetak');
-      const fieldTeks = ['judul', 'tahun_pelajaran', 'penomoran', 'pola_nomor',
+      const fieldTeks = ['judul', 'tahun_pelajaran', 'kertas', 'penomoran', 'pola_nomor',
         'urutan_kelas', 'logo_kiri', 'logo_kanan', 'titimangsa_tempat',
         'titimangsa_tanggal', 'penanda_tangan', 'nip_penanda'
       ];
@@ -541,7 +566,17 @@
         if (!data) return;
         fieldTeks.forEach(n => {
           const el = formCetak.querySelector(`[name="${n}"]`);
-          if (el && typeof data[n] === 'string') el.value = data[n];
+          if (el && typeof data[n] === 'string') {
+            if (el._flatpickr) {
+              if (data[n]) {
+                el._flatpickr.setDate(data[n], false);
+              } else {
+                el._flatpickr.clear();
+              }
+            } else {
+              el.value = data[n];
+            }
+          }
         });
         fieldCentang.forEach(n => {
           const el = formCetak.querySelector(`[name="${n}"]`);
@@ -569,7 +604,7 @@
           Swal.fire({
             icon: 'warning',
             title: 'Belum Ada Siswa Dipilih',
-            text: 'Silakan centang minimal 1 siswa untuk dicetak.'
+            text: 'Silakan centang minimal 1 siswa untuk dicetak atau diunduh daftarnya.'
           });
           return;
         }
@@ -579,7 +614,21 @@
         selectedIds.forEach(id => {
           wrapper.innerHTML += `<input type="hidden" name="siswa_ids[]" value="${id}">`;
         });
-        e.target.submit();
+        // Tombol yang ditekan menentukan tujuan kirim: Cetak PDF
+        // memakai aksi bawaan formulir, Download Excel memakai
+        // formaction di tombolnya. form.submit() mengabaikan
+        // formaction, jadi arahkan formulirnya secara eksplisit
+        // lalu kembalikan seperti semula.
+        const form = e.target;
+        const aksiAsli = form.action;
+        const targetAsli = form.target;
+        if (e.submitter && e.submitter.getAttribute('formaction')) {
+          form.action = e.submitter.getAttribute('formaction');
+          form.target = e.submitter.getAttribute('formtarget') || '_self';
+        }
+        form.submit();
+        form.action = aksiAsli;
+        form.target = targetAsli;
       });
 
       loadSiswa();

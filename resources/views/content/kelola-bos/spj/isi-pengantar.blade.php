@@ -1,33 +1,35 @@
 @include('content.kelola-bos.spj.kop')
 
+@php
+  $kabJudul = \App\Support\KopSekolah::judulNamaPublik($d['nama_kabupaten'] ?? '');
+  $kabInti = \App\Support\KopSekolah::judulNamaPublik(preg_replace('/^(KABUPATEN|KOTA)\s+/i', '', (string) ($d['nama_kabupaten'] ?? '')));
+  $kecJudul = \App\Support\KopSekolah::judulNamaPublik($d['detail']?->district?->name);
+@endphp
+
 <div class="judul">SURAT PENGANTAR</div>
 <div class="nomor">Nomor :
   {{ !empty($d['nomor_surat']['pengantar']) ? $d['nomor_surat']['pengantar'] : '900/........../' . $d['tahun'] }}</div>
 
-<table class="plain" style="width: 60%;">
+{{-- Blok Kepada di sisi kanan, meniru format
+     surat pengantar contoh resmi. --}}
+<table class="plain" style="width: 45%; margin-left: 55%;">
   <tr>
-    <td style="width: 110px;">Kepada Yth :</td>
-    <td></td>
+    <td>Kepada Yth :</td>
   </tr>
   <tr>
-    <td></td>
     <td>Kepala Dinas Pendidikan Dan Kebudayaan</td>
   </tr>
   <tr>
-    <td></td>
-    <td>Kabupaten {{ $d['nama_kabupaten'] }}</td>
+    <td>{{ $kabJudul }}</td>
   </tr>
   <tr>
-    <td></td>
-    <td>c.q Ketua Tim BOS Kabupaten {{ $d['nama_kabupaten'] }}</td>
+    <td>c.q Ketua Tim BOS {{ $kabJudul }}</td>
   </tr>
   <tr>
-    <td></td>
     <td>Di –</td>
   </tr>
   <tr>
-    <td></td>
-    <td>Tempat</td>
+    <td style="padding-left: 18px;">Tempat</td>
   </tr>
 </table>
 
@@ -48,15 +50,16 @@
         {{ $d['nama_sumber'] }} Tahap {{ $d['tahap_romawi'] }} Tahun {{ $d['tahun'] }}
         {{ $d['detail']->nama_sekolah ?? '' }}
         @if ($d['detail']?->district)
-          Kec. {{ $d['detail']->district->name }}
+          Kec. {{ $kecJudul }}
         @endif
-        Kab. {{ $d['nama_kabupaten'] }}, dengan lampiran:
+        Kab. {{ $kabInti }}
         <div style="margin-top: 6px;">
           a. Fotokopi Laporan BOS on-line;<br>
-          b. Fotocopy rekening koran Bulan {{ $d['label_periode'] }};<br>
-          c. Fotocopy BKU {{ $d['label_periode'] }};<br>
+          b. Fotocopy rekening koran Bulan {{ $d['label_periode'] }} {{ $d['tahun'] }};<br>
+          c. Fotocopy BKU {{ $d['label_periode'] }} {{ $d['tahun'] }};<br>
           d. SP3BS Tahap {{ $d['tahap_romawi'] }} Tahun Anggaran {{ $d['tahun'] }};<br>
-          e. Format KIB B (peralatan dan mesin) dan KIB E (buku);<br>
+          e. Format KIB B (peralatan dan mesin) dan KIB E (buku) dalam bentuk hardcopy dan
+          softcopy (excel);<br>
           f. Format BPK versi 2022;
         </div>
       </td>

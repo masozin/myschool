@@ -283,11 +283,96 @@
           </div>
           <div class="col-12 d-flex gap-2">
             <a href="{{ url('/kelola-bos/bku') }}" class="btn btn-outline-secondary" id="btn-atur-ulang">Atur Ulang</a>
-            <a href="{{ route('kelola-bos.bku.kwitansi-massal', request()->query()) }}" target="_blank" id="btn-kwitansi-massal"
+            <button type="button" id="btn-kwitansi-massal"
               data-url-dasar="{{ route('kelola-bos.bku.kwitansi-massal') }}"
-              class="btn btn-outline-primary"><i class="icon-base ri ri-receipt-line me-1"></i>Cetak Kwitansi</a>
+              data-url-docx="{{ route('kelola-bos.bku.kwitansi-docx') }}"
+              data-judul="Cetak Kwitansi Semua" data-label="Cetak Kwitansi" data-bs-toggle="modal"
+              data-bs-target="#modal-kwitansi-massal" class="btn btn-outline-primary"><i
+                class="icon-base ri ri-receipt-line me-1"></i>Cetak Kwitansi</button>
+            <button type="button" id="btn-tanda-terima-massal"
+              data-url-dasar="{{ route('kelola-bos.bku.tanda-terima-massal') }}"
+              data-url-docx="{{ route('kelola-bos.bku.tanda-terima-docx') }}"
+              data-judul="Cetak Tanda Terima Semua" data-label="Cetak Tanda Terima" data-bs-toggle="modal"
+              data-bs-target="#modal-kwitansi-massal" class="btn btn-outline-success"><i
+                class="icon-base ri ri-hand-coin-line me-1"></i>Cetak Tanda Terima</button>
+            <button type="button" id="btn-nota-massal"
+              data-url-dasar="{{ route('kelola-bos.bku.nota-massal') }}"
+              data-url-docx="{{ route('kelola-bos.bku.nota-docx') }}" data-judul="Cetak Nota Semua"
+              data-label="Cetak Nota" data-bs-toggle="modal" data-bs-target="#modal-kwitansi-massal"
+              class="btn btn-outline-info"><i class="icon-base ri ri-file-text-line me-1"></i>Cetak
+              Nota</button>
+            <button type="button" class="btn btn-success" id="btn-ekspor-bku"
+              data-url-dasar="{{ route('kelola-bos.bku.ekspor-excel') }}" data-mode="unduh"
+              data-judul="Download Excel BKU" data-label="Download Excel" data-bs-toggle="modal"
+              data-bs-target="#modal-kwitansi-massal">
+              <i class="icon-base ri ri-file-excel-2-line me-1"></i>Download Excel
+            </button>
+            <div class="ms-auto d-flex align-items-center gap-2">
+              <label for="saring-per-halaman" class="form-label mb-0 text-nowrap">Baris per halaman</label>
+              <select name="per_page" id="saring-per-halaman" class="form-select form-select-sm"
+                style="width: auto;">
+                @foreach ([25, 50, 100, 200] as $pp)
+                  <option value="{{ $pp }}" {{ (int) request('per_page', 25) === $pp ? 'selected' : '' }}>{{ $pp }}
+                  </option>
+                @endforeach
+              </select>
+            </div>
           </div>
         </form>
+      </div>
+    </div>
+
+    {{-- Modal pilihan cakupan Cetak Kwitansi massal --}}
+    <div class="modal fade" id="modal-kwitansi-massal" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title"><i class="icon-base ri ri-printer-line me-1"></i><span
+                id="judul-modal-massal">Cetak Kwitansi Semua</span></h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+          </div>
+          <div class="modal-body">
+            <p class="text-muted small mb-3">Pilih cakupan dokumen yang dicetak. Tahun, sumber dana, dan pencarian
+              mengikuti saringan halaman BKU saat ini. Tanda Terima hanya memuat grup non-barang berpenerima
+              orang; Nota hanya memuat grup belanja barang.</p>
+            <div class="form-check mb-2">
+              <input class="form-check-input" type="radio" name="cakupan-kwitansi" id="cakupan-semua" value="semua"
+                checked>
+              <label class="form-check-label" for="cakupan-semua">Semua (sesuai saringan halaman)</label>
+            </div>
+            <div class="form-check mb-2">
+              <input class="form-check-input" type="radio" name="cakupan-kwitansi" id="cakupan-tahap" value="tahap">
+              <label class="form-check-label" for="cakupan-tahap">Per tahap</label>
+            </div>
+            <div id="pilihan-tahap-kwitansi" class="mb-3 ps-4 d-none">
+              <select id="kwitansi-tahap" class="form-select">
+                <option value="1">Tahap I — Januari s.d. Juni</option>
+                <option value="2">Tahap II — Juli s.d. Desember</option>
+              </select>
+            </div>
+            <div class="form-check mb-2">
+              <input class="form-check-input" type="radio" name="cakupan-kwitansi" id="cakupan-bulan" value="bulan">
+              <label class="form-check-label" for="cakupan-bulan">Per bulan</label>
+            </div>
+            <div id="pilihan-bulan-kwitansi" class="ps-4 d-none">
+              <select id="kwitansi-bulan" class="form-select">
+                @foreach (['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'] as $i => $namaBulan)
+                  <option value="{{ $i + 1 }}">{{ $namaBulan }}</option>
+                @endforeach
+              </select>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+            <button type="button" class="btn btn-outline-success" id="btn-docx-pilihan"><i
+                class="icon-base ri ri-file-word-2-line me-1"></i>Download Word</button>
+            <button type="button" class="btn btn-success d-none" id="btn-unduh-pilihan"><i
+                class="icon-base ri ri-file-excel-2-line me-1"></i>Download Excel</button>
+            <button type="button" class="btn btn-primary" id="btn-cetak-kwitansi-pilihan"><i
+                class="icon-base ri ri-printer-line me-1"></i><span id="label-cetak-massal">Cetak
+                Kwitansi</span></button>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -430,7 +515,10 @@
                       <a href="{{ route('kelola-bos.bku.kwitansi', $b->id) }}" target="_blank"
                         class="btn btn-sm btn-icon btn-text-secondary p-0 ms-1 align-baseline"
                         title="Cetak kwitansi grup ini"><i class="icon-base ri ri-receipt-line"></i></a>
-                      @if (($metaGrup[$b->id]['kategori'] ?? 'barang') !== 'non_barang' && !($metaGrup[$b->id]['siplah'] ?? false))
+                      <a href="{{ route('kelola-bos.bku.kwitansi.docx', $b->id) }}"
+                        class="btn btn-sm btn-icon btn-text-primary p-0 ms-1 align-baseline"
+                        title="Unduh kwitansi (Word)"><i class="icon-base ri ri-file-word-2-line"></i></a>
+                      @if (($metaGrup[$b->id]['kategori'] ?? 'barang') !== 'non_barang')
                         <button type="button" class="btn btn-sm btn-icon btn-text-primary p-0 ms-1 align-baseline"
                           title="Dokumen pembelian barang" data-dokumen-barang data-id="{{ $b->id }}">
                           <i class="icon-base ri ri-file-text-line"></i></button>
@@ -439,6 +527,9 @@
                         <a href="{{ route('kelola-bos.bku.tanda-terima', $b->id) }}" target="_blank"
                           class="btn btn-sm btn-icon btn-text-success"
                           title="Cetak Tanda Terima"><i class="icon-base ri ri-hand-coin-line"></i></a>
+                        <a href="{{ route('kelola-bos.bku.tanda-terima.docx', $b->id) }}"
+                          class="btn btn-sm btn-icon btn-text-primary"
+                          title="Unduh Tanda Terima (Word)"><i class="icon-base ri ri-file-word-2-line"></i></a>
                       @endif
                       <div class="mt-1 d-flex flex-wrap align-items-center gap-1">
                         <span class="badge bg-primary">Grup Manual</span>
@@ -458,7 +549,10 @@
                       <a href="{{ route('kelola-bos.bku.kwitansi', $b->id) }}" target="_blank"
                         class="btn btn-sm btn-icon btn-text-secondary p-0 ms-1 align-baseline"
                         title="Cetak kwitansi (per nota)"><i class="icon-base ri ri-receipt-line"></i></a>
-                      @if (($metaGrup[$b->id]['kategori'] ?? 'barang') !== 'non_barang' && !($metaGrup[$b->id]['siplah'] ?? false))
+                      <a href="{{ route('kelola-bos.bku.kwitansi.docx', $b->id) }}"
+                        class="btn btn-sm btn-icon btn-text-primary p-0 ms-1 align-baseline"
+                        title="Unduh kwitansi (Word)"><i class="icon-base ri ri-file-word-2-line"></i></a>
+                      @if (($metaGrup[$b->id]['kategori'] ?? 'barang') !== 'non_barang')
                         <button type="button" class="btn btn-sm btn-icon btn-text-primary p-0 ms-1 align-baseline"
                           title="Dokumen pembelian barang" data-dokumen-barang data-id="{{ $b->id }}">
                           <i class="icon-base ri ri-file-text-line"></i></button>
@@ -467,6 +561,9 @@
                         <a href="{{ route('kelola-bos.bku.tanda-terima', $b->id) }}" target="_blank"
                           class="btn btn-sm btn-icon btn-text-success"
                           title="Cetak Tanda Terima"><i class="icon-base ri ri-hand-coin-line"></i></a>
+                        <a href="{{ route('kelola-bos.bku.tanda-terima.docx', $b->id) }}"
+                          class="btn btn-sm btn-icon btn-text-primary"
+                          title="Unduh Tanda Terima (Word)"><i class="icon-base ri ri-file-word-2-line"></i></a>
                       @endif
                       <div class="mt-1">
                         <span class="badge bg-label-secondary">{{ count($grupTampil['anggota']) }} baris</span>
@@ -613,7 +710,7 @@
                     <a href="{{ route('kelola-bos.bku.kwitansi', $b->id) }}" target="_blank"
                       class="btn btn-sm btn-icon btn-text-secondary p-0 ms-1 align-baseline"
                       title="Cetak kwitansi (per nota)"><i class="icon-base ri ri-receipt-line"></i></a>
-                    @if (($metaGrup[$b->id]['kategori'] ?? 'barang') !== 'non_barang' && !($metaGrup[$b->id]['siplah'] ?? false))
+                    @if (($metaGrup[$b->id]['kategori'] ?? 'barang') !== 'non_barang')
                       <button type="button" class="btn btn-sm btn-icon btn-text-primary p-0 ms-1 align-baseline"
                         title="Dokumen pembelian barang" data-dokumen-barang data-id="{{ $b->id }}">
                         <i class="icon-base ri ri-file-text-line"></i></button>
@@ -854,6 +951,136 @@
         if (halaman) u.searchParams.set('page', halaman);
         muat(u.toString());
       });
+
+      // Modal Cetak Kwitansi massal: pilihan cakupan
+      // (semua / per tahap / per bulan) digabungkan ke
+      // saringan halaman saat ini, lalu PDF dibuka di
+      // tab baru lewat rute kwitansi-massal yang sama.
+      var modalKwitansi = document.getElementById('modal-kwitansi-massal');
+      if (modalKwitansi) {
+        var wadahTahap = document.getElementById('pilihan-tahap-kwitansi');
+        var wadahBulan = document.getElementById('pilihan-bulan-kwitansi');
+        var selTahap = document.getElementById('kwitansi-tahap');
+        var selBulanKwitansi = document.getElementById('kwitansi-bulan');
+
+        function segarkanPilihanKwitansi() {
+          var mode = modalKwitansi.querySelector('input[name="cakupan-kwitansi"]:checked');
+          var nilai = mode ? mode.value : 'semua';
+          if (wadahTahap) wadahTahap.classList.toggle('d-none', nilai !== 'tahap');
+          if (wadahBulan) wadahBulan.classList.toggle('d-none', nilai !== 'bulan');
+        }
+
+        modalKwitansi.querySelectorAll('input[name="cakupan-kwitansi"]').forEach(function(radio) {
+          radio.addEventListener('change', segarkanPilihanKwitansi);
+        });
+
+        modalKwitansi.addEventListener('show.bs.modal', function(ev) {
+          // Satu modal dipakai tiga tombol (Kwitansi /
+          // Tanda Terima / Nota): URL tujuan, judul, dan
+          // label tombol cetak mengikuti tombol pemicu.
+          var pemicu = ev.relatedTarget;
+          if (pemicu) {
+            modalKwitansi.dataset.urlDasar = pemicu.getAttribute('data-url-dasar') || '';
+            modalKwitansi.dataset.urlDocx = pemicu.getAttribute('data-url-docx') || '';
+            var modeUnduh = pemicu.getAttribute('data-mode') === 'unduh';
+            var btnCetakM = document.getElementById('btn-cetak-kwitansi-pilihan');
+            var btnDocxM = document.getElementById('btn-docx-pilihan');
+            var btnUnduhM = document.getElementById('btn-unduh-pilihan');
+            if (btnCetakM) btnCetakM.classList.toggle('d-none', modeUnduh);
+            if (btnDocxM) btnDocxM.classList.toggle('d-none', modeUnduh);
+            if (btnUnduhM) btnUnduhM.classList.toggle('d-none', !modeUnduh);
+            var elJudul = document.getElementById('judul-modal-massal');
+            if (elJudul && pemicu.getAttribute('data-judul')) elJudul.textContent = pemicu.getAttribute('data-judul');
+            var elLabel = document.getElementById('label-cetak-massal');
+            if (elLabel && pemicu.getAttribute('data-label')) elLabel.textContent = pemicu.getAttribute('data-label');
+          }
+          // Bawaan mengikuti saringan bulan halaman: bila
+          // halaman sedang menyaring satu bulan, modal
+          // mulai dari mode Per bulan dengan bulan itu.
+          var bulanHalaman = document.getElementById('saring-bulan');
+          var radioSemua = document.getElementById('cakupan-semua');
+          var radioBulan = document.getElementById('cakupan-bulan');
+          if (bulanHalaman && bulanHalaman.value && radioBulan && selBulanKwitansi) {
+            radioBulan.checked = true;
+            selBulanKwitansi.value = bulanHalaman.value;
+          } else if (radioSemua) {
+            radioSemua.checked = true;
+          }
+          segarkanPilihanKwitansi();
+        });
+
+        // Bangun URL massal (PDF atau Word) dari
+        // cakupan terpilih + saringan halaman saat ini.
+        function urlMassal(dasar) {
+          var params = new URL(urlDariForm(), location.href).searchParams;
+          var mode = modalKwitansi.querySelector('input[name="cakupan-kwitansi"]:checked');
+          var nilai = mode ? mode.value : 'semua';
+          params.delete('tahap');
+          if (nilai === 'tahap') {
+            params.set('tahap', selTahap ? selTahap.value : '1');
+            params.delete('bulan');
+          } else if (nilai === 'bulan') {
+            params.set('bulan', selBulanKwitansi ? selBulanKwitansi.value : '1');
+          } else {
+            params.delete('bulan');
+          }
+          var qs = params.toString();
+          return dasar + (qs ? '?' + qs : '');
+        }
+
+        function tutupModalMassal() {
+          var instansi = bootstrap.Modal.getInstance(modalKwitansi);
+          if (instansi) instansi.hide();
+        }
+
+        var btnCetakPilihan = document.getElementById('btn-cetak-kwitansi-pilihan');
+        if (btnCetakPilihan) {
+          btnCetakPilihan.addEventListener('click', function() {
+            var btnMassal = document.getElementById('btn-kwitansi-massal');
+            var dasar = modalKwitansi.dataset.urlDasar ||
+              (btnMassal ? btnMassal.getAttribute('data-url-dasar') : null);
+            if (!dasar) return;
+            window.open(urlMassal(dasar), '_blank');
+            tutupModalMassal();
+          });
+        }
+
+        var btnDocxPilihan = document.getElementById('btn-docx-pilihan');
+        if (btnDocxPilihan) {
+          btnDocxPilihan.addEventListener('click', function() {
+            var dasar = modalKwitansi.dataset.urlDocx;
+            if (!dasar) return;
+            var a = document.createElement('a');
+            a.href = urlMassal(dasar);
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            tutupModalMassal();
+          });
+        }
+
+        var btnUnduhPilihan = document.getElementById('btn-unduh-pilihan');
+        if (btnUnduhPilihan) {
+          btnUnduhPilihan.addEventListener('click', function() {
+            var dasar = modalKwitansi.dataset.urlDasar;
+            if (!dasar) return;
+            var u = new URL(urlMassal(dasar), location.href);
+            // Ikuti urutan tabel saat ini dari URL
+            // halaman (pola yang sama dengan penomoran
+            // halaman di atas).
+            var kini = new URLSearchParams(location.search);
+            ['urut', 'dir'].forEach(function(k) {
+              if (kini.get(k)) u.searchParams.set(k, kini.get(k));
+            });
+            var a = document.createElement('a');
+            a.href = u.toString();
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            tutupModalMassal();
+          });
+        }
+      }
 
       var btnAturUlang = document.getElementById('btn-atur-ulang');
       if (btnAturUlang) {

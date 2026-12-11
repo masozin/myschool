@@ -34,7 +34,15 @@
         <p class="text-muted mb-0">Kelas ini belum punya peserta. Peserta diatur operator lewat menu Kelas Ekskul.</p>
       @endif
       @if ($peserta->isNotEmpty())
-        <form method="POST" action="{{ route('rapor.ekskul.nilai.simpan', $kelas->id) }}">
+        @php($semuaTerkunciEkskul = $peserta->isNotEmpty() && count($terkunci ?? []) >= $peserta->count())
+      @if (!empty($terkunci))
+        @if ($semuaTerkunciEkskul)
+          <div class="alert alert-danger">Semua siswa di halaman ini berasal dari rombel yang sudah difinalisasi — isiannya terkunci dan tidak dapat diubah. Minta admin/operator membuka kunci finalisasi rombel terkait bila memang perlu mengubahnya.</div>
+        @else
+          <div class="alert alert-warning">Sebagian siswa berasal dari rombel yang sudah difinalisasi — isian mereka terkunci (bertanda &quot;Terkunci&quot;) dan akan dilewati saat menyimpan.</div>
+        @endif
+      @endif
+      <form method="POST" action="{{ route('rapor.ekskul.nilai.simpan', $kelas->id) }}">
           @csrf
           <div class="table-responsive">
             <table class="table table-sm table-bordered align-middle">
@@ -44,7 +52,7 @@
                   <th style="min-width:12rem">Siswa</th>
                   <th style="min-width:11rem">
                     <div>Predikat</div>
-                    <select class="form-select form-select-sm mt-1" id="terapkan-predikat" title="Terapkan predikat ke semua baris">
+                    <select class="form-select form-select-sm mt-1" id="terapkan-predikat" title="Terapkan predikat ke semua baris" @if ($semuaTerkunciEkskul ?? false) disabled @endif>
                       <option value="">Terapkan ▾</option>
                       @foreach ($predikatList as $kode => $label)
                         <option value="{{ $kode }}">{{ $label }} semua</option>
@@ -59,22 +67,22 @@
                 @foreach ($peserta as $a)
                   <tr>
                     <td>{{ $loop->iteration }}</td>
-                    <td>{{ $a->siswa?->nama_siswa ?? '-' }}</td>
+                    <td>{{ $a->siswa?->nama_siswa ?? '-' }}@if (isset($terkunci[$a->id]))<span class="badge bg-label-danger d-block mt-1">Terkunci — rombel terfinalisasi</span>@endif</td>
                     <td>
-                      <select class="form-select form-select-sm predikat-baris" name="predikat[{{ $a->id }}]">
+                      <select class="form-select form-select-sm predikat-baris" name="predikat[{{ $a->id }}]" @if (isset($terkunci[$a->id])) disabled @endif>
                         <option value="">—</option>
                         @foreach ($predikatList as $kode => $label)
                           <option value="{{ $kode }}" @if (($nilai[$a->id]->predikat ?? '') === $kode) selected @endif>{{ $label }}</option>
                         @endforeach
                       </select>
                     </td>
-                    <td><textarea class="form-control form-control-sm" rows="2" maxlength="500" name="keterangan[{{ $a->id }}]" placeholder="Terisi otomatis saat predikat dipilih — boleh diedit bebas.">{{ $nilai[$a->id]->keterangan ?? '' }}</textarea></td>
+                    <td><textarea class="form-control form-control-sm" rows="2" maxlength="500" name="keterangan[{{ $a->id }}]" @if (isset($terkunci[$a->id])) disabled @endif placeholder="Terisi otomatis saat predikat dipilih — boleh diedit bebas.">{{ $nilai[$a->id]->keterangan ?? '' }}</textarea></td>
                   </tr>
                 @endforeach
               </tbody>
             </table>
           </div>
-          <button type="submit" class="btn btn-primary">Simpan Nilai</button>
+          <button type="submit" class="btn btn-primary" @if ($semuaTerkunciEkskul ?? false) disabled @endif>Simpan Nilai</button>
         </form>
       @endif
     </div>

@@ -41,6 +41,8 @@ class SekolahProfilController extends Controller
       'nip'              => 'nullable|string|size:18',
       'no_telp'          => 'nullable|string|max:20',
       'email'            => 'nullable|email|max:255',
+      'akreditasi'       => 'nullable|string|max:30',
+      'kode_pos'         => 'nullable|string|max:10',
       'libur_mingguan'   => 'nullable|array',
       'libur_mingguan.*' => 'in:Senin,Selasa,Rabu,Kamis,Jumat,Sabtu,Minggu',
     ]);
@@ -62,6 +64,8 @@ class SekolahProfilController extends Controller
       'nip'             => $request->nip,
       'no_telp'         => $request->no_telp,
       'email'           => $request->email,
+      'akreditasi'      => $request->akreditasi,
+      'kode_pos'        => $request->kode_pos,
       'libur_mingguan'  => $request->libur_mingguan ?? [],
     ];
 

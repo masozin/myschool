@@ -8,7 +8,9 @@ use App\Models\SekolahLogo;
 use App\Models\SiswaRegistrasi;
 use App\Models\SuratKategori;
 use App\Models\SuratKeluar;
+use App\Support\KopSekolah;
 use App\Support\NomorSurat;
+use App\Support\TeksCapaian;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -180,6 +182,13 @@ class SuratPindahController extends Controller
       'catatan' => 'nullable|string|max:500',
     ]);
 
+    // Catatan ikut tercetak dan dibekukan di snapshot, jadi
+    // sapu kotoran tempelan (ganti baris, markdown, dsb.)
+    // sebelum surat diterbitkan; titik akhir dipertahankan.
+    $data['catatan'] = isset($data['catatan'])
+      ? (TeksCapaian::bersihkanKalimat($data['catatan']) ?: null)
+      : null;
+
     $dasar = $this->dataDasar($registrasi);
     $kategori = $this->kategoriPindah((int) $registrasi->sekolah_id);
     $siswa = $dasar['siswa'];
@@ -271,10 +280,14 @@ class SuratPindahController extends Controller
       return $logo && file_exists($logo->absolute_path) ? $logo->absolute_path : null;
     };
 
+    $sekolah = Sekolah::with('detailTerbaru')->find($surat->sekolah_id);
+
     $pdf = Pdf::loadView('content.surat-pindah.cetak', [
       'surat' => $surat,
       'd' => $surat->data_cetak ?? [],
-      'kopPath' => $ambilPath(SekolahLogo::TIPE_KOP_POTRAIT),
+      'kopSekolah' => $sekolah
+        ? KopSekolah::data($sekolah, SekolahLogo::TIPE_KOP_POTRAIT)
+        : [],
       'ttdPath' => $ambilPath(SekolahLogo::TIPE_TTD_KS),
       'stempelPath' => $ambilPath(SekolahLogo::TIPE_STEMPEL),
     ])->setPaper('a4', 'portrait');

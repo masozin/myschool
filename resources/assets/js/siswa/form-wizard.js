@@ -93,7 +93,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
   // ── Flatpickr ─────────────────────────────────────────────────────────
   form.querySelectorAll('.flatpickr-date').forEach(el => {
-    flatpickr(el, { dateFormat: 'Y-m-d', static: true });
+    flatpickr(el, { dateFormat: 'Y-m-d', altInput: true, altFormat: 'd/m/Y', allowInput: true, static: true });
   });
 
   // ── Select2 ───────────────────────────────────────────────────────────

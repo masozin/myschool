@@ -15,55 +15,26 @@
       color: #000;
     }
 
+    .lembar {
+      page-break-after: always;
+    }
+
+    .lembar:last-child {
+      page-break-after: auto;
+    }
+
     .kop {
       text-align: center;
-      line-height: 1;
     }
 
-    .kop .kop-tengah {
-      text-align: center;
-    }
-
-    .kop .pem {
-      font-size: 12pt;
-      font-weight: bold;
-    }
-
-    .kop .dinas {
-      font-size: 12pt;
-      font-weight: bold;
-    }
-
-    .kop .sekolah {
+    .kop .nama-sekolah {
       font-size: 14pt;
       font-weight: bold;
       text-transform: uppercase;
     }
 
-    .kop .npsn {
-      font-size: 10pt;
-    }
-
-    .kop .alamat {
-      font-size: 8pt;
-    }
-
-    .kop .kop-tabel {
-      width: 100%;
-      border-collapse: collapse;
-    }
-
-    .kop .kop-tabel td {
-      vertical-align: middle;
-      padding: 0;
-    }
-
-    .kop .kop-logo {
-      width: 78px;
-    }
-
-    .kop .kop-logo img {
-      width: 72px;
+    .kop .baris-kecil {
+      font-size: 9.5pt;
     }
 
     .garis-kop {
@@ -158,48 +129,20 @@
     $tempat = $namaDesa
       ? ucwords(strtolower($namaDesa))
       : ($namaKecamatan ? ucwords(strtolower($namaKecamatan)) : null);
-    $tanggalTtd = ($tandaTerima['tanggal'] ?? null)
-      ? \Carbon\Carbon::parse($tandaTerima['tanggal'])->translatedFormat('d F Y')
-      : now()->translatedFormat('d F Y');
   @endphp
 
-  @if (!empty($tandaTerima['kop']) && file_exists($tandaTerima['kop']))
-    {{-- Kop gambar (landscape) dari menu Logo sekolah —
-         tanpa garis pembatas, gambar kop umumnya sudah
-         bergaris sendiri. --}}
-    <div class="kop"><img src="{{ $tandaTerima['kop'] }}" style="width: 100%;"></div>
-  @else
-    <div class="kop">
-      <table class="kop-tabel">
-        <tr>
-          @if (!empty($tandaTerima['logo_kabupaten']) && file_exists($tandaTerima['logo_kabupaten']))
-            <td class="kop-logo"><img src="{{ $tandaTerima['logo_kabupaten'] }}" alt="Logo kabupaten"></td>
-          @endif
-          <td class="kop-tengah">
-            <div class="pem">{{ $tandaTerima['kop_pemerintah'] }}</div>
-            <div class="dinas">DINAS PENDIDIKAN DAN KEBUDAYAAN</div>
-            <div class="sekolah">{{ $namaSekolah }}</div>
-            <div class="npsn">NPSN: {{ $sekolah->npsn ?? '-' }}
-              @if (!empty($tandaTerima['akreditasi']))
-                &middot; TERAKREDITASI {{ strtoupper($tandaTerima['akreditasi']) }}
-              @endif
-            </div>
-            @if (!empty($tandaTerima['alamat_kop']))
-              <div class="alamat">Alamat: {{ $tandaTerima['alamat_kop'] }}
-                @if ($detail?->email)
-                  &middot; Email: {{ $detail->email }}
-                @endif
-              </div>
-            @endif
-          </td>
-          @if (!empty($tandaTerima['logo_kabupaten']) && file_exists($tandaTerima['logo_kabupaten']))
-            <td class="kop-logo"></td>
-          @endif
-        </tr>
-      </table>
-    </div>
-    <div class="garis-kop"></div>
-  @endif
+  @foreach ($daftarTandaTerima as $tandaTerima)
+    <div class="lembar">
+      @php
+        $tanggalTtd = ($tandaTerima['tanggal'] ?? null)
+          ? \Carbon\Carbon::parse($tandaTerima['tanggal'])->translatedFormat('d F Y')
+          : now()->translatedFormat('d F Y');
+      @endphp
+
+  {{-- Kop bersama dari KopSekolah (gambar kop
+       landscape bila ada, selain itu kop teks
+       pemerintah berlogo Pemda). --}}
+  @include('content.kelola-bos.spj.kop', ['d' => $tandaTerima])
 
   <div class="judul">TANDA TERIMA</div>
   <div class="kegiatan">{{ $tandaTerima['kegiatan'] ?? '' }}</div>
@@ -210,7 +153,7 @@
         <th class="tengah" style="width: 28px;">No</th>
         <th>Nama Penerima</th>
         <th style="width: 105px;">Pangkat/Gol</th>
-        <th style="width: 105px;">NIK</th>
+        <th style="width: 105px;">NPWP</th>
         <th class="tengah" style="width: 38px;">Vol</th>
         <th class="angka" style="width: 88px;">Satuan (Rp)</th>
         <th class="angka" style="width: 98px;">Jumlah (Rp)</th>
@@ -225,7 +168,7 @@
           <td class="tengah">{{ $loop->iteration }}</td>
           <td>{{ $r['nama'] }}</td>
           <td>{{ $r['pangkat_gol'] ?: '-' }}</td>
-          <td>{{ $r['nik'] ?: '-' }}</td>
+          <td>{{ $r['npwp'] ?: '-' }}</td>
           <td class="tengah">{{ $r['volume'] ?: '-' }}</td>
           <td class="angka">{{ $rp($r['satuan']) }}</td>
           <td class="angka">{{ $rp($r['jumlah']) }}</td>
@@ -283,6 +226,8 @@
       </td>
     </tr>
   </table>
+    </div>
+  @endforeach
 </body>
 
 </html>

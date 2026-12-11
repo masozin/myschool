@@ -22,56 +22,29 @@
 
     .kop {
       text-align: center;
-      line-height: 1;
-    }
-
-    .kop .kop-tengah {
-      text-align: center;
     }
 
     .kop .pem {
-      font-size: 12pt;
+      font-size: 13pt;
       font-weight: bold;
     }
 
     .kop .dinas {
-      font-size: 12pt;
+      font-size: 13pt;
       font-weight: bold;
     }
 
     .kop .sekolah {
-      font-size: 14pt;
+      font-size: 15pt;
       font-weight: bold;
     }
 
-    .kop .npsn {
-      font-size: 10pt;
-    }
-
-    .kop .alamat {
-      font-size: 8pt;
+    .kop .kecil {
+      font-size: 9.5pt;
     }
 
     .kop img {
       width: 100%;
-    }
-
-    .kop .kop-tabel {
-      width: 100%;
-      border-collapse: collapse;
-    }
-
-    .kop .kop-tabel td {
-      vertical-align: middle;
-      padding: 0;
-    }
-
-    .kop .kop-logo {
-      width: 78px;
-    }
-
-    .kop .kop-logo img {
-      width: 72px;
     }
 
     .garis-kop {
@@ -537,7 +510,8 @@
     </div>
   @endif
 
-  @if (in_array($jenis, ['nota', 'paket'], true))
+  @if (in_array($jenis, ['nota', 'paket', 'nota-massal'], true))
+    @foreach ($jenis === 'nota-massal' ? ($daftarD ?? []) : [$d] as $d)
     <div class="dokumen">
       {{-- Nota kontan mengikuti bentuk buku nota (contoh
            pemilik 2026-12-02): nama toko di kiri, tanggal +
@@ -575,6 +549,7 @@
               <div>Telp. {{ $d['toko']['no_hp'] }}</div>
             @endif
             <div style="margin-top: 6px;">No. Nota : ............................</div>
+            <div style="margin-top: 2px;">No. Bukti : {{ $d['no_bukti'] ?? '-' }}</div>
           </td>
           <td style="vertical-align: top;">
             <div style="font-size: 8.5pt;">{{ $tglNotaPanjang }}</div>
@@ -647,6 +622,7 @@
         </tr>
       </table>
     </div>
+    @endforeach
   @endif
 </body>
 

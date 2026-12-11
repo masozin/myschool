@@ -50,6 +50,9 @@
                     @if ($c['kurang_mapel'] !== [])
                       <div class="small text-danger">Kurang: {{ implode(', ', $c['kurang_mapel']) }}</div>
                     @endif
+                    @if (($c['deskripsi_kurang'] ?? []) !== [])
+                      <div class="small text-danger">Deskripsi kosong: {{ implode(', ', $c['deskripsi_kurang']) }}</div>
+                    @endif
                   @endif
                 </td>
                 <td>
@@ -106,7 +109,7 @@
           </tbody>
         </table>
       </div>
-      <p class="text-muted mb-0">Kehadiran dianggap terisi bila ada rekap presensi semester ini atau angka ketidakhadiran diisi manual di halaman Kehadiran. Nilai Rapor "Lengkap" berarti nilai rapor sudah terbentuk untuk semua mapel yang wajib bagi siswa itu (varian agama lain tidak dihitung). Kokurikuler terisi bila narasi/deskripsi kokurikuler siswa sudah ditulis koordinator.</p>
+      <p class="text-muted mb-0">Kehadiran dianggap terisi bila ada rekap presensi semester ini atau angka ketidakhadiran diisi manual di halaman Kehadiran. Nilai Rapor "Lengkap" berarti nilai rapor sudah terbentuk untuk semua mapel yang wajib bagi siswa itu (varian agama lain tidak dihitung) DAN deskripsi capaiannya terisi — nilai dari sumatif akhir saja belum punya deskripsi, jadi belum dianggap lengkap. Kokurikuler terisi bila narasi/deskripsi kokurikuler siswa sudah ditulis koordinator.</p>
     </div>
   </div>
 

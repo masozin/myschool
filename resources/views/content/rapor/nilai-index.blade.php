@@ -38,7 +38,7 @@
                 @php($pr = $progres[$p->id] ?? null)
                 <tr>
                   <td>{{ $loop->iteration }}</td>
-                  <td><span class="fw-semibold">{{ $p->mapping?->masterMapel?->nama ?? '-' }}</span></td>
+                  <td><span class="fw-semibold">{{ $p->namaMapelTampil() }}</span></td>
                   <td>{{ $p->rombel?->nama_rombel ?? '-' }}</td>
                   <td>
                     @if ($pr)
@@ -55,7 +55,18 @@
                       <span class="badge {{ $pr['kelas'] }}">{{ $pr['status'] }}</span>
                     @endif
                   </td>
-                  <td><a href="{{ route('rapor.nilai.grid', $p->id) }}" class="btn btn-primary btn-sm text-nowrap"><i class="ri ri-edit-line me-1"></i>Isi Nilai</a></td>
+                  <td>
+                    @if (isset($pilihanSeni[$p->id]) && !empty($pilihanSeni[$p->id]['langsung']))
+                      {{-- Cabang seni sudah dipilih: Isi langsung menuju
+                           pengampu cabangnya; Ganti membuka modal pilihan. --}}
+                      <div class="d-flex gap-2">
+                        <a href="{{ $pilihanSeni[$p->id]['langsung'] }}" class="btn btn-primary btn-sm text-nowrap"><i class="ri ri-edit-line me-1"></i>Isi Nilai</a>
+                        <button type="button" class="btn btn-outline-secondary btn-sm text-nowrap btn-ganti-seni" data-sumber="{{ $p->id }}"><i class="ri ri-exchange-line me-1"></i>Ganti</button>
+                      </div>
+                    @else
+                      <a href="{{ route('rapor.nilai.grid', $p->id) }}" class="btn btn-primary btn-sm text-nowrap btn-isi-nilai" @if (isset($pilihanAgama[$p->id])) data-pintu="agama" data-sumber="{{ $p->id }}" @elseif (isset($pilihanSeni[$p->id])) data-pintu="seni" data-sumber="{{ $p->id }}" @endif><i class="ri ri-edit-line me-1"></i>Isi Nilai</a>
+                    @endif
+                  </td>
                 </tr>
               @endforeach
             </tbody>
@@ -64,5 +75,160 @@
       @endif
     </div>
   </div>
+
+  {{-- Modal pintu masuk: pilih agama (kelas campuran) / cabang seni.
+       Data pilihan disusun server di RaporNilaiController::index. --}}
+  <div class="modal fade" id="modal-pintu-agama" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Pilih Agama yang Akan Diisi</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <div class="modal-body">
+          <p class="text-muted" id="pintu-agama-konteks"></p>
+          <div class="alert alert-danger py-2 d-none" id="pintu-agama-galat"></div>
+          <div class="d-grid gap-2" id="pintu-agama-daftar"></div>
+          <hr>
+          <p class="text-muted small mb-0">Mapel induk hanya payung sehingga tidak diisi nilai — nilai agama tinggal di mapel khusus masing-masing siswa.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" id="modal-pintu-seni" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Pilih Cabang Seni</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <div class="modal-body">
+          <p class="text-muted" id="pintu-seni-konteks"></p>
+          <div class="alert alert-warning py-2 d-none" id="pintu-seni-peringatan">
+            <strong>Mengganti cabang tidak memindahkan nilai.</strong> Nilai yang sudah terisi di cabang lama tetap tercatat dan tercetak sebagai cabang lama — yang berubah hanya tujuan tombol Isi Nilai mulai sekarang. Bila cabang baru juga diisi untuk siswa yang sama, rapor, leger, dan SKL siswa itu dapat memuat dua baris seni. Ganti hanya bila pilihan sebelumnya memang keliru.
+          </div>
+          <div class="alert alert-danger py-2 d-none" id="pintu-seni-galat"></div>
+          <div class="d-grid gap-2" id="pintu-seni-daftar"></div>
+          <hr>
+          <p class="text-muted small mb-0">Mapel induk hanya payung sehingga tidak diisi nilai — nilai seni tinggal di mapel cabangnya.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="application/json" id="data-pintu-agama">{!! json_encode($pilihanAgama) !!}</script>
+  <script type="application/json" id="data-pintu-seni">{!! json_encode($pilihanSeni) !!}</script>
+  <script>
+    // Pintu masuk mapel bercabang (perintah pemilik 2026-12-09):
+    // agama umum berkelas campuran memilih agama yang akan
+    // diisi (pengampu khususnya dibuatkan otomatis bila belum
+    // ada); seni gabungan memilih cabangnya (tersimpan lewat
+    // endpoint cabang yang sama, lalu masuk ke halaman nilai).
+    document.addEventListener('DOMContentLoaded', function () {
+      var csrf = '{{ csrf_token() }}';
+      var dataAgama = JSON.parse(document.getElementById('data-pintu-agama').textContent || '{}');
+      var dataSeni = JSON.parse(document.getElementById('data-pintu-seni').textContent || '{}');
+      var urlBuatTpl = @json(route('rapor.nilai.agama_pengampu', '__ID__'));
+      var urlSeniTpl = @json(route('rapor.nilai.seni_pengampu', '__ID__'));
+
+      function galat(idEl, msg) {
+        var el = document.getElementById(idEl);
+        el.textContent = msg;
+        el.classList.remove('d-none');
+      }
+
+      document.querySelectorAll('.btn-isi-nilai[data-pintu]').forEach(function (btn) {
+        btn.addEventListener('click', function (e) {
+          e.preventDefault();
+          var sumber = btn.getAttribute('data-sumber');
+          var tujuan = btn.getAttribute('href');
+          if (btn.getAttribute('data-pintu') === 'agama') {
+            bukaAgama(sumber, dataAgama[sumber]);
+          } else {
+            bukaSeni(sumber, dataSeni[sumber]);
+          }
+        });
+      });
+
+      // Satu tombol pilihan cabang (dipakai modal agama & seni):
+      // ber-URL langsung menuju pengampu cabangnya; ber-master_id
+      // membuatkan pengampunya dulu lewat endpoint pasangannya.
+      function tombolPilihan(pil, buatTpl, sumber, galatId) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn btn-outline-primary d-flex justify-content-between align-items-center';
+        b.innerHTML = '<span></span><span class="badge bg-label-primary"></span>';
+        b.children[0].textContent = pil.label;
+        if (pil.terpilih) {
+          b.children[1].textContent = 'Sedang dipakai';
+          b.children[1].className = 'badge bg-label-success';
+        } else {
+          b.children[1].textContent = pil.jumlah ? pil.jumlah + ' siswa' : (pil.catatan || '');
+        }
+        if (pil.catatan) {
+          b.disabled = true;
+          b.title = pil.catatan;
+        } else if (pil.url) {
+          b.addEventListener('click', function () { window.location.href = pil.url; });
+        } else if (pil.master_id) {
+          b.addEventListener('click', function () {
+            b.disabled = true;
+            fetch(buatTpl.replace('__ID__', sumber), {
+              method: 'POST',
+              headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json', 'Content-Type': 'application/json' },
+              body: JSON.stringify({ master_id: pil.master_id })
+            }).then(function (r) {
+              return r.json().then(function (j) { return { ok: r.ok, data: j }; });
+            }).then(function (hasil) {
+              if (!hasil.ok) {
+                b.disabled = false;
+                galat(galatId, hasil.data.message || 'Pengampu cabangnya belum bisa dibuat.');
+                return;
+              }
+              window.location.href = hasil.data.url;
+            }).catch(function () {
+              b.disabled = false;
+              galat(galatId, 'Terjadi gangguan. Coba lagi.');
+            });
+          });
+        }
+        return b;
+      }
+
+      function bukaAgama(sumber, data) {
+        if (!data) return;
+        document.getElementById('pintu-agama-konteks').textContent = data.konteks;
+        document.getElementById('pintu-agama-galat').classList.add('d-none');
+        var daftar = document.getElementById('pintu-agama-daftar');
+        daftar.innerHTML = '';
+        data.pilihan.forEach(function (pil) {
+          daftar.appendChild(tombolPilihan(pil, urlBuatTpl, sumber, 'pintu-agama-galat'));
+        });
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-pintu-agama')).show();
+      }
+
+      function bukaSeni(sumber, data, modeGanti) {
+        if (!data) return;
+        document.getElementById('pintu-seni-konteks').textContent = data.konteks;
+        document.getElementById('pintu-seni-galat').classList.add('d-none');
+        document.getElementById('pintu-seni-peringatan').classList.toggle('d-none', !modeGanti);
+        var daftar = document.getElementById('pintu-seni-daftar');
+        daftar.innerHTML = '';
+        data.pilihan.forEach(function (pil) {
+          daftar.appendChild(tombolPilihan(pil, urlSeniTpl, sumber, 'pintu-seni-galat'));
+        });
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-pintu-seni')).show();
+      }
+
+      document.querySelectorAll('.btn-ganti-seni').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var sumber = btn.getAttribute('data-sumber');
+          bukaSeni(sumber, dataSeni[sumber], true);
+        });
+      });
+
+    });
+  </script>
 
 @endsection

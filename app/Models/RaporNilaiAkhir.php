@@ -19,6 +19,11 @@ class RaporNilaiAkhir extends Model
     return $this->belongsTo(MapelMaster::class, 'mapel_master_id');
   }
 
+  public function pengampu(): BelongsTo
+  {
+    return $this->belongsTo(Pengampu::class, 'pengampu_id');
+  }
+
   public function siswa(): BelongsTo
   {
     return $this->belongsTo(Siswa::class);

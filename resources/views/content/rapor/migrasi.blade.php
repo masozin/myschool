@@ -3,6 +3,7 @@
 @section('title', 'Migrasi eRapor')
 
 @section('content')
+  @include('content.rapor.partials.penanda-proses')
 
   @if (session('success'))
     <div class="alert alert-success">{{ session('success') }}</div>
@@ -18,6 +19,9 @@
     <div class="alert alert-success">
       <h6 class="alert-heading mb-2">Migrasi selesai</h6>
       <ul class="mb-2">
+        @if ((session('hasil_migrasi')['dilewati_finalisasi'] ?? 0) > 0)
+          <li class="text-danger"><strong>{{ number_format(session('hasil_migrasi')['dilewati_finalisasi']) }}</strong> isian dilewati karena rombelnya sudah difinalisasi (tidak disentuh).</li>
+        @endif
         <li>Nilai akhir: <strong>{{ number_format(session('hasil_migrasi')['nilai_dibuat']) }}</strong> dibuat,
           <strong>{{ number_format(session('hasil_migrasi')['nilai_diperbarui']) }}</strong> draf kosong terisi,
           <strong>{{ number_format(session('hasil_migrasi')['nilai_sudah_ada']) }}</strong> sudah ada (tidak ditimpa).</li>
@@ -74,7 +78,7 @@
         <div class="col-md-6">
           <h6>Yang dipindahkan</h6>
           <ul>
-            <li>Nilai akhir + deskripsi capaian per mapel (masuk sebagai FINAL)</li>
+            <li>Nilai akhir + deskripsi capaian per mapel (masuk sebagai nilai terkunci)</li>
             <li>Ketidakhadiran (sakit / izin / tanpa keterangan)</li>
             <li>Catatan wali kelas</li>
             <li>Keputusan kenaikan / kelulusan (semester genap)</li>
@@ -111,11 +115,12 @@
         <li>Khusus berkas .rsp dari tahun lama: semester, rombel, dan anggota rombel yang belum ada di MySchool akan <strong>dibuat dari data backup itu sendiri</strong> saat Terapkan (di pratinjau ditampilkan sebagai angka rencana, belum disimpan).</li>
         <li>Tekan <strong>Terapkan Migrasi</strong> di halaman pratinjau. Untuk berkas .sql ada cek otomatis sesudahnya: nilai Pendidikan Agama Aisyah Noor Al Khummayro semester 2025/2026 Genap harus terbaca 85.</li>
       </ol>
-      <form method="POST" action="{{ route('rapor.migrasi.unggah') }}" enctype="multipart/form-data">
+      <form method="POST" action="{{ route('rapor.migrasi.unggah') }}" enctype="multipart/form-data" class="form-proses">
         @csrf
         <div class="mb-3">
           <label class="form-label" for="berkas">Berkas sumber (.sql atau .rsp)</label>
           <input type="file" class="form-control" id="berkas" name="berkas" accept=".sql,.rsp" required>
+          <div class="form-text">Format berkas: .sql (eRapor AIO) atau .rsp (eRapor SP) — maksimal 30 MB.</div>
         </div>
         <button type="submit" class="btn btn-primary">Unggah &amp; Baca Berkas</button>
       </form>

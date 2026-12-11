@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Imports\KalenderPendidikanImport;
 use App\Imports\KalenderPendidikanWorkbook;
 use App\Models\KalenderPendidikan;
+use App\Models\Sekolah;
 use App\Models\SekolahDetail;
 use App\Models\SekolahLogo;
 use App\Models\Semester;
@@ -16,6 +17,7 @@ use PhpOffice\PhpSpreadsheet\Style\Conditional;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Cell\DataValidation;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx as XlsxWriter;
+use App\Support\KopSekolah;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\Request;
@@ -476,14 +478,16 @@ class KalenderPendidikanController extends Controller
       ->map(fn($b) => $this->bangunBulanTabel($tahunAkhir, $b, $data, $liburMingguan))
       ->all();
 
-    // Kop surat: pakai gambar kop potrait yang sudah diupload sekolah kalau
-    // ada. Kalau belum ada, view akan menampilkan kotak penanda "KOP SEKOLAH"
-    // sebagai gantinya (lihat cetak-tabel.blade.php).
+    // Kop surat dari susunan bersama KopSekolah:
+    // gambar kop potrait bila sekolah mengunggahnya,
+    // selain itu kop teks pemerintah (bukan lagi
+    // kotak penanda).
     $sekolahId = Auth::user()?->ptk?->sekolah_id;
 
-    $kopLogo = SekolahLogo::where('sekolah_id', $sekolahId)
-      ->where('tipe', SekolahLogo::TIPE_KOP_POTRAIT)
-      ->first();
+    $sekolah = Sekolah::with('detailTerbaru')->find($sekolahId);
+    $kopSekolah = $sekolah
+      ? KopSekolah::data($sekolah, SekolahLogo::TIPE_KOP_POTRAIT)
+      : [];
 
     // Kepala Sekolah untuk TTD: ambil dari data sekolah terbaru, TIDAK
     // dikunci ke semester tertentu (konsisten dengan keputusan sebelumnya
@@ -506,7 +510,7 @@ class KalenderPendidikanController extends Controller
       'warnaJenis'     => self::WARNA_JENIS_PDF,
       'totalGanjil'    => $this->totalSemesterTabel($bulanGanjil),
       'totalGenap'     => $this->totalSemesterTabel($bulanGenap),
-      'kopUrl'         => $kopLogo?->absolute_path,
+      'kopSekolah'     => $kopSekolah,
       'kepalaSekolah'  => $sekolahDetail->kepala_sekolah ?? '-',
       'nipKepsek'      => $sekolahDetail->nip ?? '-',
       'tempatTtd'      => $tempatTtd,

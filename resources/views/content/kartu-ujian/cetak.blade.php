@@ -1,7 +1,7 @@
 <style>
   @page {
-    margin: 12mm 10mm;
-    size: A4 portrait;
+    margin: {{ ($pengaturan['kertas'] ?? 'a4') === 'f4' ? '8mm 10mm' : '12mm 10mm' }};
+    size: {{ ($pengaturan['kertas'] ?? 'a4') === 'f4' ? '215mm 330mm' : 'A4 portrait' }};
   }
 
   body {
@@ -10,7 +10,8 @@
     color: #12233f;
   }
 
-  /* Kisi kartu memakai TABEL (2 kolom x 4 baris per halaman A4),
+  /* Kisi kartu memakai TABEL (2 kolom; 4 baris per halaman A4,
+     5 baris per halaman F4 dengan margin lebih tipis),
      sama seperti Kartu Pelajar — float tidak bisa diandalkan
      di DomPDF. Tinggi kartu TETAP (bukan min-height): blok tanda
      tangan memakai position absolute yang di DomPDF hanya

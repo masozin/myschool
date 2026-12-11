@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\BkuExport;
+use App\Exports\SpjDocxExporter;
+use Maatwebsite\Excel\Facades\Excel;
 use App\Models\BosAnggaran;
 use App\Models\BosDokumenBarangNomor;
 use App\Models\BosKasNota;
@@ -26,6 +29,7 @@ use App\Models\Ptk;
 use App\Models\RombelAnggota;
 use App\Models\Sekolah;
 use App\Models\SekolahLogo;
+use App\Support\KopSekolah;
 use App\Support\Terbilang;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
@@ -60,18 +64,8 @@ class KelolaBosController extends Controller
 {
   /** Nama bulan untuk pemilih jadwal (id_periode ARKAS 81–92). */
   private const NAMA_BULAN = [
-    1 => 'Januari',
-    'Februari',
-    'Maret',
-    'April',
-    'Mei',
-    'Juni',
-    'Juli',
-    'Agustus',
-    'September',
-    'Oktober',
-    'November',
-    'Desember',
+    1 => 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
   ];
 
   /** Jenis BKU belanja (Kas Keluar dkk.) untuk realisasi. */
@@ -913,8 +907,7 @@ class KelolaBosController extends Controller
     $grupScope = null;
     foreach ($kelompok as $k) {
       if (($tahunReq === null || $k['tahun'] === $tahunReq)
-        && ($sumberReq === null || $k['sumber'] === $sumberReq)
-      ) {
+        && ($sumberReq === null || $k['sumber'] === $sumberReq)) {
         $grupScope = $k;
         break;
       }
@@ -1128,6 +1121,7 @@ class KelolaBosController extends Controller
     $tanpaCari = $request->input('tanpa');
     $adaCari = $request->filled('cari') || $request->filled('tanpa');
 
+
     $kodeRekeningAda = BosRefAcuanBarang::query()
       ->when($terbatasRekening, fn($x) => $x->whereIn('kode_rekening', $rekeningTerpakai))
       ->when($tahunEfektif !== null, fn($x) => $x->where('tahun', $tahunEfektif))
@@ -1181,6 +1175,47 @@ class KelolaBosController extends Controller
     // kode barang gabungan dipecah kepala + ekor (ekor
     // = kode rekening tanpa titik). Kata pencarian
     // disorot dengan <mark> pada nama barang & kode.
+    // Kolom Kode Kegiatan: kegiatan yang benar-benar
+    // pernah dipakai membelanjakan barang ini di kertas
+    // kerja (semua sekolah pada basis data ini) —
+    // pertama menurut barang persisnya (id_barang),
+    // cadangannya menurut rekening barang itu; yang
+    // ditampilkan yang paling sering dipakai. Kode
+    // hanya dipakai bila kode itu ada di daftar
+    // kegiatan tahun katalog barangnya, karena makna
+    // kode kegiatan bisa bergeser antar tahun; nama
+    // kegiatannya diambil dari tahun yang sama.
+    $halamanIni = $baris->getCollection();
+    $hitungPasangan = function (string $kolom, array $nilai) {
+      if ($nilai === []) {
+        return collect();
+      }
+      return BosRapbs::query()
+        ->join('bos_ref_kode', 'bos_ref_kode.id_ref_kode', '=', 'bos_rapbs.id_ref_kode')
+        ->whereIn('bos_rapbs.' . $kolom, $nilai)
+        ->groupBy('bos_rapbs.' . $kolom, 'bos_ref_kode.id_kode')
+        ->selectRaw('bos_rapbs.' . $kolom . ' as kunci, bos_ref_kode.id_kode as kode_kegiatan, COUNT(*) as jumlah')
+        ->orderByDesc('jumlah')
+        ->get()
+        ->groupBy('kunci');
+    };
+    $pasanganBarang = $hitungPasangan('id_barang', $halamanIni->pluck('id_barang')->filter()->unique()->all());
+    $pasanganRekening = $hitungPasangan('kode_rekening', $halamanIni->pluck('kode_rekening')->filter()->unique()->all());
+    $kodeKandidat = collect($pasanganBarang)->flatten()
+      ->merge(collect($pasanganRekening)->flatten())
+      ->pluck('kode_kegiatan')->unique()->all();
+    $namaKegiatan = [];
+    $tahunHalaman = $halamanIni->pluck('tahun')->filter()->unique()->all();
+    if ($kodeKandidat !== [] && $tahunHalaman !== []) {
+      foreach (BosRefKode::whereIn('id_kode', $kodeKandidat)->whereIn('tahun', $tahunHalaman)->get(['id_kode', 'uraian_kode', 'tahun']) as $rk) {
+        $namaKegiatan[(int) $rk->tahun][$rk->id_kode] = $rk->uraian_kode;
+      }
+    }
+    $namaRekeningTahun = [];
+    foreach (BosRefRekening::whereIn('kode_rekening', $halamanIni->pluck('kode_rekening')->filter()->unique()->all())->get(['kode_rekening', 'nama_rekening', 'tahun']) as $rr) {
+      $namaRekeningTahun[$rr->kode_rekening][(int) $rr->tahun] = $rr->nama_rekening;
+    }
+
     $cari = $request->input('cari');
     foreach ($baris->getCollection() as $b) {
       $nama = (string) ($b->nama_barang ?? '');
@@ -1200,11 +1235,30 @@ class KelolaBosController extends Controller
         ? (str_ends_with($modeCari, 'lengkap') ? $this->sorotTeks($jalur, $cari) : e($jalur))
         : null;
 
-      $bagianKode = explode('-', (string) ($b->id_barang ?? ''), 2);
-      $b->kode_html = $this->sorotTeks($bagianKode[0] !== '' ? $bagianKode[0] : '-', $cari);
-      $b->kode_ekor_html = isset($bagianKode[1]) && $bagianKode[1] !== ''
-        ? $this->sorotTeks($bagianKode[1], $cari) : null;
       $b->rekening_html = $this->sorotTeks((string) ($b->kode_rekening ?? '-'), $cari);
+      $perKode = $namaRekeningTahun[$b->kode_rekening] ?? [];
+      $b->nama_rekening = $perKode[(int) $b->tahun] ?? ($perKode === [] ? null : end($perKode));
+      // Sah di ARKAS hanya bila kode rekeningnya ada di
+      // daftar rekening (ref_rekening) pada tahun
+      // katalog barang itu sendiri; katalog nasional
+      // memuat kode dari bagan yang lebih luas.
+      $b->rekening_ada = isset($perKode[(int) $b->tahun]);
+      $kegiatanTerpilih = null;
+      foreach ([$pasanganBarang->get($b->id_barang), $pasanganRekening->get($b->kode_rekening)] as $daftarPasangan) {
+        if (!$daftarPasangan) {
+          continue;
+        }
+        foreach ($daftarPasangan as $pasangan) {
+          if (isset($namaKegiatan[(int) $b->tahun][$pasangan->kode_kegiatan])) {
+            $kegiatanTerpilih = $pasangan;
+            break 2;
+          }
+        }
+      }
+      $b->kegiatan_kode = $kegiatanTerpilih?->kode_kegiatan;
+      $b->kegiatan_nama = $kegiatanTerpilih
+        ? ($namaKegiatan[(int) $b->tahun][$kegiatanTerpilih->kode_kegiatan] ?? null) : null;
+      $b->kegiatan_jumlah = $kegiatanTerpilih?->jumlah;
     }
 
     return view('content.kelola-bos.referensi-barang', $konteks + [
@@ -1246,6 +1300,24 @@ class KelolaBosController extends Controller
    * SUBSTRING_INDEX hanya ada di MySQL/MariaDB; di
    * mesin lain sasaran nama barang jatuh ke nama
    * lengkap.
+   *
+   * Kode khusus per kata pada isian pencarian:
+   *   "kata" / "dua kata" = kata/frasa utuh berdiri
+   *     sendiri; kata* = ada kata berawalan kata itu;
+   *     *kata = ada kata berakhiran kata itu;
+   *     *kata* = mengandung kata itu di mana saja;
+   *     #kata = kecualikan (setara isian $tanpa);
+   *     # menerima pola juga: #kata* = tidak ada
+   *     kata berawalan kata itu, #"kata" = tanpa
+   *     kata utuh itu. Tanda * di tengah (kata*akhir)
+   *     berarti SATU kata yang berawalan kata dan
+   *     berakhiran akhir. Semua istilah positif
+   *     harus cocok sekaligus (DAN), pengecualian
+   *     menyaring hasil akhirnya.
+   *   Kata biasa mengikuti mode di atas. Untuk kode
+   *   utuh/awalan/akhiran, tanda pisah pada sasaran
+   *   (-, /, kurung) diseragamkan menjadi spasi dan
+   *   sasaran diapit spasi sebelum dicocokkan.
    */
   private function terapkanCariBarang($kueri, mixed $cari, string $mode = 'kata-barang', mixed $tanpa = null): void
   {
@@ -1265,21 +1337,91 @@ class KelolaBosController extends Controller
     $modeKata = str_starts_with($mode, 'kata');
     $esc = fn(string $teks) => str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $teks);
 
+    $polaGlob = function (string $token) use ($esc): string {
+      return '% ' . implode('%', array_map($esc, explode('*', $token))) . ' %';
+    };
+    preg_match_all('/(#)?"([^"]+)"|(\S+)/u', $cari, $cocok, PREG_SET_ORDER);
+    $istilah = [];
+    $kecualiMentah = [];
+    $kecualiPola = [];
     if ($tanpa !== '') {
-      $kueri->whereRaw("{$sasaran} NOT LIKE ?", ['%' . $esc($tanpa) . '%']);
+      $kecualiMentah[] = $tanpa;
     }
-    if ($cari === '') {
+    foreach ($cocok as $c) {
+      $negasi = ($c[1] ?? '') === '#';
+      if (($c[2] ?? '') !== '') {
+        if ($negasi) {
+          $kecualiPola[] = '% ' . $esc($c[2]) . ' %';
+        } else {
+          $istilah[] = ['utuh', $c[2]];
+        }
+        continue;
+      }
+      $token = $c[3] ?? '';
+      if ($token === '') {
+        continue;
+      }
+      if (!$negasi && str_starts_with($token, '#') && strlen($token) > 1) {
+        $negasi = true;
+        $token = substr($token, 1);
+      }
+      if ($token === '') {
+        continue;
+      }
+      if ($negasi) {
+        if (str_contains($token, '*')) {
+          $kecualiPola[] = $polaGlob($token);
+        } else {
+          $kecualiMentah[] = $token;
+        }
+        continue;
+      }
+      $diAwal = str_starts_with($token, '*');
+      $diAkhir = str_ends_with($token, '*') && strlen($token) > 1;
+      $inti = trim($token, '*');
+      if ($inti === '') {
+        continue;
+      }
+      if (str_contains($inti, '*')) {
+        $istilah[] = ['glob', $token];
+      } elseif ($diAwal && $diAkhir) {
+        $istilah[] = ['mengandung', $inti];
+      } elseif ($diAwal) {
+        $istilah[] = ['akhiran', $inti];
+      } elseif ($diAkhir) {
+        $istilah[] = ['awalan', $inti];
+      } else {
+        $istilah[] = ['biasa', $token];
+      }
+    }
+    $norm = "CONCAT(' ', REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE({$sasaran}, '-', ' '), '/', ' '), '(', ' '), ')', ' '), '[', ' '), ']', ' '), ' ')";
+    foreach ($kecualiMentah as $kataKecuali) {
+      $kueri->whereRaw("{$sasaran} NOT LIKE ?", ['%' . $esc($kataKecuali) . '%']);
+    }
+    foreach ($kecualiPola as $polaKecuali) {
+      $kueri->whereRaw("{$norm} NOT LIKE ?", [$polaKecuali]);
+    }
+    if ($istilah === []) {
       return;
     }
 
-    $kataList = preg_split('/\s+/', $cari) ?: [];
-    $kueri->where(function ($y) use ($cari, $kataList, $sasaran, $modeKata, $esc) {
+    $kueri->where(function ($y) use ($cari, $istilah, $sasaran, $norm, $modeKata, $esc, $polaGlob) {
       $y->where('id_barang', 'like', '%' . $cari . '%')
         ->orWhere('kode_rekening', 'like', '%' . $cari . '%')
-        ->orWhere(function ($z) use ($kataList, $sasaran, $modeKata, $esc) {
-          foreach ($kataList as $kata) {
+        ->orWhere(function ($z) use ($istilah, $sasaran, $norm, $modeKata, $esc, $polaGlob) {
+          foreach ($istilah as [$jenis, $kata]) {
             $e = $esc($kata);
-            if (!$modeKata) {
+            if ($jenis === 'utuh') {
+              $z->whereRaw("{$norm} LIKE ?", ['% ' . $e . ' %']);
+            } elseif ($jenis === 'awalan') {
+              $z->whereRaw("{$norm} LIKE ?", ['% ' . $e . '%']);
+            } elseif ($jenis === 'akhiran') {
+              $z->whereRaw("{$norm} LIKE ?", ['%' . $e . ' %']);
+            } elseif ($jenis === 'glob') {
+              $z->whereRaw("{$norm} LIKE ?", [$polaGlob($kata)]);
+            } elseif ($jenis === 'mengandung') {
+              $z->whereRaw("{$sasaran} LIKE ?", ['%' . $e . '%']);
+            } elseif (!$modeKata) {
               $z->whereRaw("{$sasaran} LIKE ?", ['%' . $e . '%']);
             } else {
               $z->where(function ($w) use ($e, $sasaran) {
@@ -1837,6 +1979,13 @@ class KelolaBosController extends Controller
     $urutKunci = $urut ? $request->input('urut') : 'tanggal';
     $arah = $this->arah($request);
 
+    // Jumlah baris per halaman dari pemilih di halaman
+    // BKU (permintaan pemilik 2026-12-05); nilai di luar
+    // daftar pilihan kembali ke bawaan 25.
+    $perHalaman = in_array($request->integer('per_page'), [25, 50, 100, 200], true)
+      ? $request->integer('per_page')
+      : 25;
+
     // Bawaan halaman (pengguna belum memilih urutan apa
     // pun): kronologis menaik seperti buku kas — tanggal
     // naik, seri tanggal sama menurut id naik (keputusan
@@ -1878,7 +2027,7 @@ class KelolaBosController extends Controller
         LIMIT 1) as nama_rekening")
       ->orderBy($urut ?? 'bos_kas_umum.tanggal_transaksi', $arah)
       ->orderBy('bos_kas_umum.id', $urut ? 'desc' : $arah)
-      ->paginate(25)
+      ->paginate($perHalaman)
       ->withQueryString();
 
     // Jumlah penerima SPJ (Fase 2) per baris belanja di
@@ -1940,11 +2089,16 @@ class KelolaBosController extends Controller
     if ($kunciHalaman->isNotEmpty()) {
       $statistikPenerima = BosSpjPenerima::where('sekolah_id', $sekolahId)
         ->whereIn('grup_kunci', $kunciHalaman)
-        ->selectRaw('grup_kunci, COUNT(*) AS jumlah, SUM(CASE WHEN selesai THEN 1 ELSE 0 END) AS jumlah_selesai, SUM(CASE WHEN jenis = \'orang\' THEN 1 ELSE 0 END) AS jumlah_orang')
+        ->selectRaw('grup_kunci, COUNT(*) AS jml_penerima, SUM(CASE WHEN selesai THEN 1 ELSE 0 END) AS jumlah_selesai, SUM(CASE WHEN jenis = \'orang\' THEN 1 ELSE 0 END) AS jumlah_orang')
         ->groupBy('grup_kunci')
         ->get()
         ->mapWithKeys(fn($r) => [$r->grup_kunci => [
-          'jumlah' => (int) $r->jumlah,
+          // Alias TIDAK boleh 'jumlah': model BosSpjPenerima
+          // punya accessor getJumlahAttribute (volume x
+          // satuan) yang menimpa atribut hasil agregat,
+          // sehingga jumlah terbaca 0 dan status tampil
+          // grup selalu jatuh ke status meta.
+          'jumlah' => (int) $r->jml_penerima,
           'jumlah_selesai' => (int) $r->jumlah_selesai,
           'jumlah_orang' => (int) $r->jumlah_orang,
         ]])
@@ -1994,10 +2148,6 @@ class KelolaBosController extends Controller
           'nomor_va' => $meta->nomor_va ?? null,
           'kategori' => $this->kategoriGrup($grupPerKunci[$kunci] ?? [], $meta)['efektif'],
           'jumlah_penerima_orang' => (int) ($stat['jumlah_orang'] ?? 0),
-          // Grup SIPLah tidak memerlukan Dokumen Pembelian
-          // Barang (dokumennya terbit dari SIPLah sendiri).
-          'siplah' => collect($grupPerKunci[$kunci] ?? [])
-            ->contains(fn($r) => !empty($r->is_beli_di_siplah)),
         ];
       }
     }
@@ -2176,6 +2326,7 @@ class KelolaBosController extends Controller
 
   /** Memo penandatangan per sekolah selama satu request. */
   private array $memoPenandatangan = [];
+  private array $memoNomorKwitansi = [];
 
   /** Peta baris → kunci grup manual ('manual:{id}') untuk sekumpulan id baris. */
   private function petaGrupManual(int $sekolahId, array $barisIds): array
@@ -2295,6 +2446,28 @@ class KelolaBosController extends Controller
   /** Posisi grup (1-based) di antara semua grup belanja sekolah pada tahun itu. */
   private function nomorUrutKwitansi(int $sekolahId, string $kunciGrup, int $tahun): int
   {
+    return $this->petaNomorKwitansiTahun($sekolahId, $tahun)[$kunciGrup] ?? 0;
+  }
+
+  /**
+   * Peta nomor urut kwitansi satu tahun kalender:
+   * kunci grup => nomor (posisi grup dalam urutan
+   * kronologis seluruh grup belanja tahun itu).
+   * Dihitung SEKALI per (sekolah, tahun) lalu disimpan
+   * di memo — cetak massal dulu memanggil
+   * nomorUrutKwitansi per grup sehingga seluruh baris
+   * setahun ditanya & dikelompokkan ulang ratusan kali
+   * sampai melewati batas waktu PHP di hosting.
+   *
+   * @return array<string, int>
+   */
+  private function petaNomorKwitansiTahun(int $sekolahId, int $tahun): array
+  {
+    $kunciMemo = $sekolahId . '|' . $tahun;
+    if (isset($this->memoNomorKwitansi[$kunciMemo])) {
+      return $this->memoNomorKwitansi[$kunciMemo];
+    }
+
     $baris = BosKasUmum::where('sekolah_id', $sekolahId)
       ->where('soft_delete', false)
       ->whereIn('id_ref_bku', self::JENIS_BELANJA)
@@ -2305,9 +2478,14 @@ class KelolaBosController extends Controller
 
     $peta = $this->petaGrupManual($sekolahId, $baris->pluck('id')->all());
     $grup = $this->urutkanGrupKwitansi($this->grupKwitansi($baris, $peta));
-    $posisi = array_search($kunciGrup, array_keys($grup), true);
 
-    return $posisi === false ? 0 : $posisi + 1;
+    $hasil = [];
+    $no = 1;
+    foreach (array_keys($grup) as $kunciGrup) {
+      $hasil[(string) $kunciGrup] = $no++;
+    }
+
+    return $this->memoNomorKwitansi[$kunciMemo] = $hasil;
   }
 
   /**
@@ -2317,49 +2495,6 @@ class KelolaBosController extends Controller
    *
    * @return array{kepala: array{nama: ?string, nip: ?string}, bendahara: array{nama: ?string, nip: ?string}}
    */
-  /**
-   * Data kop surat bersama untuk dokumen cetak Kelola
-   * BOS: gambar kop menurut tipe (potret/landscape),
-   * logo kabupaten, baris pemerintah, akreditasi, dan
-   * alamat kop. Nama kabupaten/kota dari Laravolt
-   * sudah memuat kata "Kabupaten"/"Kota" — jangan
-   * ditambahi "Kab." lagi dan jangan digandakan pada
-   * baris pemerintah.
-   */
-  private function dataKop(int $sekolahId, $sekolah, string $tipeKop): array
-  {
-    $detail = $sekolah?->detailTerbaru;
-    $kop = SekolahLogo::where('sekolah_id', $sekolahId)
-      ->where('tipe', $tipeKop)
-      ->first();
-    $logoKab = SekolahLogo::where('sekolah_id', $sekolahId)
-      ->where('tipe', SekolahLogo::TIPE_LOGO_KABUPATEN)
-      ->first();
-    $namaKab = $detail?->regency?->name;
-    $metaDesa = $detail?->village?->meta;
-
-    $pemerintah = 'PEMERINTAH KABUPATEN';
-    if ($namaKab) {
-      $pemerintah = preg_match('/^(kabupaten|kota)\b/i', trim($namaKab))
-        ? 'PEMERINTAH ' . strtoupper($namaKab)
-        : 'PEMERINTAH KABUPATEN ' . strtoupper($namaKab);
-    }
-
-    return [
-      'kop' => $kop?->absolute_path,
-      'logo_kabupaten' => $logoKab?->absolute_path,
-      'kop_pemerintah' => $pemerintah,
-      'akreditasi' => $sekolah?->webSekolah?->akreditasi,
-      'alamat_kop' => trim(implode(' ', array_filter([
-        $detail?->alamat_sekolah,
-        $detail?->village ? 'Desa ' . $detail->village->name : null,
-        $detail?->district ? 'Kec. ' . $detail->district->name : null,
-        $namaKab,
-        is_array($metaDesa) && !empty($metaDesa['pos']) ? 'Kode Pos ' . $metaDesa['pos'] : null,
-      ]))),
-    ];
-  }
-
   private function penandatangan(int $sekolahId, $sekolah): array
   {
     if (isset($this->memoPenandatangan[$sekolahId])) {
@@ -2522,8 +2657,39 @@ class KelolaBosController extends Controller
     ];
   }
 
-  /** Daftar kwitansi untuk satu grup: per penerima SPJ bila grup
-   *  sudah punya penerima, selain itu satu kwitansi per nota. */
+  /**
+   * Daftar kwitansi untuk satu grup: SELALU tepat satu
+   * kwitansi per grup (keputusan pemilik 2026-12-05),
+   * berapa pun jumlah penerima SPJ-nya — rincian per
+   * orang tampil di Daftar Penerima SPJ, bukan sebagai
+   * kwitansi terpisah bernomor akhiran. Nama
+   * penandatangan kwitansi mengikuti penerima PERTAMA
+   * pada daftar penerima grup (keputusan pemilik
+   * 2026-12-05; untuk jenis toko: nama pemilik tokonya
+   * bila terisi); grup tanpa penerima mengikuti bawaan
+   * dataKwitansi (nama toko pada nota).
+   */
+  /**
+   * Cari induk penerima TOKO sekolah ini yang namanya
+   * sama persis (abaikan huruf besar/kecil dan spasi
+   * tepi) dengan nama yang diberikan — jalan penghubung
+   * untuk snapshot toko tanpa tautan penerima_id dan
+   * untuk grup yang belum punya penerima (nama tampil
+   * masih nama toko dari nota ARKAS).
+   */
+  private function indukTokoDariNama(int $sekolahId, ?string $nama): ?Penerima
+  {
+    $target = mb_strtolower(trim((string) $nama));
+    if ($target === '') {
+      return null;
+    }
+
+    return Penerima::where('sekolah_id', $sekolahId)
+      ->where('jenis', 'toko')
+      ->get()
+      ->first(fn($m) => mb_strtolower(trim((string) $m->nama)) === $target);
+  }
+
   private function daftarKwitansiGrup(int $sekolahId, string $kunci, array $grup, int $nomorUrut): array
   {
     $grup = array_values($grup);
@@ -2534,79 +2700,44 @@ class KelolaBosController extends Controller
       ->orderBy('urutan')
       ->orderBy('id')
       ->get();
-    if ($penerima->isEmpty()) {
-      return [$dasar];
+
+    if ($penerima->isNotEmpty()) {
+      $p = $penerima->first();
+      $nama = $p->nama;
+      $induk = null;
+      if ($p->penerima_id) {
+        // Jenis efektif dibaca dari snapshot ATAU induk
+        // tertaut: snapshot lama dari alur tambah-dari-
+        // induk tersimpan sebagai 'orang' karena jenis
+        // induk dulu tidak ikut tersalin, jadi nama
+        // pemilik tidak pernah terambil.
+        $induk = Penerima::where('sekolah_id', $sekolahId)
+          ->where('id', $p->penerima_id)
+          ->first();
+      } elseif ($p->jenis === 'toko') {
+        // Snapshot toko tanpa tautan (ketikan manual /
+        // dari nama toko nota): cari induk toko sekolah
+        // ini yang namanya sama persis.
+        $induk = $this->indukTokoDariNama($sekolahId, $p->nama);
+      }
+      $adalahToko = $p->jenis === 'toko'
+        || ($induk && $induk->jenis === 'toko');
+      if ($adalahToko && $induk && !empty($induk->pemilik)) {
+        $nama = $induk->pemilik;
+      }
+      $dasar['penerima'] = $nama;
+    } elseif (!empty($dasar['penerima'])) {
+      // Grup tanpa penerima sama sekali: nama tampil
+      // berasal dari nama toko pada nota ARKAS — bila
+      // toko itu ada di induk penerima sekolah ini,
+      // tampilkan nama pemiliknya.
+      $induk = $this->indukTokoDariNama($sekolahId, (string) $dasar['penerima']);
+      if ($induk && !empty($induk->pemilik)) {
+        $dasar['penerima'] = $induk->pemilik;
+      }
     }
 
-    // Nama penerima di kwitansi untuk penerima jenis toko:
-    // nama PEMILIK tokonya bila induk Penerima-nya punya
-    // (keputusan pemilik 2026-12-02) — yang menandatangani
-    // kwitansi adalah orangnya, bukan nama tokonya.
-    $idTokoGrup = $penerima->where('jenis', 'toko')
-      ->pluck('penerima_id')->filter()->unique()->values();
-    $petaPemilikToko = $idTokoGrup->isEmpty() ? collect()
-      : Penerima::where('sekolah_id', $sekolahId)
-        ->whereIn('id', $idTokoGrup)
-        ->pluck('pemilik', 'id');
-
-    $fmtVolume = function ($v) {
-      if ($v === null) {
-        return null;
-      }
-      $s = number_format((float) $v, 2, ',', '.');
-      return str_contains($s, ',') ? rtrim(rtrim($s, '0'), ',') : $s;
-    };
-
-    $uraian = (!empty($dasar['grup_manual']) || !empty($dasar['nama_grup']))
-      ? $dasar['uraian']
-      : (count($grup) === 1
-        ? $dasar['uraian']
-        : ($dasar['alias'] ?? $grup[0]->uraian));
-
-    $daftar = [];
-    foreach ($penerima as $i => $p) {
-      $rincian = [
-        [
-          'uraian' => $uraian,
-          'kode_rekening' => $dasar['kode_rekening'],
-          'volume' => $fmtVolume((float) $p->volume),
-          'saldo' => (float) $p->jumlah,
-        ],
-      ];
-      // Baris potongan per komponen rupiah — hanya
-      // komponen yang nilainya > 0 yang tampil.
-      $potongan = [
-        ['Potongan PPN', (float) $p->ppn],
-        ['Potongan PPh', (float) $p->pph],
-        ['Potongan SSPD', (float) $p->sspd],
-        ['Biaya Admin', (float) $p->biaya_admin],
-      ];
-      foreach ($potongan as [$labelPotongan, $nilaiPotongan]) {
-        if ($nilaiPotongan > 0) {
-          $rincian[] = [
-            'uraian' => $labelPotongan,
-            'kode_rekening' => null,
-            'volume' => null,
-            'saldo' => -$nilaiPotongan,
-          ];
-        }
-      }
-
-      $daftar[] = array_merge($dasar, [
-        'nomor' => $dasar['nomor'] . '-' . ($i + 1),
-        'uraian' => $uraian,
-        'rincian' => $rincian,
-        'total' => (float) $p->diterima,
-        'terbilang' => Terbilang::rupiah((float) $p->diterima),
-        'penerima' => ($p->jenis === 'toko' && $p->penerima_id
-            && !empty($petaPemilikToko[$p->penerima_id]))
-          ? $petaPemilikToko[$p->penerima_id]
-          : $p->nama,
-        'tampil_rincian' => true,
-      ]);
-    }
-
-    return $daftar;
+    return [$dasar];
   }
 
   /**
@@ -2615,9 +2746,31 @@ class KelolaBosController extends Controller
    * Tanda Terima untuk pembayaran ke orang). Judul
    * kegiatan mengikuti rantai nama dataKwitansi: nama
    * grup manual / nama tampilan grup, lalu alias teks,
-   * terakhir uraian asli. Kolom identitas memakai NIK
-   * (data penerima/PTK menyimpan NIK, bukan NPWP).
+   * terakhir uraian asli. Kolom identitas memakai
+   * NPWP (meniru contoh resmi); identitas yang kosong
+   * pada snapshot dipulihkan dari PTK / induk
+   * penerima tertaut saat dokumen disusun.
    */
+  /**
+   * Nama orang berhuruf proper (huruf judul) kecuali
+   * gelar di belakang koma, yang dipertahankan apa
+   * adanya: "AHMAD KHOZIN, S.Pd" menjadi "Ahmad
+   * Khozin, S.Pd". Tanpa koma, seluruh nama
+   * dihurufjudulkan.
+   */
+  private function namaProper(string $nama): string
+  {
+    $nama = trim($nama);
+    if ($nama === '') {
+      return $nama;
+    }
+    $koma = strpos($nama, ',');
+    $kepala = $koma === false ? $nama : substr($nama, 0, $koma);
+    $ekor = $koma === false ? '' : substr($nama, $koma);
+
+    return mb_convert_case(mb_strtolower($kepala), MB_CASE_TITLE, 'UTF-8') . $ekor;
+  }
+
   private function dataTandaTerima(int $sekolahId, string $kunci, array $grup): array
   {
     $grup = array_values($grup);
@@ -2642,31 +2795,74 @@ class KelolaBosController extends Controller
       return str_contains($s, ',') ? rtrim(rtrim($s, '0'), ',') : $s;
     };
 
-    $baris = $penerima->map(fn($p) => [
-      'nama' => $p->nama,
-      'pangkat_gol' => $p->pangkat_gol,
-      'nik' => $p->nik,
-      'volume' => $fmtVolume((float) $p->volume),
-      'satuan' => (float) $p->satuan,
-      'jumlah' => $p->jumlah,
-      'pph' => $p->pph,
-      'diterima' => $p->diterima,
-    ])->all();
+    $baris = $penerima->map(function ($p) use ($fmtVolume) {
+      // Pulihkan identitas dari sumbernya bila snapshot
+      // kosong (snapshot lama dibuat sebelum datanya
+      // terisi di PTK / induk penerima): pangkat,
+      // NPWP, dan NIK dibaca dari sumber yang tertaut.
+      $pangkat = $p->pangkat_gol;
+      $npwp = $p->npwp;
+      $nik = $p->nik;
+      if ((!$pangkat || !$npwp || !$nik) && $p->ptk_id) {
+        $ptk = Ptk::find($p->ptk_id);
+        if ($ptk) {
+          $pangkat = $pangkat ?: $ptk->pangkat_golongan;
+          $npwp = $npwp ?: $ptk->npwp;
+          $nik = $nik ?: $ptk->nik;
+        }
+      }
+      if ((!$pangkat || !$npwp || !$nik) && $p->penerima_id) {
+        $induk = Penerima::find($p->penerima_id);
+        if ($induk) {
+          $pangkat = $pangkat ?: $induk->pangkat_gol;
+          $npwp = $npwp ?: $induk->npwp;
+          $nik = $nik ?: $induk->nik;
+        }
+      }
 
-    // Kop surat: gambar kop landscape yang diunggah
-    // sekolah (menu Logo) bila ada — dokumen ini A4
-    // landscape. View menampilkan kop teks sebagai
-    // cadangan bila gambarnya belum diunggah.
-    $sekolah = Sekolah::with('detailTerbaru')->find($sekolahId);
-    $kopData = $this->dataKop($sekolahId, $sekolah, SekolahLogo::TIPE_KOP_LANDSCAPE);
+      return [
+        'nama' => $this->namaProper((string) $p->nama),
+        'pangkat_gol' => $pangkat,
+        // Kolom NPWP: bila NPWP kosong, tampilkan NIK
+        // (bagi orang pribadi NIK berlaku sebagai
+        // NPWP) agar kolom identitas tidak kosong.
+        'npwp' => $npwp ?: $nik,
+        'nik' => $nik,
+        'volume' => $fmtVolume((float) $p->volume),
+        'satuan' => (float) $p->satuan,
+        'jumlah' => $p->jumlah,
+        'pph' => $p->pph,
+        'diterima' => $p->diterima,
+      ];
+    })->all();
+
+    // Nama penandatangan juga berhuruf proper
+    // (kecuali gelar) pada dokumen ini.
+    $ttd = $dasar['ttd'];
+    foreach (['kepala', 'bendahara'] as $peranTtd) {
+      if (!empty($ttd[$peranTtd]['nama'])) {
+        $ttd[$peranTtd]['nama'] = $this->namaProper((string) $ttd[$peranTtd]['nama']);
+      }
+    }
+
+    // Kop surat dari susunan bersama KopSekolah
+    // (gambar kop landscape bila ada, kop teks
+    // pemerintah sebagai cadangan di view).
+    $sekolahKop = Sekolah::with('detailTerbaru')->find($sekolahId);
+    $kopData = $sekolahKop
+      ? KopSekolah::data($sekolahKop, SekolahLogo::TIPE_KOP_LANDSCAPE)
+      : [];
 
     return [
       'kegiatan' => $judul,
-      'kop' => $kopData['kop'],
-      'logo_kabupaten' => $kopData['logo_kabupaten'],
-      'kop_pemerintah' => $kopData['kop_pemerintah'],
-      'akreditasi' => $kopData['akreditasi'],
-      'alamat_kop' => $kopData['alamat_kop'],
+      'kop' => $kopData['kop'] ?? null,
+      'logo_pemda' => $kopData['logo_pemda'] ?? null,
+      'kop_pemerintah' => $kopData['kop_pemerintah'] ?? null,
+      'nama_sekolah' => $kopData['nama_sekolah'] ?? null,
+      'npsn' => $kopData['npsn'] ?? null,
+      'akreditasi' => $kopData['akreditasi'] ?? null,
+      'alamat_kop' => $kopData['alamat_kop'] ?? null,
+      'email' => $kopData['email'] ?? null,
       'no_bukti' => $dasar['no_bukti'],
       'kode_rekening' => $dasar['kode_rekening'],
       'tanggal' => collect($grup)->max('tanggal_transaksi'),
@@ -2674,7 +2870,7 @@ class KelolaBosController extends Controller
       'total_jumlah' => array_sum(array_column($baris, 'jumlah')),
       'total_pph' => array_sum(array_column($baris, 'pph')),
       'total_diterima' => array_sum(array_column($baris, 'diterima')),
-      'ttd' => $dasar['ttd'],
+      'ttd' => $ttd,
     ];
   }
 
@@ -2833,7 +3029,7 @@ class KelolaBosController extends Controller
     }
 
     return Pdf::loadView('content.kelola-bos.tanda-terima-pdf', [
-      'tandaTerima' => $data,
+      'daftarTandaTerima' => [$data],
       'sekolah' => $konteks['sekolah'] ?? Sekolah::with('detailTerbaru')->find($sekolahId),
     ])->setPaper('a4', 'landscape')
       ->stream('tanda-terima-' . ($data['no_bukti'] ?? $id) . '.pdf');
@@ -2939,15 +3135,42 @@ class KelolaBosController extends Controller
       'no_hp' => null,
     ];
     $penerimaToko = $penerimaGrup->firstWhere('jenis', 'toko');
+    $indukToko = null;
+    if ($penerimaToko && $penerimaToko->penerima_id) {
+      $indukToko = Penerima::where('sekolah_id', $sekolahId)->find($penerimaToko->penerima_id);
+    }
+    if (!$penerimaToko) {
+      // Snapshot lama dari alur tambah-dari-induk bisa
+      // tersimpan sebagai 'orang' — kenali toko dari
+      // jenis induk tertautnya.
+      foreach ($penerimaGrup as $p) {
+        if (!$p->penerima_id) {
+          continue;
+        }
+        $induk = Penerima::where('sekolah_id', $sekolahId)->find($p->penerima_id);
+        if ($induk && $induk->jenis === 'toko') {
+          $penerimaToko = $p;
+          $indukToko = $induk;
+          break;
+        }
+      }
+    }
     if ($penerimaToko) {
       $toko['nama'] = $toko['nama'] ?: $penerimaToko->nama;
-      if ($penerimaToko->penerima_id) {
-        $induk = Penerima::where('sekolah_id', $sekolahId)->find($penerimaToko->penerima_id);
-        if ($induk) {
-          $toko['pemilik'] = $induk->pemilik;
-          $toko['alamat'] = $induk->alamat;
-          $toko['no_hp'] = $induk->no_hp;
-        }
+      if ($indukToko) {
+        $toko['pemilik'] = $indukToko->pemilik;
+        $toko['alamat'] = $indukToko->alamat;
+        $toko['no_hp'] = $indukToko->no_hp;
+      }
+    } elseif (!empty($toko['nama'])) {
+      // Grup belum punya penerima toko: cocokkan nama
+      // toko nota ke induk penerima agar kepala dokumen
+      // tetap memuat pemilik, alamat & no. HP toko.
+      $induk = $this->indukTokoDariNama($sekolahId, (string) $toko['nama']);
+      if ($induk) {
+        $toko['pemilik'] = $induk->pemilik;
+        $toko['alamat'] = $induk->alamat;
+        $toko['no_hp'] = $induk->no_hp;
       }
     }
 
@@ -2972,23 +3195,26 @@ class KelolaBosController extends Controller
         . ' tahun ' . $eja($t->format('Y'));
     };
 
-    $kopData = $this->dataKop($sekolahId, $sekolah, SekolahLogo::TIPE_KOP_POTRAIT);
     $namaKab = $detail?->regency?->name;
+    $metaDesa = $detail?->village?->meta;
+    $kopData = KopSekolah::data($sekolah, SekolahLogo::TIPE_KOP_POTRAIT);
 
     return [
       'sekolah' => $sekolah,
       'detail' => $detail,
       'kop' => $kopData['kop'],
-      'logo_kabupaten' => $kopData['logo_kabupaten'],
+      'logo_pemda' => $kopData['logo_pemda'],
       'kop_pemerintah' => $kopData['kop_pemerintah'],
+      'npsn' => $kopData['npsn'],
       'akreditasi' => $kopData['akreditasi'],
+      'email' => $kopData['email'],
       'alamat_kop' => $kopData['alamat_kop'],
       'nama_sekolah' => $detail->nama_sekolah ?? 'Sekolah #' . $sekolahId,
       'alamat_sekolah' => trim(implode(' ', array_filter([
         $detail?->alamat_sekolah,
-        $detail?->village ? 'Desa ' . $detail->village->name : null,
-        $detail?->district ? 'Kec. ' . $detail->district->name : null,
-        $namaKab,
+        $detail?->village ? 'Desa ' . \App\Support\KopSekolah::judulNamaPublik($detail->village->name) : null,
+        $detail?->district ? 'Kec. ' . \App\Support\KopSekolah::judulNamaPublik($detail->district->name) : null,
+        $namaKab ? \App\Support\KopSekolah::judulNamaPublik($namaKab) : null,
       ]))),
       'tempat' => Str::title(strtolower((string) ($detail?->village?->name ?? $detail?->district?->name ?? ''))),
       'ttd' => $dasar['ttd'],
@@ -3038,9 +3264,8 @@ class KelolaBosController extends Controller
    * Konteks grup untuk Dokumen Pembelian Barang dari
    * satu baris BKU perwakilan: sekolah, kunci grup, dan
    * baris-baris grupnya. Null bila barisnya bukan belanja
-   * sekolah aktif, grupnya berkategori non-barang
-   * (dokumen barang hanya untuk grup barang), atau
-   * grupnya pembelian SIPLah (dokumennya dari SIPLah).
+   * sekolah aktif atau grupnya berkategori non-barang
+   * (dokumen barang hanya untuk grup barang).
    *
    * @return array{sekolahId: int, kunci: string, grup: array}|null
    */
@@ -3068,19 +3293,6 @@ class KelolaBosController extends Controller
       ->where('grup_kunci', $kunci)
       ->first();
     if ($this->kategoriGrup($grup, $meta)['efektif'] === 'non_barang') {
-      return null;
-    }
-
-    // Grup SIPLah tidak memakai Dokumen Pembelian
-    // Barang — dokumen pesanannya terbit dari SIPLah.
-    $barisNota = collect($grup)->first(fn($r) => !empty($r->id_kas_nota));
-    $notaGrup = $barisNota
-      ? BosKasNota::where('id_arkas', $barisNota->id_kas_nota)
-        ->where('sekolah_id', $sekolahId)
-        ->where('soft_delete', false)
-        ->first()
-      : null;
-    if ($notaGrup?->is_beli_di_siplah) {
       return null;
     }
 
@@ -3344,15 +3556,18 @@ class KelolaBosController extends Controller
     return response()->json(['nomor' => $hasil['nomor'], 'terkunci' => true]);
   }
 
-  /** Cetak kwitansi semua transaksi belanja sesuai saringan halaman BKU. */
-  public function cetakKwitansiMassal(Request $request)
+  /**
+   * Kumpulkan grup kwitansi massal dari saringan
+   * halaman BKU (tahun, tahap/bulan, sumber dana,
+   * pencarian) — dipakai bersama oleh cetak massal
+   * kwitansi, tanda terima, dan nota agar cakupannya
+   * selalu sama.
+   *
+   * @return array<string, array> peta kunci grup =>
+   *         baris-barisnya, terurut kronologis.
+   */
+  private function kumpulkanGrupMassal(Request $request, int $sekolahId): array
   {
-    $konteks = $this->konteksUmum($request);
-    $sekolahId = $konteks['sekolahId'];
-    if (!$sekolahId) {
-      abort(404);
-    }
-
     // Saringan sama seperti bku(), selalu dibatasi jenis belanja.
     $dasar = fn() => BosKasUmum::query()
       ->from('bos_kas_umum')
@@ -3389,7 +3604,16 @@ class KelolaBosController extends Controller
 
     $saring = function ($q) use ($request, $tahunEfektif, $sekolahId, $sumberMassal) {
       $q->when($tahunEfektif !== null, fn($x) => $x->whereYear('bos_kas_umum.tanggal_transaksi', $tahunEfektif))
-        ->when($request->filled('bulan'), fn($x) => $x->whereMonth('bos_kas_umum.tanggal_transaksi', $request->integer('bulan')))
+        ->when($request->filled('tahap'), function ($x) use ($request) {
+          // Tahap BOS: I = Januari–Juni, II = Juli–Desember
+          // (pengertian yang sama dengan halaman SPJ BOS).
+          // Dipilih lewat modal Cetak Kwitansi di halaman
+          // BKU; bila tahap diisi, saringan bulan diabaikan.
+          $tahapDua = $request->integer('tahap') === 2;
+          $x->whereMonth('bos_kas_umum.tanggal_transaksi', '>=', $tahapDua ? 7 : 1)
+            ->whereMonth('bos_kas_umum.tanggal_transaksi', '<=', $tahapDua ? 12 : 6);
+        })
+        ->when($request->filled('bulan') && !$request->filled('tahap'), fn($x) => $x->whereMonth('bos_kas_umum.tanggal_transaksi', $request->integer('bulan')))
         ->when($sumberMassal !== null, function ($x) use ($sekolahId, $sumberMassal) {
           $x->whereIn('bos_kas_umum.id_anggaran_arkas', function ($sub) use ($sekolahId, $sumberMassal) {
             $sub->select('id_arkas')->from('bos_anggaran')
@@ -3418,12 +3642,109 @@ class KelolaBosController extends Controller
 
     $peta = $this->petaGrupManual($sekolahId, $baris->pluck('id')->all());
     $grup = $this->urutkanGrupKwitansi($this->grupKwitansi($baris, $peta));
+    return $grup;
+  }
 
-    if (!$grup) {
+  /** Cetak kwitansi semua transaksi belanja sesuai saringan halaman BKU. */
+  public function cetakKwitansiMassal(Request $request)
+  {
+    $konteks = $this->konteksUmum($request);
+    $sekolahId = $konteks['sekolahId'];
+    if (!$sekolahId) {
+      abort(404);
+    }
+
+    // Cetak massal bisa memuat ratusan kwitansi dalam
+    // satu PDF — beri waktu lebih dari batas bawaan
+    // 30 detik agar tidak terputus di tengah render.
+    if (function_exists('set_time_limit')) {
+      @set_time_limit(300);
+    }
+
+    $daftarKwitansi = $this->daftarKwitansiMassal($request, $sekolahId);
+
+    if (!$daftarKwitansi) {
       return redirect()->route('kelola-bos.bku', $request->query())
         ->with('error', 'Tidak ada transaksi belanja pada saringan ini.');
     }
 
+    return Pdf::loadView('content.kelola-bos.kwitansi-pdf', [
+      'daftarKwitansi' => $daftarKwitansi,
+      'sekolah' => $konteks['sekolah'] ?? Sekolah::with('detailTerbaru')->find($sekolahId),
+    ])->setPaper('a4', 'portrait')
+      ->stream('kwitansi-massal.pdf');
+  }
+
+  /**
+   * Cetak massal TANDA TERIMA satu PDF untuk cakupan
+   * saringan halaman BKU (semua / per tahap / per
+   * bulan — modal yang sama dengan Cetak Kwitansi).
+   * Hanya grup NON-BARANG yang punya penerima orang
+   * yang ikut — syarat yang sama dengan cetak per grup;
+   * grup lain dilewati diam-diam.
+   */
+  public function cetakTandaTerimaMassal(Request $request)
+  {
+    $konteks = $this->konteksUmum($request);
+    $sekolahId = $konteks['sekolahId'];
+    if (!$sekolahId) {
+      abort(404);
+    }
+    if (function_exists('set_time_limit')) {
+      @set_time_limit(300);
+    }
+
+    $daftar = $this->daftarTandaTerimaMassal($request, $sekolahId);
+
+    if (!$daftar) {
+      return redirect()->route('kelola-bos.bku', $request->query())
+        ->with('error', 'Tidak ada Tanda Terima pada saringan ini — Tanda Terima hanya untuk grup non-barang (pembayaran ke orang) yang sudah punya penerima.');
+    }
+
+    return Pdf::loadView('content.kelola-bos.tanda-terima-pdf', [
+      'daftarTandaTerima' => $daftar,
+      'sekolah' => $konteks['sekolah'] ?? Sekolah::with('detailTerbaru')->find($sekolahId),
+    ])->setPaper('a4', 'landscape')
+      ->stream('tanda-terima-massal.pdf');
+  }
+
+  /**
+   * Cetak massal NOTA KONTAN satu PDF untuk cakupan
+   * saringan halaman BKU (modal yang sama dengan Cetak
+   * Kwitansi). Hanya grup belanja BARANG yang ikut —
+   * syarat yang sama dengan Dokumen Pembelian Barang
+   * per grup; grup non-barang dilewati diam-diam.
+   * Kertas A5 portrait seperti nota satuan.
+   */
+  public function cetakNotaMassal(Request $request)
+  {
+    $konteks = $this->konteksUmum($request);
+    $sekolahId = $konteks['sekolahId'];
+    if (!$sekolahId) {
+      abort(404);
+    }
+    if (function_exists('set_time_limit')) {
+      @set_time_limit(300);
+    }
+
+    $daftar = $this->daftarNotaMassal($request, $sekolahId);
+
+    if (!$daftar) {
+      return redirect()->route('kelola-bos.bku', $request->query())
+        ->with('error', 'Tidak ada Nota pada saringan ini — Nota hanya untuk grup belanja barang.');
+    }
+
+    return Pdf::loadView('content.kelola-bos.dokumen-barang-pdf', [
+      'daftarD' => $daftar,
+      'jenis' => 'nota-massal',
+    ])->setPaper('a5', 'portrait')
+      ->stream('nota-massal.pdf');
+  }
+
+  /** Daftar kwitansi massal dari saringan halaman BKU. */
+  private function daftarKwitansiMassal(Request $request, int $sekolahId): array
+  {
+    $grup = $this->kumpulkanGrupMassal($request, $sekolahId);
     $daftarKwitansi = [];
     foreach ($grup as $kunci => $rows) {
       $tahunGrup = (int) (collect($rows)->map(fn($r) => $r->tanggal_transaksi?->format('Y'))->filter()->min()
@@ -3432,11 +3753,547 @@ class KelolaBosController extends Controller
       $daftarKwitansi = array_merge($daftarKwitansi, $this->daftarKwitansiGrup($sekolahId, (string) $kunci, $rows, $nomor));
     }
 
-    return Pdf::loadView('content.kelola-bos.kwitansi-pdf', [
-      'daftarKwitansi' => $daftarKwitansi,
-      'sekolah' => $konteks['sekolah'] ?? Sekolah::with('detailTerbaru')->find($sekolahId),
-    ])->setPaper('a4', 'portrait')
-      ->stream('kwitansi-massal.pdf');
+    return $daftarKwitansi;
+  }
+
+  /** Daftar Tanda Terima massal (grup non-barang berpenerima orang saja). */
+  private function daftarTandaTerimaMassal(Request $request, int $sekolahId): array
+  {
+    $grup = $this->kumpulkanGrupMassal($request, $sekolahId);
+    $daftarMeta = BosSpjGrup::where('sekolah_id', $sekolahId)
+      ->whereIn('grup_kunci', array_keys($grup))
+      ->get()
+      ->keyBy('grup_kunci');
+
+    $daftar = [];
+    foreach ($grup as $kunci => $rows) {
+      if ($this->kategoriGrup($rows, $daftarMeta->get($kunci))['efektif'] !== 'non_barang') {
+        continue;
+      }
+      $data = $this->dataTandaTerima($sekolahId, (string) $kunci, $rows);
+      if (empty($data['baris'])) {
+        continue;
+      }
+      $daftar[] = $data;
+    }
+
+    return $daftar;
+  }
+
+  /** Daftar Nota massal (grup belanja barang saja). */
+  private function daftarNotaMassal(Request $request, int $sekolahId): array
+  {
+    $grup = $this->kumpulkanGrupMassal($request, $sekolahId);
+    $daftarMeta = BosSpjGrup::where('sekolah_id', $sekolahId)
+      ->whereIn('grup_kunci', array_keys($grup))
+      ->get()
+      ->keyBy('grup_kunci');
+
+    $daftar = [];
+    foreach ($grup as $kunci => $rows) {
+      if ($this->kategoriGrup($rows, $daftarMeta->get($kunci))['efektif'] === 'non_barang') {
+        continue;
+      }
+      $daftar[] = $this->dataDokumenBarang($sekolahId, (string) $kunci, $rows, null, null);
+    }
+
+    return $daftar;
+  }
+
+  // ── Unduh Word (.docx) ──────────────────────────────
+  //
+  // Pendamping versi PDF untuk kwitansi, tanda terima,
+  // dan nota — data dari susunan yang sama, berkas
+  // dibangun SpjDocxExporter (PhpWord) agar bisa
+  // diedit lagi di Microsoft Word.
+
+  /** Unduh Word kwitansi satu grup. */
+  public function kwitansiDocx(Request $request, int $id)
+  {
+    $konteks = $this->konteksUmum($request);
+    $sekolahId = $konteks['sekolahId'];
+    if (!$sekolahId) {
+      abort(404);
+    }
+
+    $baris = BosKasUmum::where('id', $id)
+      ->where('sekolah_id', $sekolahId)
+      ->where('soft_delete', false)
+      ->whereIn('id_ref_bku', self::JENIS_BELANJA)
+      ->first();
+    if (!$baris) {
+      abort(404);
+    }
+
+    $kunci = $this->kunciGrupEfektif($sekolahId, $baris);
+    $grup = $this->barisGrupKwitansi($sekolahId, $baris, $kunci);
+    $tahun = (int) ($baris->tanggal_transaksi?->format('Y') ?? now()->format('Y'));
+    $nomor = $this->nomorUrutKwitansi($sekolahId, $kunci, $tahun);
+    $daftar = $this->daftarKwitansiGrup($sekolahId, $kunci, $grup, $nomor);
+
+    $sekolah = $konteks['sekolah'] ?? Sekolah::with('detailTerbaru')->find($sekolahId);
+    $rel = (new SpjDocxExporter($sekolah))
+      ->kwitansi($daftar, 'kwitansi-' . ($daftar[0]['no_bukti'] ?? $id) . '.docx');
+
+    return response()->download(storage_path('app/public/' . $rel))->deleteFileAfterSend(true);
+  }
+
+  /** Unduh Word kwitansi massal sesuai saringan BKU. */
+  public function kwitansiMassalDocx(Request $request)
+  {
+    $konteks = $this->konteksUmum($request);
+    $sekolahId = $konteks['sekolahId'];
+    if (!$sekolahId) {
+      abort(404);
+    }
+    if (function_exists('set_time_limit')) {
+      @set_time_limit(300);
+    }
+
+    $daftar = $this->daftarKwitansiMassal($request, $sekolahId);
+    if (!$daftar) {
+      return redirect()->route('kelola-bos.bku', $request->query())
+        ->with('error', 'Tidak ada transaksi belanja pada saringan ini.');
+    }
+
+    $sekolah = $konteks['sekolah'] ?? Sekolah::with('detailTerbaru')->find($sekolahId);
+    $rel = (new SpjDocxExporter($sekolah))->kwitansi($daftar, 'kwitansi-massal.docx');
+
+    return response()->download(storage_path('app/public/' . $rel))->deleteFileAfterSend(true);
+  }
+
+  /** Unduh Word Tanda Terima satu grup non-barang. */
+  public function tandaTerimaDocx(Request $request, int $id)
+  {
+    $konteks = $this->konteksUmum($request);
+    $sekolahId = $konteks['sekolahId'];
+    if (!$sekolahId) {
+      abort(404);
+    }
+
+    $baris = BosKasUmum::where('id', $id)
+      ->where('sekolah_id', $sekolahId)
+      ->where('soft_delete', false)
+      ->whereIn('id_ref_bku', self::JENIS_BELANJA)
+      ->first();
+    if (!$baris) {
+      abort(404);
+    }
+
+    $kunci = $this->kunciGrupEfektif($sekolahId, $baris);
+    $grup = $this->barisGrupKwitansi($sekolahId, $baris, $kunci);
+    $meta = BosSpjGrup::where('sekolah_id', $sekolahId)
+      ->where('grup_kunci', $kunci)
+      ->first();
+    if ($this->kategoriGrup($grup, $meta)['efektif'] !== 'non_barang') {
+      abort(404);
+    }
+
+    $data = $this->dataTandaTerima($sekolahId, $kunci, $grup);
+    if (empty($data['baris'])) {
+      abort(404);
+    }
+
+    $sekolah = $konteks['sekolah'] ?? Sekolah::with('detailTerbaru')->find($sekolahId);
+    $rel = (new SpjDocxExporter($sekolah))
+      ->tandaTerima([$data], 'tanda-terima-' . ($data['no_bukti'] ?? $id) . '.docx');
+
+    return response()->download(storage_path('app/public/' . $rel))->deleteFileAfterSend(true);
+  }
+
+  /** Unduh Word Tanda Terima massal sesuai saringan BKU. */
+  public function tandaTerimaMassalDocx(Request $request)
+  {
+    $konteks = $this->konteksUmum($request);
+    $sekolahId = $konteks['sekolahId'];
+    if (!$sekolahId) {
+      abort(404);
+    }
+    if (function_exists('set_time_limit')) {
+      @set_time_limit(300);
+    }
+
+    $daftar = $this->daftarTandaTerimaMassal($request, $sekolahId);
+    if (!$daftar) {
+      return redirect()->route('kelola-bos.bku', $request->query())
+        ->with('error', 'Tidak ada Tanda Terima pada saringan ini — Tanda Terima hanya untuk grup non-barang (pembayaran ke orang) yang sudah punya penerima.');
+    }
+
+    $sekolah = $konteks['sekolah'] ?? Sekolah::with('detailTerbaru')->find($sekolahId);
+    $rel = (new SpjDocxExporter($sekolah))->tandaTerima($daftar, 'tanda-terima-massal.docx');
+
+    return response()->download(storage_path('app/public/' . $rel))->deleteFileAfterSend(true);
+  }
+
+  /** Unduh Word Nota Kontan satu grup belanja barang. */
+  public function notaDocx(Request $request, int $id)
+  {
+    $k = $this->konteksDokumenBarang($request, $id);
+    if (!$k) {
+      abort(404);
+    }
+
+    $tersimpan = $this->petaNomorDokumenBarang($k['sekolahId'], $k['kunci']);
+    $data = $this->dataDokumenBarang(
+      $k['sekolahId'],
+      $k['kunci'],
+      $k['grup'],
+      $tersimpan['pesanan'] ?? null,
+      $tersimpan['bast'] ?? null
+    );
+
+    $sekolah = Sekolah::with('detailTerbaru')->find($k['sekolahId']);
+    $rel = (new SpjDocxExporter($sekolah))
+      ->nota([$data], 'nota-' . ($data['no_bukti'] ?? $id) . '.docx');
+
+    return response()->download(storage_path('app/public/' . $rel))->deleteFileAfterSend(true);
+  }
+
+  /** Unduh Word Nota Kontan massal sesuai saringan BKU. */
+  public function notaMassalDocx(Request $request)
+  {
+    $konteks = $this->konteksUmum($request);
+    $sekolahId = $konteks['sekolahId'];
+    if (!$sekolahId) {
+      abort(404);
+    }
+    if (function_exists('set_time_limit')) {
+      @set_time_limit(300);
+    }
+
+    $daftar = $this->daftarNotaMassal($request, $sekolahId);
+    if (!$daftar) {
+      return redirect()->route('kelola-bos.bku', $request->query())
+        ->with('error', 'Tidak ada Nota pada saringan ini — Nota hanya untuk grup belanja barang.');
+    }
+
+    $sekolah = $konteks['sekolah'] ?? Sekolah::with('detailTerbaru')->find($sekolahId);
+    $rel = (new SpjDocxExporter($sekolah))->nota($daftar, 'nota-massal.docx');
+
+    return response()->download(storage_path('app/public/' . $rel))->deleteFileAfterSend(true);
+  }
+
+  /**
+   * Unduh Excel (.xlsx) daftar BKU sesuai saringan
+   * halaman (tahun / bulan / sumber dana / cari) dan
+   * urutan tabel — SEMUA baris yang cocok, bukan hanya
+   * halaman yang tampil. Susunannya meniru daftar
+   * tampil tabel BKU: grup SPJ (per nota / grup manual)
+   * menjadi SATU baris berisi judul grupnya saja tanpa
+   * rincian anggota (permintaan pemilik 2026-12-06).
+   * Kolom: No | Tanggal | Kode Kegiatan | Kode
+   * Rekening | No. Bukti | Uraian | Nominal | Pajak |
+   * Penerima.
+   */
+  public function eksporBkuExcel(Request $request)
+  {
+    $konteks = $this->konteksUmum($request);
+    $sekolahId = $konteks['sekolahId'];
+    if (!$sekolahId) {
+      abort(404);
+    }
+    if (function_exists('set_time_limit')) {
+      @set_time_limit(300);
+    }
+
+    $driver = \Illuminate\Support\Facades\DB::connection()->getDriverName();
+    $daftarTahun = BosKasUmum::where('sekolah_id', $sekolahId)
+      ->where('soft_delete', false)
+      ->selectRaw(($driver === 'mysql'
+        ? 'YEAR(tanggal_transaksi)'
+        : "CAST(strftime('%Y', tanggal_transaksi) AS INTEGER)") . ' as tahun')
+      ->distinct()
+      ->orderByDesc('tahun')
+      ->pluck('tahun')
+      ->map(fn($t) => (int) $t)
+      ->all();
+    $tahunEfektif = $this->tahunEfektif($request, $daftarTahun);
+    $tahunAnggaran = $tahunEfektif ?? (int) now()->format('Y');
+    $kelompok = $this->kelompokVersi($sekolahId);
+    $sumberTerpilih = $request->has('sumber_dana')
+      ? ($request->integer('sumber_dana') > 0 ? $request->integer('sumber_dana') : null)
+      : $this->sumberBawaan($kelompok, $tahunAnggaran);
+
+    $dasar = fn() => BosKasUmum::query()
+      ->from('bos_kas_umum')
+      ->leftJoin('bos_ref_bku', function ($j) {
+        $j->on('bos_ref_bku.id_ref_bku', '=', 'bos_kas_umum.id_ref_bku');
+      })
+      ->leftJoin('bos_kas_nota', function ($j) {
+        $j->on('bos_kas_nota.id_arkas', '=', 'bos_kas_umum.id_kas_nota')
+          ->on('bos_kas_nota.sekolah_id', '=', 'bos_kas_umum.sekolah_id');
+      })
+      ->where('bos_kas_umum.sekolah_id', $sekolahId)
+      ->where('bos_kas_umum.soft_delete', false);
+
+    $saring = function ($q) use ($request, $tahunEfektif, $sekolahId, $sumberTerpilih) {
+      $q->when($tahunEfektif !== null, fn($x) => $x->whereYear('bos_kas_umum.tanggal_transaksi', $tahunEfektif))
+        ->when($request->filled('tahap'), function ($x) use ($request) {
+          $tahapDua = (int) $request->input('tahap') === 2;
+          $x->whereMonth('bos_kas_umum.tanggal_transaksi', '>=', $tahapDua ? 7 : 1)
+            ->whereMonth('bos_kas_umum.tanggal_transaksi', '<=', $tahapDua ? 12 : 6);
+        })
+        ->when($request->filled('bulan') && !$request->filled('tahap'), fn($x) => $x->whereMonth('bos_kas_umum.tanggal_transaksi', $request->integer('bulan')))
+        ->whereIn('bos_kas_umum.id_ref_bku', self::JENIS_BELANJA)
+        ->when($sumberTerpilih !== null, function ($x) use ($sekolahId, $sumberTerpilih) {
+          $x->whereIn('bos_kas_umum.id_anggaran_arkas', function ($sub) use ($sekolahId, $sumberTerpilih) {
+            $sub->select('id_arkas')->from('bos_anggaran')
+              ->where('sekolah_id', $sekolahId)
+              ->where('soft_delete', false)
+              ->where('id_ref_sumber_dana', $sumberTerpilih);
+          });
+        })
+        ->when($request->filled('cari'), function ($x) use ($request) {
+          $cari = '%' . $request->input('cari') . '%';
+          $x->where(function ($y) use ($cari) {
+            $y->where('bos_kas_umum.uraian', 'like', $cari)
+              ->orWhere('bos_kas_umum.no_bukti', 'like', $cari)
+              ->orWhere('bos_kas_nota.nama_toko', 'like', $cari);
+          });
+        });
+      return $q;
+    };
+
+    $kolomUrut = [
+      'tanggal' => 'bos_kas_umum.tanggal_transaksi',
+      'bukti' => 'bos_kas_umum.no_bukti',
+      'uraian' => 'bos_kas_umum.uraian',
+      'rekening' => 'bos_kas_umum.kode_rekening',
+      'nominal' => 'bos_kas_umum.saldo',
+    ];
+    $urut = $kolomUrut[$request->input('urut')] ?? null;
+    $arah = $this->arah($request);
+    if (!$request->has('urut') && !$request->has('dir')) {
+      $arah = 'asc';
+    }
+    $tahunTransaksi = $driver === 'mysql'
+      ? 'YEAR(bos_kas_umum.tanggal_transaksi)'
+      : "CAST(strftime('%Y', bos_kas_umum.tanggal_transaksi) AS INTEGER)";
+
+    $baris = $saring($dasar())
+      ->select([
+        'bos_kas_umum.*',
+        'bos_ref_bku.nama_bku',
+        'bos_ref_bku.kode_bku',
+        'bos_kas_nota.nama_toko',
+        'bos_kas_nota.is_beli_di_siplah',
+      ])
+      ->selectRaw("(SELECT nama_rekening FROM bos_ref_rekening r
+        WHERE r.kode_rekening = bos_kas_umum.kode_rekening
+        ORDER BY (r.tahun = {$tahunTransaksi}) DESC
+        LIMIT 1) as nama_rekening")
+      ->orderBy($urut ?? 'bos_kas_umum.tanggal_transaksi', $arah)
+      ->orderBy('bos_kas_umum.id', $urut ? 'desc' : $arah)
+      ->get();
+
+    // Susunan tampil yang sama dengan bku(): kunci grup
+    // per baris, nama penerima per grup, judul grup,
+    // lalu daftar tampil (grup diringkas satu item).
+    $kunciPerBaris = [];
+    $petaManual = $this->petaGrupManual($sekolahId, $baris->pluck('id')->all());
+    foreach ($baris as $b) {
+      $kunciPerBaris[$b->id] = $this->kunciGrupKwitansi($b, $petaManual);
+    }
+
+    $namaPerGrup = [];
+    if ($kunciPerBaris) {
+      $daftarNama = BosSpjPenerima::where('sekolah_id', $sekolahId)
+        ->whereIn('grup_kunci', array_unique(array_values($kunciPerBaris)))
+        ->orderBy('urutan')
+        ->orderBy('id')
+        ->get(['grup_kunci', 'nama']);
+      foreach ($daftarNama as $p) {
+        $namaPerGrup[$p->grup_kunci][] = $p->nama;
+      }
+    }
+    $namaGrupPerKunci = $kunciPerBaris
+      ? BosSpjGrup::where('sekolah_id', $sekolahId)
+        ->whereIn('grup_kunci', array_unique(array_values($kunciPerBaris)))
+        ->get()
+        ->keyBy('grup_kunci')
+      : collect();
+
+    $barisTampil = [];
+    $grupDiSet = [];
+    $kunciTampil = [];
+    foreach ($baris as $b) {
+      $kunciB = $kunciPerBaris[$b->id] ?? null;
+      if ($kunciB === null || isset($kunciTampil[$kunciB])) {
+        if ($kunciB === null) {
+          $barisTampil[] = ['tipe' => 'baris', 'b' => $b, 'gm' => null, 'grup' => null];
+        }
+        continue;
+      }
+      $kunciTampil[$kunciB] = true;
+      if (!array_key_exists($kunciB, $grupDiSet)) {
+        $anggotaGrup = $this->barisGrupKwitansi($sekolahId, $b, $kunciB);
+        $grupDiSet[$kunciB] = (count($anggotaGrup) > 1 || str_starts_with($kunciB, 'manual:'))
+          ? $anggotaGrup
+          : null;
+      }
+      $anggota = $grupDiSet[$kunciB];
+      if ($anggota === null) {
+        $barisTampil[] = ['tipe' => 'baris', 'b' => $b, 'gm' => null, 'grup' => null];
+        continue;
+      }
+      $gm = null;
+      if (str_starts_with($kunciB, 'manual:')) {
+        $gid = (int) substr($kunciB, 7);
+        $record = BosSpjGrupManual::where('sekolah_id', $sekolahId)->find($gid);
+        $gm = ['id' => $gid, 'nama' => $record?->nama];
+      }
+      $barisTampil[] = [
+        'tipe' => 'grup',
+        'b' => $b,
+        'gm' => $gm,
+        'grup' => [
+          'kunci' => $kunciB,
+          'anggota' => $anggota,
+          'total' => array_sum(array_map(fn($r) => (float) $r->saldo, $anggota)),
+        ],
+      ];
+    }
+
+    // Pajak per kunci grup (baris JENIS_PAJAK menurut
+    // nota anggotanya), pola yang sama dengan bku().
+    $petaNotaKunci = [];
+    foreach ($baris as $b) {
+      $kunciB = $kunciPerBaris[$b->id] ?? null;
+      if ($kunciB && !empty($b->id_kas_nota)) {
+        $petaNotaKunci[$b->id_kas_nota] = $kunciB;
+      }
+    }
+    foreach ($barisTampil as $item) {
+      if (!($item['grup'] ?? null)) {
+        continue;
+      }
+      foreach ($item['grup']['anggota'] as $r) {
+        if (!empty($r->id_kas_nota) && !isset($petaNotaKunci[$r->id_kas_nota])) {
+          $petaNotaKunci[$r->id_kas_nota] = $item['grup']['kunci'];
+        }
+      }
+    }
+    $pajakPerKunci = [];
+    if ($petaNotaKunci) {
+      $barisPajak = BosKasUmum::where('sekolah_id', $sekolahId)
+        ->where('soft_delete', false)
+        ->where('id_ref_bku', self::JENIS_PAJAK)
+        ->whereIn('id_kas_nota', array_keys($petaNotaKunci))
+        ->get();
+      foreach ($barisPajak as $rp) {
+        $kunciP = $petaNotaKunci[$rp->id_kas_nota] ?? null;
+        if (!$kunciP) {
+          continue;
+        }
+        $label = $rp->labelPajak() ?: 'Pajak';
+        $pajakPerKunci[$kunciP][$label] = ($pajakPerKunci[$kunciP][$label] ?? 0.0) + (float) $rp->saldo;
+      }
+    }
+    $teksPajak = function (?string $kunci, $anggota) use ($pajakPerKunci) {
+      if ($kunci && !empty($pajakPerKunci[$kunci])) {
+        return collect($pajakPerKunci[$kunci])
+          ->map(fn($jml, $label) => $label . ' ' . number_format($jml, 0, ',', '.'))
+          ->implode('; ');
+      }
+      $label = collect($anggota)->map(fn($r) => $r->labelPajak())->filter()->unique()->values();
+      return $label->count() === 1 ? $label->first() : '-';
+    };
+
+    $idsKegiatan = $baris->pluck('id')->all();
+    foreach ($barisTampil as $itemTampil) {
+      if (($itemTampil['tipe'] ?? '') === 'grup') {
+        foreach ($itemTampil['grup']['anggota'] ?? [] as $anggotaTampil) {
+          $idsKegiatan[] = $anggotaTampil->id;
+        }
+      }
+    }
+    $kegiatanPerBaris = $this->petaKegiatanPerBaris($sekolahId, array_values(array_unique($idsKegiatan)));
+    $petaAlias = $this->petaAlias($sekolahId, $baris->pluck('uraian'));
+    $petaNamaBaris = $this->petaNamaBaris($sekolahId, $baris->pluck('id'));
+
+    $barisExcel = [];
+    $no = 0;
+    foreach ($barisTampil as $item) {
+      $b = $item['b'];
+      $no++;
+      if (($item['tipe'] ?? '') === 'grup') {
+        $anggota = $item['grup']['anggota'];
+        $pertama = $anggota[0];
+        $terakhirB = $anggota[count($anggota) - 1];
+        $tanggal = $pertama->tanggal_transaksi?->format('d-m-Y') ?? '';
+        if ($terakhirB->tanggal_transaksi?->format('Y-m-d') !== $pertama->tanggal_transaksi?->format('Y-m-d')) {
+          $tanggal .= ' s.d. ' . ($terakhirB->tanggal_transaksi?->format('d-m-Y') ?? '');
+        }
+        $buktiUnik = collect($anggota)->pluck('no_bukti')->filter()->unique()->values();
+        $noBukti = $buktiUnik->count() === 1
+          ? (string) $buktiUnik->first()
+          : ($buktiUnik->count() > 1 ? $buktiUnik->count() . ' nota/bukti' : '-');
+        $kegGrup = collect($anggota)
+          ->map(fn($r) => $kegiatanPerBaris[$r->id] ?? null)
+          ->filter()
+          ->unique('kode')
+          ->values();
+        $kodeKegiatan = $kegGrup->count() === 1
+          ? (string) ($kegGrup->first()['kode'] ?? '')
+          : ($kegGrup->count() > 1 ? 'Keg. Beragam' : '');
+        $rekUnik = collect($anggota)->pluck('kode_rekening')->filter()->unique()->values();
+        $kodeRekening = $rekUnik->count() === 1
+          ? (string) $rekUnik->first()
+          : ($rekUnik->count() > 1 ? 'Beragam' : '-');
+        // Uraian grup = judul grupnya saja (nama grup
+        // manual, atau nama tampilan grup, atau alias,
+        // atau uraian baris pertama) — tanpa rincian.
+        $uraian = $item['gm']['nama']
+          ?? $namaGrupPerKunci->get($item['grup']['kunci'])?->nama
+          ?? ($petaAlias[$pertama->uraian] ?? null)
+          ?? $pertama->uraian;
+        $namaPenerima = $namaPerGrup[$item['grup']['kunci']] ?? [];
+        $penerima = $namaPenerima
+          ? implode(', ', $namaPenerima)
+          : ($pertama->nama_toko ?? '-');
+        $barisExcel[] = [
+          $no,
+          $tanggal,
+          $kodeKegiatan,
+          $kodeRekening,
+          $noBukti,
+          $uraian,
+          (float) $item['grup']['total'],
+          $teksPajak($item['grup']['kunci'], $anggota),
+          $penerima,
+        ];
+        continue;
+      }
+
+      $kunciB = $kunciPerBaris[$b->id] ?? null;
+      $namaPenerima = $kunciB ? ($namaPerGrup[$kunciB] ?? []) : [];
+      $barisExcel[] = [
+        $no,
+        $b->tanggal_transaksi?->format('d-m-Y') ?? '',
+        (string) ($kegiatanPerBaris[$b->id]['kode'] ?? ''),
+        (string) ($b->kode_rekening ?: '-'),
+        (string) ($b->no_bukti ?? '-'),
+        $petaNamaBaris[$b->id]
+          ?? ($kunciB ? $namaGrupPerKunci->get($kunciB)?->nama : null)
+          ?? ($petaAlias[$b->uraian] ?? null)
+          ?? $b->uraian,
+        (float) $b->saldo,
+        $teksPajak($kunciB, [$b]),
+        $namaPenerima ? implode(', ', $namaPenerima) : ($b->nama_toko ?? '-'),
+      ];
+    }
+
+    $sufiks = $request->filled('tahap')
+      ? '-tahap-' . (int) $request->input('tahap')
+      : ($request->filled('bulan')
+        ? '-bulan-' . str_pad((string) $request->integer('bulan'), 2, '0', STR_PAD_LEFT)
+        : '');
+
+    return Excel::download(new BkuExport(
+      'BKU',
+      ['No', 'Tanggal', 'Kode Kegiatan', 'Kode Rekening', 'No. Bukti', 'Uraian', 'Nominal', 'Pajak', 'Penerima'],
+      $barisExcel
+    ), 'bku-' . $tahunAnggaran . $sufiks . '.xlsx');
   }
 
   // ── SPJ Penerima (Fase 2) ─────────────────────────────
@@ -3546,6 +4403,7 @@ class KelolaBosController extends Controller
       'nip' => $p->nip,
       'pangkat_gol' => $p->pangkat_gol,
       'nik' => $p->nik,
+      'npwp' => $p->npwp,
       'no_rekening' => $p->no_rekening,
       'nama_bank' => $p->nama_bank,
       'volume' => (float) $p->volume,
@@ -3577,6 +4435,7 @@ class KelolaBosController extends Controller
       'nip' => 'nullable|string|max:18',
       'pangkat_gol' => 'nullable|string|max:100',
       'nik' => 'nullable|digits:16',
+      'npwp' => 'nullable|string|max:30',
       'no_rekening' => 'nullable|string|max:30',
       'nama_bank' => 'nullable|string|max:100',
       'volume' => 'required|numeric|min:0',
@@ -4076,7 +4935,7 @@ class KelolaBosController extends Controller
   }
 
   /** Susun seluruh data dokumen SPJ BOS satu tahun. */
-  private function dataSpjBos(array $k): array
+  private function dataSpjBos(array $k, string $tipeKop = SekolahLogo::TIPE_KOP_LANDSCAPE): array
   {
     $sekolahId = $k['sekolahId'];
     $tahun = (int) $k['tahun'];
@@ -4113,8 +4972,9 @@ class KelolaBosController extends Controller
 
     $sekolah = $k['sekolah'];
     $detail = $sekolah?->detailTerbaru;
-    $kopData = $this->dataKop($sekolahId, $sekolah, 'kop_landscape');
+    $kopData = KopSekolah::data($sekolah, $tipeKop);
     $namaKab = $detail?->regency?->name;
+    $metaDesa = $detail?->village?->meta;
     $tahap = $k['tahap'];
     $tanggalLaporan = \Carbon\Carbon::create($tahun, $tahap === 1 ? 6 : 12, 1)->endOfMonth();
 
@@ -4139,10 +4999,12 @@ class KelolaBosController extends Controller
       'sekolah' => $sekolah,
       'detail' => $detail,
       'kop' => $kopData['kop'],
-      'logo_kabupaten' => $kopData['logo_kabupaten'],
+      'logo_pemda' => $kopData['logo_pemda'],
       'nama_kabupaten' => $namaKab,
       'kop_pemerintah' => $kopData['kop_pemerintah'],
+      'npsn' => $kopData['npsn'],
       'akreditasi' => $kopData['akreditasi'],
+      'email' => $kopData['email'],
       'alamat_kop' => $kopData['alamat_kop'],
       'ttd' => $this->penandatangan($sekolahId, $sekolah),
       'tempat' => \Illuminate\Support\Str::title(strtolower((string) ($detail?->village?->name ?? $detail?->district?->name ?? ''))),
@@ -4401,7 +5263,14 @@ class KelolaBosController extends Controller
     if (!$k || $k['tahun'] === null) {
       abort(404);
     }
-    $data = $this->dataSpjBos($k);
+    // Dokumen bertabel lebar dicetak mendatar; kop
+    // mengikuti orientasi dokumennya — gambar kop
+    // potrait/landscape dari menu Logo bila ada,
+    // selain itu kop teks manual dari KopSekolah.
+    $landscape = ['kib-b', 'kib-e', 'bpk-2022', 'bpk-2024', 'data-kas'];
+    $data = $this->dataSpjBos($k, in_array($jenis, $landscape, true)
+      ? SekolahLogo::TIPE_KOP_LANDSCAPE
+      : SekolahLogo::TIPE_KOP_POTRAIT);
     // Opsi rincian pecahan uang K7B: 'otomatis' memecah
     // saldo tunai ke pecahan, selain itu kosong (manual).
     $data['pecahan_otomatis'] = $request->query('pecahan') === 'otomatis';
@@ -4433,9 +5302,6 @@ class KelolaBosController extends Controller
     $dokumen = $jenis === 'paket'
       ? ['sampul', 'pengantar', 'pernyataan', 'sp3b', 'realisasi']
       : [$jenis];
-    // Dokumen bertabel lebar dicetak mendatar.
-    $landscape = ['kib-b', 'kib-e', 'bpk-2022', 'bpk-2024', 'data-kas'];
-
     return Pdf::loadView('content.kelola-bos.spj.cetak', [
       'd' => $data,
       'dokumen' => $dokumen,
@@ -4471,6 +5337,7 @@ class KelolaBosController extends Controller
         'nip' => $p->nip,
         'pangkat_golongan' => $p->pangkat_golongan,
         'nik' => $p->nik,
+        'npwp' => $p->npwp,
         'no_rekening' => $p->no_rekening,
         'nama_bank' => $p->nama_bank,
       ])
@@ -5377,6 +6244,7 @@ class KelolaBosController extends Controller
         'nip' => $ptk->nip,
         'pangkat_gol' => $ptk->pangkat_golongan,
         'nik' => $ptk->nik,
+        'npwp' => $ptk->npwp,
         'no_rekening' => $ptk->no_rekening,
         'nama_bank' => $ptk->nama_bank,
         'volume' => 1,
@@ -5437,9 +6305,11 @@ class KelolaBosController extends Controller
         'ptk_id' => null,
         'penerima_id' => $master->id,
         'nama' => $master->nama,
+        'jenis' => $master->jenis ?? 'orang',
         'nip' => $master->nip,
         'pangkat_gol' => $master->pangkat_gol,
         'nik' => $master->nik,
+        'npwp' => $master->npwp,
         'no_rekening' => $master->no_rekening,
         'nama_bank' => $master->nama_bank,
         'volume' => 1,
@@ -5482,6 +6352,7 @@ class KelolaBosController extends Controller
         'sekolah_id' => $sekolahId,
         'nama' => $validated['nama'],
         'nik' => $validated['nik'] ?? null,
+        'npwp' => $validated['npwp'] ?? null,
         'nip' => $validated['nip'] ?? null,
         'pangkat_gol' => $validated['pangkat_gol'] ?? null,
         'alamat' => null,
@@ -5508,6 +6379,7 @@ class KelolaBosController extends Controller
       'nip' => $validated['nip'] ?? null,
       'pangkat_gol' => $validated['pangkat_gol'] ?? null,
       'nik' => $validated['nik'] ?? null,
+      'npwp' => $validated['npwp'] ?? null,
       'no_rekening' => $validated['no_rekening'] ?? null,
       'nama_bank' => $validated['nama_bank'] ?? null,
       'volume' => $validated['volume'],
@@ -5558,6 +6430,7 @@ class KelolaBosController extends Controller
       'nip' => $validated['nip'] ?? null,
       'pangkat_gol' => $validated['pangkat_gol'] ?? null,
       'nik' => $validated['nik'] ?? null,
+      'npwp' => $validated['npwp'] ?? null,
       'no_rekening' => $validated['no_rekening'] ?? null,
       'nama_bank' => $validated['nama_bank'] ?? null,
       'volume' => $validated['volume'],

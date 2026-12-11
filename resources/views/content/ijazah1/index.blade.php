@@ -3,11 +3,11 @@
 @section('title', 'Surat Keterangan Lulus (SKL)')
 
 @section('vendor-style')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/datatables-bs5/datatables.bootstrap5.scss', 'resources/assets/vendor/libs/datatables-responsive-bs5/responsive.bootstrap5.scss'])
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/datatables-bs5/datatables.bootstrap5.scss', 'resources/assets/vendor/libs/datatables-responsive-bs5/responsive.bootstrap5.scss', 'resources/assets/vendor/libs/flatpickr/flatpickr.scss'])
 @endsection
 
 @section('vendor-script')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/datatables-bs5/datatables-bootstrap5.js'])
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/datatables-bs5/datatables-bootstrap5.js', 'resources/assets/vendor/libs/flatpickr/flatpickr.js'])
 @endsection
 
 @section('content')
@@ -326,7 +326,7 @@
 
           <div class="mb-3">
             <label class="form-label fw-semibold">Tanggal Terbit</label>
-            <input type="date" id="input-tanggal-skl" class="form-control">
+            <input type="text" id="input-tanggal-skl" class="form-control flatpickr-date" placeholder="DD/MM/YYYY">
             <div class="form-text">
               @if ($konfigurasi->tanggal_terbit)
                 Default dari konfigurasi: {{ $konfigurasi->tanggal_terbit->translatedFormat('d F Y') }}
@@ -352,6 +352,16 @@
   <script>
     document.addEventListener('DOMContentLoaded', function() {
       const csrf = document.querySelector('meta[name="csrf-token"]').content;
+      if (window.flatpickr) {
+        document.querySelectorAll('.flatpickr-date').forEach(function (el) {
+          flatpickr(el, {
+            dateFormat: 'Y-m-d',
+            altInput: true,
+            altFormat: 'd/m/Y',
+            allowInput: true
+          });
+        });
+      }
 
       // ── DataTable ─────────────────────────────────────────────────────────────
       new DataTable('#tabel-skl', {
@@ -490,7 +500,16 @@
         if (!btn) return;
         nomorSklId = btn.dataset.id;
         inputNomor.value = btn.dataset.nomor || '';
-        inputTanggal.value = btn.dataset.tanggal || defaultTanggal;
+        const tglNomor = btn.dataset.tanggal || defaultTanggal;
+        if (inputTanggal._flatpickr) {
+          if (tglNomor) {
+            inputTanggal._flatpickr.setDate(tglNomor, false);
+          } else {
+            inputTanggal._flatpickr.clear();
+          }
+        } else {
+          inputTanggal.value = tglNomor;
+        }
         document.getElementById('nomor-skl-nama-siswa').textContent = 'Siswa: ' + btn.dataset.nama;
         modalNomor.show();
       });

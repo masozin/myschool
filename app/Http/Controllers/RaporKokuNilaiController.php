@@ -13,6 +13,7 @@ use App\Models\RaporKokurikulerNarasi;
 use App\Models\RaporProfilDimensi;
 use App\Models\RombelAnggota;
 use App\Models\Semester;
+use App\Support\TeksCapaian;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -69,10 +70,17 @@ class RaporKokuNilaiController extends Controller
   private function anggotaKelompok(RaporKokuKelompok $kelompok)
   {
     return $kelompok->anggota()
-      ->with('anggotaRombel.siswa')
+      ->with(['anggotaRombel.siswa', 'anggotaRombel.siswa.registrasiTerbaru'])
       ->get()
       ->map(fn ($ka) => $ka->anggotaRombel)
       ->filter()
+      // Siswa yang sudah tidak aktif (registrasi terakhir bukan
+      // 'aktif') tidak ditampilkan dan tidak dinilai lagi di
+      // kelompok ini; nilai & deskripsi tersimpan tetap tercetak.
+      ->reject(function ($a) {
+        $status = $a->siswa?->registrasiTerbaru?->status;
+        return $status !== null && $status !== 'aktif';
+      })
       ->sortBy(fn ($a) => $a->siswa?->nama_siswa ?? '')
       ->values();
   }
@@ -102,13 +110,27 @@ class RaporKokuNilaiController extends Controller
     return $terkunci;
   }
 
+  /**
+   * Syarat hitung label jumlah anggota di daftar kelompok:
+   * hanya siswa aktif (registrasi terakhir 'aktif' atau belum
+   * punya registrasi sama sekali) — sama seperti saringan
+   * anggotaKelompok(), supaya label sama dengan isi halaman
+   * penilaiannya.
+   */
+  private function saringHitungAktif($q)
+  {
+    return $q->whereHas('anggotaRombel.siswa', fn ($q2) => $q2
+      ->where(fn ($q3) => $q3->whereDoesntHave('registrasiTerbaru')
+        ->orWhereHas('registrasiTerbaru', fn ($q4) => $q4->where('status', 'aktif'))));
+  }
+
   public function index()
   {
     $semester = $this->semesterAktif();
     $ptk = $this->ptkSaya();
     $kelompoks = collect();
     if ($ptk && $semester) {
-      $kelompoks = RaporKokuKelompok::withCount('anggota')
+      $kelompoks = RaporKokuKelompok::withCount(['anggota' => fn ($q) => $this->saringHitungAktif($q)])
         ->withCount('kegiatan')
         ->where('koordinator_ptk_id', $ptk->id)
         ->where('semester_id', $semester->id)
@@ -141,6 +163,24 @@ class RaporKokuNilaiController extends Controller
 
   // ── Tema & Kegiatan ──────────────────────────────────────────
 
+
+  /**
+   * Kelompok terkunci untuk perubahan struktur (hapus kegiatan):
+   * ada anggota dari rombel yang sudah difinalisasi pada
+   * semester kelompok ini.
+   */
+  private function kelompokTerkunciStruktur(RaporKokuKelompok $kelompok): bool
+  {
+    $rombelIds = RombelAnggota::whereIn('id', $kelompok->anggota()->pluck('anggota_rombel_id')->all())
+      ->pluck('rombel_id')->unique()->all();
+    if ($rombelIds === []) {
+      return false;
+    }
+
+    return RaporFinalisasiRombel::whereIn('rombel_id', $rombelIds)
+      ->where('semester_id', $kelompok->semester_id)->exists();
+  }
+
   public function kegiatan(int $kelompokId)
   {
     $kelompok = $this->muatKelompok($kelompokId);
@@ -148,7 +188,9 @@ class RaporKokuNilaiController extends Controller
       ->orderBy('urutan')->orderBy('id')->get();
     $kegiatans = $kelompok->kegiatan()->with('tema')->withCount('target')->get();
 
-    return view('content.rapor.koku-kegiatan', compact('kelompok', 'temas', 'kegiatans'));
+    $kelompokTerkunci = $this->kelompokTerkunciStruktur($kelompok);
+
+    return view('content.rapor.koku-kegiatan', compact('kelompok', 'temas', 'kegiatans', 'kelompokTerkunci'));
   }
 
   public function storeTema(Request $request, int $kelompokId)
@@ -183,7 +225,7 @@ class RaporKokuNilaiController extends Controller
       'kelompok_id' => $kelompok->id,
       'tema_id' => $data['tema_id'] ?: null,
       'nama' => $data['nama'],
-      'tujuan' => $data['tujuan'] ?? null,
+      'tujuan' => isset($data['tujuan']) ? (TeksCapaian::bersihkanKalimat($data['tujuan']) ?: null) : null,
       'urutan' => (int) $kelompok->kegiatan()->max('urutan') + 1,
     ]);
 
@@ -201,7 +243,7 @@ class RaporKokuNilaiController extends Controller
     $kegiatan->update([
       'tema_id' => $data['tema_id'] ?: null,
       'nama' => $data['nama'],
-      'tujuan' => $data['tujuan'] ?? null,
+      'tujuan' => isset($data['tujuan']) ? (TeksCapaian::bersihkanKalimat($data['tujuan']) ?: null) : null,
     ]);
 
     return back()->with('success', 'Kegiatan diperbarui.');
@@ -210,6 +252,10 @@ class RaporKokuNilaiController extends Controller
   public function destroyKegiatan(int $kegiatanId)
   {
     $kegiatan = $this->muatKegiatan($kegiatanId);
+    $kelompok = $this->muatKelompok((int) $kegiatan->kelompok_id);
+    if ($this->kelompokTerkunciStruktur($kelompok)) {
+      return back()->with('error', 'Kegiatan ini tidak bisa dihapus: kelompoknya memiliki anggota dari rombel yang rapornya sudah difinalisasi, dan menghapus kegiatan akan menghapus nilai kokurikuler siswanya. Buka kunci finalisasi rombel terkait dulu bila memang harus dihapus.');
+    }
     $kegiatan->delete();
 
     return back()->with('success', 'Kegiatan dihapus beserta target & nilainya.');
@@ -225,12 +271,18 @@ class RaporKokuNilaiController extends Controller
       ->orderBy('urutan')->orderBy('id')->get();
     $terpilih = $kegiatan->target()->pluck('subdimensi_id')->all();
 
-    return view('content.rapor.koku-target', compact('kelompok', 'kegiatan', 'dimensi', 'terpilih'));
+    $kelompokTerkunci = $this->kelompokTerkunciStruktur($kelompok);
+
+    return view('content.rapor.koku-target', compact('kelompok', 'kegiatan', 'dimensi', 'terpilih', 'kelompokTerkunci'));
   }
 
   public function simpanTarget(Request $request, int $kegiatanId)
   {
     $kegiatan = $this->muatKegiatan($kegiatanId);
+    $kelompokTarget = $kegiatan->kelompok;
+    if ($kelompokTarget && $this->kelompokTerkunciStruktur($kelompokTarget)) {
+      return back()->with('error', 'Target kegiatan ini tidak bisa diubah: ada rombel anggota kelompoknya yang sudah difinalisasi. Minta admin/operator membuka kunci finalisasi rombel terkait lebih dulu.');
+    }
     $dipilih = array_map('intval', (array) $request->input('subdimensi_ids', []));
 
     DB::transaction(function () use ($kegiatan, $dipilih) {
@@ -263,9 +315,10 @@ class RaporKokuNilaiController extends Controller
       $nilai[$n->anggota_rombel_id][$n->subdimensi_id] = $n->predikat;
     }
     $predikatList = RaporKokuNilai::PREDIKAT;
+    $terkunci = $this->anggotaTerkunciFinalisasi($anggota);
 
     return view('content.rapor.koku-nilai-grid', compact(
-      'kelompok', 'kegiatan', 'anggota', 'targets', 'nilai', 'predikatList'
+      'kelompok', 'kegiatan', 'anggota', 'targets', 'nilai', 'predikatList', 'terkunci'
     ));
   }
 
@@ -355,8 +408,10 @@ class RaporKokuNilaiController extends Controller
     [$kelompok, $anggota, $targets, $nilai, $narasi] = $this->konteksImporKoku($kegiatan);
     $pratinjau = session("impor_koku_{$kegiatan->id}");
 
+    $terkunci = $this->anggotaTerkunciFinalisasi($anggota);
+
     return view('content.rapor.koku-nilai-impor', compact(
-      'kelompok', 'kegiatan', 'anggota', 'targets', 'nilai', 'narasi', 'pratinjau'
+      'kelompok', 'kegiatan', 'anggota', 'targets', 'nilai', 'narasi', 'pratinjau', 'terkunci'
     ));
   }
 
@@ -580,6 +635,7 @@ class RaporKokuNilaiController extends Controller
         if (!$a || isset($terkunci[$a->id])) {
           continue;
         }
+        $teks = TeksCapaian::bersihkanKalimat((string) $teks);
         RaporKokurikulerNarasi::updateOrCreate(
           ['anggota_rombel_id' => $a->id, 'semester_id' => $kelompok->semester_id],
           [
@@ -614,7 +670,9 @@ class RaporKokuNilaiController extends Controller
       ->pluck('narasi', 'anggota_rombel_id')->all();
     $kegiatans = $kelompok->kegiatan()->get();
 
-    return view('content.rapor.koku-deskripsi', compact('kelompok', 'anggota', 'narasi', 'kegiatans'));
+    $terkunci = $this->anggotaTerkunciFinalisasi($anggota);
+
+    return view('content.rapor.koku-deskripsi', compact('kelompok', 'anggota', 'narasi', 'kegiatans', 'terkunci'));
   }
 
   /**
@@ -720,7 +778,7 @@ class RaporKokuNilaiController extends Controller
       if (!array_key_exists($a->id, $isian) || isset($terkunci[$a->id])) {
         continue;
       }
-      $teks = trim((string) $isian[$a->id]);
+      $teks = TeksCapaian::bersihkanKalimat((string) $isian[$a->id]);
       RaporKokurikulerNarasi::updateOrCreate(
         ['anggota_rombel_id' => $a->id, 'semester_id' => $kelompok->semester_id],
         [

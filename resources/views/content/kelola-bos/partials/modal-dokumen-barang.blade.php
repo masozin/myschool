@@ -33,6 +33,8 @@
             <i class="ri ri-handshake-line me-1"></i>Berita Acara Serah Terima</a>
           <a href="#" target="_blank" class="btn btn-outline-primary" data-tautan-dokumen="nota">
             <i class="ri ri-receipt-line me-1"></i>Nota</a>
+          <a href="#" target="_blank" class="btn btn-outline-success" data-tautan-nota-docx>
+            <i class="ri ri-file-word-2-line me-1"></i>Nota (Word)</a>
           <a href="#" target="_blank" class="btn btn-primary" data-tautan-dokumen="paket">
             <i class="ri ri-file-copy-line me-1"></i>Paket Semua Dokumen</a>
         </div>
@@ -99,6 +101,10 @@
         a.href = urlDasar + '/' + idGrup + '/' + a.getAttribute('data-tautan-dokumen') +
           (query !== '' ? '?' + query : '');
       });
+      var tautanDocx = document.querySelector('[data-tautan-nota-docx]');
+      if (tautanDocx) {
+        tautanDocx.href = urlDasar + '/' + idGrup + '/nota-docx';
+      }
     }
 
     function muatStatus() {

@@ -2,6 +2,14 @@
 
 @section('title', 'Kirim Nilai ke Dapodik')
 
+@section('vendor-style')
+  @vite(['resources/assets/vendor/libs/select2/select2.scss'])
+@endsection
+
+@section('vendor-script')
+  @vite(['resources/assets/vendor/libs/select2/select2.js'])
+@endsection
+
 @section('content')
 
   @if (session('success'))
@@ -18,7 +26,7 @@
         <span class="text-muted"><i class="icon-base ri ri-school-line me-1"></i>Anda masuk sebagai Admin — konteks
           sekolah:</span>
         <form method="GET" action="{{ url('/rapor/kirim-dapodik') }}">
-          <select name="sekolah_id" class="form-select form-select-sm" onchange="this.form.submit()">
+          <select name="sekolah_id" class="form-select form-select-sm select2" onchange="this.form.submit()">
             @foreach ($daftarSekolah as $ds)
               <option value="{{ $ds->id }}" {{ $ds->id === $sekolahId ? 'selected' : '' }}>
                 {{ $ds->detailTerbaru->nama_sekolah ?? 'Sekolah #' . $ds->id }}</option>
@@ -42,12 +50,12 @@
         Halaman ini adalah <strong>pantauan kesiapan & status</strong>. Pengiriman nilai dilakukan oleh
         <strong>agen sinkron-dapodik di komputer sekolah</strong> dengan perintah <code>kirim-nilai</code>
         (MySchool di hosting tidak dapat menjangkau WebService Dapodik di jaringan sekolah).
-        Hanya nilai berstatus <strong>FINAL</strong> yang terkirim. Baris yang "Belum Siap" perlu dilengkapi
+        Hanya nilai yang sudah <strong>dikirim guru</strong> (terkunci) yang bisa diteruskan ke Dapodik. Baris yang "Belum Siap" perlu dilengkapi
         jembatan Dapodik-nya lewat Sinkron Dapodik / Pemetaan Mapel Dapodik.
       </div>
 
       @if ($daftar === [])
-        <p class="text-muted mb-0">Belum ada pengampu dengan nilai FINAL pada semester ini.</p>
+        <p class="text-muted mb-0">Belum ada pengampu dengan nilai yang sudah dikirim pada semester ini.</p>
       @endif
       @if ($daftar !== [])
         <div class="table-responsive">
@@ -57,7 +65,7 @@
                 <th>Rombel</th>
                 <th>Mata Pelajaran</th>
                 <th>Guru</th>
-                <th class="text-center">Nilai FINAL</th>
+                <th class="text-center">Nilai Dikirim</th>
                 <th>Kesiapan</th>
                 <th>Status Kirim</th>
                 <th>Terakhir Kirim</th>
@@ -103,4 +111,20 @@
     </div>
   </div>
 
+@endsection
+
+@section('page-script')
+  <script>
+    // Select2 untuk pemilih panjang — standar UI Fase 1 (myschool-standar-ui.md §5.3)
+    document.addEventListener('DOMContentLoaded', function () {
+      if (window.jQuery && $('.select2').length) {
+        $('.select2').each(function () {
+          $(this).select2({
+            placeholder: '-- pilih --',
+            dropdownParent: $(this).parent()
+          });
+        });
+      }
+    });
+  </script>
 @endsection

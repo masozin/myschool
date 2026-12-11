@@ -52,9 +52,9 @@
                   {{ $a->siswa?->nama_siswa ?? '-' }}
                   @php($st = $naStatus[$a->id] ?? [])
                   @if (($st['final'] ?? 0) > 0 && ($st['draf'] ?? 0) === 0)
-                    <span class="badge bg-success">Sudah Final</span>
+                    <span class="badge bg-success">{{ $sudahFinalisasi ? 'Sudah Final' : 'Semua Nilai Dikirim' }}</span>
                   @elseif (($st['final'] ?? 0) > 0)
-                    <span class="badge bg-warning">Sebagian Final</span>
+                    <span class="badge bg-warning">{{ $sudahFinalisasi ? 'Sebagian Final' : 'Sebagian Dikirim' }}</span>
                   @elseif (($st['draf'] ?? 0) > 0)
                     <span class="badge bg-warning">Masih Draf</span>
                   @else

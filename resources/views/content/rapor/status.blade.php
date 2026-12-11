@@ -2,6 +2,14 @@
 
 @section('title', 'Status Nilai Rapor')
 
+@section('vendor-style')
+  @vite(['resources/assets/vendor/libs/datatables-bs5/datatables.bootstrap5.scss', 'resources/assets/vendor/libs/datatables-responsive-bs5/responsive.bootstrap5.scss'])
+@endsection
+
+@section('vendor-script')
+  @vite(['resources/assets/vendor/libs/datatables-bs5/datatables-bootstrap5.js'])
+@endsection
+
 @section('content')
 
   <div class="card">
@@ -15,14 +23,14 @@
       @endif
       @if ($baris !== [])
         <div class="table-responsive">
-          <table class="table table-sm align-middle">
+          <table id="tabel-status" class="table table-sm align-middle">
             <thead>
-              <tr><th>Mapel</th><th>Guru Pengampu</th><th style="width:16rem">Kelengkapan Isian</th><th style="width:9rem">Nilai Rapor Draf</th><th style="width:9rem">Nilai Rapor Final</th><th style="width:12rem">Status</th></tr>
+              <tr><th>Mapel</th><th>Guru Pengampu</th><th style="width:16rem">Kelengkapan Isian</th><th style="width:9rem">Nilai Rapor Draf</th><th style="width:9rem">{{ ($sudahFinalisasi ?? false) ? 'Nilai Rapor Final' : 'Nilai Rapor Dikirim' }}</th><th style="width:12rem">Status</th></tr>
             </thead>
             <tbody>
               @foreach ($baris as $b)
                 <tr>
-                  <td>{{ $b['pengampu']->mapping?->masterMapel?->nama ?? '-' }}</td>
+                  <td>{{ $b['pengampu']->namaMapelTampil() }}</td>
                   <td>{{ $b['pengampu']->ptk?->nama_ptk ?? '-' }}</td>
                   <td>
                     @if (($b['persen_sel'] ?? null) !== null)
@@ -40,7 +48,7 @@
                   <td>{{ $b['final'] }}</td>
                   <td>
                     @if ($b['status'] === 'Final')
-                      <span class="badge bg-success">Final</span>
+                      <span class="badge bg-success">{{ ($sudahFinalisasi ?? false) ? 'Final' : 'Dikirim' }}</span>
                     @endif
                     @if ($b['status'] === 'Lengkap, belum final')
                       <span class="badge bg-info">Lengkap, belum final</span>
@@ -62,4 +70,27 @@
     </div>
   </div>
 
+@endsection
+
+@section('page-script')
+  <script>
+    // DataTables client-side — standar UI Fase 1 (myschool-standar-ui.md §5.7)
+    document.addEventListener('DOMContentLoaded', function () {
+      if (window.jQuery && $.fn.DataTable) {
+        $('#tabel-status').DataTable({
+          order: [],
+          pageLength: 25,
+          lengthMenu: [[10, 25, 50, 100, -1], [10, 25, 50, 100, 'Semua']],
+          language: {
+            search: 'Cari:',
+            lengthMenu: 'Tampilkan _MENU_ baris',
+            info: 'Menampilkan _START_ sampai _END_ dari _TOTAL_ mapel',
+            infoEmpty: 'Tidak ada data',
+            zeroRecords: 'Tidak ada data yang cocok',
+            paginate: { previous: 'Sebelumnya', next: 'Berikutnya' }
+          }
+        });
+      }
+    });
+  </script>
 @endsection

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\KartuUjianExport;
 use App\Models\Rombel;
 use App\Models\Sekolah;
 use App\Models\SekolahLogo;
@@ -10,6 +11,7 @@ use App\Models\Siswa;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Maatwebsite\Excel\Facades\Excel;
 
 /**
  * Kartu Peserta Ujian: generator kartu peserta untuk penilaian /
@@ -155,6 +157,7 @@ class KartuUjianController extends Controller
       'tahun_pelajaran'    => 'required|string|max:20',
       'pola_nomor'         => 'required|string|max:60',
       'penomoran'          => 'required|in:per_tingkat,semua',
+      'kertas'             => 'required|in:a4,f4',
       'urutan_kelas'       => 'required|in:nama,nis',
       'logo_kiri'          => 'required|in:pemda,sekolah,twh,kosong',
       'logo_kanan'         => 'required|in:pemda,sekolah,twh,kosong',
@@ -195,6 +198,171 @@ class KartuUjianController extends Controller
         ->with('error', 'Tidak ada siswa terpilih yang termasuk sekolah konteks Anda.');
     }
 
+    $siswaList = $this->siapkanDaftarBernomor($data, $sekolahId, $semesterId, $siswaList);
+    foreach ($siswaList as $siswa) {
+      $siswa->nilai_field = [
+        'nomor'    => $siswa->nomor_peserta,
+        'rombel'   => $siswa->kelas_label,
+        'ttl'      => $siswa->ttl_label,
+        'nis_nisn' => $siswa->nis_nisn_label,
+      ];
+    }
+
+    $sekolah = Sekolah::find($sekolahId);
+    $detail = $sekolah?->detailTerbaru;
+
+    $sekolahGlobal = [
+      'nama_sekolah' => $detail->nama_sekolah ?? '-',
+      'npsn'         => $sekolah?->npsn ?? '-',
+    ];
+
+    $logos = SekolahLogo::where('sekolah_id', $sekolahId)
+      ->whereIn('tipe', [
+        SekolahLogo::TIPE_LOGO_KABUPATEN,
+        SekolahLogo::TIPE_LOGO_SEKOLAH,
+        SekolahLogo::TIPE_TTD_KS,
+        SekolahLogo::TIPE_STEMPEL,
+      ])
+      ->get()->keyBy('tipe');
+
+    $ambilPath = function (string $tipe) use ($logos) {
+      $logo = $logos->get($tipe);
+      return $logo && file_exists($logo->absolute_path) ? $logo->absolute_path : null;
+    };
+
+    // Logo pengapit kepala kartu: pemda / sekolah dari tabel logo,
+    // twh (Tut Wuri Handayani) dari berkas aset yang ditaruh manual
+    // di public/assets/img/logo-twh.png.
+    $ambilLogo = function (string $pilihan) use ($ambilPath) {
+      return match ($pilihan) {
+        'pemda'   => $ambilPath(SekolahLogo::TIPE_LOGO_KABUPATEN),
+        'sekolah' => $ambilPath(SekolahLogo::TIPE_LOGO_SEKOLAH),
+        'twh'     => file_exists(public_path('assets/img/logo-twh.png'))
+          ? public_path('assets/img/logo-twh.png')
+          : null,
+        default   => null,
+      };
+    };
+
+    $pengaturan = [
+      'kertas'          => $data['kertas'],
+      'judul'           => $data['judul'],
+      'tahun_pelajaran' => $data['tahun_pelajaran'],
+      'pakai_foto'      => $request->boolean('pakai_foto'),
+      'pakai_ttd'       => $request->boolean('pakai_ttd'),
+      'pakai_stempel'   => $request->boolean('pakai_stempel'),
+      'titimangsa'      => $data['titimangsa_tempat'] . ', ' . $this->labelTanggal($data['titimangsa_tanggal']),
+      'penanda_tangan'  => $data['penanda_tangan'],
+      'nip_penanda'     => $data['nip_penanda'] ?? '',
+      'logoKiriPath'    => $ambilLogo($data['logo_kiri']),
+      'logoKananPath'   => $ambilLogo($data['logo_kanan']),
+      'ttdPath'         => $ambilPath(SekolahLogo::TIPE_TTD_KS),
+      'stempelPath'     => $ambilPath(SekolahLogo::TIPE_STEMPEL),
+      'urutan_field'    => $this->urutanField($data),
+      'label_field'     => [
+        'nomor'    => 'Nomor',
+        'rombel'   => 'Rombel',
+        'ttl'      => 'TTL',
+        'nis_nisn' => 'NIS/NISN',
+      ],
+    ];
+
+    // Ukuran kertas pilihan pengguna: A4 (4 baris kartu) atau
+    // F4/folio 215 x 330 mm (5 baris kartu; margin halamannya
+    // diatur di templat cetak). F4 dinyatakan dalam poin PDF
+    // (1 mm = 72/25,4 pt) supaya ukurannya persis.
+    $pdf = $data['kertas'] === 'f4'
+      ? Pdf::setPaper([0, 0, 609.45, 935.43], 'portrait')
+      : Pdf::setPaper('a4', 'portrait');
+    $pdf->setOption(['isRemoteEnabled' => true, 'defaultFont' => 'sans-serif']);
+    $pdf->loadView('content.kartu-ujian.cetak', compact('siswaList', 'sekolahGlobal', 'pengaturan'));
+
+    return $pdf->stream('kartu-peserta-ujian.pdf');
+  }
+
+  /**
+   * Unduh Excel daftar peserta untuk siswa yang sedang dipilih
+   * di halaman Kartu Ujian: No, NoPes, Nama, Rombel, Tempat
+   * Lahir, Tanggal Lahir, NIS, NISN. NoPes berasal dari daftar
+   * bernomor yang sama dengan cetakan kartu (siapkanDaftarBernomor)
+   * untuk pola nomor, cara penomoran, dan urutan kelas yang
+   * sedang diatur di formulir — jadi daftar ini selalu cocok
+   * dengan nomor yang tercetak di kartu.
+   */
+  public function eksporExcel(Request $request)
+  {
+    $data = $request->validate([
+      'siswa_ids'    => 'required|array|min:1',
+      'siswa_ids.*'  => 'exists:tabel_siswa,id',
+      'pola_nomor'   => 'required|string|max:60',
+      'penomoran'    => 'required|in:per_tingkat,semua',
+      'urutan_kelas' => 'required|in:nama,nis',
+    ]);
+
+    if (!preg_match('/\{no(?:[:;]\d+){0,2}\}/', $data['pola_nomor'])) {
+      return back()->withInput()
+        ->with('error', 'Pola nomor peserta harus mengandung token nomor, contoh {no:3}.');
+    }
+
+    $sekolahId = $this->sekolahKonteksIdNullable();
+
+    if (!$sekolahId) {
+      return back()->withInput()
+        ->with('error', 'Pilih sekolah dulu lewat pemilih konteks sekolah di halaman Kartu Ujian.');
+    }
+
+    $semesterId = (int) session('semester_id');
+
+    $siswaList = Siswa::with([
+      'rombels' => fn($q) => $q->orderByDesc('tabel_rombel_anggota.id'),
+      'registrasiTerbaru',
+    ])
+      ->whereIn('id', $data['siswa_ids'])
+      ->whereHas('registrasiTerbaru', fn($q) => $q->where('sekolah_id', $sekolahId))
+      ->get();
+
+    if ($siswaList->isEmpty()) {
+      return back()->withInput()
+        ->with('error', 'Tidak ada siswa terpilih yang termasuk sekolah konteks Anda.');
+    }
+
+    $siswaList = $this->siapkanDaftarBernomor($data, $sekolahId, $semesterId, $siswaList);
+
+    $headings = ['No', 'NoPes', 'Nama', 'Rombel', 'Tempat Lahir', 'Tanggal Lahir', 'NIS', 'NISN'];
+    $rows = [];
+    $no = 0;
+    foreach ($siswaList as $siswa) {
+      $no++;
+      $rows[] = [
+        $no,
+        $siswa->nomor_peserta,
+        $siswa->nama_siswa,
+        $siswa->kelas_label,
+        $siswa->tempat_lahir ?? '',
+        $siswa->tgl_lahir ? $siswa->tgl_lahir->format('d/m/Y') : '',
+        $siswa->registrasiTerbaru?->nis ?? '',
+        $siswa->nisn ?? '',
+      ];
+    }
+
+    return Excel::download(
+      new KartuUjianExport('Daftar Peserta Ujian', $headings, $rows),
+      'daftar-peserta-ujian.xlsx'
+    );
+  }
+
+  /**
+   * Beri label (rombel, tingkat, NIS, TTL) dan nomor peserta ke
+   * daftar siswa terpilih, lalu kembalikan daftarnya dalam urutan
+   * cetak. Dipakai bersama oleh cetak kartu dan ekspor Excel
+   * daftar peserta supaya nomor di kedua keluaran selalu sama:
+   * nomor adalah kedudukan siswa dalam urutan cetak (tingkat,
+   * nama rombel, lalu nama/NIS di dalam kelas) di antara SELURUH
+   * siswa aktif sekolah — mencetak/mengunduh sebagian siswa
+   * memakai nomor lanjutannya, bukan nomor dari 1 lagi.
+   */
+  private function siapkanDaftarBernomor(array $data, int $sekolahId, int $semesterId, $siswaList)
+  {
     // Kelas acuan = rombel siswa pada semester sesi (jatuh ke rombel
     // terakhirnya bila semester ini belum punya rombel). Label yang
     // sama dipakai daftar terpilih maupun populasi penomoran.
@@ -266,77 +434,9 @@ class KartuUjianController extends Controller
       // lanjutan sesudah seluruh populasi.
       $siswa->nomor_peserta = $nomorPerSiswa[$siswa->id]
         ?? $this->formatNomor($data['pola_nomor'], $nomorBerikutnya($siswa), $siswa->tingkat_acuan);
-      $siswa->nilai_field = [
-        'nomor'    => $siswa->nomor_peserta,
-        'rombel'   => $siswa->kelas_label,
-        'ttl'      => $siswa->ttl_label,
-        'nis_nisn' => $siswa->nis_nisn_label,
-      ];
     }
 
-    $sekolah = Sekolah::find($sekolahId);
-    $detail = $sekolah?->detailTerbaru;
-
-    $sekolahGlobal = [
-      'nama_sekolah' => $detail->nama_sekolah ?? '-',
-      'npsn'         => $sekolah?->npsn ?? '-',
-    ];
-
-    $logos = SekolahLogo::where('sekolah_id', $sekolahId)
-      ->whereIn('tipe', [
-        SekolahLogo::TIPE_LOGO_KABUPATEN,
-        SekolahLogo::TIPE_LOGO_SEKOLAH,
-        SekolahLogo::TIPE_TTD_KS,
-        SekolahLogo::TIPE_STEMPEL,
-      ])
-      ->get()->keyBy('tipe');
-
-    $ambilPath = function (string $tipe) use ($logos) {
-      $logo = $logos->get($tipe);
-      return $logo && file_exists($logo->absolute_path) ? $logo->absolute_path : null;
-    };
-
-    // Logo pengapit kepala kartu: pemda / sekolah dari tabel logo,
-    // twh (Tut Wuri Handayani) dari berkas aset yang ditaruh manual
-    // di public/assets/img/logo-twh.png.
-    $ambilLogo = function (string $pilihan) use ($ambilPath) {
-      return match ($pilihan) {
-        'pemda'   => $ambilPath(SekolahLogo::TIPE_LOGO_KABUPATEN),
-        'sekolah' => $ambilPath(SekolahLogo::TIPE_LOGO_SEKOLAH),
-        'twh'     => file_exists(public_path('assets/img/logo-twh.png'))
-          ? public_path('assets/img/logo-twh.png')
-          : null,
-        default   => null,
-      };
-    };
-
-    $pengaturan = [
-      'judul'           => $data['judul'],
-      'tahun_pelajaran' => $data['tahun_pelajaran'],
-      'pakai_foto'      => $request->boolean('pakai_foto'),
-      'pakai_ttd'       => $request->boolean('pakai_ttd'),
-      'pakai_stempel'   => $request->boolean('pakai_stempel'),
-      'titimangsa'      => $data['titimangsa_tempat'] . ', ' . $this->labelTanggal($data['titimangsa_tanggal']),
-      'penanda_tangan'  => $data['penanda_tangan'],
-      'nip_penanda'     => $data['nip_penanda'] ?? '',
-      'logoKiriPath'    => $ambilLogo($data['logo_kiri']),
-      'logoKananPath'   => $ambilLogo($data['logo_kanan']),
-      'ttdPath'         => $ambilPath(SekolahLogo::TIPE_TTD_KS),
-      'stempelPath'     => $ambilPath(SekolahLogo::TIPE_STEMPEL),
-      'urutan_field'    => $this->urutanField($data),
-      'label_field'     => [
-        'nomor'    => 'Nomor',
-        'rombel'   => 'Rombel',
-        'ttl'      => 'TTL',
-        'nis_nisn' => 'NIS/NISN',
-      ],
-    ];
-
-    $pdf = Pdf::setPaper('a4', 'portrait');
-    $pdf->setOption(['isRemoteEnabled' => true, 'defaultFont' => 'sans-serif']);
-    $pdf->loadView('content.kartu-ujian.cetak', compact('siswaList', 'sekolahGlobal', 'pengaturan'));
-
-    return $pdf->stream('kartu-peserta-ujian.pdf');
+    return $siswaList;
   }
 
   /**

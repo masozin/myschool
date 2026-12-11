@@ -34,7 +34,7 @@ class MapelMasterController extends Controller
       return response()->json(['message' => 'Akses ditolak.'], 403);
     }
 
-    $mapel = MapelMaster::with(['kelompok', 'mapelJenjang'])
+    $mapel = MapelMaster::with(['kelompok', 'mapelJenjang', 'induk'])
       ->orderBy('mapel_kelompok_id')
       ->orderBy('nama')
       ->get()
@@ -44,6 +44,9 @@ class MapelMasterController extends Controller
         'nama_singkat'   => $item->nama_singkat,
         'nama_sub_mapel' => $item->nama_sub_mapel,
         'grup_induk'     => $item->grup_induk,
+        'is_gabungan'    => (bool) $item->is_gabungan,
+        'induk_id'       => $item->induk_id,
+        'induk_nama'     => $item->induk?->nama,
         'is_aktif'       => $item->is_aktif,
         'kelompok_id'    => $item->kelompok?->id,
         'kelompok_kode'  => $item->kelompok?->kode,
@@ -75,12 +78,22 @@ class MapelMasterController extends Controller
       'nama_singkat'            => 'nullable|string|max:20',
       'nama_sub_mapel'          => 'nullable|string|max:100',
       'grup_induk'              => 'nullable|string|max:30',
+      'is_gabungan'             => 'boolean',
+      'induk_id'                => 'nullable|integer|exists:tabel_mapel_master,id',
       'is_aktif'                => 'boolean',
       'jenjang'                 => 'required|array|min:1',
       'jenjang.*.jenjang'       => 'required|string|in:SD,SMP,SMA,SMK',
       'jenjang.*.kelas_mulai'   => 'required|integer|min:1|max:12',
       'jenjang.*.kelas_selesai' => 'required|integer|min:1|max:12|gte:jenjang.*.kelas_mulai',
     ]);
+
+    $induk = null;
+    if (!$request->boolean('is_gabungan') && $request->induk_id) {
+      $induk = MapelMaster::find($request->induk_id);
+      if (!$induk || !$induk->is_gabungan) {
+        return response()->json(['message' => 'Mapel induk yang dipilih bukan mapel gabungan.'], 422);
+      }
+    }
 
     // Transaksional: master dan baris jenjangnya satu kesatuan —
     // kegagalan di tengah tidak menyisakan master tanpa jenjang
@@ -89,8 +102,14 @@ class MapelMasterController extends Controller
         'mapel_kelompok_id' => $request->mapel_kelompok_id,
         'nama'              => $request->nama,
         'nama_singkat'      => $request->nama_singkat,
-        'nama_sub_mapel'    => $request->nama_sub_mapel,
-        'grup_induk'        => $request->grup_induk,
+        // Mapel induk bersifat netral: sub namanya selalu kosong.
+        'nama_sub_mapel'    => $request->boolean('is_gabungan') ? null : $request->nama_sub_mapel,
+        // Grup cabang selalu mengikuti grup induknya.
+        'grup_induk'        => $induk?->grup_induk ?? $request->grup_induk,
+        'is_gabungan'       => $request->boolean('is_gabungan'),
+        // Master gabungan adalah induk itu sendiri — tidak
+        // menunjuk induk lain.
+        'induk_id'          => $request->boolean('is_gabungan') ? null : $request->induk_id,
         'is_aktif'          => $request->boolean('is_aktif', true),
       ]);
 
@@ -120,6 +139,8 @@ class MapelMasterController extends Controller
       'nama_singkat'            => 'nullable|string|max:20',
       'nama_sub_mapel'          => 'nullable|string|max:100',
       'grup_induk'              => 'nullable|string|max:30',
+      'is_gabungan'             => 'boolean',
+      'induk_id'                => 'nullable|integer|exists:tabel_mapel_master,id',
       'is_aktif'                => 'boolean',
       'jenjang'                 => 'required|array|min:1',
       'jenjang.*.jenjang'       => 'required|string|in:SD,SMP,SMA,SMK',
@@ -127,14 +148,38 @@ class MapelMasterController extends Controller
       'jenjang.*.kelas_selesai' => 'required|integer|min:1|max:12|gte:jenjang.*.kelas_mulai',
     ]);
 
+    if ($request->induk_id && (int) $request->induk_id === (int) $mapelMaster->id) {
+      return response()->json(['message' => 'Mapel tidak bisa menjadi induk bagi dirinya sendiri.'], 422);
+    }
+
+    $induk = null;
+    if (!$request->boolean('is_gabungan') && $request->induk_id) {
+      $induk = MapelMaster::find($request->induk_id);
+      if (!$induk || !$induk->is_gabungan) {
+        return response()->json(['message' => 'Mapel induk yang dipilih bukan mapel gabungan.'], 422);
+      }
+    }
+
     $mapelMaster->update([
       'mapel_kelompok_id' => $request->mapel_kelompok_id,
       'nama'              => $request->nama,
       'nama_singkat'      => $request->nama_singkat,
-      'nama_sub_mapel'    => $request->nama_sub_mapel,
-      'grup_induk'        => $request->grup_induk,
+      // Mapel induk bersifat netral: sub namanya selalu kosong.
+      'nama_sub_mapel'    => $request->boolean('is_gabungan') ? null : $request->nama_sub_mapel,
+      // Grup cabang selalu mengikuti grup induknya.
+      'grup_induk'        => $induk?->grup_induk ?? $request->grup_induk,
+      'is_gabungan'       => $request->boolean('is_gabungan'),
+      'induk_id'          => $request->boolean('is_gabungan') ? null : $request->induk_id,
       'is_aktif'          => $request->boolean('is_aktif'),
     ]);
+
+    // Grup berantai (perintah pemilik 2026-12-09): cabang
+    // selalu segrup dengan induknya — mengganti nama grup di
+    // mapel gabungan memperbarui seluruh cabangnya sekaligus.
+    if ($mapelMaster->is_gabungan) {
+      MapelMaster::where('induk_id', $mapelMaster->id)
+        ->update(['grup_induk' => $mapelMaster->grup_induk]);
+    }
 
     $mapelMaster->mapelJenjang()->delete();
     foreach ($request->jenjang as $j) {

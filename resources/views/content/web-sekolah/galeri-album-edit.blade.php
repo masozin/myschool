@@ -2,6 +2,14 @@
 
 @section('title', $kegiatan ? 'Edit Album — ' . $kegiatan->nama : 'Foto Lainnya — Galeri')
 
+@section('vendor-style')
+  @vite(['resources/assets/vendor/libs/flatpickr/flatpickr.scss'])
+@endsection
+
+@section('vendor-script')
+  @vite(['resources/assets/vendor/libs/flatpickr/flatpickr.js'])
+@endsection
+
 @section('content')
   @if (session('success'))
     <div class="alert alert-success alert-dismissible fade show" role="alert">{{ session('success') }}
@@ -37,7 +45,7 @@
           </div>
           <div class="col-12 col-md-3">
             <label class="form-label" for="tanggal">Tanggal Kegiatan</label>
-            <input type="date" id="tanggal" name="tanggal" class="form-control" value="{{ $kegiatan->tanggal?->format('Y-m-d') }}">
+            <input type="text" id="tanggal" name="tanggal" class="form-control flatpickr-date" placeholder="DD/MM/YYYY" value="{{ $kegiatan->tanggal?->format('Y-m-d') }}">
           </div>
           <div class="col-12 col-md-4">
             <label class="form-label" for="keterangan">Keterangan (opsional)</label>
@@ -150,4 +158,21 @@
   @include('_partials.kompres-foto-js')
   @include('_partials.pratinjau-foto-js')
   @include('_partials.unggah-progres-js')
+@endsection
+
+@section('page-script')
+  <script>
+    document.addEventListener('DOMContentLoaded', function() {
+      if (window.flatpickr) {
+        document.querySelectorAll('.flatpickr-date').forEach(function (el) {
+          flatpickr(el, {
+            dateFormat: 'Y-m-d',
+            altInput: true,
+            altFormat: 'd/m/Y',
+            allowInput: true
+          });
+        });
+      }
+    });
+  </script>
 @endsection

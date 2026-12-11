@@ -97,6 +97,28 @@
           </div>
         </div>
 
+        <div class="col-12 col-md-6">
+          <div class="form-floating form-floating-outline">
+            <select id="akreditasi" name="akreditasi" class="form-select">
+              <option value="">— Belum diisi —</option>
+              @foreach (['A', 'B', 'C', 'Belum Terakreditasi'] as $pilihanAkreditasi)
+                <option value="{{ $pilihanAkreditasi }}"
+                  {{ old('akreditasi', $detail->akreditasi ?? '') === $pilihanAkreditasi ? 'selected' : '' }}>
+                  {{ $pilihanAkreditasi }}</option>
+              @endforeach
+            </select>
+            <label for="akreditasi">Akreditasi</label>
+          </div>
+        </div>
+
+        <div class="col-12 col-md-6">
+          <div class="form-floating form-floating-outline">
+            <input type="text" id="kode_pos" name="kode_pos" class="form-control"
+              value="{{ old('kode_pos', $detail->kode_pos ?? '') }}" placeholder="32xxx" maxlength="10" />
+            <label for="kode_pos">Kode Pos</label>
+          </div>
+        </div>
+
         <div class="fi-hr"></div>
 
         {{-- Libur Mingguan --}}

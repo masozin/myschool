@@ -111,7 +111,7 @@ class RaporKirimDapodikController extends Controller
       $kirimIdx = RaporKirimDapodik::whereIn('pengampu_id', $pengampuIds)
         ->get()->keyBy('pengampu_id');
 
-      foreach (Pengampu::with(['rombel', 'ptk'])
+      foreach (Pengampu::with(['rombel', 'ptk', 'cabangMaster'])
         ->whereIn('id', $pengampuIds)
         ->when($sekolahId, fn ($q) => $q->whereHas('rombel', fn ($r) => $r->where('sekolah_id', $sekolahId)))
         ->get() as $pengampu) {
@@ -125,6 +125,9 @@ class RaporKirimDapodikController extends Controller
           continue;
         }
         $master = $barisNilai->first()?->mapelMaster;
+        // Cabang seni pilihan guru menentukan nama & kode
+        // mapel yang ditampilkan sebagai kesiapan kirim.
+        $master = $pengampu->cabangMaster ?? $master;
         $kurang = [];
         if (!$this->pembelajaranUntuk($pengampu, $pengampu->rombel)) {
           $kurang[] = 'GUID pembelajaran';

@@ -16,7 +16,11 @@
 <div class="tengah tebal" style="margin-bottom: 10px;">Tahap {{ $d['tahap_romawi'] }} TAHUN ANGGARAN
   {{ $d['tahun'] }}</div>
 
-<table class="data rapat" style="font-size: 7.5pt;">
+{{-- Tabel dipecah dua tumpuk (penerimaan di atas,
+     pengeluaran & saldo di bawah) agar semua kolom
+     terlihat dalam satu halaman mendatar. --}}
+<div class="tebal" style="font-size: 9pt;">A. Penerimaan</div>
+<table class="data rapat" style="font-size: 7.5pt; margin-top: 2px;">
   <thead>
     <tr>
       <th>No</th>
@@ -34,14 +38,6 @@
       <th>Jasa Giro Bersih</th>
       <th>Penerimaan Murni Dana BOS</th>
       <th>Jumlah Penerimaan Dana</th>
-      <th>Belanja Pegawai</th>
-      <th>Belanja Barang (Bukan Modal) dan Jasa</th>
-      <th>Belanja Modal</th>
-      <th>Jumlah Pengeluaran Murni Dana BOS</th>
-      <th>Setor Jasa Giro</th>
-      <th>Total Pengeluaran</th>
-      <th>Saldo Tahap {{ $d['tahap_romawi'] }}</th>
-      <th>Keterangan Saldo</th>
     </tr>
   </thead>
   <tbody>
@@ -61,6 +57,30 @@
       <td class="kanan">{{ $rp($bunga - $pajakBunga) }}</td>
       <td class="kanan">{{ $rp($d['agregat']['pendapatan_bos']) }}</td>
       <td class="kanan">{{ $rp($jumlahPenerimaan) }}</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="tebal" style="font-size: 9pt; margin-top: 10px;">B. Pengeluaran dan Saldo</div>
+<table class="data rapat" style="font-size: 7.5pt; margin-top: 2px;">
+  <thead>
+    <tr>
+      <th>No</th>
+      <th>Sekolah</th>
+      <th>Belanja Pegawai</th>
+      <th>Belanja Barang (Bukan Modal) dan Jasa</th>
+      <th>Belanja Modal</th>
+      <th>Jumlah Pengeluaran Murni Dana BOS</th>
+      <th>Setor Jasa Giro</th>
+      <th>Total Pengeluaran</th>
+      <th>Saldo Tahap {{ $d['tahap_romawi'] }}</th>
+      <th>Keterangan Saldo</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td class="tengah">1</td>
+      <td>{{ $d['detail']->nama_sekolah ?? '' }}</td>
       <td class="kanan">{{ $rp($d['agregat']['belanja']['pegawai']) }}</td>
       <td class="kanan">{{ $rp($d['agregat']['belanja']['barang_jasa']) }}</td>
       <td class="kanan">{{ $rp($d['agregat']['belanja']['modal']) }}</td>

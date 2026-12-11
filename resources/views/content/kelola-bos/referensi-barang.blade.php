@@ -122,7 +122,8 @@
             </div>
             <div class="form-text">Mengikuti Cara Cari Nama di atas; kode barang &amp; kode rekening selalu
               dicocokkan apa adanya. Sesudah mencari, daftar Kode Rekening menyempit ke rekening yang ada
-              hasilnya.</div>
+              hasilnya. Kode khusus per kata: &quot;kata&quot; = kata utuh, kata* = berawalan,
+              *kata = berakhiran, *kata* = mengandung, #kata = kecualikan. Kode bisa digabung: printer #tinta, print* #scan*, print*er (satu kata berawalan print berakhiran er).</div>
           </div>
           <div class="col-12 col-md-6">
             <div class="form-floating form-floating-outline">
@@ -166,7 +167,7 @@
                   return '<a href="' . e($url) . '" class="text-reset text-decoration-none">' . e($label) . $panah . '</a>';
                 };
               @endphp
-              <th>Kode Barang</th>
+              <th>Kode Kegiatan</th>
               <th>{!! $kepala('nama', 'Nama Barang') !!}</th>
               <th>Kode Rekening</th>
               <th>Satuan</th>
@@ -179,18 +180,28 @@
             @forelse ($baris as $b)
               <tr>
                 <td class="small">
-                  <div>{!! $b->kode_html !!}</div>
-                  @if ($b->kode_ekor_html)
-                    <div class="text-muted">-{!! $b->kode_ekor_html !!}</div>
+                  @if ($b->kegiatan_kode)
+                    <span title="{{ $b->kegiatan_nama }}">{{ $b->kegiatan_kode }}</span>
+                    <div class="text-muted">dipakai {{ number_format($b->kegiatan_jumlah, 0, ',', '.') }}&times; di kertas kerja</div>
+                  @else
+                    <span class="text-muted" title="Belum pernah dipakai di kertas kerja mana pun pada data ini">—</span>
                   @endif
                 </td>
                 <td>
                   <div>{!! $b->nama_tampil_html !!}</div>
-                  @if ($b->jalur_html)
-                    <div class="text-muted small">{!! $b->jalur_html !!}</div>
+                </td>
+                <td>
+                  @if ($b->nama_rekening)
+                    <span title="{{ $b->nama_rekening }}">{!! $b->rekening_html !!}</span>
+                  @else
+                    {!! $b->rekening_html !!}
+                  @endif
+                  @if (!($b->rekening_ada ?? true))
+                    <div><span class="badge bg-label-danger"
+                        title="Kode rekening ini tidak ada di daftar rekening ARKAS tahun {{ $b->tahun }}. Barang tetap bisa dianggarkan: masukkan namanya di ARKAS di bawah rekening pengganti yang sesuai.">Tidak
+                        ada di ARKAS</span></div>
                   @endif
                 </td>
-                <td>{!! $b->rekening_html !!}</td>
                 <td>{{ $b->satuan ?? '-' }}</td>
                 <td class="text-end fw-semibold">{{ $b->harga_barang !== null ? number_format($b->harga_barang, 0, ',', '.') : '-' }}</td>
                 <td class="text-end text-muted small">

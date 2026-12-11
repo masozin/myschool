@@ -3,11 +3,11 @@
 @section('title', 'Data Master — Mata Pelajaran')
 
 @section('vendor-style')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/datatables-bs5/datatables.bootstrap5.scss', 'resources/assets/vendor/libs/datatables-responsive-bs5/responsive.bootstrap5.scss', 'resources/assets/vendor/libs/datatables-buttons-bs5/buttons.bootstrap5.scss', 'resources/assets/vendor/libs/nouislider/nouislider.scss'])
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/notyf/notyf.scss', 'resources/assets/vendor/libs/datatables-bs5/datatables.bootstrap5.scss', 'resources/assets/vendor/libs/datatables-responsive-bs5/responsive.bootstrap5.scss', 'resources/assets/vendor/libs/datatables-buttons-bs5/buttons.bootstrap5.scss', 'resources/assets/vendor/libs/nouislider/nouislider.scss'])
 @endsection
 
 @section('vendor-script')
-  @vite(['resources/assets/vendor/libs/sortablejs/sortable.js', 'resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/datatables-bs5/datatables-bootstrap5.js', 'resources/assets/vendor/libs/nouislider/nouislider.js'])
+  @vite(['resources/assets/vendor/libs/sortablejs/sortable.js', 'resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/notyf/notyf.js', 'resources/assets/vendor/libs/datatables-bs5/datatables-bootstrap5.js', 'resources/assets/vendor/libs/nouislider/nouislider.js'])
 @endsection
 
 @section('page-style')
@@ -672,11 +672,22 @@
         // ── Nonaktif/aktifkan pokok untuk sekolah sendiri ─────────────────
         document.querySelectorAll('.btn-nonaktif').forEach(btn => {
           btn.addEventListener('click', async function() {
+            const idKlik = this.dataset.id;
             try {
-              const res = await apiFetch(`${baseUrl}/${this.dataset.id}/nonaktif`, 'POST', {});
+              const res = await apiFetch(`${baseUrl}/${idKlik}/nonaktif`, 'POST', {});
               const data = await res.json();
               if (!res.ok) throw new Error(data.message || 'Gagal mengubah status mapel.');
               toastSukses(data.message);
+              // Samakan state lokal dengan jawaban server:
+              // refreshTable() hanya menggambar ulang dari
+              // state (tidak memuat ulang), jadi tanpa ini
+              // ikon mata & redup baris tidak pernah berubah
+              // walau status di server sudah berganti.
+              (state.kelompok || []).forEach(grp => {
+                (grp.rows || []).forEach(r => {
+                  if (String(r.id) === String(idKlik)) r.nonaktif = !!data.nonaktif;
+                });
+              });
               refreshTable();
             } catch (err) {
               toastError(err.message);
@@ -997,7 +1008,26 @@
         return fetch(url, opts);
       }
 
+      // Toast sukses memakai Notyf (bukan SweetAlert):
+      // tidak menahan layar sehingga pekerjaan bisa
+      // langsung dilanjutkan — penting untuk ubah
+      // urutan beruntun — dan toast berikutnya
+      // menumpuk di pojok, tidak saling menimpa.
+      var notyfMapping = null;
       function toastSukses(msg) {
+        if (typeof Notyf !== 'undefined') {
+          if (!notyfMapping) {
+            notyfMapping = new Notyf({
+              duration: 2500,
+              ripple: true,
+              dismissible: true,
+              position: { x: 'right', y: 'top' }
+            });
+          }
+          notyfMapping.success(msg);
+          return;
+        }
+        // Cadangan bila aset toast belum termuat.
         Swal.fire({
           icon: 'success',
           title: 'Berhasil',
@@ -1044,7 +1074,7 @@
           if (!res.ok) throw new Error(data.message || 'Gagal menyalin mapel tambahan.');
           toastSukses(data.message);
           bootstrap.Modal.getInstance(document.getElementById('modal-salin-tambahan')).hide();
-          refreshTable();
+          loadData();
         } catch (err) {
           toastError(err.message);
         } finally {

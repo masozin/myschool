@@ -20,6 +20,7 @@ use App\Models\Rombel;
 use App\Models\RombelAnggota;
 use App\Models\Sekolah;
 use App\Models\Semester;
+use App\Support\TeksCapaian;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -148,10 +149,21 @@ class RaporKelasController extends Controller
 
   private function anggota(Rombel $rombel)
   {
-    return RombelAnggota::with('siswa')
+    // Siswa yang sudah tidak aktif (registrasi terakhir bukan
+    // 'aktif' — keluar/pindah/lulus di tengah semester) tidak
+    // ditampilkan pada halaman isian wali kelas dan tidak ikut
+    // diperiksa kelengkapannya: mereka bukan lagi anggota kelas
+    // berjalan. Nilai & pelengkap yang sudah tersimpan tidak
+    // dihapus dan tetap tercetak. Siswa tanpa baris registrasi
+    // dianggap aktif.
+    return RombelAnggota::with(['siswa', 'siswa.registrasiTerbaru'])
       ->where('rombel_id', $rombel->id)
       ->where('semester_id', $rombel->semester_id)
       ->get()
+      ->filter(function ($a) {
+        $status = $a->siswa?->registrasiTerbaru?->status;
+        return $status === null || $status === 'aktif';
+      })
       ->sortBy(fn ($a) => $a->siswa?->nama_siswa ?? '')
       ->values();
   }
@@ -187,6 +199,9 @@ class RaporKelasController extends Controller
         $naPerRombel[$rid][$row->status] = ($naPerRombel[$rid][$row->status] ?? 0) + (int) $row->jml;
       }
     }
+    $finalisasiSet = $rombelIds === [] ? []
+      : RaporFinalisasiRombel::whereIn('rombel_id', $rombelIds)
+        ->where('semester_id', $semester->id)->pluck('rombel_id')->flip()->all();
     $jenjangPerSekolah = $rombelIds === [] ? collect()
       : Sekolah::whereIn('id', $rombels->pluck('sekolah_id')->unique()->all())->pluck('jenjang', 'id');
 
@@ -198,6 +213,7 @@ class RaporKelasController extends Controller
         'draf' => (int) ($na['draf'] ?? 0),
         'final' => (int) ($na['final'] ?? 0),
         'bisa_isi' => $this->adalahWali($r),
+        'sudah_finalisasi' => isset($finalisasiSet[$r->id]),
         'kelas_akhir' => $this->kelasAkhir($r, $jenjangPerSekolah[$r->sekolah_id] ?? null),
       ];
     }
@@ -571,7 +587,8 @@ class RaporKelasController extends Controller
         // kehadiran tidak menimpa catatan/keputusan, dan sebaliknya.
         $nilai = ['sekolah_id' => $rombel->sekolah_id, 'siswa_id' => $a->siswa_id];
         if (array_key_exists('catatan', $isi)) {
-          $nilai['catatan_wali'] = $teks($isi['catatan']);
+          $catatanBersih = TeksCapaian::bersihkanKalimat((string) $isi['catatan']);
+          $nilai['catatan_wali'] = $catatanBersih === '' ? null : $catatanBersih;
         }
         if (array_key_exists('kenaikan_status', $isi)) {
           $nilai['kenaikan_status'] = $teks($isi['kenaikan_status']);
@@ -677,6 +694,19 @@ class RaporKelasController extends Controller
    */
   private function hitungKelengkapan(Rombel $rombel, $anggota, bool $semesterGenap): array
   {
+    // Siswa yang sudah tidak aktif (registrasi terakhir bukan
+    // 'aktif' — keluar/pindah/lulus di tengah semester) bukan
+    // lagi tanggungan kelengkapan rombel ini: dikeluarkan dari
+    // pemeriksaan, sejalan dengan halaman input nilai guru,
+    // supaya finalisasi tidak terkunci oleh siswa yang sudah
+    // tidak ada di kelas. Nilai mereka yang sudah tersimpan
+    // tetap tercetak di rapor/leger.
+    $anggota->loadMissing('siswa.registrasiTerbaru');
+    $anggota = $anggota->filter(function ($a) {
+      $status = $a->siswa?->registrasiTerbaru?->status;
+      return $status === null || $status === 'aktif';
+    })->values();
+
     $anggotaIds = $anggota->pluck('id')->all();
 
     $pengampu = Pengampu::with(['mapping.masterMapel'])
@@ -685,10 +715,15 @@ class RaporKelasController extends Controller
       ->get();
 
     $naPerSiswa = [];
+    $naDeskripsiOk = [];
     foreach (RaporNilaiAkhir::whereIn('anggota_rombel_id', $anggotaIds)
       ->where('semester_id', $rombel->semester_id)
       ->whereNotNull('nilai_akhir')->get() as $n) {
       $naPerSiswa[$n->anggota_rombel_id][$n->mapel_master_id] = $n->status;
+      // Deskripsi wajib (keputusan pemilik 2026-12-03): nilai
+      // tanpa deskripsi capaian belum dianggap lengkap.
+      $naDeskripsiOk[$n->anggota_rombel_id][$n->mapel_master_id] =
+        trim((string) $n->deskripsi_tertinggi) !== '' && trim((string) $n->deskripsi_terendah) !== '';
     }
 
     $pelengkap = RaporPelengkap::whereIn('anggota_rombel_id', $anggotaIds)
@@ -721,17 +756,114 @@ class RaporKelasController extends Controller
       $nilaiEkskulPerSiswa[$ne->anggota_rombel_id][$ne->kelas_ekskul_id] = true;
     }
 
+    // Peta mapel wajib periksa. Mapel induk PAYUNG (agama
+    // netral & seni gabungan) tidak pernah menyimpan nilai
+    // sendiri — nilainya tinggal di master cabangnya — jadi
+    // induk tidak diperiksa sebagai mapel tersendiri: agama
+    // dinilai lewat cabang sesuai agama siswa, seni lewat
+    // cabang terpilih pengampunya. Tanpa ini induk selalu
+    // terbaca kurang dan finalisasi tidak pernah lolos.
+    $masterBiasa = [];
+    $indukAgama = null;
+    $indukSeniPengampu = null;
+    foreach ($pengampu as $p) {
+      $master = $p->mapping?->masterMapel;
+      if (!$master) {
+        continue;
+      }
+      if (($master->grup_induk ?? null) === 'AGAMA' && $master->indukAgama() && $this->varianAgamaMaster($master) === null) {
+        $indukAgama = $master;
+        continue;
+      }
+      if ($master->indukSeni()) {
+        $indukSeniPengampu = $p;
+        continue;
+      }
+      $masterBiasa[$master->id] = $master;
+    }
+    // Keluarga cabang agama: cabang yang tertaut ke induk
+    // digabung cabang yang sudah ber-pengampu di rombel ini.
+    $cabangAgama = [];
+    if ($indukAgama) {
+      foreach ($indukAgama->cabang as $m) {
+        if ($this->varianAgamaMaster($m) !== null) {
+          $cabangAgama[$m->id] = $m;
+        }
+      }
+      foreach ($masterBiasa as $m) {
+        if (($m->grup_induk ?? null) === 'AGAMA' && $this->varianAgamaMaster($m) !== null) {
+          $cabangAgama[$m->id] = $m;
+        }
+      }
+    }
+    $indukSeniMaster = $indukSeniPengampu?->mapping?->masterMapel;
+    $seniTerpilih = $indukSeniPengampu?->cabangTerpilih;
+
+    // Cabang seni yang DITINGGALKAN — dulu dipilih lalu
+    // diganti, dan nilainya sudah dibersihkan sampai habis —
+    // tidak lagi wajib diperiksa: bukan cabang terpilih
+    // induk dan tidak menyimpan nilai akhir apa pun di
+    // rombel ini. Tanpa ini, sisa pengampu kosongnya
+    // membuat finalisasi tersendat selamanya sesudah guru
+    // membetulkan pilihan cabang yang salah. Cabang yang
+    // masih bernilai tetap wajib (nilainya ikut tercetak).
+    if ($indukSeniPengampu) {
+      $terpilihId = $indukSeniPengampu->cabang_terpilih_id;
+      foreach (array_keys($masterBiasa) as $mid) {
+        $m = $masterBiasa[$mid];
+        if (($m->grup_induk ?? null) !== 'SENI' || $mid === $terpilihId) {
+          continue;
+        }
+        $adaNa = false;
+        foreach ($naPerSiswa as $perSiswa) {
+          if (isset($perSiswa[$mid])) {
+            $adaNa = true;
+            break;
+          }
+        }
+        if (!$adaNa) {
+          unset($masterBiasa[$mid]);
+        }
+      }
+    }
+
     $cek = [];
     $jmlSiap = 0;
     foreach ($anggota as $a) {
       $agamaSiswa = $this->normAgama($a->siswa?->agama ?? null);
       $kurangMapel = [];
+      $deskripsiKurang = [];
       $semuaFinal = true;
-      foreach ($pengampu as $p) {
-        $master = $p->mapping?->masterMapel;
-        if (!$master) {
-          continue;
+
+      $wajib = $masterBiasa;
+      if ($indukAgama) {
+        if ($agamaSiswa !== null) {
+          $cabangSiswa = null;
+          foreach ($cabangAgama as $m) {
+            if ($this->varianAgamaMaster($m) === $agamaSiswa) {
+              $cabangSiswa = $m;
+              break;
+            }
+          }
+          // Agama siswa tidak punya master cabang: yang
+          // ditandai kurang adalah induknya (nilainya memang
+          // belum bisa diisi di mana pun).
+          $wajib[$cabangSiswa?->id ?? $indukAgama->id] = $cabangSiswa ?? $indukAgama;
+        } elseif ($cabangAgama === []) {
+          $wajib[$indukAgama->id] = $indukAgama;
+        } else {
+          // Agama siswa tidak terbaca: semua cabang keluarga
+          // wajib diperiksa (semantik lama pemeriksaan varian).
+          foreach ($cabangAgama as $m) {
+            $wajib[$m->id] = $m;
+          }
         }
+      }
+      if ($indukSeniPengampu && $indukSeniMaster) {
+        $wajib[$seniTerpilih?->id ?? $indukSeniMaster->id] = $seniTerpilih ?? $indukSeniMaster;
+      }
+
+      foreach ($wajib as $master) {
         $varian = $this->varianAgamaMaster($master);
         if ($varian !== null && $agamaSiswa !== null && $agamaSiswa !== $varian) {
           continue; // varian agama lain — bukan kewajiban siswa ini
@@ -743,13 +875,16 @@ class RaporKelasController extends Controller
         } elseif ($st !== 'final') {
           $semuaFinal = false;
         }
+        if ($st !== null && !($naDeskripsiOk[$a->id][$master->id] ?? false)) {
+          $deskripsiKurang[] = $master->nama;
+        }
       }
       if ($pengampu->isEmpty()) {
         // Semester migrasi tanpa pengampu: cukup ada nilai rapor.
         $nilaiOk = !empty($naPerSiswa[$a->id]);
         $semuaFinal = $nilaiOk && !in_array('draf', array_values($naPerSiswa[$a->id] ?? []), true);
       } else {
-        $nilaiOk = $kurangMapel === [];
+        $nilaiOk = $kurangMapel === [] && $deskripsiKurang === [];
       }
 
       $pel = $pelengkap[$a->id] ?? null;
@@ -774,6 +909,7 @@ class RaporKelasController extends Controller
         'anggota' => $a,
         'nilai_ok' => $nilaiOk,
         'kurang_mapel' => $kurangMapel,
+        'deskripsi_kurang' => $deskripsiKurang,
         'semua_final' => $semuaFinal,
         'hadir_ok' => $hadirOk,
         'catatan_ok' => $catatanOk,

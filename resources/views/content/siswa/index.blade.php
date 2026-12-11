@@ -57,20 +57,21 @@
       </select>
       @endhasrole
 
-      @hasrole('Operator Sekolah')
+      @if (!empty($rombels) && !isset($rombel))
       <select id="filter_rombel" class="form-select form-select-sm" style="width:150px">
         <option value="">Semua Rombel</option>
         @foreach ($rombels as $r)
-        <option value="{{ $r->id }}">{{ $r->nama_rombel }}</option>
+        <option value="{{ $r->id }}" @selected(($rombelBawaanId ?? null) == $r->id)>{{ $r->nama_rombel }}</option>
         @endforeach
         <option value="Tanpa Rombel">Tanpa Rombel</option>
       </select>
-      @endhasrole
+      @endif
     </div>
 
     @unless (isset($rombel))
     <!-- Tampilan Layar Sedang & Besar (sm ke atas) -->
     <div class="d-none d-sm-flex gap-2">
+      @hasanyrole('Admin|Operator Sekolah')
       <button id="tambah-siswa" class="btn btn-primary btn-sm" data-bs-toggle="modal"
         data-bs-target="#modal-form-siswa">
         <i class="ri ri-add-line me-1"></i>
@@ -80,6 +81,7 @@
         <i class="ri ri-file-excel-line me-1"></i>
         <span class="d-none d-lg-inline-block">Impor Siswa</span>
       </button>
+      @endhasanyrole
       @hasanyrole('Admin|Operator Sekolah')
       <a href="{{ route('siswa.impor-dapodik.index') }}" class="btn btn-warning btn-sm">
         <i class="ri ri-refresh-line me-1"></i>
@@ -105,6 +107,7 @@
         <i class="ri ri-more-2-fill me-1"></i> Menu
       </button>
       <ul class="dropdown-menu dropdown-menu-end">
+        @hasanyrole('Admin|Operator Sekolah')
         <li>
           <button class="dropdown-item text-primary btn-tambah-siswa" data-bs-toggle="modal"
             data-bs-target="#modal-form-siswa">
@@ -116,6 +119,7 @@
             <i class="ri ri-file-excel-line me-2"></i> Impor Siswa
           </button>
         </li>
+        @endhasanyrole
         @hasanyrole('Admin|Operator Sekolah')
         <li>
           <a class="dropdown-item text-warning" href="{{ route('siswa.impor-dapodik.index') }}">
@@ -282,7 +286,7 @@
                     <div class="col-sm-6 form-control-validation">
                       <div class="form-floating form-floating-outline">
                         <input type="text" name="tgl_lahir" id="tgl_lahir" class="form-control flatpickr-date"
-                          placeholder="YYYY-MM-DD" />
+                          placeholder="DD/MM/YYYY" />
                         <label for="tgl_lahir">Tanggal Lahir</label>
                       </div>
                     </div>
@@ -510,7 +514,7 @@
                     <div class="col-sm-6 form-control-validation">
                       <div class="form-floating form-floating-outline">
                         <input type="text" name="tanggal_diterima" id="tanggal_diterima"
-                          class="form-control flatpickr-date" />
+                          class="form-control flatpickr-date" placeholder="DD/MM/YYYY" />
                         <label for="tanggal_diterima">Tanggal Diterima</label>
                       </div>
                     </div>
@@ -579,7 +583,7 @@
             <div id="container-tgl-keluar" class="col-12 d-none">
               <div class="form-floating form-floating-outline">
                 <input type="text" name="tanggal_keluar" id="tanggal_keluar_status"
-                  class="form-control flatpickr-date" placeholder="YYYY-MM-DD" />
+                  class="form-control flatpickr-date" placeholder="DD/MM/YYYY" />
                 <label for="tanggal_keluar_status">Tanggal Status</label>
               </div>
             </div>
@@ -658,7 +662,7 @@
             <div class="row g-3">
               <div class="col-md-6">
                 <div class="form-floating form-floating-outline">
-                  <input type="date" name="tanggal_diterima" id="mutasi_tanggal" class="form-control"
+                  <input type="text" name="tanggal_diterima" id="mutasi_tanggal" class="form-control flatpickr-date" placeholder="DD/MM/YYYY"
                     value="{{ now()->format('Y-m-d') }}" required />
                   <label for="mutasi_tanggal">Tanggal Diterima</label>
                 </div>
@@ -839,10 +843,27 @@
     formStatusSiswa.querySelectorAll('.flatpickr-date').forEach(el => {
       flatpickr(el, {
         dateFormat: 'Y-m-d',
+        altInput: true,
+        altFormat: 'd/m/Y',
+        allowInput: true,
         monthSelectorType: 'static',
         static: true
       });
     });
+
+    // ── Flatpickr untuk form mutasi masuk (tanggal diterima) ────
+    const formMutasiMasuk = document.getElementById('form-mutasi-masuk');
+    if (formMutasiMasuk && window.flatpickr) {
+      formMutasiMasuk.querySelectorAll('.flatpickr-date').forEach(el => {
+        flatpickr(el, {
+          dateFormat: 'Y-m-d',
+          altInput: true,
+          altFormat: 'd/m/Y',
+          allowInput: true,
+          static: true
+        });
+      });
+    }
 
     // Custom filter: cocokkan berdasarkan rombel_id, bukan teks nama rombel yang dirender
     $.fn.dataTable.ext.search.push(function(settings, searchData, dataIndex, rowData) {
@@ -871,8 +892,15 @@
             if (!window.hasRole('Admin')) d.length = -1;
             d.sekolah_id = $('#filter_sekolah').val();
             // Halaman wali kelas membawa rombel konteks di tabel;
-            // itu yang dipakai, bukan saringan rombel umum
-            d.rombel_id = tabelSiswa.dataset.rombelId || $('#filter_rombel').val();
+            // itu yang dipakai, bukan saringan rombel umum.
+            // Non-Admin: saringan rombel berjalan di sisi klien
+            // atas data utuh sekolahnya, jadi pilihan dropdown
+            // TIDAK dikirim ke server — mengirimnya pernah
+            // mengunci muatan awal ke rombel bawaan wali kelas
+            // (rombel pertamanya), sehingga rombel lain yang
+            // dipilih dari dropdown selalu tampil kosong.
+            d.rombel_id = tabelSiswa.dataset.rombelId ||
+              (window.hasRole('Admin') ? $('#filter_rombel').val() : '');
           },
           dataSrc: function(json) {
             json.recordsTotal = typeof json.recordsTotal === 'number' ? json.recordsTotal : 0;
@@ -1012,12 +1040,14 @@
                       title="Detail Siswa">
                       <i class="ri ri-eye-line icon-18px"></i>
                     </a>
+                    ${full.boleh_edit ? `
                     <button class="btn btn-icon btn-text-secondary btn-sm rounded-pill edit-record sem-lock"
                       data-id="${full.id}"
                       data-bs-toggle="modal" data-bs-target="#modal-form-siswa"
                       title="Edit Siswa">
                       <i class="ri ri-edit-box-line icon-18px text-primary"></i>
-                    </button>
+                    </button>` : ''}
+                    ${full.boleh_status ? `
                     <button class="btn btn-icon btn-text-secondary btn-sm rounded-pill update-status-btn sem-lock"
                       title="status"
                       data-id="${full.id}"
@@ -1025,7 +1055,7 @@
                       data-tgl-keluar="${tglKeluar}"
                       data-bs-toggle="modal" data-bs-target="#modal-status-siswa">
                       <i class="ri ri-logout-circle-r-line icon-18px text-danger"></i>
-                    </button>
+                    </button>` : ''}
                   </div>`;
             }
           }
@@ -1237,6 +1267,27 @@
       }
 
       // Edit siswa
+      // Wali kelas murni tidak boleh mengubah NISN & NIS saat
+      // mengedit siswa (server juga memaksa nilai tersimpan).
+      const nisnNisTerkunci = {{ ($nisnNisTerkunci ?? false) ? 'true' : 'false' }};
+
+      // Isi kolom tanggal flatpickr: wajib lewat setDate/clear agar
+      // tampilan dd/mm/yyyy (input alt) ikut berubah — menetapkan
+      // .value langsung hanya mengubah input asli yang tersembunyi,
+      // sehingga di layar kolomnya tampak kosong.
+      function isiTanggal(el, nilai) {
+        if (!el) return;
+        if (el._flatpickr) {
+          if (nilai) {
+            el._flatpickr.setDate(nilai, false);
+          } else {
+            el._flatpickr.clear();
+          }
+        } else {
+          el.value = nilai ?? '';
+        }
+      }
+
       const editBtn = e.target.closest('.edit-record');
       if (editBtn) {
         window.siswa.saveMode = 'edit';
@@ -1270,7 +1321,7 @@
             formTambahSiswa.querySelector('[name="jenis_kelamin"]').value = data.jenis_kelamin ?? '';
             formTambahSiswa.querySelector('[name="agama"]').value = data.agama ?? '';
             formTambahSiswa.querySelector('[name="tempat_lahir"]').value = data.tempat_lahir ?? '';
-            formTambahSiswa.querySelector('[name="tgl_lahir"]').value = data.tgl_lahir ?? '';
+            isiTanggal(formTambahSiswa.querySelector('[name="tgl_lahir"]'), data.tgl_lahir);
             formTambahSiswa.querySelector('[name="alamat"]').value = data.alamat ?? '';
             formTambahSiswa.querySelector('[name="province_id"]').value = data.province_id ?? '';
             formTambahSiswa.querySelector('[name="regency_id"]').value = data.regency_id ?? '';
@@ -1311,10 +1362,20 @@
               const reg = data.siswa_registrasi[0];
               formTambahSiswa.querySelector('[name="nisn"]').value = data.nisn ?? '';
               formTambahSiswa.querySelector('[name="nis"]').value = reg.nis ?? '';
+              if (nisnNisTerkunci) {
+                ['nisn', 'nis'].forEach(function(nama) {
+                  const el = formTambahSiswa.querySelector(`[name="${nama}"]`);
+                  if (el) {
+                    el.readOnly = true;
+                    el.classList.add('bg-light');
+                    el.title = 'Tidak dapat diubah oleh wali kelas';
+                  }
+                });
+              }
               formTambahSiswa.querySelector('[name="jenis_pendaftaran"]').value = reg.jenis_pendaftaran ??
                 '';
               formTambahSiswa.querySelector('[name="tingkat"]').value = reg.tingkat ?? '';
-              formTambahSiswa.querySelector('[name="tanggal_diterima"]').value = reg.tanggal_diterima ?? '';
+              isiTanggal(formTambahSiswa.querySelector('[name="tanggal_diterima"]'), reg.tanggal_diterima);
 
               const inputTingkat = formTambahSiswa.querySelector('[name="tingkat"]');
               const tglDiterima = formTambahSiswa.querySelector('[name="tanggal_diterima"]');
@@ -1329,6 +1390,10 @@
                 inputTingkat.classList.remove('bg-light');
                 tglDiterima.readOnly = false;
                 tglDiterima.classList.remove('bg-light');
+              }
+              // Kunci juga kolom tanggal yang terlihat (input alt flatpickr)
+              if (tglDiterima._flatpickr && tglDiterima._flatpickr.altInput) {
+                tglDiterima._flatpickr.altInput.disabled = isLocked;
               }
             }
           }
@@ -1712,6 +1777,9 @@
     formTambahSiswa.querySelectorAll('.flatpickr-date').forEach(el => {
       flatpickr(el, {
         dateFormat: 'Y-m-d',
+        altInput: true,
+        altFormat: 'd/m/Y',
+        allowInput: true,
         static: true
       });
     });
@@ -2100,6 +2168,22 @@
     // ── Reset modal saat ditutup ────────────────────────────────────────────
     modalElement?.addEventListener('hide.bs.modal', function() {
       formTambahSiswa.reset();
+      // reset() bawaan tidak menyentuh tampilan flatpickr — kosongkan
+      // lewat clear() agar tanggal siswa sebelumnya tidak tertinggal
+      // di layar saat modal dibuka untuk siswa berikutnya.
+      formTambahSiswa.querySelectorAll('.flatpickr-date').forEach(el => {
+        if (el._flatpickr) el._flatpickr.clear();
+      });
+      // Lepas kunci NISN & NIS dari mode edit wali kelas supaya
+      // mode tambah siswa berikutnya bersih.
+      ['nisn', 'nis'].forEach(function(nama) {
+        const el = formTambahSiswa.querySelector(`[name="${nama}"]`);
+        if (el) {
+          el.readOnly = false;
+          el.classList.remove('bg-light');
+          el.removeAttribute('title');
+        }
+      });
       fv.forEach(instance => instance?.resetForm(true));
       if ($.fn.select2) $('.select2').val(null).trigger('change');
       validationStepper.to(1);

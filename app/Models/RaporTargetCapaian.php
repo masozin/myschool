@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\TeksCapaian;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -34,6 +35,6 @@ class RaporTargetCapaian extends Model
    */
   public function getRingkasanAttribute(): string
   {
-    return rtrim(trim((string) $this->teks), '.');
+    return TeksCapaian::ringkas($this->teks);
   }
 }

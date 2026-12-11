@@ -2,7 +2,17 @@
 
 @section('title', 'Impor Nilai')
 
+@section('vendor-style')
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/notyf/notyf.scss'])
+@endsection
+
+@section('vendor-script')
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/notyf/notyf.js'])
+@endsection
+
 @section('content')
+  @include('content.rapor.partials.konfirmasi-ajax')
+  @include('content.rapor.partials.penanda-proses')
 
   @if (session('success'))
     <div class="alert alert-success">{{ session('success') }}</div>
@@ -20,7 +30,7 @@
 
   <div class="card mb-4">
     <div class="card-header">
-      <h5 class="card-title mb-0">Impor Nilai — {{ $pengampu->mapping?->masterMapel?->nama }} — {{ $pengampu->rombel?->nama_rombel }}</h5>
+      <h5 class="card-title mb-0">Impor Nilai — {{ $pengampu->namaMapelTampil() }} — {{ $pengampu->rombel?->nama_rombel }}</h5>
     </div>
     <div class="card-body">
       <ol class="mb-3">
@@ -29,7 +39,7 @@
         <li><strong>Unggah</strong> berkasnya di sini, periksa pratinjau per sel, lalu tekan <strong>Terapkan Impor</strong>.</li>
       </ol>
       <p class="text-muted">
-        Aturan: sel yang dikosongkan <strong>tidak mengubah</strong> nilai tersimpan; siswa yang nilai rapornya sudah FINAL dilewati;
+        Aturan: sel yang dikosongkan <strong>tidak mengubah</strong> nilai tersimpan; siswa yang nilai rapornya sudah dikirim dilewati;
         nilai harus angka 0–100. Siswa dicocokkan lewat NISN (cadangan: nama persis).
       </p>
       <div class="d-flex flex-wrap gap-2">
@@ -37,13 +47,20 @@
           <i class="ri ri-download-2-line me-1"></i>Unduh Template
         </a>
       </div>
-      <form method="POST" action="{{ route('rapor.nilai.impor.pratinjau', $pengampu->id) }}" enctype="multipart/form-data" class="mt-3">
+      @if ($semuaTerkunci ?? false)
+        <div class="alert alert-warning mt-3 mb-0">Semua nilai rapor pengampu ini sudah <strong>dikirim</strong> (atau terblokir agama) — impor dikunci. Batalkan kirim dulu di halaman Pratinjau (bagian Kirim Nilai Rapor) bila memang perlu mengubah nilai.</div>
+      @endif
+      @if ($sudahFinalisasi ?? false)
+        <div class="alert alert-danger mt-3 mb-0">Rombel ini sudah <strong>difinalisasi</strong> wali kelas — impor dikunci. Minta admin/operator membuka kunci finalisasi di halaman Rapor Kelas bila memang perlu mengubah nilai.</div>
+      @endif
+      <form method="POST" action="{{ route('rapor.nilai.impor.pratinjau', $pengampu->id) }}" enctype="multipart/form-data" class="mt-3 form-proses">
         @csrf
         <div class="form-floating form-floating-outline mb-3" style="max-width:26rem">
-          <input type="file" name="file_excel" id="file-excel" class="form-control" accept=".xlsx,.xls" required placeholder="Berkas Excel nilai">
+          <input type="file" name="file_excel" id="file-excel" class="form-control" accept=".xlsx,.xls" required @if (($semuaTerkunci ?? false) || ($sudahFinalisasi ?? false)) disabled @endif placeholder="Berkas Excel nilai">
           <label for="file-excel">Berkas Excel nilai (.xlsx)</label>
         </div>
-        <button type="submit" class="btn btn-primary"><i class="ri ri-upload-2-line me-1"></i>Unggah &amp; Pratinjau</button>
+        <div class="form-text mb-3">Format berkas: .xlsx atau .xls — pakai berkas dari tombol Unduh Template di atas.</div>
+        <button type="submit" class="btn btn-primary" @if (($semuaTerkunci ?? false) || ($sudahFinalisasi ?? false)) disabled @endif><i class="ri ri-upload-2-line me-1"></i>Unggah &amp; Pratinjau</button>
       </form>
     </div>
   </div>
@@ -52,9 +69,9 @@
     <div class="card">
       <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
         <h5 class="card-title mb-0">Pratinjau Impor</h5>
-        <form method="POST" action="{{ route('rapor.nilai.impor.terapkan', $pengampu->id) }}" onsubmit="return confirm('Terapkan nilai sesuai pratinjau ini?')">
+        <form class="form-konfirmasi-ajax" method="POST" action="{{ route('rapor.nilai.impor.terapkan', $pengampu->id) }}" data-judul="Terapkan Nilai" data-pesan="Terapkan nilai sesuai pratinjau ini?" data-tombol="Ya, Terapkan">
           @csrf
-          <button type="submit" class="btn btn-success btn-sm"><i class="ri ri-check-line me-1"></i>Terapkan Impor</button>
+          <button type="submit" class="btn btn-success btn-sm" @if (($semuaTerkunci ?? false) || ($sudahFinalisasi ?? false)) disabled @endif><i class="ri ri-check-line me-1"></i>Terapkan Impor</button>
         </form>
       </div>
       <div class="card-body">
@@ -63,7 +80,7 @@
           <span class="badge bg-label-warning">Berubah (lama → baru)</span>
           <span class="badge bg-label-secondary">Sama / Kosong</span>
           <span class="badge bg-label-danger">Ralat (dilewati)</span>
-          <span class="badge bg-label-dark">Terkunci FINAL (dilewati)</span>
+          <span class="badge bg-label-dark">Terkunci — sudah dikirim (dilewati)</span>
         </p>
         @if (!empty($pratinjau['tak_ditemukan']))
           <div class="alert alert-warning">Baris berikut tidak ditemukan di rombel ini dan dilewati: {{ implode(', ', $pratinjau['tak_ditemukan']) }}</div>
@@ -90,7 +107,7 @@
               @foreach ($pratinjau['tampilan'] as $baris)
                 <tr>
                   <td>{{ $loop->iteration }}</td>
-                  <td>{{ $baris['nama'] }}@if ($baris['terkunci']) <span class="badge bg-label-dark">FINAL</span>@endif</td>
+                  <td>{{ $baris['nama'] }}@if ($baris['terkunci']) <span class="badge bg-label-dark">Dikirim</span>@endif</td>
                   @foreach ($pratinjau['kolom'] as $kunciKolom)
                     <td>
                       @if (($baris['sel'][$kunciKolom]['status'] ?? 'kosong') === 'baru')

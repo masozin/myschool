@@ -234,7 +234,7 @@
                 <tr>
                   <td class="text-center">{{ $loop->iteration }}</td>
                   <td><small>{{ $reg->sekolah?->detailTerbaru?->nama_sekolah ?? '-' }}</small></td>
-                  <td><small>{{ $reg->nisn ?? '-' }} / {{ $reg->nis ?? '-' }}</small></td>
+                  <td><small>{{ $reg->nis ?? '-' }} / {{ $siswa->nisn ?? '-' }}</small></td>
                   <td class="text-center">{{ $reg->tingkat }}</td>
                   <td>{{ $reg->tanggal_diterima ? \Carbon\Carbon::parse($reg->tanggal_diterima)->format('Y') : '-' }}</td>
                   <td class="text-center">
@@ -308,7 +308,13 @@
             Accept: 'application/json'
           }
         })
-        .then(r => r.json())
+        .then(r => {
+          // Respons gagal (403/500) TIDAK boleh dibaca sebagai
+          // riwayat kosong — lempar ke catch agar tampil pesan
+          // gagal memuat, bukan "belum pernah terdaftar".
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return r.json();
+        })
         .then(data => {
           const tbody = document.getElementById('tbody-riwayat-rombel');
           const riwayat = data.riwayat || [];

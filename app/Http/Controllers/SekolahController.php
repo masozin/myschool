@@ -87,6 +87,8 @@ class SekolahController extends Controller
       'district'       => $detail->district_id ?? '',
       'village'        => $detail->village_id ?? '',
       'alamat_sekolah' => $detail->alamat_sekolah ?? '',
+      'akreditasi'     => $detail->akreditasi ?? '',
+      'kode_pos'       => $detail->kode_pos ?? '',
       'fitur_aktif'   => $fiturAktif,
       'libur_mingguan' => !empty($detail->libur_mingguan) ? $detail->libur_mingguan : ['Minggu'],
     ]);
@@ -106,6 +108,8 @@ class SekolahController extends Controller
       'alamat_sekolah' => 'required|string',
       'kepala_sekolah' => 'required|string|max:255',
       'nip'            => 'nullable|string|size:18',
+      'akreditasi'      => 'nullable|string|max:30',
+      'kode_pos'         => 'nullable|string|max:10',
       'libur_mingguan'   => 'nullable|array',
       'libur_mingguan.*' => 'in:Senin,Selasa,Rabu,Kamis,Jumat,Sabtu,Minggu',
     ]);
@@ -140,6 +144,8 @@ class SekolahController extends Controller
         'alamat_sekolah' => $request->alamat_sekolah,
         'kepala_sekolah' => $request->kepala_sekolah,
         'nip'            => $request->nip,
+        'akreditasi'     => $request->akreditasi,
+        'kode_pos'       => $request->kode_pos,
         'libur_mingguan' => $request->libur_mingguan ?? [],
       ];
 
@@ -183,6 +189,8 @@ class SekolahController extends Controller
       'alamat_sekolah' => 'required|string',
       'kepala_sekolah' => 'required|string|max:255',
       'nip'            => 'nullable|string|size:18',
+      'akreditasi'      => 'nullable|string|max:30',
+      'kode_pos'         => 'nullable|string|max:10',
       'libur_mingguan'   => 'nullable|array',
       'libur_mingguan.*' => 'in:Senin,Selasa,Rabu,Kamis,Jumat,Sabtu,Minggu',
     ]);
@@ -214,6 +222,8 @@ class SekolahController extends Controller
         'alamat_sekolah' => $request->alamat_sekolah,
         'kepala_sekolah' => $request->kepala_sekolah,
         'nip'            => $request->nip,
+        'akreditasi'     => $request->akreditasi,
+        'kode_pos'       => $request->kode_pos,
         // Sekolah baru: libur mingguan bawaan adalah Minggu bila
         // tidak ada hari yang dipilih saat pembuatan
         'libur_mingguan' => $request->libur_mingguan ?: ['Minggu'],

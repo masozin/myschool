@@ -3,11 +3,11 @@
 @section('title', 'Kalender Pendidikan')
 
 @section('vendor-style')
-  @vite(['resources/assets/vendor/libs/animate-css/animate.scss', 'resources/assets/vendor/libs/sweetalert2/sweetalert2.scss'])
+  @vite(['resources/assets/vendor/libs/animate-css/animate.scss', 'resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/flatpickr/flatpickr.scss'])
 @endsection
 
 @section('vendor-script')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js'])
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/flatpickr/flatpickr.js'])
 @endsection
 
 @section('content')
@@ -283,6 +283,25 @@
         return JENIS_COLOR[nama] || 'secondary';
       }
 
+      // Baris ubah dibuat dinamis — flatpickr dipasang tiap selesai
+      // render pada input tanggal baris itu, mengikuti batas
+      // min/max dari atribut inputnya.
+      function siapkanTanggal(scope) {
+        if (!window.flatpickr) return;
+        scope.querySelectorAll('.flatpickr-date').forEach(function(el) {
+          if (el._flatpickr) return;
+          const opsi = {
+            dateFormat: 'Y-m-d',
+            altInput: true,
+            altFormat: 'd/m/Y',
+            allowInput: true
+          };
+          if (el.getAttribute('min')) opsi.minDate = el.getAttribute('min');
+          if (el.getAttribute('max')) opsi.maxDate = el.getAttribute('max');
+          flatpickr(el, opsi);
+        });
+      }
+
       // ── State ─────────────────────────────────────────────────────────────
       const filterTahun = document.getElementById('filter-tahun');
       const tbody = document.getElementById('tbody-kalender');
@@ -461,8 +480,8 @@
           <tr data-id="${id}" data-editing="true">
             <td></td>
             <td class="text-center">${nomor}</td>
-            <td><input type="date" class="form-control form-control-sm inp-mulai" value="${tglMulai}" ${minAttr} ${maxAttr}></td>
-            <td><input type="date" class="form-control form-control-sm inp-selesai" value="${tglSelesai}" ${minAttr} ${maxAttr} placeholder="Opsional"></td>
+            <td><input type="text" class="form-control form-control-sm inp-mulai flatpickr-date" value="${tglMulai}" ${minAttr} ${maxAttr} placeholder="DD/MM/YYYY"></td>
+            <td><input type="text" class="form-control form-control-sm inp-selesai flatpickr-date" value="${tglSelesai}" ${minAttr} ${maxAttr} placeholder="Opsional"></td>
             <td>
               <select class="form-select form-select-sm inp-jenis">
                 ${optionsJenis(row?.jenis)}
@@ -512,6 +531,7 @@
         });
 
         tbody.innerHTML = rows;
+        siapkanTanggal(tbody);
         presetTanggalBaru = null;
         perbaruiBilahMassal();
       }

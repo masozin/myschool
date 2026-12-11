@@ -22,7 +22,6 @@ use App\Http\Controllers\RaporLegerController;
 use App\Http\Controllers\RaporKirimDapodikController;
 use App\Http\Controllers\RaporMigrasiController;
 use App\Http\Controllers\RaporStatusController;
-use App\Http\Controllers\RaporTargetController;
 use App\Http\Controllers\RaporKelasController;
 use App\Http\Controllers\RaporEkskulKelasController;
 use App\Http\Controllers\RaporEkskulNilaiController;
@@ -40,6 +39,7 @@ use App\Http\Controllers\RombelController;
 use App\Http\Controllers\SekolahController;
 use App\Http\Controllers\SekolahLogoController;
 use App\Http\Controllers\PembaruanController;
+use App\Http\Controllers\BackupDataController;
 use App\Http\Controllers\SekolahProfilController;
 use App\Http\Controllers\SemesterController;
 use App\Http\Controllers\SiswaController;
@@ -79,6 +79,11 @@ Route::controller(WilayahController::class)->group(function () {
 // lewat slug sekolahnya: /sekolah/{slug}.
 Route::get('/', [WebSekolahController::class, 'beranda'])->name('web-sekolah.beranda');
 Route::get('/dashboard', fn() => redirect()->route('home'));
+
+// Penjaga sesi: dipanggil berkala oleh halaman yang terbuka
+// (layouts/sections/scripts) agar sesi tidak kedaluwarsa di
+// tengah pekerjaan. Tanpa isi; kehadirannya yang penting.
+Route::get('/sesi-ping', fn() => response()->noContent())->name('sesi.ping');
 
 // Cek SKHU Publik
 Route::get('/validasi-kelulusan', [ValidasiKelulusan::class, 'index'])->name('validasi-kelulusan.index');
@@ -230,6 +235,24 @@ Route::controller(PembaruanController::class)
     Route::post('/pulihkan', 'pulihkan')->name('pulihkan');
   });
 
+/*
+|--------------------------------------------------------------------------
+| BACKUP DATA (Admin) — unduh salinan database terkompres
+| (.sql.gz) atau backup lengkap (.zip: database + berkas
+| unggahan). Path 'backup-data' dikecualikan dari kunci
+| semester global supaya backup tetap bisa dibuat kapan pun.
+|--------------------------------------------------------------------------
+*/
+Route::controller(BackupDataController::class)
+  ->prefix('backup-data')
+  ->name('backup-data.')
+  ->middleware(['auth:sanctum', 'role:Admin'])
+  ->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::post('/database', 'database')->name('database');
+    Route::post('/lengkap', 'lengkap')->name('lengkap');
+  });
+
 
 /*
 |--------------------------------------------------------------------------
@@ -275,7 +298,7 @@ Route::controller(SiswaDapodikController::class)
 Route::controller(SiswaController::class)
   ->prefix('siswa')
   ->name('siswa.')
-  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah|Guru'])
+  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah|Guru|Kepala Sekolah|Bendahara|Pustakawan'])
   ->group(function () {
     Route::get('/', 'index')->name('index');
     Route::get('/{id}/show', 'show')->name('show');
@@ -366,17 +389,6 @@ Route::controller(RaporTpController::class)
 
 // Target Capaian: pola sama dengan TP — dibuka Admin/Operator
 // (pantau) + Guru; mengubah isinya hanya guru pengampu mapelnya.
-Route::controller(RaporTargetController::class)
-  ->prefix('rapor')
-  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah|Guru'])
-  ->group(function () {
-    Route::get('/target', 'index')->name('rapor.target');
-    Route::post('/target', 'store')->name('rapor.target.store');
-    Route::put('/target/{id}', 'update')->name('rapor.target.update');
-    Route::delete('/target/{id}', 'destroy')->name('rapor.target.destroy');
-    Route::post('/target/salin', 'salin')->name('rapor.target.salin');
-  });
-
 Route::middleware(['auth:sanctum', 'role:Admin|Operator Sekolah'])->group(function () {
   Route::controller(RaporPengaturanController::class)
     ->prefix('rapor/pengaturan')
@@ -404,17 +416,27 @@ Route::controller(RaporNilaiController::class)
     Route::get('/nilai', 'index')->name('rapor.nilai');
     Route::get('/nilai/{pengampuId}', 'grid')->name('rapor.nilai.grid');
     Route::post('/nilai/{pengampuId}/bobot', 'simpanBobot')->name('rapor.nilai.bobot');
-    Route::get('/nilai/{pengampuId}/deskripsi', 'gridDeskripsi')->name('rapor.nilai.deskripsi');
     Route::post('/nilai/{pengampuId}/kirim', 'kirim')->name('rapor.nilai.kirim');
     Route::post('/nilai/{pengampuId}/batal-kirim', 'batalKirim')->name('rapor.nilai.batal_kirim');
     Route::post('/nilai/{pengampuId}/deskripsi/reset', 'resetDeskripsi')->name('rapor.nilai.deskripsi.reset');
+    Route::post('/nilai/{pengampuId}/deskripsi/simpan-satu', 'simpanDeskripsiSatu')->name('rapor.nilai.deskripsi.simpan_satu');
     Route::get('/nilai/{pengampuId}/impor', 'impor')->name('rapor.nilai.impor');
     Route::get('/nilai/{pengampuId}/impor/template', 'templateImpor')->name('rapor.nilai.impor.template');
     Route::post('/nilai/{pengampuId}/impor/pratinjau', 'pratinjauImpor')->name('rapor.nilai.impor.pratinjau');
     Route::post('/nilai/{pengampuId}/impor/terapkan', 'terapkanImpor')->name('rapor.nilai.impor.terapkan');
     Route::get('/nilai/{pengampuId}/sumatif', 'gridSumatif')->name('rapor.nilai.sumatif');
     Route::post('/nilai/{pengampuId}/sumatif', 'simpanSumatif')->name('rapor.nilai.sumatif.simpan');
+    Route::post('/nilai/{pengampuId}/tanda/reset', 'resetTanda')->name('rapor.nilai.tanda.reset');
+    Route::post('/nilai/{pengampuId}/tanda/reset-semua', 'resetSemuaTanda')->name('rapor.nilai.tanda.reset_semua');
     Route::post('/nilai/{pengampuId}/penilaian', 'storePenilaian')->name('rapor.nilai.penilaian.store');
+    Route::post('/nilai/{pengampuId}/target-cepat', 'storeTargetCepat')->name('rapor.nilai.target_cepat');
+    Route::put('/nilai/{pengampuId}/target/{targetId}', 'updateTargetCepat')->name('rapor.nilai.target.update');
+    Route::delete('/nilai/{pengampuId}/target/{targetId}', 'destroyTargetCepat')->name('rapor.nilai.target.destroy');
+    Route::get('/nilai/{pengampuId}/target/salin-info', 'salinInfoTarget')->name('rapor.nilai.target.salin_info');
+    Route::post('/nilai/{pengampuId}/target/salin', 'salinTarget')->name('rapor.nilai.target.salin');
+    Route::post('/nilai/{pengampuId}/cabang', 'aturCabang')->name('rapor.nilai.cabang');
+    Route::post('/nilai/{pengampuId}/agama-pengampu', 'buatPengampuAgama')->name('rapor.nilai.agama_pengampu');
+    Route::post('/nilai/{pengampuId}/seni-pengampu', 'buatPengampuSeni')->name('rapor.nilai.seni_pengampu');
     Route::put('/nilai/{pengampuId}/penilaian/{penilaianId}', 'updatePenilaian')->name('rapor.nilai.penilaian.update');
     Route::delete('/nilai/{pengampuId}/penilaian/{penilaianId}', 'destroyPenilaian')->name('rapor.nilai.penilaian.destroy');
     Route::get('/nilai/{pengampuId}/sumatif-akhir', 'gridSumatifAkhir')->name('rapor.nilai.sumatif_akhir');
@@ -422,8 +444,6 @@ Route::controller(RaporNilaiController::class)
     Route::post('/nilai/{pengampuId}/konversi/data', 'konversiData')->name('rapor.nilai.konversi.data');
     Route::post('/nilai/{pengampuId}/konversi/pratinjau', 'konversiPratinjau')->name('rapor.nilai.konversi.pratinjau');
     Route::post('/nilai/{pengampuId}/konversi/terapkan', 'konversiTerapkan')->name('rapor.nilai.konversi.terapkan');
-    Route::post('/nilai/{pengampuId}/hitung', 'hitung')->name('rapor.nilai.hitung');
-    Route::post('/nilai/{pengampuId}/akhir', 'simpanAkhir')->name('rapor.nilai.akhir');
   });
 
 /*
@@ -468,6 +488,9 @@ Route::controller(RaporKokuKelompokController::class)
     Route::delete('/kelompok/{id}', 'destroy')->name('rapor.koku.kelompok.destroy');
     Route::get('/kelompok/{id}/anggota', 'anggota')->name('rapor.koku.kelompok.anggota');
     Route::post('/kelompok/{id}/anggota', 'simpanAnggota')->name('rapor.koku.kelompok.anggota.simpan');
+    Route::get('/kelompok/{id}/anggota/rombel/{rombelId}', 'daftarSiswaRombel')->name('rapor.koku.kelompok.anggota.rombel');
+    Route::delete('/kelompok/{id}/anggota/{anggotaId}', 'hapusAnggota')->name('rapor.koku.kelompok.anggota.hapus');
+    Route::post('/kelompok/{id}/anggota/hapus-massal', 'hapusMassal')->name('rapor.koku.kelompok.anggota.hapus_massal');
   });
 
 Route::controller(RaporKokuNilaiController::class)
@@ -512,6 +535,9 @@ Route::controller(RaporEkskulKelasController::class)
     Route::delete('/kelas/{id}', 'destroy')->name('rapor.ekskul.kelas.destroy');
     Route::get('/kelas/{id}/peserta', 'peserta')->name('rapor.ekskul.kelas.peserta');
     Route::post('/kelas/{id}/peserta', 'simpanPeserta')->name('rapor.ekskul.kelas.peserta.simpan');
+    Route::get('/kelas/{id}/peserta/rombel/{rombelId}', 'daftarSiswaRombel')->name('rapor.ekskul.kelas.peserta.rombel');
+    Route::delete('/kelas/{id}/peserta/{pesertaId}', 'hapusPeserta')->name('rapor.ekskul.kelas.peserta.hapus');
+    Route::post('/kelas/{id}/peserta/hapus-massal', 'hapusMassal')->name('rapor.ekskul.kelas.peserta.hapus_massal');
   });
 
 Route::controller(RaporEkskulNilaiController::class)
@@ -677,11 +703,19 @@ Route::controller(RombelAnggotaController::class)
   ->group(function () {
     Route::get('/{rombel_id}/list', 'rombelAnggota')->name('list');
     Route::get('/{rombel_id}/tersedia', 'listSiswaTersedia')->name('tersedia');
-    Route::get('/{siswa_id}/riwayat', 'riwayatSiswa')->name('riwayat');
     Route::post('/', 'store')->name('store');
     Route::post('/hapus-massal', 'destroyMassal')->name('hapus-massal');
     Route::delete('/{id}', 'destroy')->name('destroy');
   });
+
+// Riwayat rombel pada halaman Detail Siswa: bacaan murni, jadi
+// terbuka bagi semua peran staf yang boleh membuka Detail Siswa.
+// (Sebelumnya rute ini ikut grup Admin|Operator di atas, sehingga
+// guru/kepala sekolah/bendahara selalu menerima 403 dan halaman
+// menampilkannya sebagai riwayat kosong.)
+Route::get('anggota-rombel/{siswa_id}/riwayat', [RombelAnggotaController::class, 'riwayatSiswa'])
+  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah|Guru|Kepala Sekolah|Bendahara|Pustakawan'])
+  ->name('anggota-rombel.riwayat');
 
 
 /*
@@ -986,6 +1020,7 @@ Route::controller(KartuUjianController::class)
     Route::get('/', 'index')->name('index');
     Route::get('/data', 'data')->name('data');
     Route::post('/cetak', 'cetak')->name('cetak');
+    Route::post('/ekspor-excel', 'eksporExcel')->name('ekspor.excel');
   });
 
 
@@ -1167,12 +1202,31 @@ Route::controller(KelolaBosController::class)
     // dari baris belanja BKU; mengikuti akses baca BKU.
     Route::get('/bku/kwitansi-massal', 'cetakKwitansiMassal')->name('bku.kwitansi-massal')
       ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
+    // Cetak massal Tanda Terima & Nota Kontan — cakupan
+    // dari modal yang sama dengan kwitansi massal.
+    Route::get('/bku/tanda-terima-massal', 'cetakTandaTerimaMassal')->name('bku.tanda-terima-massal')
+      ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
+    Route::get('/bku/nota-massal', 'cetakNotaMassal')->name('bku.nota-massal')
+      ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
+    // Unduh Word (.docx) massal — cakupan modal yang sama.
+    Route::get('/bku/kwitansi-docx', 'kwitansiMassalDocx')->name('bku.kwitansi-docx')
+      ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
+    Route::get('/bku/tanda-terima-docx', 'tandaTerimaMassalDocx')->name('bku.tanda-terima-docx')
+      ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
+    Route::get('/bku/nota-docx', 'notaMassalDocx')->name('bku.nota-docx')
+      ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
+    Route::get('/bku/ekspor-excel', 'eksporBkuExcel')->name('bku.ekspor-excel')
+      ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
     Route::get('/bku/kwitansi/{id}', 'cetakKwitansi')->name('bku.kwitansi')
+      ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
+    Route::get('/bku/kwitansi/{id}/docx', 'kwitansiDocx')->name('bku.kwitansi.docx')
       ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
     // SPJ Tanda Terima (Fase 2) — cetak PDF tanda terima
     // per grup non-barang dari baris belanja BKU;
     // mengikuti akses baca BKU.
     Route::get('/bku/tanda-terima/{id}', 'cetakTandaTerima')->name('bku.tanda-terima')
+      ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
+    Route::get('/bku/tanda-terima/{id}/docx', 'tandaTerimaDocx')->name('bku.tanda-terima.docx')
       ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
     // Nomor resmi Dokumen Pembelian Barang (kategori
     // 900): keadaan terkunci untuk modal, pratinjau
@@ -1191,6 +1245,11 @@ Route::controller(KelolaBosController::class)
     // barang: Surat Pesanan, BA Negosiasi, BA Serah
     // Terima, atau paket ketiganya; mengikuti akses
     // baca BKU.
+    // Unduh Word Nota satu grup — didaftarkan sebelum
+    // rute {jenis} di bawah agar segmen 'nota-docx'
+    // tidak tertelan sebagai jenis dokumen.
+    Route::get('/bku/dokumen-barang/{id}/nota-docx', 'notaDocx')->name('bku.dokumen-barang.nota-docx')
+      ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
     Route::get('/bku/dokumen-barang/{id}/{jenis}', 'cetakDokumenBarang')->name('bku.dokumen-barang')
       ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
     // SPJ BOS (Laporan Singkat per tahap) — halaman

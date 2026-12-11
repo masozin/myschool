@@ -2,7 +2,16 @@
 
 @section('title', 'Rapor Kelas')
 
+@section('vendor-style')
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/notyf/notyf.scss', 'resources/assets/vendor/libs/select2/select2.scss'])
+@endsection
+
+@section('vendor-script')
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/notyf/notyf.js', 'resources/assets/vendor/libs/select2/select2.js'])
+@endsection
+
 @section('content')
+  @include('content.rapor.partials.konfirmasi-ajax')
 
   @if (session('success'))
     <div class="alert alert-success">{{ session('success') }}</div>
@@ -18,7 +27,7 @@
         <span class="text-muted"><i class="icon-base ri ri-school-line me-1"></i>Anda masuk sebagai Admin — konteks
           sekolah:</span>
         <form method="GET" action="{{ url('/rapor/kelas') }}">
-          <select name="sekolah_id" class="form-select form-select-sm" onchange="this.form.submit()">
+          <select name="sekolah_id" class="form-select form-select-sm select2" onchange="this.form.submit()">
             @foreach ($daftarSekolah as $ds)
               <option value="{{ $ds->id }}" {{ $ds->id === $sekolahId ? 'selected' : '' }}>
                 {{ $ds->detailTerbaru->nama_sekolah ?? 'Sekolah #' . $ds->id }}</option>
@@ -60,7 +69,7 @@
             <div class="d-flex flex-wrap gap-1">
               <span class="badge bg-label-primary">{{ $ringkasan[$r->id]['siswa'] ?? 0 }} Siswa</span>
               <span class="badge bg-label-info">Nilai Rapor Draf {{ $ringkasan[$r->id]['draf'] ?? 0 }}</span>
-              <span class="badge bg-label-success">Nilai Rapor Final {{ $ringkasan[$r->id]['final'] ?? 0 }}</span>
+              <span class="badge bg-label-success">{{ ($ringkasan[$r->id]['sudah_finalisasi'] ?? false) ? 'Nilai Rapor Final' : 'Nilai Rapor Dikirim' }} {{ $ringkasan[$r->id]['final'] ?? 0 }}</span>
             </div>
           </div>
           <div class="card-footer">
@@ -77,13 +86,13 @@
               @endif
               <a href="{{ route('rapor.kelas.cetak.halaman', $r->id) }}" class="btn btn-outline-secondary btn-sm"><i class="ri ri-printer-line me-1"></i>Cetak</a>
               @if ($ringkasan[$r->id]['bisa_isi'] ?? false)
-                <form method="POST" action="{{ route('rapor.kelas.finalisasi', $r->id) }}" class="d-inline" onsubmit="return confirm('Kunci semua nilai rapor draf rombel ini? Sesudah final, guru tidak bisa mengubahnya lagi.')">
+                <form method="POST" action="{{ route('rapor.kelas.finalisasi', $r->id) }}" class="form-konfirmasi-ajax d-inline" data-judul="Finalisasi Rombel" data-pesan="Kunci semua nilai rapor draf rombel ini? Sesudah final, guru tidak bisa mengubahnya lagi." data-tombol="Ya, Finalisasi" data-bahaya="1">
                   @csrf
                   <button type="submit" class="btn btn-success btn-sm"><i class="ri ri-lock-line me-1"></i>Finalisasi</button>
                 </form>
               @endif
               @if (auth()->user()->hasAnyRole(['Admin', 'Operator Sekolah']))
-                <form method="POST" action="{{ route('rapor.kelas.buka-kunci', $r->id) }}" class="d-inline" onsubmit="return confirm('Buka kunci finalisasi rombel ini?')">
+                <form method="POST" action="{{ route('rapor.kelas.buka-kunci', $r->id) }}" class="form-konfirmasi-ajax d-inline" data-judul="Buka Kunci Finalisasi" data-pesan="Buka kunci finalisasi rombel ini?" data-tombol="Ya, Buka Kunci" data-bahaya="1">
                   @csrf
                   <button type="submit" class="btn btn-outline-warning btn-sm"><i class="ri ri-lock-unlock-line me-1"></i>Buka Kunci</button>
                 </form>
@@ -95,4 +104,20 @@
     @endforeach
   </div>
 
+@endsection
+
+@section('page-script')
+  <script>
+    // Select2 untuk pemilih panjang — standar UI Fase 1 (myschool-standar-ui.md §5.3)
+    document.addEventListener('DOMContentLoaded', function () {
+      if (window.jQuery && $('.select2').length) {
+        $('.select2').each(function () {
+          $(this).select2({
+            placeholder: '-- pilih --',
+            dropdownParent: $(this).parent()
+          });
+        });
+      }
+    });
+  </script>
 @endsection

@@ -2,7 +2,16 @@
 
 @section('title', 'Pengaturan Rapor')
 
+@section('vendor-style')
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/notyf/notyf.scss', 'resources/assets/vendor/libs/select2/select2.scss', 'resources/assets/vendor/libs/flatpickr/flatpickr.scss'])
+@endsection
+
+@section('vendor-script')
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/notyf/notyf.js', 'resources/assets/vendor/libs/select2/select2.js', 'resources/assets/vendor/libs/flatpickr/flatpickr.js'])
+@endsection
+
 @section('content')
+  @include('content.rapor.partials.konfirmasi-ajax')
 
   @if (session('success'))
     <div class="alert alert-success">{{ session('success') }}</div>
@@ -18,7 +27,7 @@
     <div class="card-header d-flex justify-content-between align-items-center">
       <h5 class="card-title mb-0">Pengaturan Rapor</h5>
       <form method="GET" action="{{ route('rapor.pengaturan') }}" class="d-flex gap-2">
-        <select name="sekolah" class="form-select form-select-sm">
+        <select name="sekolah" class="form-select form-select-sm select2">
           @foreach ($sekolahList as $s)
             <option value="{{ $s['id'] }}" @if ($sekolah && $s['id'] === $sekolah->id) selected @endif>{{ $s['nama'] }}</option>
           @endforeach
@@ -49,14 +58,17 @@
           <input type="hidden" name="semester_id" value="{{ $semester->id }}">
           <div class="col-md-4">
             <label class="form-label">Tanggal Rapor</label>
-            <input type="date" name="tanggal_rapor" class="form-control" value="{{ $pengaturan?->tanggal_rapor?->format('Y-m-d') }}">
+            <input type="text" name="tanggal_rapor" class="form-control flatpickr-date" value="{{ $pengaturan?->tanggal_rapor?->format('Y-m-d') }}" @if ($pengaturanTerkunci ?? false) disabled @endif>
           </div>
           <div class="col-md-8">
             <label class="form-label">Tempat Tanda Tangan</label>
-            <input type="text" name="tempat" class="form-control" maxlength="100" value="{{ $pengaturan?->tempat }}" placeholder="mis. Toto Rejo">
+            <input type="text" name="tempat" class="form-control" maxlength="100" value="{{ $pengaturan?->tempat }}" placeholder="mis. Toto Rejo" @if ($pengaturanTerkunci ?? false) disabled @endif>
           </div>
           <div class="col-12">
-            <button type="submit" class="btn btn-primary">Simpan Pengaturan</button>
+            @if ($pengaturanTerkunci ?? false)
+              <div class="alert alert-warning py-2 mb-3">Pengaturan terkunci: sudah ada rombel terfinalisasi pada semester ini — tanggal &amp; tempat tercetak di rapor resmi mereka. Buka kunci finalisasi lebih dulu bila memang perlu mengubahnya.</div>
+            @endif
+            <button type="submit" class="btn btn-primary" @if ($pengaturanTerkunci ?? false) disabled @endif>Simpan Pengaturan</button>
           </div>
         </form>
       </div>
@@ -73,7 +85,7 @@
         <div class="border rounded p-3 mb-3">
           <div class="d-flex justify-content-between align-items-center">
             <strong>{{ $d->urutan }}. {{ $d->nama }}</strong>
-            <form method="POST" action="{{ route('rapor.pengaturan.dimensi.destroy', $d->id) }}" onsubmit="return confirm('Hapus dimensi ini beserta subdimensinya?')">
+            <form class="form-konfirmasi-ajax" method="POST" action="{{ route('rapor.pengaturan.dimensi.destroy', $d->id) }}" data-judul="Hapus Dimensi" data-pesan="Hapus dimensi ini beserta subdimensinya?" data-tombol="Ya, Hapus" data-bahaya="1">
               @csrf
               @method('DELETE')
               <button type="submit" class="btn btn-outline-danger btn-sm">Hapus Dimensi</button>
@@ -83,7 +95,7 @@
             @foreach ($d->subdimensi as $sub)
               <li>
                 {{ $sub->nama }}
-                <form method="POST" action="{{ route('rapor.pengaturan.subdimensi.destroy', $sub->id) }}" class="d-inline" onsubmit="return confirm('Hapus subdimensi ini?')">
+                <form method="POST" action="{{ route('rapor.pengaturan.subdimensi.destroy', $sub->id) }}" class="form-konfirmasi-ajax d-inline" data-judul="Hapus Subdimensi" data-pesan="Hapus subdimensi ini?" data-tombol="Ya, Hapus" data-bahaya="1">
                   @csrf
                   @method('DELETE')
                   <button type="submit" class="btn btn-link btn-sm text-danger p-0 ms-1">hapus</button>
@@ -122,7 +134,7 @@
           @foreach ($ekskul as $e)
             <li>
               {{ $e->nama }}
-              <form method="POST" action="{{ route('rapor.pengaturan.ekskul.destroy', $e->id) }}" class="d-inline" onsubmit="return confirm('Hapus ekstrakurikuler ini?')">
+              <form method="POST" action="{{ route('rapor.pengaturan.ekskul.destroy', $e->id) }}" class="form-konfirmasi-ajax d-inline" data-judul="Hapus Ekstrakurikuler" data-pesan="Hapus ekstrakurikuler ini?" data-tombol="Ya, Hapus" data-bahaya="1">
                 @csrf
                 @method('DELETE')
                 <button type="submit" class="btn btn-link btn-sm text-danger p-0 ms-1">hapus</button>
@@ -140,4 +152,30 @@
     </div>
   </div>
 
+@endsection
+
+@section('page-script')
+  <script>
+    // Select2 + flatpickr — standar UI Fase 1 (myschool-standar-ui.md §5.3, §5.4)
+    document.addEventListener('DOMContentLoaded', function () {
+      if (window.jQuery && $('.select2').length) {
+        $('.select2').each(function () {
+          $(this).select2({
+            placeholder: '-- pilih --',
+            dropdownParent: $(this).parent()
+          });
+        });
+      }
+      if (window.flatpickr) {
+        document.querySelectorAll('.flatpickr-date').forEach(function (el) {
+          flatpickr(el, {
+            dateFormat: 'Y-m-d',
+            altInput: true,
+            altFormat: 'd/m/Y',
+            allowInput: true
+          });
+        });
+      }
+    });
+  </script>
 @endsection

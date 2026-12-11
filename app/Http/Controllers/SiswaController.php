@@ -37,18 +37,41 @@ class SiswaController extends Controller
       $sekolahs = Sekolah::with('detailTerbaru')->get();
     }
 
-    // Data Rombel untuk Operator (sesuai sekolahnya)
+    // Data Rombel untuk saringan halaman (sesuai sekolahnya):
+    // semua peran non-Admin yang ber-PTK — halaman siswa kini
+    // terbuka untuk dilihat semua guru/staf sekolahnya
+    // (perintah pemilik 2026-12-09).
     $rombels = [];
-    if ($user->hasRole('Operator Sekolah')) {
+    if (!$user->hasRole('Admin') && $user->ptk) {
       $rombels = Rombel::where('sekolah_id', $user->ptk->sekolah_id)
         ->where('semester_id', $semesterId)
+        ->orderBy('tingkat')
+        ->orderBy('nama_rombel')
         ->get();
     }
     // Semua sekolah: untuk dropdown tujuan mutasi keluar dan
     // pilihan sekolah tujuan mutasi masuk
     $semuaSekolah = Sekolah::with('detailTerbaru')->get();
 
-    return view('content.siswa.index', compact('sekolahs', 'rombels', 'semuaSekolah'));
+    // Bawaan pilihan rombel: guru yang wali kelas mulai dari
+    // rombel pertamanya (perintah pemilik 2026-12-09); peran
+    // lain mulai dari semua rombel.
+    $rombelBawaanId = null;
+    if ($user->hasRole('Guru') && $user->ptk) {
+      $rombelBawaanId = Rombel::where('ptk_id', $user->ptk->id)
+        ->where('semester_id', $semesterId)
+        ->orderBy('tingkat')
+        ->orderBy('nama_rombel')
+        ->value('id');
+    }
+
+    // Wali kelas murni (Guru tanpa peran Admin/Operator) tidak
+    // boleh mengubah NISN & NIS saat mengedit siswa (perintah
+    // pemilik 2026-12-10): formulir mengunci kedua kolom dan
+    // update() memaksa nilai tersimpan.
+    $nisnNisTerkunci = $user->hasRole('Guru') && !$user->hasAnyRole(['Admin', 'Operator Sekolah']);
+
+    return view('content.siswa.index', compact('sekolahs', 'rombels', 'semuaSekolah', 'rombelBawaanId', 'nisnNisTerkunci'));
   }
 
   public function show($id)
@@ -123,11 +146,15 @@ class SiswaController extends Controller
         $rombelId = $request->integer('rombel_id');
 
         if (Auth::user()->hasRole('Guru')) {
-          $rombelMilikGuru = \App\Models\Rombel::where('id', $rombelId)
-            ->where('ptk_id', Auth::user()->ptk->id)
+          // Melihat boleh semua rombel sekolahnya (perintah
+          // pemilik 2026-12-09); yang dibatasi hanya MENGUBAH
+          // (penjaga pastikanBolehEditSiswa). Saringan rombel
+          // sekolah lain tetap ditolak.
+          $rombelSekolah = \App\Models\Rombel::where('id', $rombelId)
+            ->where('sekolah_id', Auth::user()->ptk?->sekolah_id)
             ->exists();
 
-          if (!$rombelMilikGuru) {
+          if (!$rombelSekolah) {
             return response()->json(['error' => 'Akses ditolak.'], 403);
           }
         }
@@ -214,6 +241,18 @@ class SiswaController extends Controller
       $data  = [];
       $index = $start;
 
+      // Hak per baris untuk tombol di daftar (penjaga
+      // sesungguhnya tetap di server): ubah biodata bebas bagi
+      // Admin/Operator, bagi Guru hanya siswa rombel yang ia
+      // wali kelasi semester ini, penilik tidak bisa; tombol
+      // status hanya Admin/Operator (rutenya memang begitu).
+      $hakUbahPenuh = $user->hasAnyRole(['Admin', 'Operator Sekolah']);
+      $guruMurni = $user->hasRole('Guru') && !$hakUbahPenuh;
+      $rombelGuruIds = $guruMurni
+        ? \App\Models\Rombel::where('ptk_id', $user->ptk?->id)
+          ->where('semester_id', $semesterId)->pluck('id')->all()
+        : [];
+
       foreach ($siswaRecords as $item) {
         $registrasi    = $item->siswaRegistrasi->first();
         $rombelAnggota = $item->rombelAnggota->first();
@@ -231,6 +270,8 @@ class SiswaController extends Controller
           'tgl_lahir'    => $item->tgl_lahir,
           'nama_sekolah' => $namaSekolah,
           'rombel_id'    => $rombelAnggota?->rombel_id,
+          'boleh_edit'   => $hakUbahPenuh || ($guruMurni && in_array($rombelAnggota?->rombel_id, $rombelGuruIds, true)),
+          'boleh_status' => $hakUbahPenuh,
           'nama_rombel'  => $rombelAnggota?->rombel?->nama_rombel,
           'jenis_kelamin' => $item->jenis_kelamin == 'L' ? 'Laki-laki' : 'Perempuan',
           'status'        => $registrasi?->status ?? $item->status,
@@ -400,8 +441,15 @@ class SiswaController extends Controller
   {
     $user = Auth::user();
 
-    if (!$user->hasRole('Guru') || $user->hasAnyRole(['Admin', 'Operator Sekolah'])) {
+    if ($user->hasAnyRole(['Admin', 'Operator Sekolah'])) {
       return;
+    }
+
+    // Peran penilik (Kepala Sekolah, Bendahara) boleh MELIHAT
+    // data siswa tetapi tidak mengubahnya (perintah pemilik
+    // 2026-12-09).
+    if (!$user->hasRole('Guru')) {
+      abort(403, 'Peran Anda hanya boleh melihat data siswa.');
     }
 
     $milikGuru = RombelAnggota::where('siswa_id', $siswaId)
@@ -444,6 +492,17 @@ class SiswaController extends Controller
     // 1. Ambil data siswa & registrasi
     $siswa = Siswa::findOrFail($id);
     $registrasi = SiswaRegistrasi::where('siswa_id', $id)->firstOrFail();
+
+    // Wali kelas murni tidak boleh mengubah NISN & NIS: paksa
+    // nilai tersimpan sebelum validasi, apa pun yang dikirim
+    // formulir (perintah pemilik 2026-12-10).
+    $user = Auth::user();
+    if ($user->hasRole('Guru') && !$user->hasAnyRole(['Admin', 'Operator Sekolah'])) {
+      $request->merge([
+        'nisn' => $siswa->nisn,
+        'nis' => $registrasi->nis,
+      ]);
+    }
 
     // 2. CEK KONDISI: Apakah siswa sudah terdaftar di tabel_anggota_rombel?
     $isLocked = RombelAnggota::where('siswa_id', $id)->exists();
