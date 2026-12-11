@@ -110,7 +110,12 @@ Route::middleware(['auth:sanctum'])->group(function () {
   Route::controller(UserController::class)->group(function () {
     Route::get('/user/profile', 'index')->name('user.profil.index');
     Route::put('/user/profile', 'update')->name('user.profil.update');
+    Route::put('/user/profile/akun', 'updateAkun')->name('user.profil.akun');
     Route::put('/user/profile/password', 'updatePassword')->name('user.profil.password');
+    Route::post('/user/profile/foto', 'updateFoto')->name('user.profil.foto');
+    Route::delete('/user/profile/foto', 'hapusFoto')->name('user.profil.foto.hapus');
+    Route::post('/user/profile/pangkat', 'simpanPangkat')->name('user.profil.pangkat.store');
+    Route::delete('/user/profile/pangkat/{id}', 'hapusPangkat')->name('user.profil.pangkat.destroy');
   });
 
   // Manajemen User
