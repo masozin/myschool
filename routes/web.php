@@ -298,7 +298,7 @@ Route::controller(SiswaDapodikController::class)
 Route::controller(SiswaController::class)
   ->prefix('siswa')
   ->name('siswa.')
-  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah|Guru|Kepala Sekolah|Bendahara'])
+  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah|Guru|Kepala Sekolah|Bendahara|Pustakawan'])
   ->group(function () {
     Route::get('/', 'index')->name('index');
     Route::get('/{id}/show', 'show')->name('show');
@@ -714,7 +714,7 @@ Route::controller(RombelAnggotaController::class)
 // guru/kepala sekolah/bendahara selalu menerima 403 dan halaman
 // menampilkannya sebagai riwayat kosong.)
 Route::get('anggota-rombel/{siswa_id}/riwayat', [RombelAnggotaController::class, 'riwayatSiswa'])
-  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah|Guru|Kepala Sekolah|Bendahara'])
+  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah|Guru|Kepala Sekolah|Bendahara|Pustakawan'])
   ->name('anggota-rombel.riwayat');
 
 

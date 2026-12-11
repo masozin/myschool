@@ -30,6 +30,13 @@ class Ptk extends Model
     'Tata Usaha',
     'Pustakawan',
     'Bendahara',
+    // Pembina ekskul bisa staf internal (tenaga perpus, tata
+    // usaha) yang ditunjuk membina — bukan hanya pelatih luar
+    // berjabatan 'Pembina Ekskul' (dilaporkan pemilik
+    // 2026-12-11: tenaga perpus ditunjuk pembina tetapi menu
+    // Nilai Ekskul tidak muncul karena perannya hanya
+    // Pustakawan dan peran ini tidak bisa diberikan).
+    'Pembina Ekskul',
   ];
 
   /**
@@ -44,6 +51,9 @@ class Ptk extends Model
     'Tata Usaha',
     'Pustakawan',
     'Bendahara',
+    // Bisa dicentang sebagai peran tambahan di form PTK untuk
+    // staf internal yang ditunjuk membina ekskul.
+    'Pembina Ekskul',
   ];
 
   /**

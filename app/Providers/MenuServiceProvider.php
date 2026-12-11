@@ -65,7 +65,7 @@ class MenuServiceProvider extends ServiceProvider
         // SiswaController).
         $pintasan = [];
         if (
-          $user->hasAnyRole(['Guru', 'Kepala Sekolah', 'Bendahara'])
+          $user->hasAnyRole(['Guru', 'Kepala Sekolah', 'Bendahara', 'Pustakawan'])
           && !$user->hasAnyRole(['Admin', 'Operator Sekolah'])
         ) {
           $pintasan[] = (object) [

@@ -57,7 +57,7 @@ class SuratKeluarController extends Controller
   /** Peran yang boleh membuat & mengubah data surat. */
   private function bolehKelola(): bool
   {
-    return Auth::user()->hasAnyRole(['Operator Sekolah', 'Tata Usaha']);
+    return Auth::user()->hasAnyRole(['Operator Sekolah', 'Tata Usaha', 'Pustakawan']);
   }
 
   /** Surat harus berada di sekolah konteks; di luar itu 404. */
