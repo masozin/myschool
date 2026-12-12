@@ -426,7 +426,7 @@ class RaporCetakController extends Controller
         'nis' => $dasar['nis'],
         'nisn' => $dasar['nisn'],
         'namaSekolah' => $dasar['namaSekolah'],
-        'alamatSekolah' => $dasar['alamatSekolah'],
+        'npsn' => $dasar['npsn'],
         'kelas' => $dasar['kelas'],
         'fase' => $dasar['fase'],
         'tahunPelajaran' => $dasar['tahunPelajaran'],

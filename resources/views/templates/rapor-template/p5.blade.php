@@ -15,6 +15,10 @@
     @page { size: A4 portrait; margin: 1.4cm 1.6cm 1.4cm 1.6cm; }
     body { font-family: 'Times New Roman', Times, serif; font-size: 11pt; color: #000; line-height: 1.25; margin: 0; padding: 0; }
     .lembar { page-break-after: always; }
+    /* Sama seperti rapor-sd (perintah pemilik 2026-12-12):
+       tanda tangan menempel di dasar halaman. */
+    .halaman { position: relative; height: 25.9cm; }
+    .bawah { position: absolute; bottom: 0; left: 0; right: 0; }
     .lembar-terakhir { page-break-after: auto; }
     table { border-collapse: collapse; width: 100%; }
     .judul { text-align: center; font-weight: bold; font-size: 12.5pt; margin: 4px 0 12px 0; letter-spacing: 0.4px; }
@@ -43,7 +47,7 @@
 
 <body>
   @foreach ($daftar as $d)
-    <div class="{{ $loop->last ? 'lembar-terakhir' : 'lembar' }}">
+    <div class="{{ $loop->last ? 'lembar-terakhir' : 'lembar' }} halaman">
       <div class="judul">RAPOR PROJEK PENGUATAN PROFIL PELAJAR PANCASILA</div>
       @if ($d['draf'] ?? false)
         <div class="cap-draf">DRAF — BELUM FINAL<div class="cap-draf-sub">Dokumen ini dicetak sebelum finalisasi rapor dan bukan rapor resmi.</div></div>
@@ -63,7 +67,7 @@
           <td class="label">Tahun Pelajaran</td><td class="isi">: {{ $d['tahunPelajaran'] }}</td>
         </tr>
         <tr>
-          <td class="label">Alamat</td><td class="isi">: {{ $d['alamatSekolah'] }}</td>
+          <td class="label">NPSN</td><td class="isi">: {{ $d['npsn'] }}</td>
           <td class="label"></td><td class="isi"></td>
         </tr>
       </table>
@@ -111,7 +115,8 @@
         <p class="narasi">{{ $d['catatan'] }}</p>
       @endif
 
-      <table class="ttd" style="margin-top: 18px;">
+      <div class="bawah">
+      <table class="ttd">
         <tr>
           <td style="width: 50%;">Mengetahui<br>Orang Tua/Wali,</td>
           <td style="width: 50%;">{{ $d['tempat'] }}@if ($d['tempat'] && $d['tanggalTeks']), @endif{{ $d['tanggalTeks'] }}<br>Wali Kelas,</td>
@@ -139,6 +144,7 @@
           </td>
         </tr>
       </table>
+      </div>
     </div>
   @endforeach
 </body>

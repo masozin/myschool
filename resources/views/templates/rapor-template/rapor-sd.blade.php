@@ -21,17 +21,24 @@
        akhir isi. Tinggi wadah = tinggi isi A4 sesudah margin
        atas-bawah 1,4cm (29,7 - 2,8 = 26,9cm), dikurangi
        sedikit agar tidak tumpah ke halaman kosong. */
-    .halaman { position: relative; height: 26.6cm; }
+    .halaman { position: relative; height: 25.9cm; }
     .bawah { position: absolute; bottom: 0; left: 0; right: 0; }
     table { border-collapse: collapse; width: 100%; }
     .ident td { padding: 1px 4px; vertical-align: top; }
-    .ident .label { width: 21%; }
-    .ident .isi { width: 29%; }
+    .ident .label { width: 17%; }
+    .ident .isi { width: 37%; }
+    .ident .label2 { width: 19%; }
+    .ident .isi2 { width: 27%; }
+    /* Nama dua baris: baris kedua lurus di bawah awal nama,
+       bukan di bawah titik dua. */
+    .ident .isi { padding-left: 14px; text-indent: -10px; }
     .judul { text-align: center; font-weight: bold; font-size: 12.5pt; margin: 14px 0 10px 0; letter-spacing: 0.4px; }
     .nilai th, .nilai td { border: 0.6pt solid #000; padding: 4px 6px; vertical-align: top; }
     .nilai th { text-align: center; font-weight: bold; }
     .nilai .kelompok td { font-weight: bold; border-left: none; border-right: none; }
-    .nilai .angka { text-align: center; width: 11%; }
+    .nilai .angka { text-align: center; width: 10%; }
+    .nilai .mapel { width: 23%; }
+    .nilai .deskripsi { width: 62%; }
     .nilai .no { text-align: center; width: 5%; }
     .seksi { font-weight: bold; margin: 12px 0 6px 0; }
     .narasi { text-align: justify; margin: 0 0 6px 0; }
@@ -62,19 +69,19 @@
       <table class="ident">
         <tr>
           <td class="label">Nama</td><td class="isi">: {{ $d['nama'] }}</td>
-          <td class="label">Kelas</td><td class="isi">: {{ $d['kelas'] }}</td>
+          <td class="label2">Kelas</td><td class="isi2">: {{ $d['kelas'] }}</td>
         </tr>
         <tr>
           <td class="label">NIS/NISN</td><td class="isi">: {{ $d['nis'] }} / {{ $d['nisn'] }}</td>
-          <td class="label">Fase</td><td class="isi">: {{ $d['fase'] }}</td>
+          <td class="label2">Fase</td><td class="isi2">: {{ $d['fase'] }}</td>
         </tr>
         <tr>
           <td class="label">Nama Sekolah</td><td class="isi">: {{ $d['namaSekolah'] }}</td>
-          <td class="label">Semester</td><td class="isi">: {{ $d['semesterKe'] }}</td>
+          <td class="label2">Semester</td><td class="isi2">: {{ $d['semesterKe'] }}</td>
         </tr>
         <tr>
           <td class="label">NPSN</td><td class="isi">: {{ $d['npsn'] }}</td>
-          <td class="label">Tahun Pelajaran</td><td class="isi">: {{ $d['tahunPelajaran'] }}</td>
+          <td class="label2">Tahun Pelajaran</td><td class="isi2">: {{ $d['tahunPelajaran'] }}</td>
         </tr>
       </table>
 
@@ -84,9 +91,9 @@
         <thead>
           <tr>
             <th class="no">No</th>
-            <th>Mata Pelajaran</th>
+            <th class="mapel">Mata Pelajaran</th>
             <th class="angka">Nilai Akhir</th>
-            <th>Capaian Kompetensi</th>
+            <th class="deskripsi">Capaian Kompetensi</th>
           </tr>
         </thead>
         <tbody>
@@ -117,19 +124,19 @@
         <table class="ident">
           <tr>
             <td class="label">Nama</td><td class="isi">: {{ $d['nama'] }}</td>
-            <td class="label">Kelas</td><td class="isi">: {{ $d['kelas'] }}</td>
+            <td class="label2">Kelas</td><td class="isi2">: {{ $d['kelas'] }}</td>
           </tr>
           <tr>
             <td class="label">NIS/NISN</td><td class="isi">: {{ $d['nis'] }} / {{ $d['nisn'] }}</td>
-            <td class="label">Fase</td><td class="isi">: {{ $d['fase'] }}</td>
+            <td class="label2">Fase</td><td class="isi2">: {{ $d['fase'] }}</td>
           </tr>
           <tr>
             <td class="label">Nama Sekolah</td><td class="isi">: {{ $d['namaSekolah'] }}</td>
-            <td class="label">Semester</td><td class="isi">: {{ $d['semesterKe'] }}</td>
+            <td class="label2">Semester</td><td class="isi2">: {{ $d['semesterKe'] }}</td>
           </tr>
           <tr>
             <td class="label">NPSN</td><td class="isi">: {{ $d['npsn'] }}</td>
-            <td class="label">Tahun Pelajaran</td><td class="isi">: {{ $d['tahunPelajaran'] }}</td>
+            <td class="label2">Tahun Pelajaran</td><td class="isi2">: {{ $d['tahunPelajaran'] }}</td>
           </tr>
         </table>
 
@@ -167,7 +174,7 @@
             <td style="width:52%; padding-left:8px">
               <table class="kotak">
                 <tr><th>Catatan Wali Kelas</th></tr>
-                <tr><td style="min-height:60px">{{ $d['catatanWali'] ?? '' }}</td></tr>
+                <tr><td style="height:72px">{{ $d['catatanWali'] ?? '' }}</td></tr>
               </table>
             </td>
           </tr>
@@ -192,16 +199,18 @@
             <td></td>
             <td>Wali Kelas</td>
           </tr>
+          <tr><td colspan="3" style="height:44px"></td></tr>
           <tr>
-            <td class="garis-nama">......................................</td>
+            <td>......................................</td>
             <td></td>
-            <td class="garis-nama"><strong>{{ $d['waliNama'] }}</strong><br>NIP. {{ $d['waliNip'] ?? '-' }}</td>
+            <td><strong>{{ $d['waliNama'] }}</strong><br>NIP. {{ $d['waliNip'] ?? '-' }}</td>
           </tr>
         </table>
 
         <table class="ttd" style="margin-top:6px">
           <tr><td class="tengah">Kepala Sekolah</td></tr>
-          <tr><td class="tengah garis-nama"><strong>{{ $d['kepsekNama'] }}</strong><br>NIP. {{ $d['kepsekNip'] ?? '-' }}</td></tr>
+          <tr><td style="height:44px"></td></tr>
+          <tr><td class="tengah"><strong>{{ $d['kepsekNama'] }}</strong><br>NIP. {{ $d['kepsekNip'] ?? '-' }}</td></tr>
         </table>
 
         <div class="kaki">{{ $d['kelas'] }} | {{ $d['nama'] }} | {{ $d['nis'] }}</div>
