@@ -26,9 +26,9 @@
     table { border-collapse: collapse; width: 100%; }
     .ident td { padding: 1px 4px; vertical-align: top; }
     .ident .label { width: 17%; }
-    .ident .isi { width: 37%; }
-    .ident .label2 { width: 19%; }
-    .ident .isi2 { width: 27%; }
+    .ident .isi { width: 41%; }
+    .ident .label2 { width: 17%; }
+    .ident .isi2 { width: 25%; }
     /* Nama dua baris: baris kedua lurus di bawah awal nama,
        bukan di bawah titik dua. */
     .ident .isi { padding-left: 14px; text-indent: -10px; }
@@ -181,14 +181,13 @@
         </table>
 
         <div class="seksi">Tanggapan Orang Tua/Wali Murid</div>
-        <div style="border:0.6pt solid #000; height:56px"></div>
+        <div style="border:0.6pt solid #000; height:84px"></div>
 
-        <div class="bawah">
         @if ($d['kenaikanTeks'])
-          <p style="margin:0 0 12px 0"><strong>Keterangan Kenaikan Kelas : {{ $d['kenaikanTeks'] }}</strong></p>
+          <p style="margin:12px 0 0 0"><strong>Keterangan Kenaikan Kelas : {{ $d['kenaikanTeks'] }}</strong></p>
         @endif
 
-        <table class="ttd">
+        <table class="ttd" style="margin-top:14px">
           <tr>
             <td style="width:34%"></td>
             <td style="width:32%"></td>
@@ -199,7 +198,7 @@
             <td></td>
             <td>Wali Kelas</td>
           </tr>
-          <tr><td colspan="3" style="height:44px"></td></tr>
+          <tr><td colspan="3" style="height:64px"></td></tr>
           <tr>
             <td>......................................</td>
             <td></td>
@@ -209,12 +208,11 @@
 
         <table class="ttd" style="margin-top:6px">
           <tr><td class="tengah">Kepala Sekolah</td></tr>
-          <tr><td style="height:44px"></td></tr>
+          <tr><td style="height:64px"></td></tr>
           <tr><td class="tengah"><strong>{{ $d['kepsekNama'] }}</strong><br>NIP. {{ $d['kepsekNip'] ?? '-' }}</td></tr>
         </table>
 
-        <div class="kaki">{{ $d['kelas'] }} | {{ $d['nama'] }} | {{ $d['nis'] }}</div>
-        </div>
+        <div class="bawah"><div class="kaki">{{ $d['kelas'] }} | {{ $d['nama'] }} | {{ $d['nis'] }}</div></div>
       </div>
 
     </div>
