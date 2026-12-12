@@ -259,6 +259,11 @@ Route::controller(BackupDataController::class)
     Route::post('/database', 'database')->name('database');
     Route::post('/lengkap', 'lengkap')->name('lengkap');
     Route::post('/restore', 'restore')->name('restore');
+    Route::post('/otomatis/pengaturan', 'simpanPengaturanOtomatis')->name('otomatis.pengaturan');
+    Route::get('/otomatis/drive/hubungkan', 'hubungkanDrive')->name('otomatis.drive.hubungkan');
+    Route::get('/otomatis/drive/callback', 'callbackDrive')->name('otomatis.drive.callback');
+    Route::post('/otomatis/drive/putuskan', 'putuskanDrive')->name('otomatis.drive.putuskan');
+    Route::post('/otomatis/jalankan', 'jalankanOtomatisSekarang')->name('otomatis.jalankan');
     Route::get('/snapshot/{nama}', 'unduhSnapshot')->name('snapshot.unduh');
     Route::delete('/snapshot/{nama}', 'hapusSnapshot')->name('snapshot.hapus');
   });

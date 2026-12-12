@@ -90,6 +90,144 @@
     </div>
   </div>
 
+  <div class="card mt-4">
+    <div class="card-header">
+      <h5 class="card-title mb-0"><i class="ri ri-cloud-line me-2"></i>Backup Otomatis ke Google Drive</h5>
+    </div>
+    <div class="card-body">
+      @if ($otomatis->terhubungDrive())
+        <div class="alert alert-success">
+          Google Drive terhubung{{ $otomatis->google_email ? ' sebagai ' . $otomatis->google_email : '' }}.
+          Backup diunggah ke folder <strong>MySchool Backup</strong>; aplikasi hanya bisa mengakses berkas
+          yang dibuatnya sendiri, bukan seluruh Drive Anda.
+        </div>
+      @else
+        <div class="alert alert-secondary">
+          Google Drive belum terhubung. Isi Client ID &amp; Client Secret di bawah, simpan, lalu tekan
+          <strong>Hubungkan Google Drive</strong>.
+        </div>
+      @endif
+
+      @if ($otomatis->terakhir_status === 'gagal')
+        <div class="alert alert-danger">
+          <strong>Backup otomatis terakhir gagal</strong>
+          ({{ $otomatis->terakhir_jalan_at?->format('d M Y H:i') }}): {{ $otomatis->terakhir_pesan }}
+        </div>
+      @elseif ($otomatis->terakhir_sukses_at)
+        <p class="text-muted">
+          Backup otomatis terakhir berhasil {{ $otomatis->terakhir_sukses_at->format('d M Y H:i') }} —
+          {{ $otomatis->terakhir_pesan }}
+        </p>
+      @endif
+
+      <form method="POST" action="{{ route('backup-data.otomatis.pengaturan') }}">
+        @csrf
+        <div class="row g-3">
+          <div class="col-md-3">
+            <label class="form-label d-block">Jadwal</label>
+            <div class="form-check form-switch">
+              <input class="form-check-input" type="checkbox" id="otomatis-aktif" name="aktif" value="1"
+                @checked(old('aktif', $otomatis->aktif)) />
+              <label class="form-check-label" for="otomatis-aktif">Aktifkan backup otomatis</label>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label" for="otomatis-frekuensi">Frekuensi</label>
+            <select class="form-select" id="otomatis-frekuensi" name="frekuensi">
+              <option value="harian" @selected(old('frekuensi', $otomatis->frekuensi) === 'harian')>Setiap hari</option>
+              <option value="mingguan" @selected(old('frekuensi', $otomatis->frekuensi) === 'mingguan')>Seminggu sekali</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label" for="otomatis-hari">Hari (untuk mingguan)</label>
+            <select class="form-select" id="otomatis-hari" name="hari">
+              @foreach (['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'] as $i => $namaHari)
+                <option value="{{ $i }}" @selected((int) old('hari', $otomatis->hari ?? 1) === $i)>{{ $namaHari }}</option>
+              @endforeach
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label" for="otomatis-jam">Jam</label>
+            <input type="time" class="form-control" id="otomatis-jam" name="jam"
+              value="{{ old('jam', $otomatis->jam) }}" required />
+          </div>
+          <div class="col-md-3">
+            <label class="form-label" for="otomatis-jenis">Jenis backup</label>
+            <select class="form-select" id="otomatis-jenis" name="jenis">
+              <option value="database" @selected(old('jenis', $otomatis->jenis) === 'database')>Database saja</option>
+              <option value="lengkap" @selected(old('jenis', $otomatis->jenis) === 'lengkap')>Lengkap (+ berkas unggahan)</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label" for="otomatis-retensi">Simpan di Drive</label>
+            <div class="input-group">
+              <input type="number" class="form-control" id="otomatis-retensi" name="retensi" min="1" max="100"
+                value="{{ old('retensi', $otomatis->retensi) }}" required />
+              <span class="input-group-text">terbaru</span>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="otomatis-kata-sandi">Kata sandi enkripsi (opsional)</label>
+            <input type="password" class="form-control" id="otomatis-kata-sandi" name="kata_sandi"
+              autocomplete="new-password"
+              placeholder="{{ $otomatis->kata_sandi ? 'Sudah terpasang — kosongkan untuk mempertahankan' : 'Kosong = tanpa enkripsi' }}" />
+            @if ($otomatis->kata_sandi)
+              <div class="form-check mt-1">
+                <input class="form-check-input" type="checkbox" id="hapus-kata-sandi" name="hapus_kata_sandi" value="1" />
+                <label class="form-check-label" for="hapus-kata-sandi">Hapus kata sandi (backup berikutnya tanpa enkripsi)</label>
+              </div>
+            @endif
+            <small class="text-muted">Bila terpasang, backup dibungkus ZIP terenkripsi AES-256. Kata sandi
+              yang hilang berarti backup tidak bisa dibuka — catat di tempat aman.</small>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="google-client-id">Google Client ID</label>
+            <input type="text" class="form-control" id="google-client-id" name="google_client_id"
+              value="{{ old('google_client_id', $otomatis->google_client_id) }}" autocomplete="off" />
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="google-client-secret">Google Client Secret</label>
+            <input type="password" class="form-control" id="google-client-secret" name="google_client_secret"
+              autocomplete="new-password"
+              placeholder="{{ $otomatis->google_client_secret ? 'Sudah tersimpan — kosongkan untuk mempertahankan' : '' }}" />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary mt-3">Simpan Pengaturan</button>
+      </form>
+
+      <div class="d-flex flex-wrap gap-2 mt-3">
+        @if ($otomatis->terhubungDrive())
+          <form method="POST" action="{{ route('backup-data.otomatis.jalankan') }}" class="form-backup">
+            @csrf
+            <button type="submit" class="btn btn-outline-primary">
+              <i class="ri ri-play-line me-1"></i>Jalankan Backup Sekarang
+            </button>
+          </form>
+          <form method="POST" action="{{ route('backup-data.otomatis.drive.putuskan') }}" id="form-putuskan-drive">
+            @csrf
+            <button type="submit" class="btn btn-outline-danger">Putuskan Google Drive</button>
+          </form>
+        @else
+          <a href="{{ route('backup-data.otomatis.drive.hubungkan') }}" class="btn btn-outline-primary">
+            <i class="ri ri-google-line me-1"></i>Hubungkan Google Drive
+          </a>
+        @endif
+      </div>
+
+      <hr>
+      <p class="text-muted mb-1" style="font-size:.85rem"><strong>Sekali pasang di awal:</strong></p>
+      <ol class="text-muted" style="font-size:.85rem">
+        <li>Di <strong>Google Cloud Console</strong>: buat project, aktifkan <strong>Google Drive API</strong>,
+          buat kredensial <strong>OAuth client ID</strong> jenis <strong>Web application</strong>, dan isi
+          <em>Authorized redirect URI</em> persis: <code>{{ route('backup-data.otomatis.drive.callback') }}</code>.
+          Tempel Client ID &amp; Secret-nya di atas lalu simpan dan hubungkan.</li>
+        <li>Di <strong>cPanel → Cron Jobs</strong>: tambah cron tiap menit dengan perintah
+          <code>php {{ base_path('artisan') }} schedule:run &gt;&gt; /dev/null 2&gt;&amp;1</code>.
+          Tanpa cron ini jadwal tidak akan jalan sendiri (tombol Jalankan Backup Sekarang tetap bisa).</li>
+      </ol>
+    </div>
+  </div>
+
   <div class="card mt-4 border-danger">
     <div class="card-header">
       <h5 class="card-title mb-0 text-danger"><i class="ri ri-history-line me-2"></i>Restore Database</h5>
@@ -266,6 +404,32 @@
           });
         });
       });
+    })();
+
+    (function () {
+      var frekuensi = document.getElementById('otomatis-frekuensi');
+      var hari = document.getElementById('otomatis-hari');
+      if (frekuensi && hari) {
+        var segarkanHari = function () { hari.disabled = frekuensi.value !== 'mingguan'; };
+        frekuensi.addEventListener('change', segarkanHari);
+        segarkanHari();
+      }
+      var formPutuskan = document.getElementById('form-putuskan-drive');
+      if (formPutuskan) {
+        formPutuskan.addEventListener('submit', function (e) {
+          e.preventDefault();
+          Swal.fire({
+            title: 'Putuskan Google Drive?',
+            text: 'Backup otomatis dimatikan. Berkas yang sudah ada di Drive tidak dihapus.',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: 'Ya, putuskan',
+            cancelButtonText: 'Batal'
+          }).then(function (hasil) {
+            if (hasil.isConfirmed) formPutuskan.submit();
+          });
+        });
+      }
     })();
 
     document.querySelectorAll('.form-backup').forEach(function (form) {
