@@ -2745,14 +2745,29 @@ class RaporNilaiController extends Controller
    * semua baris draf menjadi FINAL (tidak dapat diubah lagi;
    * pembukaan kunci lewat Rapor Kelas oleh admin/operator).
    */
-  public function kirim(int $pengampuId)
+  /** Jawaban Kirim/Batal: JSON untuk AJAX daftar pengampu. */
+  private function jawabKirim(Request $request, bool $ok, string $pesan, ?array $status = null)
+  {
+    if ($request->expectsJson()) {
+      return response()->json([
+        'ok' => $ok,
+        'message' => $pesan,
+        'status' => $status['label'] ?? null,
+        'kelas' => $status['kelas'] ?? null,
+      ], $ok ? 200 : 422);
+    }
+
+    return back()->with($ok ? 'success' : 'error', $pesan);
+  }
+
+  public function kirim(Request $request, int $pengampuId)
   {
     $pengampu = $this->muatPengampu($pengampuId);
-    if ($tolak = $this->tolakBilaRombelFinalisasi($pengampu, 'mengirim nilai')) {
-      return $tolak;
+    if ($this->rombelSudahFinalisasi($pengampu)) {
+      return $this->jawabKirim($request, false, 'Tidak bisa mengirim nilai: rombel ini sudah difinalisasi wali kelas sehingga seluruh isian rapornya terkunci. Minta admin/operator membuka kunci finalisasi lebih dulu bila memang perlu mengubahnya.');
     }
-    if ($tolak = $this->tolakBilaIndukPayung($pengampu, 'mengirim nilai')) {
-      return $tolak;
+    if ($galat = $this->galatIndukPayung($pengampu)) {
+      return $this->jawabKirim($request, false, "Tidak bisa mengirim nilai: {$galat}");
     }
 
     // Penjagaan kelengkapan (persetujuan pemilik 2026-12-03):
@@ -2816,7 +2831,7 @@ class RaporNilaiController extends Controller
         $kurang[] = "deskripsi capaian masih kosong untuk {$deskKosong} siswa (isi minimal satu penilaian sumatif agar tersusun otomatis, atau tulis manual lewat tombol pensil di halaman Pratinjau)";
       }
 
-      return back()->with('error', 'Kirim ditolak — isian belum lengkap: ' . implode('; ', $kurang) . '. Lengkapi dulu, lalu kirim lagi.');
+      return $this->jawabKirim($request, false, 'Kirim ditolak — isian belum lengkap: ' . implode('; ', $kurang) . '. Lengkapi dulu, lalu kirim lagi.');
     }
 
     $terkirim = RaporNilaiAkhir::where('pengampu_id', $pengampu->id)
@@ -2832,13 +2847,13 @@ class RaporNilaiController extends Controller
       $sudahAdaTerkirim = RaporNilaiAkhir::where('pengampu_id', $pengampu->id)
         ->where('status', 'final')->whereNotNull('nilai_akhir')->exists();
       if ($sudahAdaTerkirim) {
-        return back()->with('error', 'Semua nilai rapor pengampu ini sudah dikirim — tidak ada nilai draf yang tersisa untuk dikirim. Batalkan kirim dulu bila memang perlu mengirim ulang.');
+        return $this->jawabKirim($request, false, 'Semua nilai rapor pengampu ini sudah dikirim — tidak ada nilai draf yang tersisa untuk dikirim. Batalkan kirim dulu bila memang perlu mengirim ulang.');
       }
 
-      return back()->with('error', 'Belum ada nilai rapor berstatus draf untuk dikirim. Hitung nilai rapor dulu.');
+      return $this->jawabKirim($request, false, 'Belum ada nilai rapor berstatus draf untuk dikirim. Hitung nilai rapor dulu.');
     }
 
-    return back()->with('success', "Nilai terkirim & terkunci untuk {$terkirim} siswa. Selama rombel belum difinalisasi wali kelas, kirim ini masih dapat dibatalkan lewat tombol Batalkan Kirim di halaman ini.");
+    return $this->jawabKirim($request, true, "Nilai terkirim & terkunci untuk {$terkirim} siswa. Selama rombel belum difinalisasi wali kelas, kirim ini masih dapat dibatalkan lewat tombol Batalkan Kirim di halaman ini.", ['label' => 'Dikirim', 'kelas' => 'bg-success']);
   }
 
   /**
@@ -2848,7 +2863,7 @@ class RaporNilaiController extends Controller
    * lewat Rapor Kelas. Sesudah finalisasi, satu-satunya jalan
    * adalah Buka Kunci oleh admin/operator.
    */
-  public function batalKirim(int $pengampuId)
+  public function batalKirim(Request $request, int $pengampuId)
   {
     $pengampu = $this->muatPengampu($pengampuId);
 
@@ -2856,7 +2871,7 @@ class RaporNilaiController extends Controller
       ->where('semester_id', $pengampu->semester_id)
       ->exists();
     if ($sudahFinalisasi) {
-      return back()->with('error', 'Kirim tidak dapat dibatalkan: rombel ini sudah difinalisasi oleh wali kelas. Minta Admin/Operator membuka kunci finalisasi lewat Rapor Kelas lebih dulu.');
+      return $this->jawabKirim($request, false, 'Kirim tidak dapat dibatalkan: rombel ini sudah difinalisasi oleh wali kelas. Minta Admin/Operator membuka kunci finalisasi lewat Rapor Kelas lebih dulu.');
     }
 
     $jml = RaporNilaiAkhir::where('pengampu_id', $pengampu->id)
@@ -2868,10 +2883,10 @@ class RaporNilaiController extends Controller
       ]);
 
     if ($jml === 0) {
-      return back()->with('error', 'Belum ada nilai terkirim pada pengampu ini untuk dibatalkan.');
+      return $this->jawabKirim($request, false, 'Belum ada nilai terkirim pada pengampu ini untuk dibatalkan.');
     }
 
-    return back()->with('success', "Kirim dibatalkan: {$jml} nilai rapor kembali berstatus draf dan dapat diubah lagi.");
+    return $this->jawabKirim($request, true, "Kirim dibatalkan: {$jml} nilai rapor kembali berstatus draf dan dapat diubah lagi.", ['label' => 'Lengkap, belum final', 'kelas' => 'bg-label-primary']);
   }
 
   /**

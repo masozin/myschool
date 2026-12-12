@@ -52,7 +52,7 @@
                   </td>
                   <td>
                     @if ($pr)
-                      <span class="badge {{ $pr['kelas'] }}">{{ $pr['status'] }}</span>
+                      <span class="badge badge-status {{ $pr['kelas'] }}">{{ $pr['status'] }}</span>
                     @endif
                   </td>
                   <td>
@@ -244,37 +244,63 @@
         bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-pintu-seni')).show();
       }
 
-      document.querySelectorAll('.form-kirim-daftar').forEach(function (form) {
-        form.addEventListener('submit', function (e) {
-          if (typeof Swal === 'undefined') return;
-          e.preventDefault();
-          Swal.fire({
-            icon: 'question',
-            title: 'Kirim Nilai Rapor',
-            text: 'Kirim dan kunci nilai ' + form.getAttribute('data-mapel') + ' ' +
-              form.getAttribute('data-kelas') + '? Nilai berstatus Draf menjadi terkirim dan terkunci.',
-            showCancelButton: true,
-            confirmButtonText: 'Ya, Kirim & Kunci',
-            cancelButtonText: 'Batal'
-          }).then(function (hasil) { if (hasil.isConfirmed) form.submit(); });
+      // Kirim/Batal Kirim AJAX + SweetAlert (perintah pemilik
+      // 2026-12-12): tanpa muat ulang; status & tombol baris
+      // diperbarui dari jawaban server.
+      function tanganiKirimBatal(selector, judul, teks, tombol) {
+        document.querySelectorAll(selector).forEach(function (form) {
+          form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            var jalan = function () {
+              var btn = form.querySelector('button');
+              btn.disabled = true;
+              fetch(form.action, {
+                method: 'POST',
+                headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' }
+              }).then(function (r) {
+                return r.json().then(function (j) { return { ok: r.ok, data: j }; });
+              }).then(function (hasil) {
+                btn.disabled = false;
+                if (!hasil.ok || !hasil.data.ok) {
+                  Swal.fire({ icon: 'error', title: 'Gagal', text: hasil.data.message || 'Terjadi gangguan. Coba lagi.' });
+                  return;
+                }
+                Swal.fire({ icon: 'success', title: 'Berhasil', text: hasil.data.message });
+                var baris = form.closest('tr');
+                var badge = baris.querySelector('.badge-status');
+                if (badge && hasil.data.status) {
+                  badge.textContent = hasil.data.status;
+                  badge.className = 'badge badge-status ' + hasil.data.kelas;
+                }
+                var formKirim = baris.querySelector('.form-kirim-daftar');
+                var formBatal = baris.querySelector('.form-batal-daftar');
+                if (formKirim) formKirim.classList.toggle('d-none', selector === '.form-kirim-daftar');
+                if (formBatal) formBatal.classList.toggle('d-none', selector === '.form-batal-daftar');
+              }).catch(function () {
+                btn.disabled = false;
+                Swal.fire({ icon: 'error', title: 'Gagal', text: 'Terjadi gangguan. Coba lagi.' });
+              });
+            };
+            if (typeof Swal === 'undefined') { form.submit(); return; }
+            Swal.fire({
+              icon: 'question',
+              title: judul,
+              text: teks(form),
+              showCancelButton: true,
+              confirmButtonText: tombol,
+              cancelButtonText: 'Batal'
+            }).then(function (hasil) { if (hasil.isConfirmed) jalan(); });
+          });
         });
-      });
-
-      document.querySelectorAll('.form-batal-daftar').forEach(function (form) {
-        form.addEventListener('submit', function (e) {
-          if (typeof Swal === 'undefined') return;
-          e.preventDefault();
-          Swal.fire({
-            icon: 'question',
-            title: 'Batalkan Kirim',
-            text: 'Batalkan kirim nilai ' + form.getAttribute('data-mapel') + ' ' +
-              form.getAttribute('data-kelas') + '? Nilai kembali berstatus Draf dan dapat diubah lagi.',
-            showCancelButton: true,
-            confirmButtonText: 'Ya, Batalkan',
-            cancelButtonText: 'Tidak'
-          }).then(function (hasil) { if (hasil.isConfirmed) form.submit(); });
-        });
-      });
+      }
+      tanganiKirimBatal('.form-kirim-daftar', 'Kirim Nilai Rapor', function (form) {
+        return 'Kirim dan kunci nilai ' + form.getAttribute('data-mapel') + ' ' +
+          form.getAttribute('data-kelas') + '? Nilai berstatus Draf menjadi terkirim dan terkunci.';
+      }, 'Ya, Kirim & Kunci');
+      tanganiKirimBatal('.form-batal-daftar', 'Batalkan Kirim', function (form) {
+        return 'Batalkan kirim nilai ' + form.getAttribute('data-mapel') + ' ' +
+          form.getAttribute('data-kelas') + '? Nilai kembali berstatus Draf dan dapat diubah lagi.';
+      }, 'Ya, Batalkan');
 
       document.querySelectorAll('.btn-ganti-seni').forEach(function (btn) {
         btn.addEventListener('click', function () {
