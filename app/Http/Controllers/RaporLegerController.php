@@ -455,7 +455,8 @@ class RaporLegerController extends Controller
       $keteranganKode = [];
       foreach ($penilaians as $j => $pen) {
         $kode = 'S' . ($j + 1);
-        $headings[] = $kode;
+        $bobot = rtrim(rtrim(number_format((float) ($pen->bobot ?? 1), 2, '.', ''), '0'), '.');
+        $headings[] = $kode . "\n(bobot " . $bobot . ')';
         $keteranganKode[] = [
           $kode,
           trim((string) ($pen->target_teks ?? '')),
@@ -509,9 +510,11 @@ class RaporLegerController extends Controller
         ]),
         'headings' => $headings,
         'rows' => $rows,
-        'widths' => array_merge([6, 34], array_fill(0, $penilaians->count(), 11), [15, 13, 3, 8, 72, 10]),
+        'widths' => array_merge([6, 34], array_fill(0, $penilaians->count(), 11), [15, 13, 3, 8, 110, 10]),
         'tengah' => array_merge([0], range(2, 3 + $penilaians->count()), [count($headings) - 3, count($headings) - 1]),
-        'bungkus' => [count($headings) - 2],
+        // Target capaian TIDAK membungkus agar tinggi semua
+        // baris sama (perintah pemilik 2026-12-12).
+        'pisahKolom' => count($headings) - 4,
         'selWarna' => $selWarna,
       ];
     }

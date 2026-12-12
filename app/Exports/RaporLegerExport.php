@@ -36,6 +36,7 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
  *  statusKolom indeks kolom status (diwarnai per isi) atau null
  *  selWarna    peta "barisData:kolom" => warna isi sel
  *  footer      baris data terakhir adalah baris ringkasan
+ *  pisahKolom  indeks kolom pemisah dua tabel (tanpa garis/warna)
  */
 class RaporLegerExport implements WithMultipleSheets
 {
@@ -176,6 +177,17 @@ class RaporLegerSheet implements FromArray, WithTitle, WithColumnWidths, WithSty
               ->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB($warna[$isi]);
           }
         }
+      }
+
+      // Kolom pemisah dua tabel: garis, warna belang, dan
+      // warna kepala dibersihkan agar tabel nilai dan tabel
+      // keterangan tampak terpisah.
+      if (($this->s['pisahKolom'] ?? null) !== null) {
+        $h = $this->huruf($this->s['pisahKolom']);
+        $sheet->getStyle("{$h}{$this->barisKepala}:{$h}{$barisAkhir}")
+          ->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_NONE);
+        $sheet->getStyle("{$h}{$this->barisKepala}:{$h}{$barisAkhir}")
+          ->getFill()->setFillType(Fill::FILL_NONE);
       }
 
       foreach ($this->s['selWarna'] ?? [] as $kunci => $rgb) {
