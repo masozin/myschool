@@ -12,6 +12,7 @@
 
 @section('content')
   @include('content.rapor.partials.konfirmasi-ajax')
+  @include('content.rapor.partials.simpan-ajax')
 
   @if (session('success'))
     <div class="alert alert-success">{{ session('success') }}</div>
@@ -93,7 +94,7 @@
 
   <div class="modal fade" id="modal-tambah-kelompok" tabindex="-1">
     <div class="modal-dialog">
-      <form method="POST" action="{{ route('rapor.koku.kelompok.store') }}" class="modal-content">
+      <form method="POST" action="{{ route('rapor.koku.kelompok.store') }}" class="modal-content form-simpan-ajax" data-muat-ulang="1">
         @csrf
         <input type="hidden" name="sekolah" value="{{ $sekolah?->id }}">
         <div class="modal-header">
@@ -126,7 +127,7 @@
 
   <div class="modal fade" id="modal-ubah-kelompok" tabindex="-1">
     <div class="modal-dialog">
-      <form method="POST" id="form-ubah-kelompok" class="modal-content">
+      <form method="POST" id="form-ubah-kelompok" class="modal-content form-simpan-ajax" data-muat-ulang="1">
         @csrf
         @method('PUT')
         <div class="modal-header">

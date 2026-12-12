@@ -12,6 +12,7 @@
 
 @section('content')
   @include('content.rapor.partials.konfirmasi-ajax')
+  @include('content.rapor.partials.simpan-ajax')
 
   @if (session('success'))
     <div class="alert alert-success">{{ session('success') }}</div>
@@ -52,7 +53,7 @@
     <div class="card mb-4">
       <div class="card-header"><h5 class="card-title mb-0">Tanggal &amp; Tempat Tanda Tangan</h5></div>
       <div class="card-body">
-        <form method="POST" action="{{ route('rapor.pengaturan.simpan') }}" class="row g-3">
+        <form method="POST" action="{{ route('rapor.pengaturan.simpan') }}" class="row g-3 form-simpan-ajax">
           @csrf
           <input type="hidden" name="sekolah_id" value="{{ $sekolah?->id }}">
           <input type="hidden" name="semester_id" value="{{ $semester->id }}">
@@ -106,7 +107,7 @@
               <li class="text-muted">Belum ada subdimensi — tambahkan lewat formulir di bawah ini.</li>
             @endif
           </ul>
-          <form method="POST" action="{{ route('rapor.pengaturan.subdimensi.store') }}" class="d-flex gap-2">
+          <form method="POST" action="{{ route('rapor.pengaturan.subdimensi.store') }}" class="d-flex gap-2 form-simpan-ajax" data-muat-ulang="1">
             @csrf
             <input type="hidden" name="dimensi_id" value="{{ $d->id }}">
             <input type="text" name="nama" class="form-control form-control-sm" maxlength="255" placeholder="Nama subdimensi baru" required>
@@ -114,7 +115,7 @@
           </form>
         </div>
       @endforeach
-      <form method="POST" action="{{ route('rapor.pengaturan.dimensi.store') }}" class="d-flex gap-2">
+      <form method="POST" action="{{ route('rapor.pengaturan.dimensi.store') }}" class="d-flex gap-2 form-simpan-ajax" data-muat-ulang="1">
         @csrf
         <input type="text" name="nama" class="form-control" maxlength="150" placeholder="Nama dimensi baru" required>
         <button type="submit" class="btn btn-primary">Tambah Dimensi</button>
@@ -143,7 +144,7 @@
           @endforeach
         </ul>
       @endif
-      <form method="POST" action="{{ route('rapor.pengaturan.ekskul.store') }}" class="d-flex gap-2">
+      <form method="POST" action="{{ route('rapor.pengaturan.ekskul.store') }}" class="d-flex gap-2 form-simpan-ajax" data-muat-ulang="1">
         @csrf
         <input type="hidden" name="sekolah_id" value="{{ $sekolah?->id }}">
         <input type="text" name="nama" class="form-control" maxlength="150" placeholder="mis. Pramuka" required>

@@ -11,6 +11,7 @@
 @endsection
 
 @section('content')
+  @include('content.rapor.partials.simpan-ajax')
 
   @if (session('success'))
     <div class="alert alert-success">{{ session('success') }}</div>
@@ -76,7 +77,7 @@
        centangan menumpuk lintas rombel. --}}
   <div class="modal fade" id="modal-tambah-anggota" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
-      <form method="POST" action="{{ route('rapor.koku.kelompok.anggota.simpan', $kelompok->id) }}" id="form-tambah-anggota" class="modal-content">
+      <form method="POST" action="{{ route('rapor.koku.kelompok.anggota.simpan', $kelompok->id) }}" id="form-tambah-anggota" class="modal-content form-simpan-ajax" data-muat-ulang="1">
         @csrf
         <div class="modal-header">
           <h5 class="modal-title">Tambah Anggota — {{ $kelompok->nama }}</h5>

@@ -12,6 +12,7 @@
 
 @section('content')
   @include('content.rapor.partials.konfirmasi-ajax')
+  @include('content.rapor.partials.simpan-ajax')
 
   @if (session('success'))
     <div class="alert alert-success">{{ session('success') }}</div>
@@ -214,7 +215,7 @@
   {{-- Modal tambah penilaian --}}
   <div class="modal fade" id="modal-tambah-penilaian" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
-      <form method="POST" action="{{ route('rapor.nilai.penilaian.store', $pengampu->id) }}" class="modal-content">
+      <form method="POST" action="{{ route('rapor.nilai.penilaian.store', $pengampu->id) }}" class="modal-content form-simpan-ajax" data-muat-ulang="1">
         @csrf
         <div class="modal-header">
           <h5 class="modal-title">Tambah Penilaian Sumatif</h5>
@@ -292,7 +293,7 @@
   {{-- Modal ubah penilaian --}}
   <div class="modal fade" id="modal-ubah-penilaian" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
-      <form method="POST" id="form-ubah-penilaian" action="" class="modal-content">
+      <form method="POST" id="form-ubah-penilaian" action="" class="modal-content form-simpan-ajax" data-muat-ulang="1">
         @csrf
         @method('PUT')
         <div class="modal-header">

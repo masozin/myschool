@@ -12,6 +12,7 @@
 
 @section('content')
   @include('content.rapor.partials.konfirmasi-ajax')
+  @include('content.rapor.partials.simpan-ajax')
 
   @if (session('success'))
     <div class="alert alert-success">{{ session('success') }}</div>
@@ -41,7 +42,7 @@
   <div class="card mb-4">
     <div class="card-header"><h5 class="card-title mb-0">Tema Kokurikuler</h5></div>
     <div class="card-body">
-      <form method="POST" action="{{ route('rapor.koku.nilai.tema.store', $kelompok->id) }}" class="d-flex flex-wrap gap-2 mb-3">
+      <form method="POST" action="{{ route('rapor.koku.nilai.tema.store', $kelompok->id) }}" class="d-flex flex-wrap gap-2 mb-3 form-simpan-ajax" data-muat-ulang="1">
         @csrf
         <input type="text" name="nama" class="form-control" style="max-width:26rem" required maxlength="200" placeholder="Nama tema baru, mis. Keagamaan">
         <button type="submit" class="btn btn-primary btn-sm">Tambah Tema</button>
@@ -123,7 +124,7 @@
 
   <div class="modal fade" id="modal-tambah-kegiatan" tabindex="-1">
     <div class="modal-dialog">
-      <form method="POST" action="{{ route('rapor.koku.nilai.kegiatan.store', $kelompok->id) }}" class="modal-content">
+      <form method="POST" action="{{ route('rapor.koku.nilai.kegiatan.store', $kelompok->id) }}" class="modal-content form-simpan-ajax" data-muat-ulang="1">
         @csrf
         <div class="modal-header">
           <h5 class="modal-title">Tambah Kegiatan Kokurikuler</h5>
@@ -158,7 +159,7 @@
 
   <div class="modal fade" id="modal-ubah-kegiatan" tabindex="-1">
     <div class="modal-dialog">
-      <form method="POST" id="form-ubah-kegiatan" class="modal-content">
+      <form method="POST" id="form-ubah-kegiatan" class="modal-content form-simpan-ajax" data-muat-ulang="1">
         @csrf
         @method('PUT')
         <div class="modal-header">

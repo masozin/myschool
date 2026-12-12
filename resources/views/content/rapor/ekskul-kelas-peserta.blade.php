@@ -3,14 +3,15 @@
 @section('title', 'Anggota Kelas Ekskul')
 
 @section('vendor-style')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss'])
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/notyf/notyf.scss'])
 @endsection
 
 @section('vendor-script')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js'])
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/notyf/notyf.js'])
 @endsection
 
 @section('content')
+  @include('content.rapor.partials.simpan-ajax')
 
   @if (session('success'))
     <div class="alert alert-success">{{ session('success') }}</div>
@@ -78,7 +79,7 @@
   {{-- MODAL TAMBAH ANGGOTA --}}
   <div class="modal fade" id="modal-tambah-anggota" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
-      <form method="POST" action="{{ route('rapor.ekskul.kelas.peserta.simpan', $kelas->id) }}" id="form-tambah-anggota">
+      <form method="POST" action="{{ route('rapor.ekskul.kelas.peserta.simpan', $kelas->id) }}" id="form-tambah-anggota" class="form-simpan-ajax" data-muat-ulang="1">
         @csrf
         <div class="modal-content">
           <div class="modal-header">

@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\JawabAjax;
+
 use App\Models\Ptk;
 use App\Models\RaporKokuKelompok;
 use App\Models\RaporFinalisasiRombel;
@@ -23,6 +25,8 @@ use Illuminate\Support\Facades\Auth;
  */
 class RaporKokuKelompokController extends Controller
 {
+  use JawabAjax;
+
   private function pastikanAkses(): void
   {
     if (!Auth::user()->hasAnyRole(['Admin', 'Operator Sekolah'])) {
@@ -113,7 +117,7 @@ class RaporKokuKelompokController extends Controller
     [$sekolah] = $this->sekolahTerpilih($request);
     $semester = $this->semesterAktif();
     if (!$sekolah || !$semester) {
-      return back()->with('error', 'Sekolah/semester aktif tidak ditemukan.');
+      return $this->jawabAjax($request, false, 'Sekolah/semester aktif tidak ditemukan.');
     }
     $data = $request->validate([
       'nama' => ['required', 'string', 'max:150'],
@@ -126,7 +130,7 @@ class RaporKokuKelompokController extends Controller
       'koordinator_ptk_id' => $data['koordinator_ptk_id'] ?: null,
     ]);
 
-    return back()->with('success', 'Kelompok kokurikuler dibuat. Lanjutkan dengan mengisi anggotanya.');
+    return $this->jawabAjax($request, true, 'Kelompok kokurikuler dibuat. Lanjutkan dengan mengisi anggotanya.');
   }
 
   public function update(Request $request, int $id)
@@ -142,7 +146,7 @@ class RaporKokuKelompokController extends Controller
       'koordinator_ptk_id' => $data['koordinator_ptk_id'] ?: null,
     ]);
 
-    return back()->with('success', 'Kelompok kokurikuler diperbarui.');
+    return $this->jawabAjax($request, true, 'Kelompok kokurikuler diperbarui.');
   }
 
   public function destroy(int $id)
@@ -223,7 +227,7 @@ class RaporKokuKelompokController extends Controller
     $kelompok = $this->muatKelompok($id);
     $dicentang = array_values(array_unique(array_map('intval', (array) $request->input('anggota_ids', []))));
     if ($dicentang === []) {
-      return back()->with('error', 'Belum ada siswa yang dipilih.');
+      return $this->jawabAjax($request, false, 'Belum ada siswa yang dipilih.');
     }
 
     $anggota = RombelAnggota::with('rombel')
@@ -233,13 +237,13 @@ class RaporKokuKelompokController extends Controller
       ->whereHas('siswa.registrasiTerbaru', fn ($q) => $q->where('status', 'aktif'))
       ->get();
     if ($anggota->count() !== count($dicentang)) {
-      return back()->with('error', 'Sebagian siswa yang dipilih tidak ditemukan di antara siswa aktif pada semester kelompok ini.');
+      return $this->jawabAjax($request, false, 'Sebagian siswa yang dipilih tidak ditemukan di antara siswa aktif pada semester kelompok ini.');
     }
 
     $terkunci = $anggota->first(fn ($a) => $this->rombelSudahFinalisasi((int) $a->rombel_id, (int) $kelompok->semester_id));
     if ($terkunci) {
       $namaRombel = $terkunci->rombel?->nama_rombel ?? '-';
-      return back()->with('error', "Ada siswa dari rombel {$namaRombel} yang rapornya sudah difinalisasi — anggota dari rombel itu tidak bisa diubah. Buka kunci finalisasi rombel tersebut dulu.");
+      return $this->jawabAjax($request, false, "Ada siswa dari rombel {$namaRombel} yang rapornya sudah difinalisasi — anggota dari rombel itu tidak bisa diubah. Buka kunci finalisasi rombel tersebut dulu.");
     }
 
     $baru = 0;
@@ -256,7 +260,7 @@ class RaporKokuKelompokController extends Controller
     $pesan = $baru > 0
       ? "{$baru} anggota baru ditambahkan ke kelompok ini."
       : 'Tidak ada anggota baru — semua siswa yang dipilih sudah menjadi anggota.';
-    return back()->with('success', $pesan);
+    return $this->jawabAjax($request, true, $pesan);
   }
 
   /** Keluarkan satu anggota dari kelompok (AJAX: tanpa muat ulang). */

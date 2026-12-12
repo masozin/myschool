@@ -1718,13 +1718,13 @@ class RaporNilaiController extends Controller
     if (!empty($data['target_id'])) {
       $target = $targets->firstWhere('id', (int) $data['target_id']);
       if (!$target) {
-        return back()->with('error', 'Target capaian yang dipilih tidak ditemukan untuk mapel/kelas/semester ini.');
+        return $this->jawabAjax($request, false, 'Target capaian yang dipilih tidak ditemukan untuk mapel/kelas/semester ini.');
       }
       if ($this->targetSudahDipakai($pengampu, $target->id)) {
-        return back()->with('error', 'Target capaian ini sudah dipakai oleh penilaian sumatif lain di kelas ini. Satu target capaian hanya untuk satu penilaian sumatif per kelas.');
+        return $this->jawabAjax($request, false, 'Target capaian ini sudah dipakai oleh penilaian sumatif lain di kelas ini. Satu target capaian hanya untuk satu penilaian sumatif per kelas.');
       }
     } else {
-      return back()->with('error', 'Pilih target capaian dari daftar. Bila targetnya belum ada, tambahkan dulu lewat tombol + di samping daftar target.');
+      return $this->jawabAjax($request, false, 'Pilih target capaian dari daftar. Bila targetnya belum ada, tambahkan dulu lewat tombol + di samping daftar target.');
     }
 
     RaporPenilaian::create([
@@ -1738,7 +1738,7 @@ class RaporNilaiController extends Controller
       'urutan' => $penilaians->count(),
     ]);
 
-    return back()->with('success', 'Penilaian sumatif ditambahkan. Kolom nilainya sudah muncul di tabel.');
+    return $this->jawabAjax($request, true, 'Penilaian sumatif ditambahkan. Kolom nilainya sudah muncul di tabel.');
   }
 
   /**
@@ -2135,10 +2135,10 @@ class RaporNilaiController extends Controller
     ]);
     $target = $targets->firstWhere('id', (int) $data['target_id']);
     if (!$target) {
-      return back()->with('error', 'Target capaian yang dipilih tidak ditemukan untuk mapel/kelas/semester ini.');
+      return $this->jawabAjax($request, false, 'Target capaian yang dipilih tidak ditemukan untuk mapel/kelas/semester ini.');
     }
     if ($this->targetSudahDipakai($pengampu, $target->id, $penilaian->id)) {
-      return back()->with('error', 'Target capaian ini sudah dipakai oleh penilaian sumatif lain di kelas ini. Satu target capaian hanya untuk satu penilaian sumatif per kelas.');
+      return $this->jawabAjax($request, false, 'Target capaian ini sudah dipakai oleh penilaian sumatif lain di kelas ini. Satu target capaian hanya untuk satu penilaian sumatif per kelas.');
     }
     $penilaian->update([
       'target_id' => $target->id,
@@ -2148,7 +2148,7 @@ class RaporNilaiController extends Controller
     ]);
     $this->hitungSemua($pengampu);
 
-    return back()->with('success', 'Penilaian diperbarui. Nilai akhir & deskripsi dihitung ulang.');
+    return $this->jawabAjax($request, true, 'Penilaian diperbarui. Nilai akhir & deskripsi dihitung ulang.');
   }
 
   public function destroyPenilaian(int $pengampuId, int $penilaianId)

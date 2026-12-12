@@ -24,7 +24,7 @@
 
     document.addEventListener('submit', function (e) {
       var form = e.target.closest ? e.target.closest('form.form-simpan-ajax') : null;
-      if (!form) return;
+      if (!form || e.defaultPrevented) return;
       e.preventDefault();
 
       var tombol = form.querySelector('[type="submit"]');
@@ -74,6 +74,11 @@
             buttonsStyling: false
           });
           return;
+        }
+        var modalEl = form.closest('.modal');
+        if (modalEl && typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+          var inst = bootstrap.Modal.getInstance(modalEl);
+          if (inst) inst.hide();
         }
         if (notyf) {
           notyf.success(pesan || 'Berhasil disimpan.');

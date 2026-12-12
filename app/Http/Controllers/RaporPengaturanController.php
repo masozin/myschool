@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\JawabAjax;
+
 use App\Models\RaporEkskul;
 use App\Models\RaporFinalisasiRombel;
 use App\Models\RaporKokuNilai;
@@ -24,6 +26,8 @@ use Illuminate\Support\Facades\Auth;
  */
 class RaporPengaturanController extends Controller
 {
+  use JawabAjax;
+
   private function pastikanAkses(): void
   {
     if (!Auth::user()->hasAnyRole(['Admin', 'Operator Sekolah'])) {
@@ -145,14 +149,14 @@ class RaporPengaturanController extends Controller
       'tempat' => ['nullable', 'string', 'max:100'],
     ]);
     if ($this->adaFinalisasiSekolahSemester((int) $data['sekolah_id'], (int) $data['semester_id'])) {
-      return back()->with('error', 'Pengaturan rapor tidak bisa diubah: sudah ada rombel terfinalisasi pada semester ini — tanggal & tempat rapor tercetak di rapor resmi mereka. Buka kunci finalisasi lebih dulu bila memang perlu mengubahnya.');
+      return $this->jawabAjax($request, false, 'Pengaturan rapor tidak bisa diubah: sudah ada rombel terfinalisasi pada semester ini — tanggal & tempat rapor tercetak di rapor resmi mereka. Buka kunci finalisasi lebih dulu bila memang perlu mengubahnya.');
     }
     RaporPengaturan::updateOrCreate(
       ['sekolah_id' => $data['sekolah_id'], 'semester_id' => $data['semester_id']],
       $data
     );
 
-    return back()->with('success', 'Pengaturan rapor disimpan.');
+    return $this->jawabAjax($request, true, 'Pengaturan rapor disimpan.');
   }
 
   public function storeDimensi(Request $request)
@@ -162,7 +166,7 @@ class RaporPengaturanController extends Controller
     $data['urutan'] = RaporProfilDimensi::count();
     RaporProfilDimensi::create($data);
 
-    return back()->with('success', 'Dimensi ditambahkan.');
+    return $this->jawabAjax($request, true, 'Dimensi ditambahkan.');
   }
 
   public function destroyDimensi(int $id)
@@ -188,7 +192,7 @@ class RaporPengaturanController extends Controller
     $data['urutan'] = RaporProfilSubdimensi::where('dimensi_id', $data['dimensi_id'])->count();
     RaporProfilSubdimensi::create($data);
 
-    return back()->with('success', 'Subdimensi ditambahkan.');
+    return $this->jawabAjax($request, true, 'Subdimensi ditambahkan.');
   }
 
   public function destroySubdimensi(int $id)
@@ -213,7 +217,7 @@ class RaporPengaturanController extends Controller
     $data['urutan'] = RaporEkskul::where('sekolah_id', $data['sekolah_id'])->count();
     RaporEkskul::create($data);
 
-    return back()->with('success', 'Ekstrakurikuler ditambahkan.');
+    return $this->jawabAjax($request, true, 'Ekstrakurikuler ditambahkan.');
   }
 
   public function destroyEkskul(int $id)

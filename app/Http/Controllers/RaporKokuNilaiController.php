@@ -206,7 +206,7 @@ class RaporKokuNilaiController extends Controller
       'nama' => $data['nama'],
     ]);
 
-    return back()->with('success', 'Tema kokurikuler ditambahkan.');
+    return $this->jawabAjax($request, true, 'Tema kokurikuler ditambahkan.');
   }
 
   public function destroyTema(int $kelompokId, int $temaId)
@@ -233,7 +233,7 @@ class RaporKokuNilaiController extends Controller
       'urutan' => (int) $kelompok->kegiatan()->max('urutan') + 1,
     ]);
 
-    return back()->with('success', 'Kegiatan ditambahkan. Lanjutkan dengan menetapkan target dimensinya.');
+    return $this->jawabAjax($request, true, 'Kegiatan ditambahkan. Lanjutkan dengan menetapkan target dimensinya.');
   }
 
   public function updateKegiatan(Request $request, int $kegiatanId)
@@ -250,7 +250,7 @@ class RaporKokuNilaiController extends Controller
       'tujuan' => isset($data['tujuan']) ? (TeksCapaian::bersihkanKalimat($data['tujuan']) ?: null) : null,
     ]);
 
-    return back()->with('success', 'Kegiatan diperbarui.');
+    return $this->jawabAjax($request, true, 'Kegiatan diperbarui.');
   }
 
   public function destroyKegiatan(int $kegiatanId)

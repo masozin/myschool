@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\JawabAjax;
+
 use App\Models\Ptk;
 use App\Models\RaporEkskul;
 use App\Models\RaporFinalisasiRombel;
@@ -23,6 +25,8 @@ use Illuminate\Support\Facades\Auth;
  */
 class RaporEkskulKelasController extends Controller
 {
+  use JawabAjax;
+
   private function pastikanAkses(): void
   {
     if (!Auth::user()->hasAnyRole(['Admin', 'Operator Sekolah'])) {
@@ -119,7 +123,7 @@ class RaporEkskulKelasController extends Controller
     [$sekolah] = $this->sekolahTerpilih($request);
     $semester = $this->semesterAktif();
     if (!$sekolah || !$semester) {
-      return back()->with('error', 'Sekolah/semester aktif tidak ditemukan.');
+      return $this->jawabAjax($request, false, 'Sekolah/semester aktif tidak ditemukan.');
     }
     $data = $request->validate([
       'ekskul_id' => ['nullable', 'integer'],
@@ -138,7 +142,7 @@ class RaporEkskulKelasController extends Controller
     } elseif (!empty($data['ekskul_id'])) {
       $ekskul = RaporEkskul::where('sekolah_id', $sekolah->id)->findOrFail($data['ekskul_id']);
     } else {
-      return back()->with('error', 'Pilih ekstrakurikuler dari daftar, atau tulis nama ekskul baru.');
+      return $this->jawabAjax($request, false, 'Pilih ekstrakurikuler dari daftar, atau tulis nama ekskul baru.');
     }
     RaporKelasEkskul::create([
       'sekolah_id' => $sekolah->id,
@@ -151,7 +155,7 @@ class RaporEkskulKelasController extends Controller
       'jam_per_minggu' => $data['jam_per_minggu'] ?? null,
     ]);
 
-    return back()->with('success', 'Kelas ekskul dibuat. Lanjutkan dengan mengisi anggotanya.');
+    return $this->jawabAjax($request, true, 'Kelas ekskul dibuat. Lanjutkan dengan mengisi anggotanya.');
   }
 
   public function update(Request $request, int $id)
@@ -159,7 +163,7 @@ class RaporEkskulKelasController extends Controller
     $this->pastikanAkses();
     $kelas = $this->muatKelas($id);
     if ($this->kelasTerkunci($kelas)) {
-      return back()->with('error', 'Kelas ekskul ini tidak bisa diubah: ada rombel pesertanya yang sudah difinalisasi — nama kelas tercetak di rapor mereka. Minta admin/operator membuka kunci finalisasi rombel terkait lebih dulu.');
+      return $this->jawabAjax($request, false, 'Kelas ekskul ini tidak bisa diubah: ada rombel pesertanya yang sudah difinalisasi — nama kelas tercetak di rapor mereka. Minta admin/operator membuka kunci finalisasi rombel terkait lebih dulu.');
     }
     $data = $request->validate([
       'nama' => ['required', 'string', 'max:150'],
@@ -174,7 +178,7 @@ class RaporEkskulKelasController extends Controller
       'jam_per_minggu' => $data['jam_per_minggu'] ?? null,
     ]);
 
-    return back()->with('success', 'Kelas ekskul diperbarui.');
+    return $this->jawabAjax($request, true, 'Kelas ekskul diperbarui.');
   }
 
   public function destroy(int $id)
@@ -264,7 +268,7 @@ class RaporEkskulKelasController extends Controller
     $kelas = $this->muatKelas($id);
     $dicentang = array_values(array_unique(array_map('intval', (array) $request->input('anggota_ids', []))));
     if ($dicentang === []) {
-      return back()->with('error', 'Belum ada siswa yang dipilih.');
+      return $this->jawabAjax($request, false, 'Belum ada siswa yang dipilih.');
     }
 
     $anggota = RombelAnggota::whereIn('id', $dicentang)
@@ -273,14 +277,14 @@ class RaporEkskulKelasController extends Controller
       ->whereHas('siswa.registrasiTerbaru', fn ($q) => $q->where('status', 'aktif'))
       ->get();
     if ($anggota->count() !== count($dicentang)) {
-      return back()->with('error', 'Sebagian siswa yang dipilih tidak ditemukan di antara siswa aktif pada semester kelas ini.');
+      return $this->jawabAjax($request, false, 'Sebagian siswa yang dipilih tidak ditemukan di antara siswa aktif pada semester kelas ini.');
     }
 
     $rombelTerkunci = $anggota->pluck('rombel_id')->unique()
       ->first(fn ($rombelId) => $this->rombelSudahFinalisasi((int) $rombelId, (int) $kelas->semester_id));
     if ($rombelTerkunci !== null) {
       $namaRombel = Rombel::find($rombelTerkunci)?->nama_rombel ?? ('#' . $rombelTerkunci);
-      return back()->with('error', "Peserta dari rombel {$namaRombel} tidak bisa diubah: rapor rombel tersebut sudah difinalisasi. Buka kunci finalisasinya dulu bila memang perlu mengubah peserta.");
+      return $this->jawabAjax($request, false, "Peserta dari rombel {$namaRombel} tidak bisa diubah: rapor rombel tersebut sudah difinalisasi. Buka kunci finalisasinya dulu bila memang perlu mengubah peserta.");
     }
 
     $baru = 0;
@@ -294,7 +298,7 @@ class RaporEkskulKelasController extends Controller
       }
     }
 
-    return back()->with('success', "Anggota kelas ekskul ditambahkan: {$baru} siswa baru" . ($baru < $anggota->count() ? ' (sisanya sudah menjadi anggota)' : '') . '.');
+    return $this->jawabAjax($request, true, "Anggota kelas ekskul ditambahkan: {$baru} siswa baru" . ($baru < $anggota->count() ? ' (sisanya sudah menjadi anggota)' : '') . '.');
   }
 
   /** Keluarkan satu anggota dari kelas ekskul (AJAX: tanpa muat ulang). */

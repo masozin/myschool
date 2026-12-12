@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\JawabAjax;
+
 use App\Models\MapelMaster;
 use App\Models\Pengampu;
 use App\Models\Ptk;
@@ -28,6 +30,8 @@ use Illuminate\Support\Facades\Auth;
  */
 class RaporTpController extends Controller
 {
+  use JawabAjax;
+
   private function pastikanLihat(): void
   {
     if (!Auth::user()->hasAnyRole(['Admin', 'Operator Sekolah', 'Guru'])) {
@@ -235,7 +239,7 @@ class RaporTpController extends Controller
       ->count();
     RaporTp::create($data);
 
-    return back()->with('success', 'Tujuan Pembelajaran ditambahkan.');
+    return $this->jawabAjax($request, true, 'Tujuan Pembelajaran ditambahkan.');
   }
 
   public function update(Request $request, int $id)
@@ -251,7 +255,7 @@ class RaporTpController extends Controller
     $data['ringkasan'] = TeksCapaian::bersihkan($data['ringkasan']);
     $tp->update($data);
 
-    return back()->with('success', 'Tujuan Pembelajaran diperbarui.');
+    return $this->jawabAjax($request, true, 'Tujuan Pembelajaran diperbarui.');
   }
 
   public function destroy(int $id)
@@ -306,6 +310,6 @@ class RaporTpController extends Controller
       $tersalin++;
     }
 
-    return back()->with('success', "Penyalinan selesai: {$tersalin} TP disalin ({$sumber->count()} TP sumber).");
+    return $this->jawabAjax($request, true, "Penyalinan selesai: {$tersalin} TP disalin ({$sumber->count()} TP sumber).");
   }
 }

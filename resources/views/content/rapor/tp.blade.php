@@ -12,6 +12,7 @@
 
 @section('content')
   @include('content.rapor.partials.konfirmasi-ajax')
+  @include('content.rapor.partials.simpan-ajax')
 
   @if (session('success'))
     <div class="alert alert-success">{{ session('success') }}</div>
@@ -85,7 +86,7 @@
       {{-- Modal tambah / ubah TP (guru) --}}
       <div class="modal fade" id="modal-tp" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog">
-          <form method="POST" id="form-tp" action="{{ route('rapor.tp.store') }}" class="modal-content">
+          <form method="POST" id="form-tp" action="{{ route('rapor.tp.store') }}" class="modal-content form-simpan-ajax" data-muat-ulang="1">
             @csrf
             <input type="hidden" name="_method" id="tp-method" value="POST">
             <input type="hidden" name="sekolah_id" value="{{ $sekolah?->id }}">
@@ -147,7 +148,7 @@
       {{-- Modal salin TP (guru) --}}
       <div class="modal fade" id="modal-salin-tp" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog">
-          <form method="POST" action="{{ route('rapor.tp.salin') }}" class="modal-content">
+          <form method="POST" action="{{ route('rapor.tp.salin') }}" class="modal-content form-simpan-ajax" data-muat-ulang="1">
             @csrf
             <input type="hidden" name="sekolah_id" value="{{ $sekolah?->id }}">
             <div class="modal-header">
