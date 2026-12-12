@@ -39,6 +39,9 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
  *  pisahKolom  indeks kolom pemisah dua tabel (tanpa garis/warna)
  *  saringanBaris jumlah baris data yang ikut saringan
  *  kakiMulai   indeks baris data awal keterangan di bawah tabel
+ *  kepalaGrup  [label, kolomAwal, kolomAkhir] kepala grup di atas
+ *              kepala kolom (rincian: Sumatif di atas S1..Sn)
+ *  orientasi   'portrait' untuk cetak potret (bawaan mendatar)
  */
 class RaporLegerExport implements WithMultipleSheets
 {
@@ -59,7 +62,8 @@ class RaporLegerSheet implements FromArray, WithTitle, WithColumnWidths, WithSty
 
   public function __construct(private array $s)
   {
-    $this->barisKepala = count($s['judul']) + 2; // judul + baris kosong
+    $this->barisKepala = count($s['judul']) + 2
+      + (!empty($s['kepalaGrup']) ? 1 : 0); // judul + kosong (+ grup)
     $this->jumlahKolom = count($s['headings']);
   }
 
@@ -77,7 +81,23 @@ class RaporLegerSheet implements FromArray, WithTitle, WithColumnWidths, WithSty
     // tombol saringan, format desimal) jatuh ke baris siswa
     // pertama (galat 2026-12-12).
     $baris[] = [''];
-    $baris[] = $this->s['headings'];
+    if (!empty($this->s['kepalaGrup'])) {
+      [$labelGrup, $awalGrup] = $this->s['kepalaGrup'];
+      $grup = array_fill(0, $this->jumlahKolom, '');
+      $grup[0] = $this->s['headings'][0];
+      $grup[1] = $this->s['headings'][1];
+      $grup[$awalGrup] = $labelGrup;
+      $grup[$this->jumlahKolom - 2] = $this->s['headings'][$this->jumlahKolom - 2];
+      $grup[$this->jumlahKolom - 1] = $this->s['headings'][$this->jumlahKolom - 1];
+      $baris[] = $grup;
+      $kepalaBawah = array_fill(0, $this->jumlahKolom, '');
+      for ($c = $awalGrup; $c <= $this->jumlahKolom - 3; $c++) {
+        $kepalaBawah[$c] = $this->s['headings'][$c];
+      }
+      $baris[] = $kepalaBawah;
+    } else {
+      $baris[] = $this->s['headings'];
+    }
     return array_merge($baris, $this->s['rows']);
   }
 
@@ -117,7 +137,8 @@ class RaporLegerSheet implements FromArray, WithTitle, WithColumnWidths, WithSty
         ->setHorizontal(Alignment::HORIZONTAL_CENTER);
     }
 
-    $kepala = "A{$this->barisKepala}:{$kolomAkhir}{$this->barisKepala}";
+    $barisKepalaAwal = $this->barisKepala - (!empty($this->s['kepalaGrup']) ? 1 : 0);
+    $kepala = "A{$barisKepalaAwal}:{$kolomAkhir}{$this->barisKepala}";
     $sheet->getStyle($kepala)->getFont()->setBold(true)->getColor()->setRGB('FFFFFF');
     $sheet->getStyle($kepala)->getFill()
       ->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('1F4E79');
@@ -126,6 +147,17 @@ class RaporLegerSheet implements FromArray, WithTitle, WithColumnWidths, WithSty
       ->setVertical(Alignment::VERTICAL_CENTER)
       ->setWrapText(true);
     $sheet->getRowDimension($this->barisKepala)->setRowHeight(42);
+    if (!empty($this->s['kepalaGrup'])) {
+      [, $awalGrup, $akhirGrup] = $this->s['kepalaGrup'];
+      $sheet->mergeCells($this->huruf($awalGrup) . $barisKepalaAwal
+        . ':' . $this->huruf($akhirGrup) . $barisKepalaAwal);
+      foreach ([0, 1, $this->jumlahKolom - 2, $this->jumlahKolom - 1] as $c) {
+        $h = $this->huruf($c);
+        $sheet->mergeCells("{$h}{$barisKepalaAwal}:{$h}{$this->barisKepala}");
+      }
+      $sheet->getRowDimension($barisKepalaAwal)->setRowHeight(30);
+      $sheet->getRowDimension($this->barisKepala)->setRowHeight(22);
+    }
 
     if (count($this->s['rows']) > 0) {
       $badan = "A" . ($this->barisKepala + 1) . ":{$kolomAkhir}{$barisAkhir}";
@@ -193,49 +225,57 @@ class RaporLegerSheet implements FromArray, WithTitle, WithColumnWidths, WithSty
       }
 
       // Keterangan di bawah tabel (rincian sumatif): baris
-      // kosong, judul tebal, kepala keterangan berwarna,
-      // lalu baris kode — kode digabung dua kolom pertama,
-      // target capaian digabung sampai sebelum Batas/Bobot.
+      // kosong, judul tebal rata kiri, kepala keterangan
+      // berwarna, lalu baris kode — kolom A kode, target
+      // capaian digabung B:E, Batas di F, Bobot di G
+      // (perintah pemilik 2026-12-12).
       if (($this->s['kakiMulai'] ?? null) !== null) {
         $mulai = $this->barisKepala + 1 + $this->s['kakiMulai'];
-        $sheet->getStyle("A{$mulai}:{$kolomAkhir}{$barisAkhir}")
+        $sheet->getStyle("A{$mulai}:G{$barisAkhir}")
           ->getFill()->setFillType(Fill::FILL_NONE);
-        $sheet->getStyle("A{$mulai}:{$kolomAkhir}{$barisAkhir}")
+        $sheet->getStyle("A{$mulai}:G{$barisAkhir}")
           ->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_NONE);
         $judulKaki = $mulai + 1;
         $sheet->getStyle("A{$judulKaki}")->getFont()->setBold(true)->setSize(11);
+        $sheet->getStyle("A{$judulKaki}")->getAlignment()
+          ->setHorizontal(Alignment::HORIZONTAL_LEFT);
         $kepalaKaki = $mulai + 2;
-        $sheet->getStyle("A{$kepalaKaki}:{$kolomAkhir}{$kepalaKaki}")->getFont()
+        $barisKodeAkhir = $barisAkhir - 1; // baris terakhir catatan
+        $sheet->getStyle("A{$kepalaKaki}:G{$kepalaKaki}")->getFont()
           ->setBold(true)->getColor()->setRGB('FFFFFF');
-        $sheet->getStyle("A{$kepalaKaki}:{$kolomAkhir}{$kepalaKaki}")->getFill()
+        $sheet->getStyle("A{$kepalaKaki}:G{$kepalaKaki}")->getFill()
           ->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('1F4E79');
-        $sheet->getStyle("A{$kepalaKaki}:{$kolomAkhir}{$barisAkhir}")
+        $sheet->getStyle("A{$kepalaKaki}:G{$barisKodeAkhir}")
           ->getBorders()->getAllBorders()
           ->setBorderStyle(Border::BORDER_THIN)->getColor()->setRGB('B4C6E7');
+        $sheet->getStyle("A{$kepalaKaki}:G{$barisKodeAkhir}")
+          ->getAlignment()->setVertical(Alignment::VERTICAL_CENTER);
         // Target capaian di bawah tabel boleh membungkus
         // (perintah pemilik 2026-12-12).
-        $sheet->getStyle("C{$kepalaKaki}:C{$barisAkhir}")
-          ->getAlignment()->setWrapText(true)->setVertical(Alignment::VERTICAL_CENTER);
-        $hurufBatas = $this->huruf($this->jumlahKolom - 3);
+        $sheet->getStyle("B{$kepalaKaki}:B{$barisKodeAkhir}")
+          ->getAlignment()->setWrapText(true);
         // Tinggi baris keterangan menyesuaikan panjang target
         // capaian: sel gabungan tidak menyesuaikan tinggi
         // sendiri di Excel, jadi dihitung dari lebar gabungan
         // kolom target (perintah pemilik 2026-12-12).
         $lebarTarget = 0;
-        for ($c = 2; $c <= $this->jumlahKolom - 3; $c++) {
+        for ($c = 1; $c <= 4; $c++) {
           $lebarTarget += $this->s['widths'][$c] ?? 11;
         }
-        for ($r = $kepalaKaki + 1; $r <= $barisAkhir; $r++) {
-          $teks = (string) ($this->s['rows'][$r - $this->barisKepala - 1][2] ?? '');
+        for ($r = $kepalaKaki + 1; $r <= $barisKodeAkhir; $r++) {
+          $teks = (string) ($this->s['rows'][$r - $this->barisKepala - 1][1] ?? '');
           $barisTeks = max(1, (int) ceil(mb_strlen($teks) / max(10, $lebarTarget)));
           $sheet->getRowDimension($r)->setRowHeight($barisTeks * 15);
         }
-        for ($r = $kepalaKaki; $r <= $barisAkhir; $r++) {
-          $sheet->mergeCells("A{$r}:B{$r}");
-          if ($this->jumlahKolom - 3 >= 2) {
-            $sheet->mergeCells("C{$r}:{$hurufBatas}{$r}");
-          }
+        for ($r = $kepalaKaki; $r <= $barisKodeAkhir; $r++) {
+          $sheet->mergeCells("B{$r}:E{$r}");
         }
+        // Catatan sel berwarna paling bawah, rata kiri.
+        $sheet->mergeCells("A{$barisAkhir}:G{$barisAkhir}");
+        $sheet->getStyle("A{$barisAkhir}")->getAlignment()
+          ->setHorizontal(Alignment::HORIZONTAL_LEFT)
+          ->setWrapText(true);
+        $sheet->getRowDimension($barisAkhir)->setRowHeight(30);
       }
 
       foreach ($this->s['selWarna'] ?? [] as $kunci => $rgb) {
@@ -273,7 +313,9 @@ class RaporLegerSheet implements FromArray, WithTitle, WithColumnWidths, WithSty
         }
 
         $sheet->getPageSetup()
-          ->setOrientation(PageSetup::ORIENTATION_LANDSCAPE)
+          ->setOrientation(($this->s['orientasi'] ?? null) === 'portrait'
+            ? PageSetup::ORIENTATION_PORTRAIT
+            : PageSetup::ORIENTATION_LANDSCAPE)
           ->setPaperSize(PageSetup::PAPERSIZE_A4)
           ->setFitToWidth(1)
           ->setFitToHeight(0)

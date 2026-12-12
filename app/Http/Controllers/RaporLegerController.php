@@ -462,7 +462,7 @@ class RaporLegerController extends Controller
       $keteranganKode = [];
       foreach ($penilaians as $j => $pen) {
         $kode = 'S' . ($j + 1);
-        $headings[] = $kode . "\n(bobot " . $fmtAngka($pen->bobot ?? 1) . ')';
+        $headings[] = $kode;
         // Keterangan hanya untuk kode yang ada penilaiannya
         // (minimal satu siswa bernilai; perintah pemilik
         // 2026-12-12).
@@ -512,12 +512,13 @@ class RaporLegerController extends Controller
       // Sumatif dan Sumatif Akhir.
       $jumlahSiswa = count($rows);
       $kolomTerakhir = count($headings) - 1;
-      $barisKeterangan = function (array $isi) use ($kolomTerakhir) {
-        $row = array_fill(0, $kolomTerakhir + 1, '');
+      // Kolom A kode, B:E target capaian, F batas, G bobot.
+      $barisKeterangan = function (array $isi) {
+        $row = array_fill(0, 7, '');
         $row[0] = $isi[0];
-        $row[2] = $isi[1];
-        $row[$kolomTerakhir - 1] = $isi[2];
-        $row[$kolomTerakhir] = $isi[3];
+        $row[1] = $isi[1];
+        $row[5] = $isi[2];
+        $row[6] = $isi[3];
 
         return $row;
       };
@@ -529,20 +530,19 @@ class RaporLegerController extends Controller
       }
       $rows[] = $barisKeterangan(['Sumatif', 'Rerata nilai sumatif di atas', '', $bobotSumatif]);
       $rows[] = $barisKeterangan(['Sumatif Akhir', '', '', $bobotSa]);
+      $rows[] = ['Sel berwarna = tanda capaian diubah manual oleh guru '
+        . '(merah Perlu Peningkatan, kuning Cukup, biru Baik, hijau Sangat Baik, ungu Istimewa).'];
 
       $namaSheet = $this->namaSheetAman($m->nama_singkat ?: $m->nama, $namaSheetTerpakai);
       $namaSheetTerpakai[] = $namaSheet;
       $sheets[] = [
         'nama' => $namaSheet,
-        'judul' => array_merge($kepala('RINCIAN NILAI ' . mb_strtoupper($m->nama)), [
-          'Nilai Akhir = rerata Sumatif (bobot ' . $bobotSumatif
-            . ') digabung Sumatif Akhir (bobot ' . $bobotSa . ').',
-          'Sel berwarna = tanda capaian diubah manual oleh guru '
-            . '(merah Perlu Peningkatan, kuning Cukup, biru Baik, hijau Sangat Baik, ungu Istimewa).',
-        ]),
+        'judul' => $kepala('RINCIAN NILAI ' . mb_strtoupper($m->nama)),
         'headings' => $headings,
         'rows' => $rows,
-        'widths' => array_merge([6, 34], array_fill(0, $penilaians->count(), 11), [15, 13]),
+        'widths' => array_merge([8, 34], array_fill(0, $penilaians->count(), 11), [15, 13]),
+        'kepalaGrup' => ['Sumatif (bobot ' . $bobotSumatif . ')', 2, 1 + $penilaians->count()],
+        'orientasi' => 'portrait',
         'tengah' => array_merge([0], range(2, count($headings) - 1)),
         'saringanBaris' => $jumlahSiswa,
         'kakiMulai' => $jumlahSiswa,
