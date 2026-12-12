@@ -249,7 +249,7 @@ class RaporLegerSheet implements FromArray, WithTitle, WithColumnWidths, WithSty
         $sheet->getStyle("A{$judulKaki}")->getAlignment()
           ->setHorizontal(Alignment::HORIZONTAL_LEFT);
         $kepalaKaki = $mulai + 2;
-        $barisKodeAkhir = $barisAkhir - 1; // baris terakhir catatan
+        $barisKodeAkhir = $barisAkhir - 2; // kosong + catatan sel berwarna
         $sheet->getStyle("A{$kepalaKaki}:G{$kepalaKaki}")->getFont()
           ->setBold(true)->getColor()->setRGB('FFFFFF');
         $sheet->getStyle("A{$kepalaKaki}:G{$kepalaKaki}")->getFill()
@@ -263,6 +263,11 @@ class RaporLegerSheet implements FromArray, WithTitle, WithColumnWidths, WithSty
         // (perintah pemilik 2026-12-12).
         $sheet->getStyle("B{$kepalaKaki}:B{$barisKodeAkhir}")
           ->getAlignment()->setWrapText(true);
+        // Label kode rata kiri agar "Sumatif Akhir" yang lebih
+        // lebar dari kolom A meluber terbaca ke kolom B yang
+        // kosong, bukan terpotong di tengah.
+        $sheet->getStyle("A{$kepalaKaki}:A{$barisKodeAkhir}")
+          ->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
         // Tinggi baris keterangan menyesuaikan panjang target
         // capaian: sel gabungan tidak menyesuaikan tinggi
         // sendiri di Excel, jadi dihitung dari lebar gabungan

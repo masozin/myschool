@@ -463,24 +463,15 @@ class RaporLegerController extends Controller
       foreach ($penilaians as $j => $pen) {
         $kode = 'S' . ($j + 1);
         $headings[] = $kode;
-        // Keterangan hanya untuk kode yang ada penilaiannya
-        // (minimal satu siswa bernilai; perintah pemilik
-        // 2026-12-12).
-        $adaNilai = false;
-        foreach (($petaSumatif[$pengampuId] ?? []) as $perSiswa) {
-          if (isset($perSiswa[$pen->id])) {
-            $adaNilai = true;
-            break;
-          }
-        }
-        if ($adaNilai) {
-          $keteranganKode[] = [
-            $kode,
-            trim((string) ($pen->target_teks ?? '')),
-            $pen->batas !== null ? $fmtAngka($pen->batas) : '',
-            $fmtAngka($pen->bobot ?? 1),
-          ];
-        }
+        // Keterangan untuk semua kode yang ada penilaiannya
+        // (penilaian sumatifnya dibuat), walau belum ada siswa
+        // yang bernilai (klarifikasi pemilik 2026-12-12).
+        $keteranganKode[] = [
+          $kode,
+          trim((string) ($pen->target_teks ?? '')),
+          $pen->batas !== null ? $fmtAngka($pen->batas) : '',
+          $fmtAngka($pen->bobot ?? 1),
+        ];
       }
       $pengaturan = $pengaturanPerPengampu[$pengampuId] ?? null;
       $bobotSumatif = $fmtAngka($pengaturan?->bobot_sumatif ?? 1);
@@ -508,8 +499,8 @@ class RaporLegerController extends Controller
       }
 
       // Keterangan kode di bawah tabel nilai: kode, target
-      // capaian, batas, bobot — ditambah bobot gabungan
-      // Sumatif dan Sumatif Akhir.
+      // capaian, batas, bobot (bobot gabungan Sumatif dan
+      // Sumatif Akhir ada di kepala tabel).
       $jumlahSiswa = count($rows);
       $kolomTerakhir = count($headings) - 1;
       // Kolom A kode, B:E target capaian, F batas, G bobot.
@@ -528,8 +519,7 @@ class RaporLegerController extends Controller
       foreach ($keteranganKode as $ket) {
         $rows[] = $barisKeterangan($ket);
       }
-      $rows[] = $barisKeterangan(['Sumatif', 'Rerata nilai sumatif di atas', '', $bobotSumatif]);
-      $rows[] = $barisKeterangan(['Sumatif Akhir', '', '', $bobotSa]);
+      $rows[] = [''];
       $rows[] = ['Sel berwarna = tanda capaian diubah manual oleh guru '
         . '(merah Perlu Peningkatan, kuning Cukup, biru Baik, hijau Sangat Baik, ungu Istimewa).'];
 
