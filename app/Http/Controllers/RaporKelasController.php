@@ -730,8 +730,10 @@ class RaporKelasController extends Controller
       $naPerSiswa[$n->anggota_rombel_id][$n->mapel_master_id] = $n->status;
       // Deskripsi wajib (keputusan pemilik 2026-12-03): nilai
       // tanpa deskripsi capaian belum dianggap lengkap.
+      // Cukup salah satu terisi: capaian terendah sah kosong
+      // bila semua TP tuntas (sama seperti penjaga kirim).
       $naDeskripsiOk[$n->anggota_rombel_id][$n->mapel_master_id] =
-        trim((string) $n->deskripsi_tertinggi) !== '' && trim((string) $n->deskripsi_terendah) !== '';
+        trim((string) $n->deskripsi_tertinggi) !== '' || trim((string) $n->deskripsi_terendah) !== '';
     }
 
     $pelengkap = RaporPelengkap::whereIn('anggota_rombel_id', $anggotaIds)

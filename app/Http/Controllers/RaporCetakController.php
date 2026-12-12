@@ -314,6 +314,8 @@ class RaporCetakController extends Controller
     $pdf = Pdf::loadView('templates.rapor-template.rapor-sd', ['daftar' => $daftar])
       ->setPaper('a4', 'portrait')
       ->setOptions([
+        // Nomor halaman ditulis skrip PHP di templat.
+        'isPhpEnabled' => true,
         'isHtml5ParserEnabled' => true,
         'isRemoteEnabled' => false,
         'defaultFont' => 'serif',
