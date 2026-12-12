@@ -74,7 +74,8 @@
                           data-nama="{{ $a->siswa?->nama_siswa ?? 'siswa ini' }}"><i class="ri ri-restart-line"></i></button>
                   @if ($aiAktif)
                     <button type="button" class="btn btn-outline-primary btn-sm btn-ai-satu" title="Rapikan dengan AI"
-                            data-url="{{ route('rapor.koku.nilai.deskripsi.ai', [$kelompok->id, $a->id]) }}"><i class="ri ri-sparkling-line"></i></button>
+                            data-url="{{ route('rapor.koku.nilai.deskripsi.ai', [$kelompok->id, $a->id]) }}"
+                            data-nama="{{ $a->siswa?->nama_siswa ?? 'siswa ini' }}"><i class="ri ri-sparkling-line"></i></button>
                   @endif
                 @endif
               </div>
@@ -127,6 +128,30 @@
   </script>
 
 
+  {{-- Modal hasil rapikan AI satu siswa: sebelum vs sesudah,
+       diterapkan hanya bila koordinator menekan Terapkan. --}}
+  <div class="modal fade" id="modal-ai-satu" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Hasil Rapikan AI — <span id="ai-satu-nama"></span></h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <div class="modal-body">
+          <h6 class="text-muted">Sebelum</h6>
+          <p class="border rounded p-3" id="ai-satu-sebelum"></p>
+          <h6 class="text-muted">Sesudah (draf AI)</h6>
+          <p class="border rounded p-3 mb-0" id="ai-satu-sesudah"></p>
+          <p class="text-muted small mt-2 mb-0">Terapkan hanya mengisi kotak deskripsi; belum tersimpan sampai Anda menekan Simpan Deskripsi.</p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+          <button type="button" class="btn btn-primary" id="ai-satu-terapkan">Terapkan</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div class="modal fade" id="modal-draf-ai" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
       <div class="modal-content">
@@ -154,6 +179,11 @@
     (function () {
       var csrf = '{{ csrf_token() }}';
       function galat(pesan) { Swal.fire({ icon: 'error', title: 'Gagal', text: pesan || 'Terjadi gangguan. Coba lagi.' }); }
+      function spinner(judul) {
+        Swal.fire({ title: judul, text: 'AI sedang menyusun deskripsi, mohon tunggu...',
+          allowOutsideClick: false, allowEscapeKey: false, showConfirmButton: false,
+          didOpen: function () { Swal.showLoading(); } });
+      }
       function tandaiDisunting(wadah) {
         if (!wadah.querySelector('.badge-disunting')) {
           var b = document.createElement('span');
@@ -162,13 +192,16 @@
           wadah.querySelector('.d-flex').appendChild(b);
         }
       }
+      var drafSatu = null;
       document.querySelectorAll('.btn-ai-satu').forEach(function (btn) {
         btn.addEventListener('click', function () {
           var wadah = btn.closest('.mb-3');
           var area = wadah.querySelector('textarea');
+          var sebelum = area.value;
           btn.disabled = true;
+          spinner('Merapikan Deskripsi');
           var fd = new FormData();
-          fd.append('teks', area.value);
+          fd.append('teks', sebelum);
           fetch(btn.getAttribute('data-url'), {
             method: 'POST',
             headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
@@ -176,22 +209,36 @@
           }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, data: j }; }); })
           .then(function (hasil) {
             btn.disabled = false;
+            Swal.close();
             if (!hasil.ok || !hasil.data.ok) { galat(hasil.data.pesan); return; }
-            area.value = hasil.data.teks || area.value;
-            if (typeof Notyf !== 'undefined') new Notyf().success(hasil.data.pesan);
-          }).catch(function () { btn.disabled = false; galat(); });
+            drafSatu = { area: area, teks: hasil.data.teks || sebelum };
+            document.getElementById('ai-satu-nama').textContent = btn.getAttribute('data-nama') || '';
+            document.getElementById('ai-satu-sebelum').textContent = sebelum || '(kosong)';
+            document.getElementById('ai-satu-sesudah').textContent = drafSatu.teks;
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-ai-satu')).show();
+          }).catch(function () { btn.disabled = false; Swal.close(); galat(); });
         });
+      });
+      document.getElementById('ai-satu-terapkan').addEventListener('click', function () {
+        if (drafSatu) {
+          drafSatu.area.value = drafSatu.teks;
+          drafSatu = null;
+          if (typeof Notyf !== 'undefined') new Notyf().success('Draf AI diterapkan ke kotak deskripsi. Tekan Simpan Deskripsi untuk menyimpan.');
+        }
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-ai-satu')).hide();
       });
       var btnSemua = document.getElementById('btn-ai-semua');
       if (btnSemua) {
         btnSemua.addEventListener('click', function () {
           btnSemua.disabled = true;
+          spinner('Merapikan Deskripsi');
           fetch(@json(route('rapor.koku.nilai.deskripsi.ai_semua', $kelompok->id)), {
             method: 'POST',
             headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' }
           }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, data: j }; }); })
           .then(function (hasil) {
             btnSemua.disabled = false;
+            Swal.close();
             if (!hasil.ok || !hasil.data.ok) { galat(hasil.data.pesan); return; }
             document.getElementById('draf-ai-pesan').textContent = hasil.data.pesan;
             var daftar = document.getElementById('draf-ai-daftar');
@@ -214,7 +261,7 @@
             });
             document.getElementById('ai-semua-pilih-semua').checked = true;
             bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-draf-ai')).show();
-          }).catch(function () { btnSemua.disabled = false; galat(); });
+          }).catch(function () { btnSemua.disabled = false; Swal.close(); galat(); });
         });
         document.getElementById('ai-semua-pilih-semua').addEventListener('change', function () {
           var cek = this.checked;
