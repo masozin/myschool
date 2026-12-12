@@ -17,7 +17,7 @@ return new class extends Migration
   {
     Schema::create('ai_pengaturan', function (Blueprint $table) {
       $table->id();
-      $table->foreignId('sekolah_id')->unique()->constrained()->cascadeOnDelete();
+      $table->foreignId('sekolah_id')->unique()->constrained('tabel_sekolah')->cascadeOnDelete();
       $table->boolean('aktif')->default(false);
       $table->text('kunci_api')->nullable(); // terenkripsi
       $table->string('model', 60)->default('gemini-3.8-flash');
