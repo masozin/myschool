@@ -2,7 +2,16 @@
 
 @section('title', 'Kehadiran Rapor')
 
+@section('vendor-style')
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/notyf/notyf.scss'])
+@endsection
+
+@section('vendor-script')
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/notyf/notyf.js'])
+@endsection
+
 @section('content')
+  @include('content.rapor.partials.simpan-ajax')
 
   @if (session('success'))
     <div class="alert alert-success">{{ session('success') }}</div>
@@ -30,7 +39,7 @@
       @if ($adaPresensi)
         <p class="text-muted">Angka kecil di bawah kolom adalah hitungan otomatis dari presensi. Isi kotaknya hanya bila ingin menimpa angka itu di rapor; kosong = pakai hitungan presensi.</p>
       @endif
-      <form method="POST" action="{{ route('rapor.kelas.pelengkap', $rombel->id) }}">
+      <form method="POST" action="{{ route('rapor.kelas.pelengkap', $rombel->id) }}" class="form-simpan-ajax">
         @csrf
         <div class="table-responsive">
           <table class="table table-sm align-middle">

@@ -11,6 +11,7 @@
 @endsection
 
 @section('content')
+  @include('content.rapor.partials.simpan-ajax')
   @include('content.rapor.partials.konfirmasi-ajax')
 
   @if (session('success'))
@@ -53,7 +54,7 @@
         <p class="text-muted mb-0">Kelompok ini belum punya anggota. Anggota diatur operator lewat menu Kelompok Kokurikuler.</p>
       @endif
       @if ($anggota->isNotEmpty())
-        <form method="POST" action="{{ route('rapor.koku.nilai.deskripsi.simpan', $kelompok->id) }}">
+        <form method="POST" action="{{ route('rapor.koku.nilai.deskripsi.simpan', $kelompok->id) }}" class="form-simpan-ajax">
           @csrf
           @foreach ($anggota as $a)
             <div class="mb-3">

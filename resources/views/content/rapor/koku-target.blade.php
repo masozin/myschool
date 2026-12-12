@@ -2,7 +2,16 @@
 
 @section('title', 'Target Dimensi Kokurikuler')
 
+@section('vendor-style')
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/notyf/notyf.scss'])
+@endsection
+
+@section('vendor-script')
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/notyf/notyf.js'])
+@endsection
+
 @section('content')
+  @include('content.rapor.partials.simpan-ajax')
 
   @if (session('success'))
     <div class="alert alert-success">{{ session('success') }}</div>
@@ -25,7 +34,7 @@
     yang muncul di kisi input nilai.
   </div>
 
-  <form method="POST" action="{{ route('rapor.koku.nilai.target.simpan', $kegiatan->id) }}">
+  <form method="POST" action="{{ route('rapor.koku.nilai.target.simpan', $kegiatan->id) }}" class="form-simpan-ajax">
     @csrf
     <div class="row">
       @foreach ($dimensi as $d)

@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\JawabAjax;
+
 use App\Models\AiPengaturan;
 use App\Models\MapelMapping;
 use App\Models\MapelMaster;
@@ -45,6 +47,8 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
  */
 class RaporNilaiController extends Controller
 {
+  use JawabAjax;
+
   /**
    * Skala tingkat penguasaan (keputusan pemilik 2026-12-10):
    * ruang nilai DI ATAS batas ketercapaian satu penilaian
@@ -1245,7 +1249,7 @@ class RaporNilaiController extends Controller
     $par = $this->parameterKonversi($request);
     $galat = $this->validasiKonversi($pengampu, $par);
     if ($galat !== null) {
-      return back()->with('error', 'Konversi dibatalkan: ' . $galat);
+      return $this->jawabAjax($request, false, 'Konversi dibatalkan: ' . $galat);
     }
     $mapelMasterId = $pengampu->mapping?->mapel_master_id;
     $finalIds = $this->idFinal($mapelMasterId);
@@ -1286,7 +1290,7 @@ class RaporNilaiController extends Controller
       $pesan .= " {$terblokir} nilai dilewati karena agama siswa berbeda.";
     }
 
-    return back()->with('success', $pesan);
+    return $this->jawabAjax($request, true, $pesan);
   }
 
   /** Halaman utama pengampu: PRATINJAU nilai (bukan tempat mengisi). */
@@ -2726,7 +2730,7 @@ class RaporNilaiController extends Controller
       'bobot_sumatif_akhir' => ['required', 'numeric', 'min:0', 'max:100'],
     ]);
     if ((float) $data['bobot_sumatif'] + (float) $data['bobot_sumatif_akhir'] <= 0) {
-      return back()->with('error', 'Kedua bobot tidak boleh sama-sama nol.');
+      return $this->jawabAjax($request, false, 'Kedua bobot tidak boleh sama-sama nol.');
     }
     RaporPengaturanPengampu::updateOrCreate(
       ['pengampu_id' => $pengampu->id],
@@ -2734,7 +2738,7 @@ class RaporNilaiController extends Controller
     );
     $this->hitungSemua($pengampu);
 
-    return back()->with('success', 'Bobot nilai disimpan & nilai rapor dihitung ulang: sumatif '
+    return $this->jawabAjax($request, true, 'Bobot nilai disimpan & nilai rapor dihitung ulang: sumatif '
       . rtrim(rtrim(number_format((float) $data['bobot_sumatif'], 2, '.', ''), '0'), '.')
       . ' : sumatif akhir '
       . rtrim(rtrim(number_format((float) $data['bobot_sumatif_akhir'], 2, '.', ''), '0'), '.') . '.');

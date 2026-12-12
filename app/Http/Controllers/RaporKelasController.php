@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\JawabAjax;
+
 use App\Models\Pengampu;
 use App\Models\Presensi;
 use App\Models\Ptk;
@@ -37,6 +39,8 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
  */
 class RaporKelasController extends Controller
 {
+  use JawabAjax;
+
   /** Daftar predikat kokurikuler (teks bebas tersimpan apa adanya). */
   public const PREDIKAT_KOKU = ['Mulai Berkembang', 'Berkembang', 'Cakap', 'Mahir'];
 
@@ -579,7 +583,7 @@ class RaporKelasController extends Controller
     $rombel = $this->ambilRombel($rombelId, $semester);
     $this->pastikanWali($rombel);
     if ($this->sudahFinalisasi($rombel)) {
-      return back()->with('error', 'Rombel ini sudah difinalisasi — kehadiran, catatan, dan keputusan kenaikan/kelulusan tidak dapat diubah lagi. Minta Admin/Operator membuka kunci finalisasi lewat Rapor Kelas bila perlu mengubahnya.');
+      return $this->jawabAjax($request, false, 'Rombel ini sudah difinalisasi — kehadiran, catatan, dan keputusan kenaikan/kelulusan tidak dapat diubah lagi. Minta Admin/Operator membuka kunci finalisasi lewat Rapor Kelas bila perlu mengubahnya.');
     }
     $anggota = $this->anggota($rombel)->keyBy('id');
 
@@ -623,7 +627,7 @@ class RaporKelasController extends Controller
       }
     });
 
-    return back()->with('success', 'Pelengkap rapor disimpan.');
+    return $this->jawabAjax($request, true, 'Pelengkap rapor disimpan.');
   }
 
   /**

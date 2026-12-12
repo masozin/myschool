@@ -12,6 +12,7 @@
 
 @section('content')
   @include('content.rapor.partials.konfirmasi-ajax')
+  @include('content.rapor.partials.simpan-ajax')
   @include('content.rapor.partials.penanda-proses')
 
   <style>
@@ -286,7 +287,7 @@
   {{-- Modal atur bobot --}}
   <div class="modal fade" id="modal-bobot" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
-      <form method="POST" action="{{ route('rapor.nilai.bobot', $pengampu->id) }}" class="modal-content">
+      <form method="POST" action="{{ route('rapor.nilai.bobot', $pengampu->id) }}" class="modal-content form-simpan-ajax" data-muat-ulang="1">
         @csrf
         <div class="modal-header">
           <h5 class="modal-title">Atur Bobot Nilai</h5>
@@ -381,7 +382,7 @@
         <div class="modal-footer">
           <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Tutup</button>
           <button type="button" class="btn btn-outline-primary" id="konv-proses">Proses / Pratinjau</button>
-          <form method="POST" action="{{ route('rapor.nilai.konversi.terapkan', $pengampu->id) }}" class="d-inline" id="form-konv-terapkan">
+          <form method="POST" action="{{ route('rapor.nilai.konversi.terapkan', $pengampu->id) }}" class="d-inline form-simpan-ajax" data-muat-ulang="1" id="form-konv-terapkan">
             @csrf
             <input type="hidden" name="target" id="konv-h-target">
             <input type="hidden" name="bawah_lama" id="konv-h-bawah-lama">

@@ -2,7 +2,16 @@
 
 @section('title', 'Catatan Wali Kelas')
 
+@section('vendor-style')
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/notyf/notyf.scss'])
+@endsection
+
+@section('vendor-script')
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/notyf/notyf.js'])
+@endsection
+
 @section('content')
+  @include('content.rapor.partials.simpan-ajax')
 
   @if (session('success'))
     <div class="alert alert-success">{{ session('success') }}</div>
@@ -20,7 +29,7 @@
       <h5 class="card-title mb-0">Catatan Wali Kelas — {{ $rombel->nama_rombel }} ({{ $semester?->semester }} {{ $semester?->tahun_pelajaran }})</h5>
     </div>
     <div class="card-body">
-      <form method="POST" action="{{ route('rapor.kelas.pelengkap', $rombel->id) }}">
+      <form method="POST" action="{{ route('rapor.kelas.pelengkap', $rombel->id) }}" class="form-simpan-ajax">
         @csrf
         <div class="table-responsive">
           <table class="table table-sm align-middle">

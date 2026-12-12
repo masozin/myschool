@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\JawabAjax;
+
 use App\Models\Ptk;
 use App\Models\RaporKokuKegiatan;
 use App\Models\RaporKokuKegiatanTarget;
@@ -34,6 +36,8 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
  */
 class RaporKokuNilaiController extends Controller
 {
+  use JawabAjax;
+
   private function semesterAktif(): ?Semester
   {
     return Semester::sessionSemester()
@@ -281,7 +285,7 @@ class RaporKokuNilaiController extends Controller
     $kegiatan = $this->muatKegiatan($kegiatanId);
     $kelompokTarget = $kegiatan->kelompok;
     if ($kelompokTarget && $this->kelompokTerkunciStruktur($kelompokTarget)) {
-      return back()->with('error', 'Target kegiatan ini tidak bisa diubah: ada rombel anggota kelompoknya yang sudah difinalisasi. Minta admin/operator membuka kunci finalisasi rombel terkait lebih dulu.');
+      return $this->jawabAjax($request, false, 'Target kegiatan ini tidak bisa diubah: ada rombel anggota kelompoknya yang sudah difinalisasi. Minta admin/operator membuka kunci finalisasi rombel terkait lebih dulu.');
     }
     $dipilih = array_map('intval', (array) $request->input('subdimensi_ids', []));
 
@@ -296,7 +300,7 @@ class RaporKokuNilaiController extends Controller
       }
     });
 
-    return back()->with('success', 'Target dimensi kegiatan disimpan.');
+    return $this->jawabAjax($request, true, 'Target dimensi kegiatan disimpan.');
   }
 
   // ── Input nilai per subdimensi ──────────────────────────────
@@ -331,7 +335,7 @@ class RaporKokuNilaiController extends Controller
     $isian = (array) $request->input('nilai', []);
     $terkunci = $this->anggotaTerkunciFinalisasi($anggota);
     if ($anggota->isNotEmpty() && count($terkunci) >= $anggota->count()) {
-      return back()->with('error', 'Semua siswa pada kegiatan ini berasal dari rombel yang sudah difinalisasi — nilai kokurikuler tidak dapat diubah lagi.');
+      return $this->jawabAjax($request, false, 'Semua siswa pada kegiatan ini berasal dari rombel yang sudah difinalisasi — nilai kokurikuler tidak dapat diubah lagi.');
     }
 
     DB::transaction(function () use ($kegiatan, $kelompok, $anggota, $targetIds, $isian, $terkunci) {
@@ -369,7 +373,7 @@ class RaporKokuNilaiController extends Controller
       $pesan .= ' ' . count($terkunci) . ' siswa dilewati karena rombelnya sudah difinalisasi.';
     }
 
-    return back()->with('success', $pesan);
+    return $this->jawabAjax($request, true, $pesan);
   }
 
   // ── IMPOR NILAI KOKURIKULER (Perbaikan #26, deskripsi #28) ───
@@ -794,6 +798,6 @@ class RaporKokuNilaiController extends Controller
       $pesan .= ' ' . count($terkunci) . ' siswa dilewati karena rombelnya sudah difinalisasi.';
     }
 
-    return back()->with('success', $pesan);
+    return $this->jawabAjax($request, true, $pesan);
   }
 }

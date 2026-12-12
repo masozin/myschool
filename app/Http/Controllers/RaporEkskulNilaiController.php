@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\JawabAjax;
+
 use App\Models\Ptk;
 use App\Models\RaporFinalisasiRombel;
 use App\Models\RaporKelasEkskul;
@@ -31,6 +33,8 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
  */
 class RaporEkskulNilaiController extends Controller
 {
+  use JawabAjax;
+
   private function semesterAktif(): ?Semester
   {
     return Semester::sessionSemester()
@@ -243,7 +247,7 @@ class RaporEkskulNilaiController extends Controller
     $isianKet = (array) $request->input('keterangan', []);
     $terkunci = $this->pesertaTerkunciFinalisasi($peserta);
     if ($peserta->isNotEmpty() && count($terkunci) >= $peserta->count()) {
-      return back()->with('error', 'Semua peserta kelas ekskul ini berasal dari rombel yang sudah difinalisasi — nilai ekskul tidak dapat diubah lagi.');
+      return $this->jawabAjax($request, false, 'Semua peserta kelas ekskul ini berasal dari rombel yang sudah difinalisasi — nilai ekskul tidak dapat diubah lagi.');
     }
 
     DB::transaction(function () use ($kelas, $peserta, $isianPredikat, $isianKet, $terkunci) {
@@ -281,7 +285,7 @@ class RaporEkskulNilaiController extends Controller
       $pesan .= ' ' . count($terkunci) . ' siswa dilewati karena rombelnya sudah difinalisasi.';
     }
 
-    return back()->with('success', $pesan);
+    return $this->jawabAjax($request, true, $pesan);
   }
 
   // ── IMPOR NILAI EKSKUL (Perbaikan #27) ───────────────────────

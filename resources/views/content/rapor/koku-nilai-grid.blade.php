@@ -2,7 +2,16 @@
 
 @section('title', 'Input Nilai Kokurikuler')
 
+@section('vendor-style')
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/notyf/notyf.scss'])
+@endsection
+
+@section('vendor-script')
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/notyf/notyf.js'])
+@endsection
+
 @section('content')
+  @include('content.rapor.partials.simpan-ajax')
 
   @if (session('success'))
     <div class="alert alert-success">{{ session('success') }}</div>
@@ -42,7 +51,7 @@
           <div class="alert alert-warning">Sebagian siswa berasal dari rombel yang sudah difinalisasi — isian mereka terkunci (bertanda &quot;Terkunci&quot;) dan akan dilewati saat menyimpan.</div>
         @endif
       @endif
-      <form method="POST" action="{{ route('rapor.koku.nilai.grid.simpan', $kegiatan->id) }}">
+      <form method="POST" action="{{ route('rapor.koku.nilai.grid.simpan', $kegiatan->id) }}" class="form-simpan-ajax">
           @csrf
           <div class="table-responsive">
             <table class="table table-sm table-bordered align-middle">
