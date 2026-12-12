@@ -231,7 +231,7 @@
         $teks = "Halaman $PAGE_NUM dari $PAGE_COUNT";
         $font = $fontMetrics->getFont("serif");
         $lebar = $fontMetrics->getTextWidth($teks, $font, 9);
-        $pdf->text(595 - 45 - $lebar, 820, $teks, $font, 9);
+        $pdf->text(595 - 45 - $lebar, 802, $teks, $font, 9);
       ');
     }
   </script>
