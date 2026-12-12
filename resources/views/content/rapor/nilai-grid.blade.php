@@ -622,7 +622,7 @@
           });
           if (terpilih.length === 0) { gagal('Belum ada deskripsi yang dipilih.'); return; }
           btnTerapkanAi.disabled = true;
-          kirimForm(urlAiSemuaSimpan, { items: terpilih }).then(function (data) {
+          kirimForm(urlAiSemuaSimpan, { items_json: JSON.stringify(terpilih) }).then(function (data) {
             btnTerapkanAi.disabled = false;
             if (!data.ok) { gagal(data.pesan); return; }
             if (typeof Swal !== 'undefined') {

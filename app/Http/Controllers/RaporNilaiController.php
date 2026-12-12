@@ -3125,12 +3125,13 @@ class RaporNilaiController extends Controller
     if ($galat = $this->galatIndukPayung($pengampu)) {
       return response()->json(['ok' => false, 'pesan' => ucfirst($galat)], 422);
     }
-    $data = $request->validate([
-      'items' => ['required', 'array', 'min:1'],
-      'items.*.anggota_id' => ['required', 'integer'],
-      'items.*.tertinggi' => ['nullable', 'string', 'max:500'],
-      'items.*.terendah' => ['nullable', 'string', 'max:500'],
-    ]);
+    // Daftar terpilih dikirim sebagai JSON (FormData tidak
+    // membawa array bersarang).
+    $items = json_decode((string) $request->input('items_json', ''), true);
+    if (!is_array($items) || $items === []) {
+      return response()->json(['ok' => false, 'pesan' => 'Belum ada deskripsi yang dipilih.'], 422);
+    }
+    $data = ['items' => $items];
     [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir] =
       $this->konteksKisi($pengampu);
     $tersimpan = 0;
