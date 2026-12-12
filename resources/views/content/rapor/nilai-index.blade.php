@@ -68,14 +68,25 @@
                       <a href="{{ route('rapor.nilai.grid', $p->id) }}" class="btn btn-primary btn-sm text-nowrap btn-isi-nilai" @if (isset($pilihanAgama[$p->id])) data-pintu="agama" data-sumber="{{ $p->id }}" @elseif (isset($pilihanSeni[$p->id])) data-pintu="seni" data-sumber="{{ $p->id }}" @endif><i class="ri ri-edit-line me-1"></i>Isi Nilai</a>
                     @endif
                     @php($kirimId = isset($pilihanSeni[$p->id]['langsung_pengampu_id']) ? $pilihanSeni[$p->id]['langsung_pengampu_id'] : $p->id)
-                    @if (($pr['bisa_kirim'] ?? false) && !isset($pilihanAgama[$p->id]) && (!isset($pilihanSeni[$p->id]) || !empty($pilihanSeni[$p->id]['langsung_pengampu_id'])))
-                      <form method="POST" action="{{ route('rapor.nilai.kirim', $kirimId) }}" class="form-kirim-daftar"
-                            data-mapel="{{ $p->namaMapelTampil() }}" data-kelas="{{ $p->rombel?->nama_rombel ?? '' }}">
-                        @csrf
-                        <button type="submit" class="btn btn-success btn-sm text-nowrap" title="Kirim dan kunci nilai rapor pengampu ini">
-                          <i class="ri ri-send-plane-line me-1"></i>Kirim
-                        </button>
-                      </form>
+                    @if (!isset($pilihanAgama[$p->id]) && (!isset($pilihanSeni[$p->id]) || !empty($pilihanSeni[$p->id]['langsung_pengampu_id'])))
+                      @if ($pr['bisa_kirim'] ?? false)
+                        <form method="POST" action="{{ route('rapor.nilai.kirim', $kirimId) }}" class="form-kirim-daftar"
+                              data-mapel="{{ $p->namaMapelTampil() }}" data-kelas="{{ $p->rombel?->nama_rombel ?? '' }}">
+                          @csrf
+                          <button type="submit" class="btn btn-success btn-sm" title="Kirim dan kunci nilai rapor">
+                            <i class="ri ri-send-plane-line"></i>
+                          </button>
+                        </form>
+                      @endif
+                      @if ($pr['bisa_batal'] ?? false)
+                        <form method="POST" action="{{ route('rapor.nilai.batal_kirim', $kirimId) }}" class="form-batal-daftar"
+                              data-mapel="{{ $p->namaMapelTampil() }}" data-kelas="{{ $p->rombel?->nama_rombel ?? '' }}">
+                          @csrf
+                          <button type="submit" class="btn btn-outline-warning btn-sm" title="Batalkan kirim nilai rapor">
+                            <i class="ri ri-arrow-go-back-line"></i>
+                          </button>
+                        </form>
+                      @endif
                     @endif
                     </div>
                   </td>
@@ -245,6 +256,22 @@
             showCancelButton: true,
             confirmButtonText: 'Ya, Kirim & Kunci',
             cancelButtonText: 'Batal'
+          }).then(function (hasil) { if (hasil.isConfirmed) form.submit(); });
+        });
+      });
+
+      document.querySelectorAll('.form-batal-daftar').forEach(function (form) {
+        form.addEventListener('submit', function (e) {
+          if (typeof Swal === 'undefined') return;
+          e.preventDefault();
+          Swal.fire({
+            icon: 'question',
+            title: 'Batalkan Kirim',
+            text: 'Batalkan kirim nilai ' + form.getAttribute('data-mapel') + ' ' +
+              form.getAttribute('data-kelas') + '? Nilai kembali berstatus Draf dan dapat diubah lagi.',
+            showCancelButton: true,
+            confirmButtonText: 'Ya, Batalkan',
+            cancelButtonText: 'Tidak'
           }).then(function (hasil) { if (hasil.isConfirmed) form.submit(); });
         });
       });

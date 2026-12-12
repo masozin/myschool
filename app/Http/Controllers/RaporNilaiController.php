@@ -271,6 +271,7 @@ class RaporNilaiController extends Controller
           'persen' => $selTotal > 0 ? min(100, (int) round($selTerisi / $selTotal * 100)) : 0,
           'status' => $status, 'kelas' => $kelas,
           'bisa_kirim' => $draf > 0,
+          'bisa_batal' => $final > 0 && !isset($finalisasiPerRombel[$p->rombel_id]),
         ];
       }
     }
