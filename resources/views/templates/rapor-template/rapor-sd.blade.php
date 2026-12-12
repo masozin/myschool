@@ -21,14 +21,14 @@
        akhir isi. Tinggi wadah = tinggi isi A4 sesudah margin
        atas-bawah 1,4cm (29,7 - 2,8 = 26,9cm), dikurangi
        sedikit agar tidak tumpah ke halaman kosong. */
-    .halaman { position: relative; height: 25.9cm; }
+    .halaman { position: relative; height: 26.6cm; }
     .bawah { position: absolute; bottom: 0; left: 0; right: 0; }
     table { border-collapse: collapse; width: 100%; }
     .ident td { padding: 1px 4px; vertical-align: top; }
     .ident .label { width: 17%; }
-    .ident .isi { width: 41%; }
-    .ident .label2 { width: 17%; }
-    .ident .isi2 { width: 25%; }
+    .ident .isi { width: 45%; }
+    .ident .label2 { width: 15%; }
+    .ident .isi2 { width: 23%; }
     /* Nama dua baris: baris kedua lurus di bawah awal nama,
        bukan di bawah titik dua. */
     .ident .isi { padding-left: 14px; text-indent: -10px; }
@@ -39,6 +39,7 @@
     .nilai .angka { text-align: center; width: 10%; }
     .nilai .mapel { width: 23%; }
     .nilai .deskripsi { width: 62%; }
+    .nilai td.deskripsi { font-size: 10pt; }
     .nilai .no { text-align: center; width: 5%; }
     .seksi { font-weight: bold; margin: 12px 0 6px 0; }
     .narasi { text-align: justify; margin: 0 0 6px 0; }
@@ -106,7 +107,7 @@
                 <td class="no">{{ $n['nomor'] }}</td>
                 <td>{{ $n['nama'] }}</td>
                 <td class="angka">{{ $n['nilai'] !== null ? (int) round($n['nilai']) : '' }}</td>
-                <td>{{ $n['deskripsi'] ?? '' }}</td>
+                <td class="deskripsi">{{ $n['deskripsi'] ?? '' }}</td>
               </tr>
             @endforeach
           @endforeach
