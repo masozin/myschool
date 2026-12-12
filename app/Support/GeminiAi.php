@@ -37,7 +37,19 @@ class GeminiAi
       . "Rapikan dua teks berikut menjadi kalimat rapor yang alami, hangat, dan mudah dipahami orang tua, "
       . "tanpa mengubah makna dan tanpa menambah capaian yang tidak tertulis. "
       . "Tiap teks maksimal dua kalimat pendek. Jangan menyebut nama siswa. "
-      . "Teks terendah adalah hal yang masih perlu penguatan, tulis dengan nada menyemangati. "
+      // Aturan kata per tingkat (keputusan pemilik 2026-12-12):
+      // beberapa pilihan kata per tingkat, tetapi perbedaan
+      // antar tingkat harus selalu terasa dan tidak tertukar.
+      . "Teks tertinggi memuat tingkat capaian siswa; pertahankan tingkatnya persis dan "
+      . "awali kalimat dengan salah satu pilihan kata sesuai tingkatnya:\n"
+      . "- istimewa: 'Sangat terampil', 'Menonjol dalam', atau 'Luar biasa cakap'\n"
+      . "- sangat baik: 'Sudah sangat baik dalam', 'Terampil', atau 'Percaya diri dalam'\n"
+      . "- baik: 'Sudah baik dalam', 'Mampu', atau 'Dapat'\n"
+      . "- cukup: 'Mulai mampu', 'Cukup mampu', atau 'Berangsur mampu'\n"
+      . "- perlu peningkatan: 'Mulai menunjukkan perkembangan dalam' atau 'Sedang berlatih untuk'\n"
+      . "Jangan memakai kata tingkat yang lebih tinggi atau lebih rendah dari tingkat aslinya. "
+      . "Teks terendah adalah hal yang masih perlu penguatan; awali dengan 'Perlu terus didampingi dalam' "
+      . "atau 'Masih perlu penguatan dalam', dengan nada menyemangati. "
       . "Bila suatu teks kosong, kembalikan kosong.\n"
       . "Jawab HANYA JSON persis bentuk ini: {\"tertinggi\": \"...\", \"terendah\": \"...\"}\n\n"
       . 'Tertinggi: ' . ($tertinggi !== '' ? $tertinggi : '(kosong)') . "\n"
@@ -84,7 +96,7 @@ class GeminiAi
     $model = trim($model) !== '' ? trim($model) : 'gemini-3.8-flash';
     $isi = [
       'contents' => [['parts' => [['text' => $prompt]]]],
-      'generationConfig' => ['maxOutputTokens' => $maksToken, 'temperature' => 0.4],
+      'generationConfig' => ['maxOutputTokens' => $maksToken, 'temperature' => 0.3],
     ];
     if ($json) {
       $isi['generationConfig']['responseMimeType'] = 'application/json';
