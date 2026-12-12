@@ -65,7 +65,7 @@
             </tbody>
           </table>
         </div>
-        <p class="text-muted mb-0">"Kelengkapan Isian" menghitung sel nilai yang sudah terisi dari seluruh sel penilaian sumatif + sumatif akhir, hanya untuk siswa yang berhak atas mapel itu (siswa beda agama tidak dihitung pada varian agama lain). "Nilai Rapor" terbentuk sesudah guru mengisi nilai di halamannya.</p>
+        <p class="text-muted mb-0 mt-3">"Kelengkapan Isian" menghitung sel nilai yang sudah terisi dari seluruh sel penilaian sumatif + sumatif akhir, hanya untuk siswa yang berhak atas mapel itu (siswa beda agama tidak dihitung pada varian agama lain). "Nilai Rapor" terbentuk sesudah guru mengisi nilai di halamannya.</p>
       @endif
     </div>
   </div>

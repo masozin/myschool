@@ -54,7 +54,7 @@
             </tbody>
           </table>
         </div>
-        <button type="submit" class="btn btn-primary" @if (!$bolehUbah) disabled @endif>Simpan Catatan</button>
+        <button type="submit" class="btn btn-primary mt-3" @if (!$bolehUbah) disabled @endif>Simpan Catatan</button>
       </form>
     </div>
   </div>

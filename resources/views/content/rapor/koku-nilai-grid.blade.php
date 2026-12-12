@@ -53,6 +53,10 @@
       @endif
       <form method="POST" action="{{ route('rapor.koku.nilai.grid.simpan', $kegiatan->id) }}" class="form-simpan-ajax">
           @csrf
+          <div class="mb-3">
+            <button type="submit" class="btn btn-primary" @if ($semuaTerkunciKoku ?? false) disabled @endif>Simpan Nilai</button>
+            <a href="{{ route('rapor.koku.nilai.deskripsi', $kelompok->id) }}" class="btn btn-outline-primary ms-2">Lanjut ke Deskripsi</a>
+          </div>
           <div class="table-responsive">
             <table class="table table-sm table-bordered align-middle">
               <thead>
@@ -93,8 +97,10 @@
               </tbody>
             </table>
           </div>
-          <button type="submit" class="btn btn-primary" @if ($semuaTerkunciKoku ?? false) disabled @endif>Simpan Nilai</button>
-          <a href="{{ route('rapor.koku.nilai.deskripsi', $kelompok->id) }}" class="btn btn-outline-primary ms-2">Lanjut ke Deskripsi</a>
+          <div class="mt-3">
+            <button type="submit" class="btn btn-primary" @if ($semuaTerkunciKoku ?? false) disabled @endif>Simpan Nilai</button>
+            <a href="{{ route('rapor.koku.nilai.deskripsi', $kelompok->id) }}" class="btn btn-outline-primary ms-2">Lanjut ke Deskripsi</a>
+          </div>
         </form>
       @endif
     </div>

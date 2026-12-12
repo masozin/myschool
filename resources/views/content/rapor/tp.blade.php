@@ -78,7 +78,7 @@
             </table>
           </div>
         @endif
-        <p class="text-muted mb-0 mt-2">Ringkasan adalah potongan kalimat yang disusun menjadi deskripsi capaian pada rapor, misalnya "menemukan informasi dari teks sederhana".</p>
+        <p class="text-muted mb-0 mt-3">Ringkasan adalah potongan kalimat yang disusun menjadi deskripsi capaian pada rapor, misalnya "menemukan informasi dari teks sederhana".</p>
       </div>
     </div>
 

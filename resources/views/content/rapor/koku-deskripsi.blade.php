@@ -46,6 +46,7 @@
     <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
       <h5 class="card-title mb-0">Deskripsi Kokurikuler per Siswa</h5>
       <div class="d-flex gap-2">
+      <a href="{{ route('rapor.koku.nilai.kegiatan', $kelompok->id) }}" class="btn btn-outline-primary btn-sm"><i class="ri ri-arrow-left-line me-1"></i>Kembali ke Nilai</a>
       @if ($aiAktif)
         <button type="button" class="btn btn-outline-primary btn-sm" id="btn-ai-semua" @if ($semuaTerkunciKoku ?? false) disabled @endif><i class="ri ri-sparkling-line me-1"></i>Rapikan Deskripsi dengan AI</button>
       @endif

@@ -181,7 +181,7 @@
           </tbody>
         </table>
       </div>
-      <p class="text-muted mb-0">
+      <p class="text-muted mb-0 mt-3">
         Nilai Sumatif adalah rata-rata tertimbang bobot dari semua penilaian sumatif siswa.
         Nilai Rapor tersimpan dan dihitung ulang otomatis setiap kali nilai atau bobot disimpan —
         tanda "pratinjau" hanya muncul bila nilai rapor belum tersimpan. Deskripsi dapat disunting

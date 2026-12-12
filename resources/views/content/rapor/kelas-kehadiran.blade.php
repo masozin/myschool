@@ -83,7 +83,7 @@
             </tbody>
           </table>
         </div>
-        <button type="submit" class="btn btn-primary" @if (!$bolehUbah) disabled @endif>Simpan Kehadiran</button>
+        <button type="submit" class="btn btn-primary mt-3" @if (!$bolehUbah) disabled @endif>Simpan Kehadiran</button>
       </form>
     </div>
   </div>

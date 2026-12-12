@@ -81,7 +81,7 @@
             </tfoot>
           </table>
         </div>
-        <p class="text-muted mb-0">Status Dikirim berarti seluruh nilai rapor siswa itu sudah dikirim gurunya dan terkunci; sesudah rombel difinalisasi wali kelas, statusnya menjadi FINAL. Draf berarti masih ada yang belum dikirim.</p>
+        <p class="text-muted mb-0 mt-3">Status Dikirim berarti seluruh nilai rapor siswa itu sudah dikirim gurunya dan terkunci; sesudah rombel difinalisasi wali kelas, statusnya menjadi FINAL. Draf berarti masih ada yang belum dikirim.</p>
       @endif
     </div>
   </div>

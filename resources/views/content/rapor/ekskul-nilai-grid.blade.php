@@ -91,7 +91,7 @@
               </tbody>
             </table>
           </div>
-          <button type="submit" class="btn btn-primary" @if ($semuaTerkunciEkskul ?? false) disabled @endif>Simpan Nilai</button>
+          <button type="submit" class="btn btn-primary mt-3" @if ($semuaTerkunciEkskul ?? false) disabled @endif>Simpan Nilai</button>
         </form>
       @endif
     </div>
