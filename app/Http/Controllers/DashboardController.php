@@ -94,12 +94,15 @@ class DashboardController extends Controller
         fn($q) => $q->where('semester_id', $semesterId)
       )->count();
 
-      $ptkAktif = $this->queryPtkAktif(null);
-      $data['jumlahPtk']      = (clone $ptkAktif)->count();
-      $data['jumlahGuru']     = (clone $ptkAktif)->whereIn('jabatan', ['Kepala Sekolah', 'Guru'])->count();
-      $data['jumlahTendik']   = (clone $ptkAktif)
-        ->where(fn($q) => $q->whereNotIn('jabatan', ['Kepala Sekolah', 'Guru', 'Pembina Ekskul'])->orWhereNull('jabatan'))
-        ->count();
+      // Satu query agregat untuk tiga kartu PTK (optimasi 2026-12-12).
+      $hitungPtk = $this->queryPtkAktif(null)->selectRaw(
+        "count(*) as jml_total, "
+        . "sum(case when jabatan in ('Kepala Sekolah', 'Guru') then 1 else 0 end) as jml_guru, "
+        . "sum(case when jabatan is null or jabatan not in ('Kepala Sekolah', 'Guru', 'Pembina Ekskul') then 1 else 0 end) as jml_tendik"
+      )->first();
+      $data['jumlahPtk']    = (int) ($hitungPtk->jml_total ?? 0);
+      $data['jumlahGuru']   = (int) ($hitungPtk->jml_guru ?? 0);
+      $data['jumlahTendik'] = (int) ($hitungPtk->jml_tendik ?? 0);
 
       // Breakdown sekolah per jenjang (untuk chart)
       $data['sekolahPerJenjang'] = Sekolah::selectRaw('jenjang, count(*) as total')
@@ -131,23 +134,29 @@ class DashboardController extends Controller
         $data['sekolah']         = $sekolah;
         $data['sekolahDetail']   = $sekolah->detailTerbaru;
 
-        $siswaAktif = $this->querySiswaAktif($sekolahId);
-        $data['jumlahSiswa']     = (clone $siswaAktif)->count();
+        // Satu query agregat: total + per jenis kelamin (optimasi 2026-12-12).
+        $hitungSiswa = $this->querySiswaAktif($sekolahId)->selectRaw(
+          "count(*) as jml_total, "
+          . "sum(case when jenis_kelamin = 'L' then 1 else 0 end) as jml_laki, "
+          . "sum(case when jenis_kelamin = 'P' then 1 else 0 end) as jml_perempuan"
+        )->first();
+        $data['jumlahSiswa'] = (int) ($hitungSiswa->jml_total ?? 0);
 
         $data['jumlahRombel']    = $sekolah->rombel()
           ->when($semesterId, fn($q) => $q->where('semester_id', $semesterId))
           ->count();
 
-        $ptkAktif = $this->queryPtkAktif($sekolahId);
-        $data['jumlahGuru']      = (clone $ptkAktif)->whereIn('jabatan', ['Kepala Sekolah', 'Guru'])->count();
-        $data['jumlahTendik']    = (clone $ptkAktif)
-          ->where(fn($q) => $q->whereNotIn('jabatan', ['Kepala Sekolah', 'Guru', 'Pembina Ekskul'])->orWhereNull('jabatan'))
-          ->count();
+        $hitungPtk = $this->queryPtkAktif($sekolahId)->selectRaw(
+          "sum(case when jabatan in ('Kepala Sekolah', 'Guru') then 1 else 0 end) as jml_guru, "
+          . "sum(case when jabatan is null or jabatan not in ('Kepala Sekolah', 'Guru', 'Pembina Ekskul') then 1 else 0 end) as jml_tendik"
+        )->first();
+        $data['jumlahGuru']   = (int) ($hitungPtk->jml_guru ?? 0);
+        $data['jumlahTendik'] = (int) ($hitungPtk->jml_tendik ?? 0);
 
         // Siswa per jenis kelamin — dari himpunan siswa aktif yang SAMA
         // dengan kartu Siswa Aktif, supaya L + P selalu = Siswa Aktif.
-        $data['siswaLaki']       = (clone $siswaAktif)->where('jenis_kelamin', 'L')->count();
-        $data['siswaPerempuan']  = (clone $siswaAktif)->where('jenis_kelamin', 'P')->count();
+        $data['siswaLaki']      = (int) ($hitungSiswa->jml_laki ?? 0);
+        $data['siswaPerempuan'] = (int) ($hitungSiswa->jml_perempuan ?? 0);
 
         // Logo sekolah (tipe baku SekolahLogo — dulu tertulis
         // 'logo' sehingga tidak pernah ketemu dan dashboard

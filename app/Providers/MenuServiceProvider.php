@@ -10,6 +10,15 @@ use Illuminate\Support\ServiceProvider;
 
 class MenuServiceProvider extends ServiceProvider
 {
+  /** Menu hasil hitung permintaan ini (composer '*' berjalan per view). */
+  private ?array $menuDataCache = null;
+
+  private ?string $menuDataKunci = null;
+
+  private $semesterMenuCache = false;
+
+  private array $ptkIdsMenuCache = [];
+
   public function register(): void
   {
     //
@@ -18,6 +27,16 @@ class MenuServiceProvider extends ServiceProvider
   public function boot(): void
   {
     View::composer('*', function ($view) {
+      // Optimasi 2026-12-12: composer '*' dipanggil untuk SETIAP
+      // view yang dirender (layout, partial, komponen), padahal
+      // menu hanya bergantung pada pengguna + semester sesi.
+      // Hitung sekali per permintaan, pakai ulang sesudahnya.
+      $kunci = (Auth::id() ?? 0) . '|' . (Session::get('semester_id') ?? '');
+      if ($this->menuDataCache !== null && $this->menuDataKunci === $kunci) {
+        $view->with('menuData', $this->menuDataCache);
+
+        return;
+      }
       $verticalMenuData   = json_decode(file_get_contents(base_path('resources/menu/verticalMenu.json')));
       $horizontalMenuData = json_decode(file_get_contents(base_path('resources/menu/horizontalMenu.json')));
 
@@ -127,7 +146,9 @@ class MenuServiceProvider extends ServiceProvider
 
       }
 
-      $view->with('menuData', [$verticalMenuData, $horizontalMenuData]);
+      $this->menuDataCache = [$verticalMenuData, $horizontalMenuData];
+      $this->menuDataKunci = $kunci;
+      $view->with('menuData', $this->menuDataCache);
     });
   }
 
@@ -408,15 +429,20 @@ class MenuServiceProvider extends ServiceProvider
   /** Semester kerja untuk saringan menu: sesi, lalu yang aktif, lalu terbaru. */
   private function semesterMenu(): ?\App\Models\Semester
   {
-    return \App\Models\Semester::sessionSemester()
-      ?? \App\Models\Semester::where('is_active', true)->first()
-      ?? \App\Models\Semester::orderByDesc('id')->first();
+    if ($this->semesterMenuCache === false) {
+      $this->semesterMenuCache = \App\Models\Semester::sessionSemester()
+        ?? \App\Models\Semester::where('is_active', true)->first()
+        ?? \App\Models\Semester::orderByDesc('id')->first();
+    }
+
+    return $this->semesterMenuCache;
   }
 
   /** Id seluruh PTK milik user (bisa lebih dari satu sekolah). */
   private function ptkIdsMenu($user): array
   {
-    return \App\Models\Ptk::where('user_id', $user->id)->pluck('id')->all();
+    return $this->ptkIdsMenuCache[$user->id]
+      ??= \App\Models\Ptk::where('user_id', $user->id)->pluck('id')->all();
   }
 
   /** Apakah Guru ini wali kelas minimal satu rombel di semester aktif? */

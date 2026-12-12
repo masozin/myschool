@@ -214,6 +214,7 @@ class RaporNilaiController extends Controller
       }
       $finalisasiPerRombel = RaporFinalisasiRombel::whereIn('rombel_id', $pengampu->pluck('rombel_id')->unique()->all())
         ->where('semester_id', $semester->id)->pluck('rombel_id')->flip()->all();
+      $this->muatAnggotaBanyak($pengampu, (int) $semester->id);
       foreach ($pengampu as $p) {
         // Ambang status & progres dihitung dari siswa AKTIF saja:
         // siswa nonaktif tidak tampil di kisi dan tidak dinilai
@@ -518,6 +519,47 @@ class RaporNilaiController extends Controller
   /** @var array<int, array<int, string>> cache siswa nonaktif per pengampu */
   private array $nonAktifCache = [];
 
+  /** @var array<string, \Illuminate\Support\Collection> cache anggota per rombel+semester */
+  private array $anggotaRombelCache = [];
+
+  /**
+   * Anggota satu rombel+semester (dengan siswa & registrasi
+   * terbaru), dimuat sekali lalu dipakai bersama oleh
+   * siswaNonAktif, blokirAgama, dan pilihanAgamaKelas —
+   * sebelumnya ketiganya query rombel_anggota sendiri-sendiri
+   * per pengampu (optimasi 2026-12-12, hasil sama persis).
+   */
+  private function anggotaRombel(Pengampu $pengampu)
+  {
+    $kunci = $pengampu->rombel_id . '|' . $pengampu->semester_id;
+    if (!isset($this->anggotaRombelCache[$kunci])) {
+      $this->anggotaRombelCache[$kunci] = RombelAnggota::with('siswa.registrasiTerbaru')
+        ->where('rombel_id', $pengampu->rombel_id)
+        ->where('semester_id', $pengampu->semester_id)
+        ->get();
+    }
+
+    return $this->anggotaRombelCache[$kunci];
+  }
+
+  /** Muat anggota banyak rombel sekaligus (daftar pengampu). */
+  private function muatAnggotaBanyak($pengampu, int $semesterId): void
+  {
+    $rombelIds = $pengampu->pluck('rombel_id')->unique()->all();
+    if ($rombelIds === []) {
+      return;
+    }
+    $semua = RombelAnggota::with('siswa.registrasiTerbaru')
+      ->whereIn('rombel_id', $rombelIds)
+      ->where('semester_id', $semesterId)
+      ->get()
+      ->groupBy('rombel_id');
+    foreach ($rombelIds as $rombelId) {
+      $this->anggotaRombelCache[$rombelId . '|' . $semesterId] =
+        $semua->get($rombelId) ?? collect();
+    }
+  }
+
   /**
    * Siswa yang sudah TIDAK AKTIF di rombel ini: registrasi
    * terakhirnya bukan 'aktif' (keluar/pindah/lulus di tengah
@@ -537,10 +579,7 @@ class RaporNilaiController extends Controller
       return $this->nonAktifCache[$pengampu->id];
     }
     $hasil = [];
-    $anggota = RombelAnggota::with('siswa.registrasiTerbaru')
-      ->where('rombel_id', $pengampu->rombel_id)
-      ->where('semester_id', $pengampu->semester_id)
-      ->get();
+    $anggota = $this->anggotaRombel($pengampu);
     foreach ($anggota as $a) {
       $status = $a->siswa?->registrasiTerbaru?->status;
       if ($status !== null && $status !== 'aktif') {
@@ -747,10 +786,7 @@ class RaporNilaiController extends Controller
     }
 
     $hitung = [];
-    $anggota = RombelAnggota::with('siswa')
-      ->where('rombel_id', $pengampu->rombel_id)
-      ->where('semester_id', $pengampu->semester_id)
-      ->get();
+    $anggota = $this->anggotaRombel($pengampu);
     foreach ($anggota as $a) {
       $agama = $this->normAgama($a->siswa?->agama);
       if ($agama !== null) {
@@ -871,10 +907,7 @@ class RaporNilaiController extends Controller
     $hasil = [];
     $varian = $this->varianAgamaMaster($pengampu->mapping?->masterMapel);
     if ($varian !== null) {
-      $anggota = RombelAnggota::with('siswa')
-        ->where('rombel_id', $pengampu->rombel_id)
-        ->where('semester_id', $pengampu->semester_id)
-        ->get();
+      $anggota = $this->anggotaRombel($pengampu);
       foreach ($anggota as $a) {
         $agamaSiswa = $this->normAgama($a->siswa?->agama ?? null);
         if ($agamaSiswa !== null && $agamaSiswa !== $varian) {
