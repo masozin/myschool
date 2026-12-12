@@ -332,21 +332,40 @@
         <div class="table-responsive">
           <table class="table table-sm align-middle mb-0">
             <thead>
-              <tr><th style="width:11rem">Waktu</th><th style="width:16rem">Jenis</th><th>Nama Berkas</th><th style="width:9rem">Ukuran</th></tr>
+              <tr><th style="width:11rem">Waktu</th><th style="width:16rem">Jenis</th><th>Nama Berkas</th><th style="width:9rem">Ukuran</th><th class="text-end" style="width:12rem">Aksi</th></tr>
             </thead>
             <tbody>
               @foreach ($riwayat as $r)
+                @php($keDrive = str_starts_with($r['jenis'], 'Otomatis ke Drive') && ($r['nama'] ?? '-') !== '-')
+                @php($masihAda = !$keDrive || $driveBerkas === null || isset($driveBerkas[$r['nama']]))
                 <tr>
                   <td>{{ $r['waktu'] }}</td>
                   <td>{{ $r['jenis'] }}</td>
                   <td>{{ $r['nama'] }}</td>
                   <td>{{ $r['ukuran'] }}</td>
+                  <td class="text-end">
+                    @if ($keDrive && $masihAda)
+                      <a href="{{ route('backup-data.otomatis.drive.unduh', $r['nama']) }}" class="btn btn-sm btn-outline-primary">
+                        <i class="icon-base ri ri-download-line me-1"></i>Unduh
+                      </a>
+                      <form method="POST" action="{{ route('backup-data.otomatis.drive.hapus', $r['nama']) }}" class="d-inline"
+                            onsubmit="return confirm('Hapus berkas backup ini dari Google Drive? Tindakan ini tidak bisa dibatalkan.')">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="btn btn-sm btn-outline-danger">
+                          <i class="icon-base ri ri-delete-bin-line me-1"></i>Hapus
+                        </button>
+                      </form>
+                    @elseif ($keDrive)
+                      <span class="badge bg-label-secondary">Sudah tidak ada di Drive</span>
+                    @endif
+                  </td>
                 </tr>
               @endforeach
             </tbody>
           </table>
         </div>
-        <p class="text-muted mt-3 mb-0" style="font-size:.85rem">Riwayat ini hanya catatan kapan backup dibuat — berkasnya sendiri ada di perangkat tempat Admin mengunduhnya.</p>
+        <p class="text-muted mt-3 mb-0" style="font-size:.85rem">Riwayat ini catatan kapan backup dibuat. Berkas backup manual ada di perangkat tempat Admin mengunduhnya; berkas backup otomatis ada di Google Drive dan bisa diunduh/dihapus dari sini. Baris yang berkasnya sudah dihapus manual di Drive (atau oleh retensi) ditandai “Sudah tidak ada di Drive”.</p>
       @endif
     </div>
   </div>

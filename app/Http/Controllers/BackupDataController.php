@@ -89,7 +89,21 @@ class BackupDataController extends Controller
     $laporanRestore = $this->laporanRestoreTerakhir();
     $otomatis = \App\Models\BackupOtomatis::ambil();
 
-    return view('content.backup.index', compact('infoDb', 'infoBerkas', 'riwayat', 'snapshot', 'laporanRestore', 'otomatis'));
+    // Berkas backup yang masih ada di Drive (nama => id), agar
+    // riwayat bisa membedakan yang masih bisa diunduh/dihapus
+    // dari yang sudah dihapus manual di Drive. Null = keadaan
+    // tidak diketahui (Drive belum terhubung / gagal dibaca),
+    // tombol tetap ditampilkan dan galatnya muncul saat diklik.
+    $driveBerkas = null;
+    if ($otomatis->terhubungDrive()) {
+      try {
+        $driveBerkas = (new \App\Support\GoogleDriveBackup($otomatis))->daftarBackup();
+      } catch (\Throwable $e) {
+        $driveBerkas = null;
+      }
+    }
+
+    return view('content.backup.index', compact('infoDb', 'infoBerkas', 'riwayat', 'snapshot', 'laporanRestore', 'otomatis', 'driveBerkas'));
   }
 
   /** Unduh backup database saja: satu berkas .sql.gz. */
@@ -221,6 +235,52 @@ class BackupDataController extends Controller
     }
     [$sukses, $pesan] = \App\Support\BackupOtomatisRunner::jalankan($pengaturan);
     return back()->with($sukses ? 'success' : 'error', $pesan);
+  }
+
+  /** Nama berkas backup Drive yang sah untuk diunduh/dihapus. */
+  private function namaBackupDriveAman(string $nama): ?string
+  {
+    $nama = basename($nama);
+    return preg_match('/^myschool-[A-Za-z0-9._-]+$/', $nama) ? $nama : null;
+  }
+
+  /** Unduh satu berkas backup dari Google Drive. */
+  public function unduhDrive(string $nama)
+  {
+    $nama = $this->namaBackupDriveAman($nama);
+    $pengaturan = \App\Models\BackupOtomatis::ambil();
+    if (!$nama || !$pengaturan->terhubungDrive()) {
+      return back()->with('error', 'Berkas tidak sah atau Google Drive belum terhubung.');
+    }
+    File::ensureDirectoryExists($this->folderKerja());
+    $path = $this->folderKerja() . '/unduh-drive-' . $nama;
+    try {
+      $ada = (new \App\Support\GoogleDriveBackup($pengaturan))->unduhKeBerkas($nama, $path);
+    } catch (\Throwable $e) {
+      return back()->with('error', $e->getMessage());
+    }
+    if (!$ada) {
+      return back()->with('error', 'Berkas ' . $nama . ' sudah tidak ada di Drive (mungkin dihapus manual atau oleh retensi).');
+    }
+    return response()->download($path, $nama)->deleteFileAfterSend(true);
+  }
+
+  /** Hapus satu berkas backup dari Google Drive. */
+  public function hapusDrive(string $nama)
+  {
+    $nama = $this->namaBackupDriveAman($nama);
+    $pengaturan = \App\Models\BackupOtomatis::ambil();
+    if (!$nama || !$pengaturan->terhubungDrive()) {
+      return back()->with('error', 'Berkas tidak sah atau Google Drive belum terhubung.');
+    }
+    try {
+      $ada = (new \App\Support\GoogleDriveBackup($pengaturan))->hapusBerkas($nama);
+    } catch (\Throwable $e) {
+      return back()->with('error', $e->getMessage());
+    }
+    return back()->with('success', $ada
+      ? 'Berkas ' . $nama . ' dihapus dari Drive.'
+      : 'Berkas ' . $nama . ' memang sudah tidak ada di Drive.');
   }
 
   // ── Restore (keputusan pemilik 2026-12-12; rancangan

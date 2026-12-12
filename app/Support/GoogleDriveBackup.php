@@ -185,6 +185,88 @@ class GoogleDriveBackup
     return $dihapus;
   }
 
+  /**
+   * Daftar berkas backup di folder Drive: peta nama => id.
+   * Dipakai halaman Backup Data untuk menandai riwayat yang
+   * berkasnya masih ada (yang dihapus manual di Drive tidak
+   * lagi muncul di sini).
+   */
+  public function daftarBackup(): array
+  {
+    $token = $this->accessToken();
+    $folder = $this->folderId($token);
+    $daftar = Http::withToken($token)->timeout(60)->get('https://www.googleapis.com/drive/v3/files', [
+      'q' => "'{$folder}' in parents and trashed = false and name contains 'myschool-'",
+      'fields' => 'files(id,name)',
+      'orderBy' => 'createdTime desc',
+      'pageSize' => 100,
+    ]);
+    if (!$daftar->successful()) {
+      throw new \RuntimeException('Gagal membaca daftar backup di Drive: ' . $this->pesanGalat($daftar));
+    }
+    $peta = [];
+    foreach ($daftar->json('files') ?? [] as $b) {
+      $peta[$b['name']] = $b['id'];
+    }
+    return $peta;
+  }
+
+  /** Id berkas backup bernama persis $nama, atau null. */
+  private function idBerkas(string $token, string $nama): ?string
+  {
+    $folder = $this->folderId($token);
+    $aman = str_replace("'", "\\'", $nama);
+    $cari = Http::withToken($token)->timeout(60)->get('https://www.googleapis.com/drive/v3/files', [
+      'q' => "'{$folder}' in parents and trashed = false and name = '{$aman}'",
+      'fields' => 'files(id,name)',
+      'pageSize' => 1,
+    ]);
+    if (!$cari->successful()) {
+      throw new \RuntimeException('Gagal mencari berkas di Drive: ' . $this->pesanGalat($cari));
+    }
+    return $cari->json('files.0.id');
+  }
+
+  /**
+   * Unduh berkas backup $nama dari Drive ke $pathTujuan.
+   * False bila berkasnya sudah tidak ada di Drive.
+   */
+  public function unduhKeBerkas(string $nama, string $pathTujuan): bool
+  {
+    $token = $this->accessToken();
+    $id = $this->idBerkas($token, $nama);
+    if (!$id) {
+      return false;
+    }
+    $respons = Http::withToken($token)->timeout(300)
+      ->sink($pathTujuan)
+      ->get('https://www.googleapis.com/drive/v3/files/' . $id, ['alt' => 'media']);
+    if (!$respons->successful()) {
+      @unlink($pathTujuan);
+      throw new \RuntimeException('Gagal mengunduh berkas dari Drive: ' . $this->pesanGalat($respons));
+    }
+    return true;
+  }
+
+  /**
+   * Hapus berkas backup $nama dari Drive. False bila berkasnya
+   * memang sudah tidak ada.
+   */
+  public function hapusBerkas(string $nama): bool
+  {
+    $token = $this->accessToken();
+    $id = $this->idBerkas($token, $nama);
+    if (!$id) {
+      return false;
+    }
+    $hapus = Http::withToken($token)->timeout(60)
+      ->delete('https://www.googleapis.com/drive/v3/files/' . $id);
+    if (!$hapus->successful() && $hapus->status() !== 404) {
+      throw new \RuntimeException('Gagal menghapus berkas di Drive: ' . $this->pesanGalat($hapus));
+    }
+    return true;
+  }
+
   private function pesanGalat($respons): string
   {
     $pesan = $respons->json('error.message') ?? $respons->json('error_description') ?? $respons->json('error');
