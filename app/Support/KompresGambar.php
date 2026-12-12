@@ -51,15 +51,33 @@ class KompresGambar
     return $path;
   }
 
+  /**
+   * Kompres ulang berkas gambar yang sudah tersimpan di server
+   * (menu Kelola Penyimpanan). Mengembalikan isi JPEG, atau null
+   * bila tidak bisa diproses. Pemanggil yang memutuskan menulis
+   * hasilnya hanya bila lebih kecil dari berkas asal.
+   */
+  public static function kompresBerkas(string $path, int $maksSisi = 1600, int $kualitas = 82): ?string
+  {
+    if (!is_file($path)) {
+      return null;
+    }
+    return static::prosesPath($path, (int) filesize($path), $maksSisi, $kualitas, true);
+  }
+
   /** Isi JPEG terkompresi, atau null bila tidak bisa / tidak perlu diproses. */
   private static function proses(UploadedFile $file, int $maksSisi, int $kualitas): ?string
   {
-    if (!extension_loaded('gd')) {
-      return null;
-    }
-
     $pathAsli = $file->getRealPath();
     if (!$pathAsli) {
+      return null;
+    }
+    return static::prosesPath($pathAsli, (int) $file->getSize(), $maksSisi, $kualitas, false);
+  }
+
+  private static function prosesPath(string $pathAsli, int $ukuranAsli, int $maksSisi, int $kualitas, bool $paksa): ?string
+  {
+    if (!extension_loaded('gd')) {
       return null;
     }
 
@@ -106,7 +124,7 @@ class KompresGambar
     // perlu di-encode ulang — hasilnya hanya akan lebih buruk /
     // lebih besar, dan di shared hosting ini menghemat CPU server
     // (kasus umum: foto yang sudah dikompresi browser lebih dulu).
-    if ($skala >= 1.0 && $file->getSize() <= 1_500_000) {
+    if (!$paksa && $skala >= 1.0 && $ukuranAsli <= 1_500_000) {
       imagedestroy($sumber);
       return null;
     }

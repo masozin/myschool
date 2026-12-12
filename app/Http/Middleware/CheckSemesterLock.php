@@ -49,6 +49,7 @@ class CheckSemesterLock
     'surat-keluar',
     'pembaruan',
     'backup-data',
+    'penyimpanan',
     'up',
   ];
 

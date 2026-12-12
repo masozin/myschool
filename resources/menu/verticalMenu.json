@@ -592,6 +592,15 @@
       "roles": [
         "Admin"
       ]
+    },
+    {
+      "url": "/penyimpanan",
+      "icon": "menu-icon icon-base ri ri-hard-drive-line",
+      "name": "Kelola Penyimpanan",
+      "slug": "penyimpanan.index",
+      "roles": [
+        "Admin"
+      ]
     }
   ]
 }

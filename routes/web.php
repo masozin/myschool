@@ -40,6 +40,7 @@ use App\Http\Controllers\SekolahController;
 use App\Http\Controllers\SekolahLogoController;
 use App\Http\Controllers\PembaruanController;
 use App\Http\Controllers\BackupDataController;
+use App\Http\Controllers\PenyimpananController;
 use App\Http\Controllers\SekolahProfilController;
 use App\Http\Controllers\SemesterController;
 use App\Http\Controllers\SiswaController;
@@ -278,6 +279,23 @@ Route::controller(BackupDataController::class)
     Route::delete('/otomatis/drive/berkas/{nama}', 'hapusDrive')->name('otomatis.drive.hapus');
     Route::get('/snapshot/{nama}', 'unduhSnapshot')->name('snapshot.unduh');
     Route::delete('/snapshot/{nama}', 'hapusSnapshot')->name('snapshot.hapus');
+  });
+
+/*
+|--------------------------------------------------------------------------
+| KELOLA PENYIMPANAN (Admin) — pemakaian ruang berkas unggahan,
+| kompres ulang foto lama, bersih-bersih berkas sementara.
+| Path 'penyimpanan' dikecualikan dari kunci semester global.
+|--------------------------------------------------------------------------
+*/
+Route::controller(PenyimpananController::class)
+  ->prefix('penyimpanan')
+  ->name('penyimpanan.')
+  ->middleware(['auth:sanctum', 'role:Admin'])
+  ->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::post('/kompres-ulang', 'kompresUlang')->name('kompres-ulang');
+    Route::post('/bersihkan-sementara', 'bersihkanSementara')->name('bersihkan-sementara');
   });
 
 
