@@ -226,7 +226,10 @@
     {
       "name": "Rapor Kelas",
       "icon": "menu-icon icon-base ri ri-book-open-line",
-      "slug": "rapor.kelas",
+      "slug": [
+        "rapor.kelas",
+        "rapor.leger"
+      ],
       "url": "rapor/kelas",
       "roles": [
         "Admin",

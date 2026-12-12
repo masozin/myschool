@@ -109,10 +109,13 @@ class MenuServiceProvider extends ServiceProvider
           && !$user->hasAnyRole(['Admin', 'Operator Sekolah', 'Kepala Sekolah'])
         ) {
           $cabut = [];
-          if (!$this->guruAdalahWaliKelas($user)) {
-            $cabut[] = 'rapor.kelas';
-            $cabut[] = 'rapor.leger';
-          }
+          // Satu tempat saja (perintah pemilik 2026-12-12):
+          // wali kelas memakai Rapor Kelas di grup Wali Kelas
+          // dan leger dari tombol di halaman Rapor Kelas,
+          // jadi item dasarnya di grup eRapor dicabut; guru
+          // bukan wali memang tidak mendapat keduanya.
+          $cabut[] = 'rapor.kelas';
+          $cabut[] = 'rapor.leger';
           if (!$this->guruKoordinatorKoku($user)) {
             $cabut[] = 'rapor.koku.nilai';
           }
@@ -236,9 +239,13 @@ class MenuServiceProvider extends ServiceProvider
       (object) [
         'icon' => 'menu-icon icon-base ri ri-book-open-line',
         'name' => 'Rapor Kelas',
-        'slug' => 'rapor.kelas',
+        // Slug ganda: halaman leger (rapor.leger.*) ikut
+        // menyorot menu ini, karena leger kini hanya dibuka
+        // dari tombol di halaman Rapor Kelas.
+        'slug' => ['rapor.kelas', 'rapor.leger'],
         'url' => '/rapor/kelas',
         'url_check' => '/rapor/kelas',
+        'pintasan_wali' => true,
       ],
     ];
   }
@@ -449,10 +456,14 @@ class MenuServiceProvider extends ServiceProvider
    */
   private function cabutMenuSlug(array $menu, array $slugs): array
   {
-    $menu = array_values(array_filter(
-      $menu,
-      fn ($item) => !in_array($item->slug ?? '', $slugs, true)
-    ));
+    $menu = array_values(array_filter($menu, function ($item) use ($slugs) {
+      if (!empty($item->pintasan_wali)) {
+        return true;
+      }
+      $slugItem = $item->slug ?? '';
+      $slugItem = is_array($slugItem) ? $slugItem : [$slugItem];
+      return array_intersect($slugItem, $slugs) === [];
+    }));
 
     foreach ($menu as $item) {
       if (isset($item->submenu) && is_array($item->submenu)) {

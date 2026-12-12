@@ -35,7 +35,8 @@ class GeminiAi
     $prompt = self::aturan($mapel)
       . "Rapikan dua teks berikut menjadi kalimat rapor yang alami, hangat, dan mudah dipahami orang tua, "
       . "tanpa mengubah makna dan tanpa menambah capaian yang tidak tertulis. "
-      . "Tiap teks maksimal dua kalimat pendek. Jangan menyebut nama siswa. "
+      . "Teks tertinggi maksimal 30 kata, teks terendah maksimal 25 kata, "
+      . "tiap teks maksimal dua kalimat pendek. Jangan menyebut nama siswa. "
       // Aturan kata per tingkat (keputusan pemilik 2026-12-12):
       // beberapa pilihan kata per tingkat, tetapi perbedaan
       // antar tingkat harus selalu terasa dan tidak tertukar.
@@ -115,7 +116,8 @@ class GeminiAi
       $prompt = self::aturan($mapel)
         . "Rapikan teks deskripsi tiap siswa berikut menjadi kalimat rapor yang alami, hangat, "
         . "dan mudah dipahami orang tua, tanpa mengubah makna dan tanpa menambah capaian yang "
-        . "tidak tertulis. Tiap teks maksimal dua kalimat pendek. Jangan menyebut nama siswa. "
+        . "tidak tertulis. Teks tertinggi maksimal 30 kata, teks terendah maksimal 25 kata, "
+        . "tiap teks maksimal dua kalimat pendek. Jangan menyebut nama siswa. "
         . "Teks tertinggi memuat tingkat capaian; pertahankan tingkatnya persis dan awali dengan "
         . "salah satu pilihan kata sesuai tingkatnya:\n"
         . "- istimewa: 'Sangat terampil', 'Menonjol dalam', atau 'Luar biasa cakap'\n"
