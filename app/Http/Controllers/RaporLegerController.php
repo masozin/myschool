@@ -5,7 +5,14 @@ namespace App\Http\Controllers;
 use App\Exports\RaporLegerExport;
 use App\Models\Ptk;
 use App\Models\RaporFinalisasiRombel;
+use App\Models\RaporKokuKelompokAnggota;
+use App\Models\RaporKokurikulerNarasi;
+use App\Models\RaporNilai;
 use App\Models\RaporNilaiAkhir;
+use App\Models\RaporNilaiEkskul;
+use App\Models\RaporPelengkap;
+use App\Models\RaporPenilaian;
+use App\Models\RaporTandaCapaian;
 use App\Models\Rombel;
 use App\Models\RombelAnggota;
 use App\Models\Sekolah;
@@ -99,10 +106,17 @@ class RaporLegerController extends Controller
   /** Susun matriks leger satu rombel. */
   private function dataLeger(Rombel $rombel): array
   {
-    $anggota = RombelAnggota::with('siswa')
+    // Siswa aktif saja (keputusan pemilik 2026-12-12, menyamai
+    // halaman cetak rapor): nonaktif tidak tampil di leger
+    // layar maupun Excel, nilai tersimpannya tidak dihapus.
+    $anggota = RombelAnggota::with(['siswa', 'siswa.registrasiTerbaru'])
       ->where('rombel_id', $rombel->id)
       ->where('semester_id', $rombel->semester_id)
       ->get()
+      ->filter(function ($a) {
+        $status = $a->siswa?->registrasiTerbaru?->status;
+        return $status === null || $status === 'aktif';
+      })
       ->sortBy(fn ($a) => $a->siswa?->nama_siswa ?? '')
       ->values();
 
@@ -222,6 +236,11 @@ class RaporLegerController extends Controller
     return view('content.rapor.leger', array_merge(compact('semester', 'rombel'), $data));
   }
 
+  /**
+   * Unduh leger Excel banyak sheet (keputusan pemilik
+   * 2026-12-12): Leger Rapor, Kehadiran, Ekskul, Kokurikuler,
+   * lalu rincian sumatif per mata pelajaran.
+   */
   public function excel(int $rombelId)
   {
     $this->pastikanAkses();
@@ -230,20 +249,33 @@ class RaporLegerController extends Controller
     if (!$rombel) {
       abort(404, 'Rombel tidak ditemukan atau bukan bimbingan Anda.');
     }
+    $rombel->loadMissing(['ptk', 'sekolah.detailTerbaru']);
     $data = $this->dataLeger($rombel);
-    $sudahFinalisasiExcel = RaporFinalisasiRombel::where('rombel_id', $rombel->id)
+    $anggota = $data['anggota'];
+    $anggotaIds = $anggota->pluck('id')->all();
+    $sudahFinalisasi = RaporFinalisasiRombel::where('rombel_id', $rombel->id)
       ->where('semester_id', $semester->id)->exists();
 
+    $namaSekolah = $rombel->sekolah?->detailTerbaru?->nama_sekolah ?? '';
+    $kepala = fn (string $judul) => array_filter([
+      $judul,
+      $namaSekolah,
+      'Kelas ' . $rombel->nama_rombel . ' — Semester ' . ($semester?->semester ?? '')
+        . ' Tahun Pelajaran ' . ($semester?->tahun_pelajaran ?? ''),
+      'Wali Kelas: ' . ($rombel->ptk?->nama_ptk ?? '-'),
+    ]);
+
+    $sheets = [];
+
+    // ── 1. Leger Rapor ────────────────────────────────────────
     $headings = array_merge(
       ['No', 'Nama Siswa'],
-      $data['kolom']->map(fn ($m) => $m->nama_singkat ?: $m->nama)->all(),
+      $data['kolom']->map(fn ($m) => $m->nama)->all(),
       ['Jumlah', 'Rata-rata', 'Peringkat', 'Status']
     );
     $rows = [];
-    $no = 0;
-    foreach ($data['anggota'] as $a) {
-      $no++;
-      $row = [$no, $a->siswa?->nama_siswa ?? '-'];
+    foreach ($anggota as $i => $a) {
+      $row = [$i + 1, $a->siswa?->nama_siswa ?? '-'];
       foreach ($data['kolom'] as $m) {
         $v = $data['matriks'][$a->id][$m->id] ?? null;
         $row[] = $v === null ? '' : (int) round((float) $v);
@@ -251,25 +283,231 @@ class RaporLegerController extends Controller
       $row[] = $data['jumlahSiswa'][$a->id] === null ? '' : (int) round($data['jumlahSiswa'][$a->id]);
       $row[] = $data['rataSiswa'][$a->id] === null ? '' : round($data['rataSiswa'][$a->id], 2);
       $row[] = $data['peringkat'][$a->id] ?? '';
-      // Status eksplisit di ekspor (audit kesiapan 2026-12-02):
-      // leger campuran Draf+Final tidak boleh beredar seolah
-      // hasil akhir tanpa penanda.
       $row[] = !isset($data['statusFinal'][$a->id])
         ? 'Belum ada nilai'
-        : ($data['statusFinal'][$a->id] ? ($sudahFinalisasiExcel ? 'FINAL' : 'Dikirim') : 'Draf');
+        : ($data['statusFinal'][$a->id] ? ($sudahFinalisasi ? 'FINAL' : 'Dikirim') : 'Draf');
       $rows[] = $row;
     }
     $rataRow = ['', 'Rata-rata Kelas'];
     foreach ($data['kolom'] as $m) {
       $rataRow[] = $data['rataMapel'][$m->id] === null ? '' : round($data['rataMapel'][$m->id], 2);
     }
-    $rataRow = array_merge($rataRow, ['', '', '', '']);
-    $rows[] = $rataRow;
+    $rows[] = array_merge($rataRow, ['', '', '', '']);
+    $jumlahKolom = count($headings);
+    $sheets[] = [
+      'nama' => 'Leger Rapor',
+      'judul' => $kepala('LEGER NILAI RAPOR'),
+      'headings' => $headings,
+      'rows' => $rows,
+      'widths' => array_merge([6, 34], array_fill(0, $data['kolom']->count(), 13), [11, 12, 11, 16]),
+      'tengah' => array_merge([0], range(2, $jumlahKolom - 1)),
+      'desimal' => array_merge(
+        $data['kolom']->isEmpty() ? [] : range(2, 1 + $data['kolom']->count()),
+        [$jumlahKolom - 3]
+      ),
+      'statusKolom' => $jumlahKolom - 1,
+      'footer' => true,
+    ];
 
-    $judul = 'Leger ' . $rombel->nama_rombel . ' — ' . ($semester?->semester ?? '')
-      . ' ' . ($semester?->tahun_pelajaran ?? '');
+    // ── 2. Kehadiran ──────────────────────────────────────────
+    $pelengkap = RaporPelengkap::where('semester_id', $semester->id)
+      ->whereIn('anggota_rombel_id', $anggotaIds)->get()
+      ->keyBy('anggota_rombel_id');
+    $rows = [];
+    foreach ($anggota as $i => $a) {
+      $p = $pelengkap[$a->id] ?? null;
+      $rows[] = [
+        $i + 1,
+        $a->siswa?->nama_siswa ?? '-',
+        $p?->hadir_sakit ?? '',
+        $p?->hadir_izin ?? '',
+        $p?->hadir_alpa ?? '',
+        $p?->catatan_wali ?? '',
+      ];
+    }
+    $sheets[] = [
+      'nama' => 'Kehadiran',
+      'judul' => $kepala('LEGER KEHADIRAN'),
+      'headings' => ['No', 'Nama Siswa', 'Sakit', 'Izin', 'Tanpa Keterangan', 'Catatan Wali Kelas'],
+      'rows' => $rows,
+      'widths' => [6, 34, 12, 12, 18, 70],
+      'tengah' => [0, 2, 3, 4],
+      'bungkus' => [5],
+    ];
+
+    // ── 3. Ekskul ─────────────────────────────────────────────
+    $nilaiEkskul = RaporNilaiEkskul::with('ekskul')
+      ->where('semester_id', $semester->id)
+      ->whereIn('anggota_rombel_id', $anggotaIds)->get();
+    $daftarEkskul = $nilaiEkskul->map(fn ($n) => $n->ekskul)->filter()
+      ->unique('id')->sortBy(fn ($e) => ($e->urutan ?? 99) . $e->nama)->values();
+    $petaEkskul = [];
+    foreach ($nilaiEkskul as $n) {
+      $petaEkskul[$n->anggota_rombel_id][$n->ekskul_id] = $n;
+    }
+    $headings = ['No', 'Nama Siswa'];
+    $widths = [6, 34];
+    foreach ($daftarEkskul as $e) {
+      $headings[] = $e->nama . ' (Predikat)';
+      $headings[] = $e->nama . ' (Keterangan)';
+      $widths[] = 16;
+      $widths[] = 44;
+    }
+    $rows = [];
+    foreach ($anggota as $i => $a) {
+      $row = [$i + 1, $a->siswa?->nama_siswa ?? '-'];
+      foreach ($daftarEkskul as $e) {
+        $n = $petaEkskul[$a->id][$e->id] ?? null;
+        $row[] = $n?->predikat ?? '';
+        $row[] = $n?->keterangan ?? '';
+      }
+      $rows[] = $row;
+    }
+    $sheets[] = [
+      'nama' => 'Ekskul',
+      'judul' => $kepala('LEGER EKSTRAKURIKULER'),
+      'headings' => $headings,
+      'rows' => $rows,
+      'widths' => $widths,
+      'tengah' => array_merge([0], $daftarEkskul->keys()->map(fn ($k) => 2 + $k * 2)->all()),
+      'bungkus' => $daftarEkskul->keys()->map(fn ($k) => 3 + $k * 2)->all(),
+    ];
+
+    // ── 4. Kokurikuler ────────────────────────────────────────
+    $narasi = RaporKokurikulerNarasi::where('semester_id', $semester->id)
+      ->whereIn('anggota_rombel_id', $anggotaIds)->get()
+      ->keyBy('anggota_rombel_id');
+    $kelompokAnggota = RaporKokuKelompokAnggota::with('kelompok.kegiatan')
+      ->whereIn('anggota_rombel_id', $anggotaIds)->get()
+      ->groupBy('anggota_rombel_id');
+    $rows = [];
+    foreach ($anggota as $i => $a) {
+      $kelompok = collect($kelompokAnggota[$a->id] ?? [])
+        ->map(fn ($ka) => $ka->kelompok)->filter();
+      $namaKelompok = $kelompok->map(fn ($k) => $k->nama)->implode('; ');
+      $kegiatan = $kelompok->flatMap(fn ($k) => $k->kegiatan)
+        ->map(fn ($k) => $k->nama)->unique()->implode('; ');
+      $rows[] = [
+        $i + 1,
+        $a->siswa?->nama_siswa ?? '-',
+        $namaKelompok,
+        $kegiatan,
+        $narasi[$a->id]?->narasi ?? '',
+      ];
+    }
+    $sheets[] = [
+      'nama' => 'Kokurikuler',
+      'judul' => $kepala('LEGER KOKURIKULER'),
+      'headings' => ['No', 'Nama Siswa', 'Kelompok', 'Kegiatan', 'Deskripsi'],
+      'rows' => $rows,
+      'widths' => [6, 34, 30, 40, 90],
+      'tengah' => [0],
+      'bungkus' => [2, 3, 4],
+    ];
+
+    // ── 5. Rincian sumatif per mata pelajaran ─────────────────
+    // Pengampu tiap kolom mapel (dari baris nilai akhir).
+    $pengampuPerMapel = RaporNilaiAkhir::whereIn('anggota_rombel_id', $anggotaIds)
+      ->whereNotNull('pengampu_id')->get()
+      ->groupBy('mapel_master_id')
+      ->map(fn ($g) => $g->first()->pengampu_id);
+    $pengampuIds = $pengampuPerMapel->values()->unique()->all();
+
+    $penilaianPerPengampu = RaporPenilaian::whereIn('pengampu_id', $pengampuIds)
+      ->orderBy('urutan')->orderBy('id')->get()->groupBy('pengampu_id');
+    $nilaiSumatif = RaporNilai::whereIn('pengampu_id', $pengampuIds)
+      ->where('jenis', 'sumatif')->whereNotNull('penilaian_id')
+      ->whereIn('anggota_rombel_id', $anggotaIds)->get();
+    $petaSumatif = [];
+    foreach ($nilaiSumatif as $n) {
+      $petaSumatif[$n->pengampu_id][$n->anggota_rombel_id][$n->penilaian_id] = $n->nilai;
+    }
+    $petaSa = [];
+    foreach (RaporNilai::whereIn('pengampu_id', $pengampuIds)
+      ->where('jenis', 'sumatif_akhir')
+      ->whereIn('anggota_rombel_id', $anggotaIds)->get() as $n) {
+      $petaSa[$n->pengampu_id][$n->anggota_rombel_id] = $n->nilai;
+    }
+    $petaTanda = [];
+    foreach (RaporTandaCapaian::whereIn('pengampu_id', $pengampuIds)
+      ->whereIn('anggota_rombel_id', $anggotaIds)->get() as $t) {
+      $petaTanda[$t->pengampu_id][$t->anggota_rombel_id][$t->penilaian_id] = $t->tanda;
+    }
+    $warnaTanda = [
+      'peningkatan' => 'F8CBAD',
+      'cukup' => 'FFE699',
+      'baik' => 'BDD7EE',
+      'sangat_baik' => 'C6EFCE',
+      'istimewa' => 'E2CBF5',
+    ];
+
+    $namaSheetTerpakai = collect($sheets)->pluck('nama')->all();
+    foreach ($data['kolom'] as $m) {
+      $pengampuId = $pengampuPerMapel[$m->id] ?? null;
+      if (!$pengampuId) {
+        continue;
+      }
+      $penilaians = collect($penilaianPerPengampu[$pengampuId] ?? []);
+      $headings = ['No', 'Nama Siswa'];
+      foreach ($penilaians as $j => $pen) {
+        $teks = trim((string) ($pen->target_teks ?? ''));
+        $headings[] = 'TP ' . ($j + 1) . ($teks !== '' ? ': ' . $teks : '')
+          . ($pen->batas !== null ? ' (batas ' . rtrim(rtrim(number_format((float) $pen->batas, 2, '.', ''), '0'), '.') . ')' : '');
+      }
+      $headings[] = 'Sumatif Akhir';
+      $headings[] = 'Nilai Akhir';
+
+      $rows = [];
+      $selWarna = [];
+      foreach ($anggota as $i => $a) {
+        $row = [$i + 1, $a->siswa?->nama_siswa ?? '-'];
+        foreach ($penilaians as $j => $pen) {
+          $v = $petaSumatif[$pengampuId][$a->id][$pen->id] ?? null;
+          $row[] = $v === null ? '' : (int) round((float) $v);
+          $tanda = $petaTanda[$pengampuId][$a->id][$pen->id] ?? null;
+          if ($tanda && isset($warnaTanda[$tanda])) {
+            $selWarna[$i . ':' . (2 + $j)] = $warnaTanda[$tanda];
+          }
+        }
+        $sa = $petaSa[$pengampuId][$a->id] ?? null;
+        $row[] = $sa === null ? '' : (int) round((float) $sa);
+        $na = $data['matriks'][$a->id][$m->id] ?? null;
+        $row[] = $na === null ? '' : (int) round((float) $na);
+        $rows[] = $row;
+      }
+
+      $namaSheet = $this->namaSheetAman($m->nama_singkat ?: $m->nama, $namaSheetTerpakai);
+      $namaSheetTerpakai[] = $namaSheet;
+      $sheets[] = [
+        'nama' => $namaSheet,
+        'judul' => array_merge($kepala('RINCIAN NILAI ' . mb_strtoupper($m->nama)), [
+          'Sel berwarna = tanda capaian diubah manual oleh guru '
+            . '(merah Perlu Peningkatan, kuning Cukup, biru Baik, hijau Sangat Baik, ungu Istimewa).',
+        ]),
+        'headings' => $headings,
+        'rows' => $rows,
+        'widths' => array_merge([6, 34], array_fill(0, $penilaians->count(), 16), [15, 13]),
+        'tengah' => array_merge([0], range(2, count($headings) - 1)),
+        'selWarna' => $selWarna,
+      ];
+    }
+
     $namaFile = 'leger-' . strtolower(preg_replace('/[^a-z0-9]+/i', '-', $rombel->nama_rombel)) . '.xlsx';
 
-    return Excel::download(new RaporLegerExport($judul, $headings, $rows), $namaFile);
+    return Excel::download(new RaporLegerExport($sheets), $namaFile);
+  }
+
+  /** Nama sheet Excel yang sah dan belum terpakai. */
+  private function namaSheetAman(string $nama, array $terpakai): string
+  {
+    $nama = trim(preg_replace('/[\[\]:*?\/\\\\]/', ' ', $nama));
+    $nama = mb_substr($nama !== '' ? $nama : 'Mapel', 0, 31);
+    $dasar = $nama;
+    $n = 2;
+    while (in_array($nama, $terpakai, true)) {
+      $akhiran = ' (' . $n++ . ')';
+      $nama = mb_substr($dasar, 0, 31 - mb_strlen($akhiran)) . $akhiran;
+    }
+    return $nama;
   }
 }
