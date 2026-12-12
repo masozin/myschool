@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\AbsenPengaturan;
 use App\Models\AbsenPtk;
+use App\Models\KalenderPendidikan;
 use App\Models\Sekolah;
 use App\Models\User;
 use Carbon\Carbon;
@@ -87,6 +88,88 @@ class AbsenLayanan
     }
 
     return null;
+  }
+
+
+  /**
+   * Hari libur pada tanggal ini untuk sekolah tersebut,
+   * disaring sama seperti presensi siswa: libur Kalender
+   * Pendidikan (global, tanpa sekolah — pola
+   * PresensiLayanan::liburPada) dan hari libur mingguan
+   * sekolah dari profil/detail sekolah (libur_mingguan,
+   * bawaan Minggu bila belum diatur). Null bila hari kerja.
+   *
+   * @return ?array{jenis: string, nama: string, pesan: string}
+   */
+  public static function liburPada(?int $sekolahId, Carbon $tanggal): ?array
+  {
+    $kaldik = KalenderPendidikan::where('is_libur', true)
+      ->whereDate('tanggal_mulai', '<=', $tanggal)
+      ->whereDate('tanggal_selesai', '>=', $tanggal)
+      ->first();
+
+    if ($kaldik) {
+      return [
+        'jenis' => 'kaldik',
+        'nama' => $kaldik->kegiatan,
+        'pesan' => 'Hari ini hari libur (' . $kaldik->kegiatan . '). Absen guru tidak dapat dilakukan.',
+      ];
+    }
+
+    $namaHari = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'][$tanggal->dayOfWeek];
+    $liburNama = $sekolahId
+      ? Sekolah::with('detailTerbaru')->find($sekolahId)?->detailTerbaru?->libur_mingguan
+      : null;
+    $liburNama = is_array($liburNama) && $liburNama ? $liburNama : ['Minggu'];
+
+    if (in_array($namaHari, $liburNama, true)) {
+      return [
+        'jenis' => 'mingguan',
+        'nama' => 'Libur mingguan (' . $namaHari . ')',
+        'pesan' => 'Hari ini hari libur mingguan sekolah (' . $namaHari . ') — absen guru tidak dapat dilakukan.',
+      ];
+    }
+
+    return null;
+  }
+
+  /**
+   * Peta tanggal libur dalam rentang untuk rekap:
+   * 'Y-m-d' => nama liburnya. Kaldik menang atas libur
+   * mingguan pada tanggal yang sama.
+   *
+   * @return array<string, string>
+   */
+  public static function petaLibur(?int $sekolahId, Carbon $awal, Carbon $akhir): array
+  {
+    $peta = [];
+
+    $liburNama = $sekolahId
+      ? Sekolah::with('detailTerbaru')->find($sekolahId)?->detailTerbaru?->libur_mingguan
+      : null;
+    $liburNama = is_array($liburNama) && $liburNama ? $liburNama : ['Minggu'];
+    $namaHari = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+
+    for ($t = $awal->copy()->startOfDay(); $t->lte($akhir); $t->addDay()) {
+      if (in_array($namaHari[$t->dayOfWeek], $liburNama, true)) {
+        $peta[$t->format('Y-m-d')] = 'Libur mingguan (' . $namaHari[$t->dayOfWeek] . ')';
+      }
+    }
+
+    $kaldik = KalenderPendidikan::where('is_libur', true)
+      ->whereDate('tanggal_mulai', '<=', $akhir)
+      ->whereDate('tanggal_selesai', '>=', $awal)
+      ->get();
+
+    foreach ($kaldik as $k) {
+      $mulai = Carbon::parse($k->tanggal_mulai)->startOfDay()->max($awal->copy()->startOfDay());
+      $selesai = Carbon::parse($k->tanggal_selesai)->startOfDay()->min($akhir->copy()->startOfDay());
+      for ($t = $mulai; $t->lte($selesai); $t->addDay()) {
+        $peta[$t->format('Y-m-d')] = $k->kegiatan;
+      }
+    }
+
+    return $peta;
   }
 
   /** Baris absensi PTK pada tanggal server hari ini. */

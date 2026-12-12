@@ -58,6 +58,14 @@
       </div>
     </div>
 
+    @if ($liburTanggal)
+      <div class="alert alert-info" role="alert">
+        <i class="icon-base ri ri-calendar-event-line me-1"></i>
+        Tanggal ini hari libur ({{ $liburTanggal }}) — guru tidak dituntut absen.
+        Catatan yang terlanjur tercatat tetap tampil apa adanya.
+      </div>
+    @endif
+
     <div class="card">
       <div class="table-responsive text-nowrap">
         <table class="table table-hover mb-0">
@@ -94,8 +102,13 @@
                     <span class="badge bg-label-success">Tepat</span>
                   @elseif ($absen?->jam_masuk)
                     <span class="badge bg-label-secondary">Hadir</span>
+                  @elseif ($r['libur'])
+                    <span class="badge bg-label-info" title="{{ $r['libur'] }}">Libur</span>
                   @else
                     <span class="badge bg-label-secondary">Belum Absen</span>
+                  @endif
+                  @if ($r['libur'] && $absen?->jam_masuk)
+                    <span class="badge bg-label-info" title="{{ $r['libur'] }}">Hari Libur</span>
                   @endif
                 </td>
                 <td>
@@ -128,7 +141,11 @@
           Tanda <strong>Pernah Dicoba</strong> berarti ada percobaan absen dengan lokasi palsu
           (fake GPS) pada hari itu — percobaannya ditolak dan tidak tercatat sebagai jam absen.
           @if ($mode === 'tanggal')
-            PTK yang belum absen tetap tampil pada daftar ini.
+            PTK yang belum absen tetap tampil pada daftar ini,
+            kecuali hari libur yang ditandai <strong>Libur</strong>.
+          @else
+            Hari libur tidak menuntut kehadiran; catatan yang terlanjur
+            tercatat pada hari libur tetap tampil berpenanda <strong>Hari Libur</strong>.
           @endif
         </small>
       </div>

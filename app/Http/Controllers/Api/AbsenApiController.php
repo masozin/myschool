@@ -11,8 +11,11 @@ use Illuminate\Support\Facades\Validator;
 
 /**
  * API Absen Guru geofence untuk aplikasi mobile. Kontrak:
- * - GET  /api/absen/status  -> {aktif, sekolah|null, hari_ini|null, pesan?}
- *   Sekolah tanpa fitur absen-guru: aktif=false + pesan penjelasan.
+ * - GET  /api/absen/status  -> {aktif, sekolah|null, hari_ini|null,
+ *   libur|null, pesan?} Sekolah tanpa fitur absen-guru:
+ *   aktif=false + pesan penjelasan. Hari libur (Kalender
+ *   Pendidikan / libur mingguan sekolah): libur terisi
+ *   {jenis, nama, pesan} dan POST ditolak 422.
  * - POST /api/absen/masuk   -> {message, hari_ini} / 422 {message, jarak_meter}
  * - POST /api/absen/pulang  -> sama dengan masuk
  * Posisi dikirim aplikasi; jarak, jam, dan status selalu
@@ -32,16 +35,25 @@ class AbsenApiController extends Controller
         'aktif' => false,
         'sekolah' => null,
         'hari_ini' => null,
+        'libur' => null,
         'pesan' => $konteks['galat'],
       ]);
     }
 
     $pengaturan = $konteks['pengaturan'];
+    // Hari libur disaring sama seperti presensi siswa;
+    // 'aktif' tetap menyatakan pengaturan sekolah siap,
+    // field 'libur' yang menyatakan hari ini tidak absen.
+    // Aplikasi lama mengabaikan field ini dan menerima
+    // penolakan terbaca saat POST.
+    $libur = AbsenLayanan::liburPada($konteks['sekolah_id'], Carbon::today());
 
     return response()->json([
       'aktif' => $pengaturan?->siap() ?? false,
       'sekolah' => AbsenLayanan::ringkasanSekolah($pengaturan, $konteks['sekolah_id']),
       'hari_ini' => AbsenLayanan::ringkasanHari(AbsenLayanan::hariIni((int) $konteks['ptk']->id)),
+      'libur' => $libur,
+      'pesan' => $libur['pesan'] ?? null,
     ]);
   }
 
@@ -84,6 +96,13 @@ class AbsenApiController extends Controller
 
     if ($pesan = AbsenLayanan::penolakanPengaturan($pengaturan)) {
       return $this->gagal($pesan);
+    }
+
+    // Hari libur Kalender Pendidikan / libur mingguan
+    // sekolah: absen ditolak sebelum apa pun dicatat,
+    // termasuk tanda lokasi palsu.
+    if ($libur = AbsenLayanan::liburPada($konteks['sekolah_id'], Carbon::today())) {
+      return $this->gagal($libur['pesan']);
     }
 
     $ptk = $konteks['ptk'];

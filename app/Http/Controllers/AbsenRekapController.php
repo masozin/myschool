@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AbsenPtk;
 use App\Models\Ptk;
 use App\Models\Sekolah;
+use App\Support\AbsenLayanan;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -18,6 +19,9 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx as XlsxWriter;
  * ketepatan, dan tanda percobaan lokasi palsu.
  * Saringan per tanggal (semua PTK aktif, yang belum absen
  * tetap tampil) atau per bulan (baris absensi tercatat).
+ * Hari libur Kalender Pendidikan / libur mingguan sekolah
+ * ditandai Libur, bukan Belum Absen; catatan yang terlanjur
+ * tercatat pada hari libur tetap tampil apa adanya.
  */
 class AbsenRekapController extends Controller
 {
@@ -47,7 +51,8 @@ class AbsenRekapController extends Controller
 
   /**
    * Data rekap bersama halaman + Excel.
-   * Baris: ['ptk' => Ptk, 'absen' => ?AbsenPtk].
+   * Baris: ['ptk' => Ptk, 'absen' => ?AbsenPtk,
+   * 'libur' => ?string nama libur tanggal baris itu].
    */
   private function kumpulkan(Request $request): array
   {
@@ -74,6 +79,18 @@ class AbsenRekapController extends Controller
 
     $baris = collect();
 
+    // Peta libur rentang yang sedang disaring, untuk
+    // menandai Libur (bukan Belum Absen) dan catatan
+    // yang terlanjur tercatat pada hari libur.
+    $petaLibur = $sekolahId
+      ? AbsenLayanan::petaLibur(
+        $sekolahId,
+        $mode === 'bulan' ? $bulan->copy()->startOfMonth() : $tanggal->copy(),
+        $mode === 'bulan' ? $bulan->copy()->endOfMonth() : $tanggal->copy()
+      )
+      : [];
+    $liburTanggal = $petaLibur[$tanggal->format('Y-m-d')] ?? null;
+
     if ($sekolahId && $mode === 'tanggal') {
       $absenPerPtk = AbsenPtk::where('sekolah_id', $sekolahId)
         ->whereDate('tanggal', $tanggal)
@@ -84,7 +101,7 @@ class AbsenRekapController extends Controller
         ->where('status', 'aktif')
         ->orderBy('nama_ptk')
         ->get()
-        ->map(fn($ptk) => ['ptk' => $ptk, 'absen' => $absenPerPtk->get($ptk->id)]);
+        ->map(fn($ptk) => ['ptk' => $ptk, 'absen' => $absenPerPtk->get($ptk->id), 'libur' => $liburTanggal]);
     } elseif ($sekolahId) {
       $baris = AbsenPtk::with('ptk')
         ->where('sekolah_id', $sekolahId)
@@ -93,7 +110,11 @@ class AbsenRekapController extends Controller
         ->get()
         ->sortBy(fn($a) => $a->tanggal->format('Y-m-d') . '|' . ($a->ptk?->nama_ptk ?? ''))
         ->values()
-        ->map(fn($absen) => ['ptk' => $absen->ptk, 'absen' => $absen]);
+        ->map(fn($absen) => [
+          'ptk' => $absen->ptk,
+          'absen' => $absen,
+          'libur' => $petaLibur[$absen->tanggal->format('Y-m-d')] ?? null,
+        ]);
     }
 
     return [
@@ -102,10 +123,35 @@ class AbsenRekapController extends Controller
       'tanggal' => $tanggal,
       'bulan' => $bulan,
       'baris' => $baris,
+      'liburTanggal' => $mode === 'tanggal' ? $liburTanggal : null,
       'labelPeriode' => $mode === 'bulan'
         ? $bulan->translatedFormat('F Y')
         : $tanggal->translatedFormat('l, d F Y'),
     ];
+  }
+
+
+  /**
+   * Label status satu baris rekap/Excel. Hari libur tanpa
+   * catatan jam tampil Libur, bukan Belum Absen; catatan
+   * yang terlanjur ada pada hari libur tetap berlabel
+   * statusnya, ditambah penanda (Hari Libur).
+   */
+  private static function labelStatus(?AbsenPtk $absen, ?string $libur): string
+  {
+    $label = match (true) {
+      $absen?->status === 'terlambat' => 'Terlambat',
+      $absen?->status === 'tepat' => 'Tepat',
+      (bool) $absen?->jam_masuk => 'Hadir',
+      $libur !== null => 'Libur',
+      default => 'Belum Absen',
+    };
+
+    if ($libur !== null && $absen?->jam_masuk) {
+      $label .= ' (Hari Libur)';
+    }
+
+    return $label;
   }
 
   public function index(Request $request)
@@ -139,7 +185,7 @@ class AbsenRekapController extends Controller
         $absen?->jarak_masuk_meter,
         $absen?->jam_pulang ? substr($absen->jam_pulang, 0, 5) : '-',
         $absen?->jarak_pulang_meter,
-        $absen?->status === 'terlambat' ? 'Terlambat' : ($absen?->status === 'tepat' ? 'Tepat' : '-'),
+        self::labelStatus($absen, $r['libur'] ?? null),
         $absen?->adaLokasiPalsu() ? 'Ya' : '-',
       ]], null, 'A' . $nomorBaris);
       $nomorBaris++;
