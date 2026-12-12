@@ -157,8 +157,10 @@ class GeminiAi
   public static function rapikanNarasiKoku(string $kunci, string $model, string $teks): string
   {
     $prompt = "Anda membantu guru SD Indonesia menulis deskripsi kokurikuler pada rapor Kurikulum Merdeka.\n"
-      . "Rapikan teks berikut menjadi kalimat rapor yang alami, hangat, dan mudah dipahami orang tua, "
-      . "tanpa mengubah makna dan tanpa mengubah tingkat perkembangan yang tersirat, "
+      . "Susun ulang teks berikut menjadi narasi rapor yang hidup, alami, hangat, dan mudah "
+      . "dipahami orang tua: ubah susunan dan pilihan katanya, gabungkan kalimat yang berulang "
+      . "pola 'Pada dimensi...' menjadi alur yang mengalir, jangan sekadar menyalin teks aslinya. "
+      . "Isi tidak berubah: tingkat perkembangan tiap dimensi tetap persis, "
       . "tanpa menambah hal yang tidak tertulis dan tanpa memangkas isi: sebutkan semua dimensi, "
       . "subdimensi, dan kegiatan yang tertulis. Tanpa batas jumlah kata. "
       . "Jangan menyebut nama siswa.\n"
@@ -194,8 +196,10 @@ class GeminiAi
         $daftar .= "ID {$id}\nTeks: {$teks}\n\n";
       }
       $prompt = "Anda membantu guru SD Indonesia menulis deskripsi kokurikuler pada rapor Kurikulum Merdeka.\n"
-        . "Rapikan teks tiap siswa berikut menjadi kalimat rapor yang alami, hangat, dan mudah "
-        . "dipahami orang tua, tanpa mengubah makna dan tingkat perkembangan yang tersirat, "
+        . "Susun ulang teks tiap siswa berikut menjadi narasi rapor yang hidup, alami, hangat, dan mudah "
+        . "dipahami orang tua: ubah susunan dan pilihan katanya, gabungkan kalimat yang berulang "
+        . "pola 'Pada dimensi...' menjadi alur yang mengalir, jangan sekadar menyalin teks aslinya. "
+        . "Isi tidak berubah: tingkat perkembangan tiap dimensi tetap persis, "
         . "tanpa menambah hal yang tidak tertulis dan tanpa memangkas isi: sebutkan semua dimensi, "
         . "subdimensi, dan kegiatan yang tertulis. Tanpa batas jumlah kata. Jangan menyebut nama siswa.\n"
         . "Jawab HANYA JSON array persis bentuk ini: [{\"id\": 1, \"teks\": \"...\"}]\n\n"

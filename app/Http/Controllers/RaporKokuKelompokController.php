@@ -8,6 +8,8 @@ use App\Models\Ptk;
 use App\Models\RaporKokuKelompok;
 use App\Models\RaporFinalisasiRombel;
 use App\Models\RaporKokuKelompokAnggota;
+use App\Models\RaporKokuNilai;
+use App\Models\RaporKokurikulerNarasi;
 use App\Models\Rombel;
 use App\Models\RombelAnggota;
 use App\Models\Sekolah;
@@ -156,7 +158,11 @@ class RaporKokuKelompokController extends Controller
     if ($this->kelompokTerkunci($kelompok)) {
       return back()->with('error', 'Kelompok ini tidak bisa dihapus: ada rombel anggotanya yang rapornya sudah difinalisasi, dan menghapus kelompok akan menghapus nilai kokurikuler siswanya. Buka kunci finalisasi rombel terkait dulu bila memang harus dihapus.');
     }
+    $anggotaBernilai = RaporKokuNilai::whereIn(
+      'kegiatan_id', $kelompok->kegiatan()->pluck('id')->all()
+    )->pluck('anggota_rombel_id')->all();
     $kelompok->delete();
+    RaporKokurikulerNarasi::tandaiNilaiBerubah($anggotaBernilai, (int) $kelompok->semester_id);
 
     return back()->with('success', 'Kelompok kokurikuler dihapus beserta kegiatan & nilainya.');
   }

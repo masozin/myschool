@@ -262,7 +262,10 @@ class RaporKokuNilaiController extends Controller
     if ($this->kelompokTerkunciStruktur($kelompok)) {
       return back()->with('error', 'Kegiatan ini tidak bisa dihapus: kelompoknya memiliki anggota dari rombel yang rapornya sudah difinalisasi, dan menghapus kegiatan akan menghapus nilai kokurikuler siswanya. Buka kunci finalisasi rombel terkait dulu bila memang harus dihapus.');
     }
+    $anggotaBernilai = RaporKokuNilai::where('kegiatan_id', $kegiatan->id)
+      ->pluck('anggota_rombel_id')->all();
     $kegiatan->delete();
+    RaporKokurikulerNarasi::tandaiNilaiBerubah($anggotaBernilai, (int) $kelompok->semester_id);
 
     return back()->with('success', 'Kegiatan dihapus beserta target & nilainya.');
   }
@@ -340,13 +343,24 @@ class RaporKokuNilaiController extends Controller
       return $this->jawabAjax($request, false, 'Semua siswa pada kegiatan ini berasal dari rombel yang sudah difinalisasi — nilai kokurikuler tidak dapat diubah lagi.');
     }
 
-    DB::transaction(function () use ($kegiatan, $kelompok, $anggota, $targetIds, $isian, $terkunci) {
+    // Nilai lama per sel, untuk menandai deskripsi manual yang
+    // nilainya benar-benar berubah (lencana 'Nilai Berubah').
+    $nilaiLama = [];
+    foreach (RaporKokuNilai::where('kegiatan_id', $kegiatan->id)->get() as $n) {
+      $nilaiLama[$n->anggota_rombel_id][$n->subdimensi_id] = $n->predikat;
+    }
+    $berubah = [];
+    DB::transaction(function () use ($kegiatan, $kelompok, $anggota, $targetIds, $isian, $terkunci, $nilaiLama, &$berubah) {
       foreach ($anggota as $a) {
         if (isset($terkunci[$a->id])) {
           continue;
         }
         foreach ($targetIds as $subId) {
           $p = $isian[$a->id][$subId] ?? '';
+          $pBaru = in_array($p, RaporKokuNilai::PREDIKAT, true) ? $p : null;
+          if (($nilaiLama[$a->id][$subId] ?? null) !== $pBaru) {
+            $berubah[] = (int) $a->id;
+          }
           if (!in_array($p, RaporKokuNilai::PREDIKAT, true)) {
             RaporKokuNilai::where('kegiatan_id', $kegiatan->id)
               ->where('anggota_rombel_id', $a->id)
@@ -371,6 +385,7 @@ class RaporKokuNilaiController extends Controller
     });
 
     $this->susunDeskripsiOtomatis($kelompok, $anggota, $terkunci);
+    RaporKokurikulerNarasi::tandaiNilaiBerubah($berubah, (int) $kelompok->semester_id);
 
     $pesan = 'Nilai kokurikuler disimpan, deskripsi tersusun otomatis.';
     if ($terkunci !== []) {
@@ -608,9 +623,14 @@ class RaporKokuNilaiController extends Controller
     $targetIds = $kegiatan->target()->pluck('subdimensi_id')->map(fn ($id) => (int) $id)->all();
     $terkunci = $this->anggotaTerkunciFinalisasi($anggota);
 
+    $nilaiLama = [];
+    foreach (RaporKokuNilai::where('kegiatan_id', $kegiatan->id)->get() as $n) {
+      $nilaiLama[$n->anggota_rombel_id][$n->subdimensi_id] = $n->predikat;
+    }
+    $berubah = [];
     $tersimpan = 0;
     $deskripsiTersimpan = 0;
-    DB::transaction(function () use ($kegiatan, $kelompok, $data, $anggota, $targetIds, $terkunci, &$tersimpan, &$deskripsiTersimpan) {
+    DB::transaction(function () use ($kegiatan, $kelompok, $data, $anggota, $targetIds, $terkunci, $nilaiLama, &$berubah, &$tersimpan, &$deskripsiTersimpan) {
       foreach (($data['sel'] ?? []) as $anggotaId => $perSub) {
         $a = $anggota->get((int) $anggotaId);
         if (!$a || isset($terkunci[$a->id])) {
@@ -619,6 +639,9 @@ class RaporKokuNilaiController extends Controller
         foreach ($perSub as $subId => $predikat) {
           if (!in_array((int) $subId, $targetIds, true) || !in_array($predikat, RaporKokuNilai::PREDIKAT, true)) {
             continue;
+          }
+          if (($nilaiLama[$a->id][(int) $subId] ?? null) !== $predikat) {
+            $berubah[] = (int) $a->id;
           }
           RaporKokuNilai::updateOrCreate(
             [
@@ -651,12 +674,20 @@ class RaporKokuNilaiController extends Controller
             'siswa_id' => $a->siswa_id,
             'narasi' => $teks,
             'manual' => true,
+            'nilai_berubah' => false,
           ]
         );
         $deskripsiTersimpan++;
       }
     });
     $this->susunDeskripsiOtomatis($kelompok, $anggota, $terkunci);
+    // Deskripsi yang ikut diimpor adalah suntingan segar —
+    // penandanya dibersihkan saat menulis, jadi hanya siswa
+    // tanpa deskripsi impor yang ditandai.
+    RaporKokurikulerNarasi::tandaiNilaiBerubah(
+      array_diff($berubah, array_map('intval', array_keys($data['deskripsi'] ?? []))),
+      (int) $kelompok->semester_id
+    );
     session()->forget("impor_koku_{$kegiatan->id}");
 
     $pesan = "Impor nilai kokurikuler diterapkan ({$tersimpan} sel tersimpan";
@@ -679,13 +710,14 @@ class RaporKokuNilaiController extends Controller
       ->where('semester_id', $kelompok->semester_id)->get();
     $narasi = $barisNarasi->pluck('narasi', 'anggota_rombel_id')->all();
     $manual = $barisNarasi->where('manual', true)->pluck('anggota_rombel_id')->flip()->all();
+    $nilaiBerubah = $barisNarasi->where('nilai_berubah', true)->pluck('anggota_rombel_id')->flip()->all();
     $kegiatans = $kelompok->kegiatan()->get();
 
     $terkunci = $this->anggotaTerkunciFinalisasi($anggota);
 
     $aiAktif = AiPengaturan::ambil($kelompok->sekolah_id)?->siap() ?? false;
 
-    return view('content.rapor.koku-deskripsi', compact('kelompok', 'anggota', 'narasi', 'manual', 'kegiatans', 'terkunci', 'aiAktif'));
+    return view('content.rapor.koku-deskripsi', compact('kelompok', 'anggota', 'narasi', 'manual', 'nilaiBerubah', 'kegiatans', 'terkunci', 'aiAktif'));
   }
 
   /**
@@ -765,6 +797,7 @@ class RaporKokuNilaiController extends Controller
           'siswa_id' => $a->siswa_id,
           'narasi' => $teks,
           'manual' => false,
+          'nilai_berubah' => false,
         ]
       );
       if ($teks !== null) {
@@ -798,6 +831,7 @@ class RaporKokuNilaiController extends Controller
             'siswa_id' => $a->siswa_id,
             'narasi' => $teks,
             'manual' => false,
+            'nilai_berubah' => false,
           ]
         );
         $tersusun++;
@@ -835,6 +869,7 @@ class RaporKokuNilaiController extends Controller
         'siswa_id' => $a->siswa_id,
         'narasi' => $teks,
         'manual' => false,
+        'nilai_berubah' => false,
       ]
     );
 
@@ -864,6 +899,7 @@ class RaporKokuNilaiController extends Controller
         'siswa_id' => $a->siswa_id,
         'narasi' => $teks === '' ? null : $teks,
         'manual' => $teks !== '',
+        'nilai_berubah' => false,
       ]
     );
 
@@ -998,6 +1034,7 @@ class RaporKokuNilaiController extends Controller
           'siswa_id' => $a->siswa_id,
           'narasi' => $teks,
           'manual' => true,
+          'nilai_berubah' => false,
         ]
       );
       $tersimpan++;
@@ -1033,6 +1070,7 @@ class RaporKokuNilaiController extends Controller
           'siswa_id' => $a->siswa_id,
           'narasi' => $teks === '' ? null : $teks,
           'manual' => $teks !== '',
+          'nilai_berubah' => false,
         ]
       );
     }

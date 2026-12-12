@@ -65,6 +65,7 @@
             <div class="d-flex align-items-center gap-2 mb-1">
               <span class="fw-semibold">{{ $loop->iteration }}. {{ $a->siswa?->nama_siswa ?? '-' }}</span>
               @if (isset($manual[$a->id]))<span class="badge bg-label-warning badge-disunting">Disunting</span>@endif
+              @if (isset($nilaiBerubah[$a->id]))<span class="badge bg-label-danger badge-nilai-berubah" title="Nilai berubah sesudah deskripsi disunting — deskripsi belum mengikuti nilai terbaru. Perbarui lewat Reset per baris atau Generate Otomatis dari Nilai.">Nilai Berubah</span>@endif
               @if (isset($terkunci[$a->id]))<span class="badge bg-label-danger">Terkunci — rombel terfinalisasi</span>@endif
               @if (!isset($terkunci[$a->id]))
                 <button type="button" class="btn btn-primary btn-sm btn-edit-deskripsi" title="Edit deskripsi"
@@ -103,6 +104,10 @@
         label.classList.add('text-muted', 'fst-italic');
       }
     }
+    function hapusLencanaNilaiBerubah(wadah) {
+      var lencana = wadah.querySelector('.badge-nilai-berubah');
+      if (lencana) lencana.remove();
+    }
     function tandaiDisuntingBaris(wadah) {
       if (!wadah.querySelector('.badge-disunting')) {
         var b = document.createElement('span');
@@ -130,6 +135,7 @@
             perbaruiLabel(wadah, hasil.data.teks || '');
             var lencana = wadah.querySelector('.badge-disunting');
             if (lencana) lencana.remove();
+            hapusLencanaNilaiBerubah(wadah);
             if (typeof Notyf !== 'undefined') new Notyf().success(hasil.data.message);
           }).catch(function () {
             btn.disabled = false;
@@ -277,6 +283,7 @@
           if (!hasil.ok || !hasil.data.ok) { galat(hasil.data.message); return; }
           perbaruiLabel(drafSatu.wadah, hasil.data.teks || drafSatu.teks);
           tandaiDisuntingBaris(drafSatu.wadah);
+          hapusLencanaNilaiBerubah(drafSatu.wadah);
           drafSatu = null;
           bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-ai-satu')).hide();
           if (typeof Notyf !== 'undefined') new Notyf().success('Deskripsi hasil AI tersimpan.');
@@ -346,6 +353,7 @@
               if (wadah) {
                 perbaruiLabel(wadah, item.teks);
                 tandaiDisuntingBaris(wadah);
+                hapusLencanaNilaiBerubah(wadah);
               }
             });
             Swal.fire({ icon: 'success', title: 'Berhasil', text: hasil.data.pesan });
@@ -380,6 +388,7 @@
           if (!hasil.ok || !hasil.data.ok) { galat(hasil.data.message); return; }
           perbaruiLabel(editAktif.wadah, hasil.data.teks || '');
           if (hasil.data.teks) tandaiDisuntingBaris(editAktif.wadah);
+          hapusLencanaNilaiBerubah(editAktif.wadah);
           editAktif = null;
           bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-edit-deskripsi')).hide();
           if (typeof Notyf !== 'undefined') new Notyf().success(hasil.data.message);
