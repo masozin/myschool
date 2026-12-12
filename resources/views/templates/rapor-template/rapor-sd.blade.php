@@ -22,7 +22,10 @@
        atas-bawah 1,4cm (29,7 - 2,8 = 26,9cm), dikurangi
        sedikit agar tidak tumpah ke halaman kosong. */
     .halaman { position: relative; height: 26.6cm; }
-    .bawah { position: absolute; bottom: 0; left: 0; right: 0; }
+    /* Kaki ±0,6cm dari dasar kertas: wadah berakhir 1,4cm
+       dari dasar (margin), jadi kaki diturunkan 0,8cm
+       melewati dasar wadah (perintah pemilik 2026-12-12). */
+    .bawah { position: absolute; bottom: -0.8cm; left: 0; right: 0; }
     table { border-collapse: collapse; width: 100%; }
     .ident td { padding: 1px 4px; vertical-align: top; }
     .ident .label { width: 17%; }
@@ -218,6 +221,12 @@
 
     </div>
   @endforeach
+  {{-- Nomor halaman tiap lembar PDF, kanan bawah sejajar kaki. --}}
+  <script type="text/php">
+    if (isset($pdf)) {
+      $pdf->page_text(430, 820, "Halaman {PAGE_NUM} dari {PAGE_COUNT}", "serif", 9, [0, 0, 0]);
+    }
+  </script>
 </body>
 
 </html>
