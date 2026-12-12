@@ -49,6 +49,20 @@ class AbsenLayanan
       return ['ptk' => $ptk, 'sekolah_id' => null, 'pengaturan' => null, 'galat' => $galat];
     }
 
+    // Sistem fitur per sekolah (keputusan pemilik 2026-12-12):
+    // sekolah tanpa fitur absen-guru tidak dapat absen sama
+    // sekali, sebelum saklar aktif Pengaturan Absensi dibaca.
+    // Admin selalu semua fitur, sama seperti FiturHelper.
+    if (!$user->hasRole('Admin')
+      && !(Sekolah::find($sekolahId)?->hasFitur('absen-guru') ?? false)) {
+      return [
+        'ptk' => $ptk,
+        'sekolah_id' => $sekolahId,
+        'pengaturan' => null,
+        'galat' => 'Fitur Absen Guru belum diaktifkan untuk sekolah Anda. Hubungi Admin untuk mengaktifkannya.',
+      ];
+    }
+
     return [
       'ptk' => $ptk,
       'sekolah_id' => $sekolahId,

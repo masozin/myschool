@@ -331,7 +331,7 @@ Route::controller(AiPengaturanController::class)
 Route::controller(AbsenPengaturanController::class)
   ->prefix('absen-pengaturan')
   ->name('absen-pengaturan.')
-  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah'])
+  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah', 'fitur:absen-guru'])
   ->group(function () {
     Route::get('/', 'index')->name('index');
     Route::post('/', 'simpan')->name('simpan');
@@ -340,7 +340,7 @@ Route::controller(AbsenPengaturanController::class)
 Route::controller(AbsenRekapController::class)
   ->prefix('absen-rekap')
   ->name('absen-rekap.')
-  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah|Kepala Sekolah'])
+  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah|Kepala Sekolah', 'fitur:absen-guru'])
   ->group(function () {
     Route::get('/', 'index')->name('index');
     Route::get('/excel', 'excel')->name('excel');

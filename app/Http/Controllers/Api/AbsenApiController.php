@@ -11,7 +11,8 @@ use Illuminate\Support\Facades\Validator;
 
 /**
  * API Absen Guru geofence untuk aplikasi mobile. Kontrak:
- * - GET  /api/absen/status  -> {aktif, sekolah|null, hari_ini|null}
+ * - GET  /api/absen/status  -> {aktif, sekolah|null, hari_ini|null, pesan?}
+ *   Sekolah tanpa fitur absen-guru: aktif=false + pesan penjelasan.
  * - POST /api/absen/masuk   -> {message, hari_ini} / 422 {message, jarak_meter}
  * - POST /api/absen/pulang  -> sama dengan masuk
  * Posisi dikirim aplikasi; jarak, jam, dan status selalu
@@ -27,7 +28,12 @@ class AbsenApiController extends Controller
     if ($konteks['galat']) {
       // Layar utama aplikasi tetap dapat tampil: absensi
       // dinyatakan nonaktif, penolakan tegas ada di POST.
-      return response()->json(['aktif' => false, 'sekolah' => null, 'hari_ini' => null]);
+      return response()->json([
+        'aktif' => false,
+        'sekolah' => null,
+        'hari_ini' => null,
+        'pesan' => $konteks['galat'],
+      ]);
     }
 
     $pengaturan = $konteks['pengaturan'];

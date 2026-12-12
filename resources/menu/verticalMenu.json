@@ -144,7 +144,8 @@
             "Admin",
             "Operator Sekolah",
             "Kepala Sekolah"
-          ]
+          ],
+          "fitur": "absen-guru"
         }
       ]
     },
@@ -623,7 +624,8 @@
       "roles": [
         "Admin",
         "Operator Sekolah"
-      ]
+      ],
+      "fitur": "absen-guru"
     },
     {
       "url": "/kelola-bos/token",
