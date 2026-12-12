@@ -496,16 +496,6 @@
       ]
     },
     {
-      "url": "/kelola-bos/token",
-      "icon": "menu-icon icon-base ri ri-key-2-line",
-      "name": "Token Sinkron",
-      "slug": "kelola-bos.token",
-      "roles": [
-        "Operator Sekolah"
-      ],
-      "fitur": "kelola-bos"
-    },
-    {
       "menuHeader": "Web Sekolah"
     },
     {
@@ -611,6 +601,16 @@
         "Admin",
         "Operator Sekolah"
       ]
+    },
+    {
+      "url": "/kelola-bos/token",
+      "icon": "menu-icon icon-base ri ri-key-2-line",
+      "name": "Token Sinkron",
+      "slug": "kelola-bos.token",
+      "roles": [
+        "Operator Sekolah"
+      ],
+      "fitur": "kelola-bos"
     }
   ]
 }

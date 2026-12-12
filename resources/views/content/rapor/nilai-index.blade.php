@@ -30,7 +30,7 @@
                 <th>Kelas</th>
                 <th style="width:15rem">Progres Nilai Rapor</th>
                 <th style="width:11rem">Status</th>
-                <th style="width:10rem">Aksi</th>
+                <th style="width:14rem">Aksi</th>
               </tr>
             </thead>
             <tbody>
@@ -56,6 +56,7 @@
                     @endif
                   </td>
                   <td>
+                    <div class="d-flex gap-2">
                     @if (isset($pilihanSeni[$p->id]) && !empty($pilihanSeni[$p->id]['langsung']))
                       {{-- Cabang seni sudah dipilih: Isi langsung menuju
                            pengampu cabangnya; Ganti membuka modal pilihan. --}}
@@ -66,6 +67,17 @@
                     @else
                       <a href="{{ route('rapor.nilai.grid', $p->id) }}" class="btn btn-primary btn-sm text-nowrap btn-isi-nilai" @if (isset($pilihanAgama[$p->id])) data-pintu="agama" data-sumber="{{ $p->id }}" @elseif (isset($pilihanSeni[$p->id])) data-pintu="seni" data-sumber="{{ $p->id }}" @endif><i class="ri ri-edit-line me-1"></i>Isi Nilai</a>
                     @endif
+                    @php($kirimId = isset($pilihanSeni[$p->id]['langsung_pengampu_id']) ? $pilihanSeni[$p->id]['langsung_pengampu_id'] : $p->id)
+                    @if (($pr['bisa_kirim'] ?? false) && !isset($pilihanAgama[$p->id]) && (!isset($pilihanSeni[$p->id]) || !empty($pilihanSeni[$p->id]['langsung_pengampu_id'])))
+                      <form method="POST" action="{{ route('rapor.nilai.kirim', $kirimId) }}" class="form-kirim-daftar"
+                            data-mapel="{{ $p->namaMapelTampil() }}" data-kelas="{{ $p->rombel?->nama_rombel ?? '' }}">
+                        @csrf
+                        <button type="submit" class="btn btn-success btn-sm text-nowrap" title="Kirim dan kunci nilai rapor pengampu ini">
+                          <i class="ri ri-send-plane-line me-1"></i>Kirim
+                        </button>
+                      </form>
+                    @endif
+                    </div>
                   </td>
                 </tr>
               @endforeach
@@ -220,6 +232,22 @@
         });
         bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-pintu-seni')).show();
       }
+
+      document.querySelectorAll('.form-kirim-daftar').forEach(function (form) {
+        form.addEventListener('submit', function (e) {
+          if (typeof Swal === 'undefined') return;
+          e.preventDefault();
+          Swal.fire({
+            icon: 'question',
+            title: 'Kirim Nilai Rapor',
+            text: 'Kirim dan kunci nilai ' + form.getAttribute('data-mapel') + ' ' +
+              form.getAttribute('data-kelas') + '? Nilai berstatus Draf menjadi terkirim dan terkunci.',
+            showCancelButton: true,
+            confirmButtonText: 'Ya, Kirim & Kunci',
+            cancelButtonText: 'Batal'
+          }).then(function (hasil) { if (hasil.isConfirmed) form.submit(); });
+        });
+      });
 
       document.querySelectorAll('.btn-ganti-seni').forEach(function (btn) {
         btn.addEventListener('click', function () {

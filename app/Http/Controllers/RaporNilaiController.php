@@ -270,6 +270,7 @@ class RaporNilaiController extends Controller
           'sel_total' => $selTotal, 'sel_terisi' => $selTerisi,
           'persen' => $selTotal > 0 ? min(100, (int) round($selTerisi / $selTotal * 100)) : 0,
           'status' => $status, 'kelas' => $kelas,
+          'bisa_kirim' => $draf > 0,
         ];
       }
     }
