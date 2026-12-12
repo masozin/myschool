@@ -61,11 +61,11 @@
                       {{-- Cabang seni sudah dipilih: Isi langsung menuju
                            pengampu cabangnya; Ganti membuka modal pilihan. --}}
                       <div class="d-flex gap-2">
-                        <a href="{{ $pilihanSeni[$p->id]['langsung'] }}" class="btn btn-primary btn-sm text-nowrap"><i class="ri ri-edit-line me-1"></i>Isi Nilai</a>
-                        <button type="button" class="btn btn-outline-secondary btn-sm text-nowrap btn-ganti-seni" data-sumber="{{ $p->id }}"><i class="ri ri-exchange-line me-1"></i>Ganti</button>
+                        <a href="{{ $pilihanSeni[$p->id]['langsung'] }}" class="btn btn-primary btn-sm" title="Isi Nilai"><i class="ri ri-edit-line"></i></a>
+                        <button type="button" class="btn btn-outline-secondary btn-sm btn-ganti-seni" data-sumber="{{ $p->id }}" title="Ganti cabang seni"><i class="ri ri-exchange-line"></i></button>
                       </div>
                     @else
-                      <a href="{{ route('rapor.nilai.grid', $p->id) }}" class="btn btn-primary btn-sm text-nowrap btn-isi-nilai" @if (isset($pilihanAgama[$p->id])) data-pintu="agama" data-sumber="{{ $p->id }}" @elseif (isset($pilihanSeni[$p->id])) data-pintu="seni" data-sumber="{{ $p->id }}" @endif><i class="ri ri-edit-line me-1"></i>Isi Nilai</a>
+                      <a href="{{ route('rapor.nilai.grid', $p->id) }}" class="btn btn-primary btn-sm btn-isi-nilai" title="Isi Nilai" @if (isset($pilihanAgama[$p->id])) data-pintu="agama" data-sumber="{{ $p->id }}" @elseif (isset($pilihanSeni[$p->id])) data-pintu="seni" data-sumber="{{ $p->id }}" @endif><i class="ri ri-edit-line"></i></a>
                     @endif
                     @php($kirimId = isset($pilihanSeni[$p->id]['langsung_pengampu_id']) ? $pilihanSeni[$p->id]['langsung_pengampu_id'] : $p->id)
                     @if (!isset($pilihanAgama[$p->id]) && (!isset($pilihanSeni[$p->id]) || !empty($pilihanSeni[$p->id]['langsung_pengampu_id'])))
