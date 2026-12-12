@@ -15,4 +15,9 @@ class RaporKokuKelompokAnggota extends Model
   {
     return $this->belongsTo(RombelAnggota::class, 'anggota_rombel_id');
   }
+
+  public function kelompok(): BelongsTo
+  {
+    return $this->belongsTo(RaporKokuKelompok::class, 'kelompok_id');
+  }
 }
