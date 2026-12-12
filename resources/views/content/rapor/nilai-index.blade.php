@@ -77,8 +77,8 @@
                     @endif
                     @php($kirimId = isset($pilihanSeni[$p->id]['langsung_pengampu_id']) ? $pilihanSeni[$p->id]['langsung_pengampu_id'] : $p->id)
                     @if (!isset($pilihanAgama[$p->id]) && (!isset($pilihanSeni[$p->id]) || !empty($pilihanSeni[$p->id]['langsung_pengampu_id'])))
-                      @if ($pr['bisa_kirim'] ?? false)
-                        <form method="POST" action="{{ route('rapor.nilai.kirim', $kirimId) }}" class="form-kirim-daftar"
+                      @if (true)
+                        <form method="POST" action="{{ route('rapor.nilai.kirim', $kirimId) }}" class="form-kirim-daftar{{ ($pr['bisa_kirim'] ?? false) ? '' : ' d-none' }}"
                               data-mapel="{{ $p->namaMapelTampil() }}" data-kelas="{{ $p->rombel?->nama_rombel ?? '' }}">
                           @csrf
                           <button type="submit" class="btn btn-success btn-sm" title="Kirim dan kunci nilai rapor">
@@ -86,8 +86,8 @@
                           </button>
                         </form>
                       @endif
-                      @if ($pr['bisa_batal'] ?? false)
-                        <form method="POST" action="{{ route('rapor.nilai.batal_kirim', $kirimId) }}" class="form-batal-daftar"
+                      @if (true)
+                        <form method="POST" action="{{ route('rapor.nilai.batal_kirim', $kirimId) }}" class="form-batal-daftar{{ ($pr['bisa_batal'] ?? false) ? '' : ' d-none' }}"
                               data-mapel="{{ $p->namaMapelTampil() }}" data-kelas="{{ $p->rombel?->nama_rombel ?? '' }}">
                           @csrf
                           <button type="submit" class="btn btn-outline-warning btn-sm" title="Batalkan kirim nilai rapor">
