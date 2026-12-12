@@ -13,7 +13,11 @@ use Illuminate\Support\Str;
  * unggah (galeri web sekolah menolak dengan "The foto.0 field must not be
  * greater than 4096 kilobytes"). Sekarang batas terima dinaikkan dan
  * berkasnya dikecilkan di server: sisi terpanjang dibatasi, orientasi
- * EXIF diperbaiki, hasil disimpan sebagai JPEG kualitas 82.
+ * EXIF diperbaiki, hasil disimpan sebagai JPEG kualitas 82 — atau
+ * WebP untuk foto yang hanya tampil di web (berita/galeri/hero/banner;
+ * keputusan pemilik 2026-12-12). Foto siswa/PTK tetap JPEG karena
+ * ikut tercetak di PDF yang tidak bisa membaca WebP. Bila GD server
+ * tidak mendukung WebP, otomatis jatuh kembali ke JPEG.
  *
  * Bila berkas tidak bisa diproses GD (format tak didukung / GD tidak
  * tersedia), berkas asli disimpan apa adanya — unggahan tidak boleh
@@ -22,16 +26,16 @@ use Illuminate\Support\Str;
 class KompresGambar
 {
   /** Simpan dengan nama acak. Mengembalikan path relatif di disk public. */
-  public static function simpan(UploadedFile $file, string $folder, int $maksSisi = 1600, int $kualitas = 82): string
+  public static function simpan(UploadedFile $file, string $folder, int $maksSisi = 1600, int $kualitas = 82, string $format = 'jpg'): string
   {
-    $hasil = static::proses($file, $maksSisi, $kualitas);
+    $hasil = static::proses($file, $maksSisi, $kualitas, $format);
 
     if ($hasil === null) {
       return $file->store($folder, 'public');
     }
 
-    $path = trim($folder, '/') . '/' . Str::random(24) . '.jpg';
-    Storage::disk('public')->put($path, $hasil);
+    $path = trim($folder, '/') . '/' . Str::random(24) . '.' . $hasil[1];
+    Storage::disk('public')->put($path, $hasil[0]);
 
     return $path;
   }
@@ -39,43 +43,43 @@ class KompresGambar
   /** Simpan dengan nama tetap (tanpa ekstensi) — pola foto siswa NISN.jpg. */
   public static function simpanDenganNama(UploadedFile $file, string $folder, string $nama, int $maksSisi = 1200, int $kualitas = 82): string
   {
-    $hasil = static::proses($file, $maksSisi, $kualitas);
+    $hasil = static::proses($file, $maksSisi, $kualitas, 'jpg');
 
     if ($hasil === null) {
       return $file->storeAs($folder, $nama . '.' . $file->getClientOriginalExtension(), 'public');
     }
 
     $path = trim($folder, '/') . '/' . $nama . '.jpg';
-    Storage::disk('public')->put($path, $hasil);
+    Storage::disk('public')->put($path, $hasil[0]);
 
     return $path;
   }
 
   /**
    * Kompres ulang berkas gambar yang sudah tersimpan di server
-   * (menu Kelola Penyimpanan). Mengembalikan isi JPEG, atau null
-   * bila tidak bisa diproses. Pemanggil yang memutuskan menulis
-   * hasilnya hanya bila lebih kecil dari berkas asal.
+   * (menu Kelola Penyimpanan). Mengembalikan [isi, ekstensi], atau
+   * null bila tidak bisa diproses. Pemanggil yang memutuskan
+   * menulis hasilnya hanya bila lebih kecil dari berkas asal.
    */
-  public static function kompresBerkas(string $path, int $maksSisi = 1600, int $kualitas = 82): ?string
+  public static function kompresBerkas(string $path, int $maksSisi = 1600, int $kualitas = 82, string $format = 'jpg'): ?array
   {
     if (!is_file($path)) {
       return null;
     }
-    return static::prosesPath($path, (int) filesize($path), $maksSisi, $kualitas, true);
+    return static::prosesPath($path, (int) filesize($path), $maksSisi, $kualitas, true, $format);
   }
 
-  /** Isi JPEG terkompresi, atau null bila tidak bisa / tidak perlu diproses. */
-  private static function proses(UploadedFile $file, int $maksSisi, int $kualitas): ?string
+  /** [isi, ekstensi] terkompresi, atau null bila tidak bisa / tidak perlu diproses. */
+  private static function proses(UploadedFile $file, int $maksSisi, int $kualitas, string $format): ?array
   {
     $pathAsli = $file->getRealPath();
     if (!$pathAsli) {
       return null;
     }
-    return static::prosesPath($pathAsli, (int) $file->getSize(), $maksSisi, $kualitas, false);
+    return static::prosesPath($pathAsli, (int) $file->getSize(), $maksSisi, $kualitas, false, $format);
   }
 
-  private static function prosesPath(string $pathAsli, int $ukuranAsli, int $maksSisi, int $kualitas, bool $paksa): ?string
+  private static function prosesPath(string $pathAsli, int $ukuranAsli, int $maksSisi, int $kualitas, bool $paksa, string $format): ?array
   {
     if (!extension_loaded('gd')) {
       return null;
@@ -132,19 +136,32 @@ class KompresGambar
     $lebarBaru = max(1, (int) round($lebar * $skala));
     $tinggiBaru = max(1, (int) round($tinggi * $skala));
 
+    $keWebp = $format === 'webp' && function_exists('imagewebp');
     $kanvas = imagecreatetruecolor($lebarBaru, $tinggiBaru);
-    // Ratakan transparansi PNG/WebP ke putih (keluaran JPEG tidak punya alpha).
-    $putih = imagecolorallocate($kanvas, 255, 255, 255);
-    imagefill($kanvas, 0, 0, $putih);
+    if ($keWebp) {
+      // WebP punya alpha: pertahankan transparansi apa adanya.
+      imagealphablending($kanvas, false);
+      imagesavealpha($kanvas, true);
+      $transparan = imagecolorallocatealpha($kanvas, 0, 0, 0, 127);
+      imagefill($kanvas, 0, 0, $transparan);
+    } else {
+      // Ratakan transparansi PNG/WebP ke putih (JPEG tidak punya alpha).
+      $putih = imagecolorallocate($kanvas, 255, 255, 255);
+      imagefill($kanvas, 0, 0, $putih);
+    }
     imagecopyresampled($kanvas, $sumber, 0, 0, 0, 0, $lebarBaru, $tinggiBaru, $lebar, $tinggi);
     imagedestroy($sumber);
 
     ob_start();
-    imagejpeg($kanvas, null, $kualitas);
+    if ($keWebp) {
+      imagewebp($kanvas, null, $kualitas);
+    } else {
+      imagejpeg($kanvas, null, $kualitas);
+    }
     $hasil = ob_get_clean();
     imagedestroy($kanvas);
 
-    return $hasil !== '' ? $hasil : null;
+    return $hasil !== '' && $hasil !== false ? [$hasil, $keWebp ? 'webp' : 'jpg'] : null;
   }
 
   private static function balik($gambar, int $mode)

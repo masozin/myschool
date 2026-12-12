@@ -102,7 +102,7 @@ class WebSekolahKelolaController extends Controller
       if ($web->foto_hero) {
         Storage::disk('public')->delete($web->foto_hero);
       }
-      $data['foto_hero'] = KompresGambar::simpan($request->file('foto_hero'), "web-sekolah/{$sekolah->id}", 1920);
+      $data['foto_hero'] = KompresGambar::simpan($request->file('foto_hero'), "web-sekolah/{$sekolah->id}", 1920, 82, 'webp');
     }
 
     $web->fill($data);
@@ -157,7 +157,7 @@ class WebSekolahKelolaController extends Controller
     $data['diterbitkan_pada'] = $data['status'] === WebBerita::STATUS_TERBIT ? now() : null;
 
     if ($request->hasFile('foto')) {
-      $data['foto'] = KompresGambar::simpan($request->file('foto'), "web-sekolah/{$sekolah->id}/berita", 1600);
+      $data['foto'] = KompresGambar::simpan($request->file('foto'), "web-sekolah/{$sekolah->id}/berita", 1600, 82, 'webp');
     }
 
     WebBerita::create($data);
@@ -194,7 +194,7 @@ class WebSekolahKelolaController extends Controller
       if ($berita->foto) {
         Storage::disk('public')->delete($berita->foto);
       }
-      $data['foto'] = KompresGambar::simpan($request->file('foto'), "web-sekolah/{$sekolah->id}/berita", 1600);
+      $data['foto'] = KompresGambar::simpan($request->file('foto'), "web-sekolah/{$sekolah->id}/berita", 1600, 82, 'webp');
     }
 
     $berita->update($data);
@@ -316,7 +316,7 @@ class WebSekolahKelolaController extends Controller
     $urutan = (int) ($sekolah->webGaleri()->max('urutan') ?? 0);
 
     foreach ($request->file('foto') as $file) {
-      $path = KompresGambar::simpan($file, "web-sekolah/{$sekolah->id}/galeri", 1600);
+      $path = KompresGambar::simpan($file, "web-sekolah/{$sekolah->id}/galeri", 1600, 82, 'webp');
       WebGaleri::create([
         'sekolah_id' => $sekolah->id,
         'kegiatan_id' => $kegiatanId,
@@ -392,7 +392,7 @@ class WebSekolahKelolaController extends Controller
           'sekolah_id' => $sekolah->id,
           'kegiatan_id' => $kegiatan->id,
           'judul' => $data['judul'] ?? null,
-          'foto' => KompresGambar::simpan($file, "web-sekolah/{$sekolah->id}/galeri", 1600),
+          'foto' => KompresGambar::simpan($file, "web-sekolah/{$sekolah->id}/galeri", 1600, 82, 'webp'),
           'urutan' => ++$urutan,
         ]);
       }

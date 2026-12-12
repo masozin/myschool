@@ -53,7 +53,7 @@
             </div>
           @endif
           <form method="POST" action="{{ route('penyimpanan.bersihkan-sementara') }}" class="mt-3"
-                onsubmit="return confirm('Bersihkan berkas sementara lama (staging pembaruan, unduhan sementara, sisa .tmp yang berumur lebih dari 1 jam)?')">
+                onsubmit="return confirm('Bersihkan berkas sementara lama (staging pembaruan, unduhan sementara, sisa .tmp lebih dari 1 jam, dan sisa migrasi eRapor lebih dari sehari)?')">
             @csrf
             <button type="submit" class="btn btn-sm btn-outline-secondary">
               <i class="icon-base ri ri-brush-line me-1"></i>Bersihkan Berkas Sementara
@@ -77,7 +77,8 @@
             <p class="small">
               Ada <strong>{{ number_format($jumlahKandidat, 0, ',', '.') }} foto</strong> di atas {{ $ambangTeks }}
               (total {{ $totalKandidatTeks }}) yang kemungkinan masih ukuran asli.
-              Kompres ulang mengecilkan sisi terpanjangnya (siswa/PTK 1.200 piksel, web/banner 1.600 piksel, hero 1.920 piksel)
+              Kompres ulang mengecilkan sisi terpanjangnya (siswa/PTK 1.200 piksel, web/banner 1.600 piksel, hero 1.920 piksel),
+              mengubah foto web/banner menjadi WebP yang lebih ringan dan foto siswa/PTK menjadi JPG (aman untuk cetak PDF),
               dan hanya menulis hasil bila benar-benar lebih kecil. Logo/kop tidak disentuh.
               Sekali jalan memproses maksimal {{ $maksPerJalan }} foto terbesar — klik lagi bila masih ada sisa.
             </p>

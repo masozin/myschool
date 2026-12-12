@@ -66,8 +66,8 @@ class FormulirBuilderController extends Controller
         }
 
         if ($request->hasFile('banner_image')) {
-            $data['banner_image'] = $request->file('banner_image')
-                ->store('formulir/banners', 'public');
+            $data['banner_image'] = \App\Support\KompresGambar::simpan(
+                $request->file('banner_image'), 'formulir/banners', 1600, 82, 'webp');
         }
 
         // Sekolah tujuan dipilih Admin lewat form (null = semua sekolah);
@@ -117,8 +117,8 @@ class FormulirBuilderController extends Controller
             if ($formulir->banner_image) {
                 Storage::disk('public')->delete($formulir->banner_image);
             }
-            $data['banner_image'] = $request->file('banner_image')
-                ->store('formulir/banners', 'public');
+            $data['banner_image'] = \App\Support\KompresGambar::simpan(
+                $request->file('banner_image'), 'formulir/banners', 1600, 82, 'webp');
         }
 
         if (array_key_exists('school_id', $data)) {
