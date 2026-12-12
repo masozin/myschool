@@ -247,6 +247,7 @@ Route::controller(PembaruanController::class)
     Route::get('/', 'index')->name('index');
     Route::post('/terapkan', 'terapkan')->name('terapkan');
     Route::post('/pulihkan', 'pulihkan')->name('pulihkan');
+    Route::post('/hapus-backup', 'hapusBackup')->name('hapus-backup');
   });
 
 /*

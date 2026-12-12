@@ -41,9 +41,24 @@ class PembaruanController extends Controller
 
   // ── Halaman ────────────────────────────────────────────────────
 
+  /** Backup file yang disimpan; sisanya dibersihkan otomatis. */
+  private int $simpanBackup = 5;
+
+  /** Hapus backup file lama, sisakan yang terbaru saja. */
+  private function pangkasBackup(): void
+  {
+    $daftar = collect(glob($this->folderKerja() . '/backup-*.zip') ?: [])
+      ->sortByDesc(fn ($p) => basename($p))
+      ->values();
+    foreach ($daftar->slice($this->simpanBackup) as $lama) {
+      File::delete($lama);
+    }
+  }
+
   public function index()
   {
     File::ensureDirectoryExists($this->folderKerja());
+    $this->pangkasBackup();
 
     $terpasang = $this->bacaJson($this->folderKerja() . '/terpasang.json');
     $riwayat   = $this->bacaJson($this->folderKerja() . '/riwayat.json') ?? [];
@@ -162,8 +177,25 @@ class PembaruanController extends Controller
     ];
     $this->tulisJson($this->folderKerja() . '/terpasang.json', $catatan);
     $this->tambahRiwayat($catatan);
+    $this->pangkasBackup();
 
     return $this->kembaliLaporan($request, $laporan);
+  }
+
+  /** Hapus satu backup file secara manual. */
+  public function hapusBackup(Request $request)
+  {
+    $request->validate(['backup' => ['required', 'string']]);
+    $nama = basename($request->backup);
+    if (!preg_match('/^backup-\d{8}-\d{6}\.zip$/', $nama)) {
+      return $this->kembaliGagal($request, 'Nama backup tidak sah.');
+    }
+    $file = $this->folderKerja() . '/' . $nama;
+    if (!File::exists($file)) {
+      return $this->kembaliGagal($request, 'File backup tidak ditemukan.');
+    }
+    File::delete($file);
+    return back()->with('success', 'Backup ' . $nama . ' dihapus.');
   }
 
   // ── Pulihkan dari backup ───────────────────────────────────────

@@ -48,6 +48,12 @@
     </div>
   @endif
 
+  @if (session('success'))
+    <div class="alert alert-success" role="alert">
+      <i class="icon-base ri ri-checkbox-circle-line me-1"></i>{{ session('success') }}
+    </div>
+  @endif
+
   @if (session('gagal'))
     <div class="alert alert-danger" role="alert">
       <i class="icon-base ri ri-error-warning-line me-1"></i>{{ session('gagal') }}
@@ -137,13 +143,21 @@
                             <i class="icon-base ri ri-history-line me-1"></i>Pulihkan
                           </button>
                         </form>
+                        <form method="POST" action="{{ route('pembaruan.hapus-backup') }}" class="d-inline"
+                              onsubmit="return confirm('Hapus backup file ini? Tindakan ini tidak bisa dibatalkan.')">
+                          @csrf
+                          <input type="hidden" name="backup" value="{{ $b['nama'] }}">
+                          <button type="submit" class="btn btn-sm btn-outline-danger">
+                            <i class="icon-base ri ri-delete-bin-line me-1"></i>Hapus
+                          </button>
+                        </form>
                       </td>
                     </tr>
                   @endforeach
                 </tbody>
               </table>
             </div>
-            <p class="small text-body-secondary mt-2 mb-0">Pemulihan hanya mengembalikan <strong>file</strong>; perubahan struktur database (migrasi) yang sudah berjalan tidak dibatalkan.</p>
+            <p class="small text-body-secondary mt-2 mb-0">Pemulihan hanya mengembalikan <strong>file</strong>; perubahan struktur database (migrasi) yang sudah berjalan tidak dibatalkan. Hanya 5 backup file terakhir yang disimpan; yang lebih lama dibersihkan otomatis.</p>
           @endif
         </div>
       </div>
