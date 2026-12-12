@@ -1052,7 +1052,7 @@ Route::controller(KartuUjianController::class)
 |--------------------------------------------------------------------------
 | JADWAL PELAJARAN (fitur: jadwal-pelajaran)
 |--------------------------------------------------------------------------
-| Melihat: Admin, Operator Sekolah, Kepala Sekolah, Guru.
+| Melihat: Admin, Operator Sekolah, Kepala Sekolah, Guru, Pustakawan.
 | Menyusun (pengaturan jam, pengampu, isi kotak) hanya Operator
 | Sekolah — peran lain mode lihat saja.
 */
@@ -1062,13 +1062,13 @@ Route::controller(JadwalPelajaranController::class)
   ->middleware(['auth:sanctum', 'fitur:jadwal-pelajaran'])
   ->group(function () {
     Route::get('/', 'index')->name('index')
-      ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Guru');
+      ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Guru|Pustakawan');
     Route::get('/ekspor-pdf-kelas', 'eksporPdfKelas')->name('ekspor.pdf.kelas')
-      ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah');
+      ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Pustakawan');
     Route::get('/ekspor-pdf-guru', 'eksporPdfGuru')->name('ekspor.pdf.guru')
-      ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah');
+      ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Pustakawan');
     Route::get('/editor/{rombel}', 'editor')->name('editor')
-      ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Guru');
+      ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Guru|Pustakawan');
     Route::post('/editor/{rombel}/model', 'pilihModel')->name('rombel.model')
       ->middleware('role:Operator Sekolah');
     Route::get('/pengaturan', 'pengaturan')->name('pengaturan')
@@ -1154,7 +1154,7 @@ Route::get('/sekolah-belum-aktif', function () {
 | SURAT KELUAR (fitur: surat-keluar)
 |--------------------------------------------------------------------------
 | Buku agenda surat keluar per sekolah. Diterbitkan langsung
-| oleh petugas (Operator Sekolah / Tata Usaha) tanpa alur
+| oleh petugas (Operator Sekolah / Tata Usaha / Pustakawan) tanpa alur
 | persetujuan. Kepala Sekolah mode lihat, Admin memantau per
 | sekolah terpilih. Modul ini dikecualikan dari kunci semester
 | global (digerakkan tanggal surat).
@@ -1165,39 +1165,39 @@ Route::controller(SuratKeluarController::class)
   ->middleware(['auth:sanctum', 'fitur:surat-keluar'])
   ->group(function () {
     Route::get('/', 'index')->name('index')
-      ->middleware('role:Admin|Operator Sekolah|Tata Usaha|Kepala Sekolah');
+      ->middleware('role:Admin|Operator Sekolah|Tata Usaha|Kepala Sekolah|Pustakawan');
     Route::get('/ekspor-excel', 'eksporExcel')->name('ekspor.excel')
-      ->middleware('role:Admin|Operator Sekolah|Tata Usaha|Kepala Sekolah');
+      ->middleware('role:Admin|Operator Sekolah|Tata Usaha|Kepala Sekolah|Pustakawan');
     Route::get('/cetak-agenda', 'cetakAgenda')->name('cetak.agenda')
-      ->middleware('role:Admin|Operator Sekolah|Tata Usaha|Kepala Sekolah');
+      ->middleware('role:Admin|Operator Sekolah|Tata Usaha|Kepala Sekolah|Pustakawan');
     Route::get('/buat', 'create')->name('create')
-      ->middleware('role:Operator Sekolah|Tata Usaha');
+      ->middleware('role:Operator Sekolah|Tata Usaha|Pustakawan');
     Route::post('/', 'store')->name('store')
-      ->middleware('role:Operator Sekolah|Tata Usaha');
+      ->middleware('role:Operator Sekolah|Tata Usaha|Pustakawan');
     Route::get('/{surat}/ubah', 'edit')->name('edit')
-      ->middleware('role:Admin|Operator Sekolah|Tata Usaha|Kepala Sekolah');
+      ->middleware('role:Admin|Operator Sekolah|Tata Usaha|Kepala Sekolah|Pustakawan');
     Route::put('/{surat}', 'update')->name('update')
-      ->middleware('role:Operator Sekolah|Tata Usaha');
+      ->middleware('role:Operator Sekolah|Tata Usaha|Pustakawan');
     Route::post('/{surat}/terbitkan', 'terbitkan')->name('terbitkan')
-      ->middleware('role:Operator Sekolah|Tata Usaha');
+      ->middleware('role:Operator Sekolah|Tata Usaha|Pustakawan');
     Route::post('/{surat}/batalkan', 'batalkan')->name('batalkan')
-      ->middleware('role:Operator Sekolah|Tata Usaha');
+      ->middleware('role:Operator Sekolah|Tata Usaha|Pustakawan');
     Route::delete('/{surat}', 'hapus')->name('hapus')
-      ->middleware('role:Operator Sekolah|Tata Usaha');
+      ->middleware('role:Operator Sekolah|Tata Usaha|Pustakawan');
     Route::post('/{surat}/berkas', 'berkasUnggah')->name('berkas.unggah')
-      ->middleware('role:Operator Sekolah|Tata Usaha');
+      ->middleware('role:Operator Sekolah|Tata Usaha|Pustakawan');
     Route::get('/berkas/{berkas}', 'berkasLihat')->name('berkas.lihat')
-      ->middleware('role:Admin|Operator Sekolah|Tata Usaha|Kepala Sekolah');
+      ->middleware('role:Admin|Operator Sekolah|Tata Usaha|Kepala Sekolah|Pustakawan');
     Route::delete('/berkas/{berkas}', 'berkasHapus')->name('berkas.hapus')
-      ->middleware('role:Operator Sekolah|Tata Usaha');
+      ->middleware('role:Operator Sekolah|Tata Usaha|Pustakawan');
     Route::get('/pengaturan', 'pengaturan')->name('pengaturan')
-      ->middleware('role:Operator Sekolah|Tata Usaha');
+      ->middleware('role:Operator Sekolah|Tata Usaha|Pustakawan');
     Route::post('/pengaturan', 'simpanPengaturan')->name('pengaturan.simpan')
-      ->middleware('role:Operator Sekolah|Tata Usaha');
+      ->middleware('role:Operator Sekolah|Tata Usaha|Pustakawan');
     Route::post('/pengaturan/kategori', 'kategoriSimpan')->name('kategori.simpan')
-      ->middleware('role:Operator Sekolah|Tata Usaha');
+      ->middleware('role:Operator Sekolah|Tata Usaha|Pustakawan');
     Route::delete('/pengaturan/kategori/{kategori}', 'kategoriHapus')->name('kategori.hapus')
-      ->middleware('role:Operator Sekolah|Tata Usaha');
+      ->middleware('role:Operator Sekolah|Tata Usaha|Pustakawan');
   });
 
 /*
@@ -1387,11 +1387,11 @@ Route::controller(SuratPindahController::class)
   ->middleware(['auth:sanctum', 'fitur:surat-keluar'])
   ->group(function () {
     Route::get('/baru/{registrasi}', 'create')->name('create')
-      ->middleware('role:Operator Sekolah|Tata Usaha');
+      ->middleware('role:Operator Sekolah|Tata Usaha|Pustakawan');
     Route::post('/baru/{registrasi}', 'store')->name('store')
-      ->middleware('role:Operator Sekolah|Tata Usaha');
+      ->middleware('role:Operator Sekolah|Tata Usaha|Pustakawan');
     Route::get('/{surat}/cetak', 'cetak')->name('cetak')
-      ->middleware('role:Admin|Operator Sekolah|Tata Usaha|Kepala Sekolah');
+      ->middleware('role:Admin|Operator Sekolah|Tata Usaha|Kepala Sekolah|Pustakawan');
   });
 
 
