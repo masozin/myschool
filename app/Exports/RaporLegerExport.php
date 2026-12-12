@@ -68,7 +68,12 @@ class RaporLegerSheet implements FromArray, WithTitle, WithColumnWidths, WithSty
   public function array(): array
   {
     $baris = array_map(fn ($j) => [$j], $this->s['judul']);
-    $baris[] = [];
+    // Baris kosong pemisah WAJIB berisi string kosong: baris
+    // array kosong dilewati penulis Excel sehingga kepala
+    // kolom naik satu baris dan seluruh gaya (warna kepala,
+    // tombol saringan, format desimal) jatuh ke baris siswa
+    // pertama (galat 2026-12-12).
+    $baris[] = [''];
     $baris[] = $this->s['headings'];
     return array_merge($baris, $this->s['rows']);
   }
