@@ -200,10 +200,16 @@
               jam_pulang: nilai('absen-jam-pulang'),
             }),
           });
-          const data = await res.json();
+          const teks = await res.text();
+          let data = null;
+          try { data = JSON.parse(teks); } catch (e) { /* jawaban bukan JSON */ }
 
-          if (!res.ok || !data.success) {
-            Swal.fire('Gagal', data.message ?? 'Terjadi kesalahan saat menyimpan.', 'error');
+          if (!res.ok || !data || !data.success) {
+            const pesan = res.status === 419
+              ? 'Sesi halaman sudah kedaluwarsa. Muat ulang halaman lalu simpan lagi.'
+              : (data && data.message ? data.message
+                : 'Server menjawab ' + res.status + ' tanpa keterangan. Coba muat ulang halaman; bila tetap gagal, catat jam kejadian ini.');
+            Swal.fire('Gagal', pesan, 'error');
             return;
           }
 
