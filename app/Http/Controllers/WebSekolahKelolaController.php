@@ -20,9 +20,11 @@ class WebSekolahKelolaController extends Controller
 {
   /*
   |--------------------------------------------------------------------------
-  | Kelola Web Sekolah — Operator Sekolah untuk sekolahnya sendiri
-  | (pola yang sama dengan SekolahProfilController & SekolahLogoController).
-  | Route-nya digerbang role:Operator Sekolah + fitur:web-sekolah.
+  | Kelola Web Sekolah untuk sekolahnya sendiri (pola yang sama
+  | dengan SekolahProfilController & SekolahLogoController).
+  | Berita/artikel: seluruh PTK boleh menulis, ubah/hapus hanya
+  | milik sendiri; Operator Sekolah boleh semuanya dan tetap
+  | satu-satunya pengelola pengaturan/galeri/dokumen.
   |--------------------------------------------------------------------------
   */
 
@@ -113,10 +115,25 @@ class WebSekolahKelolaController extends Controller
 
   // ── Berita ──────────────────────────────────────────────────────────
 
+  private function adalahOperator(): bool
+  {
+    return Auth::user()?->hasRole('Operator Sekolah') ?? false;
+  }
+
+  /** Berita hanya boleh diubah/dihapus penulisnya atau Operator. */
+  private function pastikanBolehKelolaBerita(WebBerita $berita, Sekolah $sekolah): void
+  {
+    abort_if($berita->sekolah_id !== $sekolah->id, 404);
+    abort_if(!$this->adalahOperator() && $berita->user_id !== Auth::id(), 403,
+      'Anda hanya bisa mengubah berita tulisan sendiri.');
+  }
+
   public function beritaIndex()
   {
     $sekolah = $this->sekolahSaya();
-    $berita = $sekolah->webBerita()->latest('updated_at')->paginate(15);
+    $berita = $sekolah->webBerita()->with('penulis')
+      ->when(!$this->adalahOperator(), fn ($q) => $q->where('user_id', Auth::id()))
+      ->latest('updated_at')->paginate(15);
 
     return view('content.web-sekolah.berita-index', compact('sekolah', 'berita'));
   }
@@ -152,7 +169,7 @@ class WebSekolahKelolaController extends Controller
   public function beritaEdit(WebBerita $berita)
   {
     $sekolah = $this->sekolahSaya();
-    abort_if($berita->sekolah_id !== $sekolah->id, 404);
+    $this->pastikanBolehKelolaBerita($berita, $sekolah);
 
     return view('content.web-sekolah.berita-form', compact('sekolah', 'berita'));
   }
@@ -160,7 +177,7 @@ class WebSekolahKelolaController extends Controller
   public function beritaUpdate(Request $request, WebBerita $berita)
   {
     $sekolah = $this->sekolahSaya();
-    abort_if($berita->sekolah_id !== $sekolah->id, 404);
+    $this->pastikanBolehKelolaBerita($berita, $sekolah);
 
     $data = $this->validasiBerita($request);
     $data['slug'] = WebBerita::slugUnik($sekolah->id, $data['judul'], $berita->id);
@@ -189,7 +206,7 @@ class WebSekolahKelolaController extends Controller
   public function beritaDestroy(WebBerita $berita)
   {
     $sekolah = $this->sekolahSaya();
-    abort_if($berita->sekolah_id !== $sekolah->id, 404);
+    $this->pastikanBolehKelolaBerita($berita, $sekolah);
 
     if ($berita->foto) {
       Storage::disk('public')->delete($berita->foto);

@@ -513,7 +513,13 @@
       "icon": "menu-icon icon-base ri ri-global-line",
       "slug": "web-sekolah",
       "roles": [
-        "Operator Sekolah"
+        "Operator Sekolah",
+        "Guru",
+        "Kepala Sekolah",
+        "Bendahara",
+        "Tata Usaha",
+        "Pustakawan",
+        "Pembina Ekskul"
       ],
       "fitur": "web-sekolah",
       "submenu": [
@@ -530,7 +536,13 @@
           "name": "Berita",
           "slug": "web-sekolah.kelola.berita.index",
           "roles": [
-            "Operator Sekolah"
+            "Operator Sekolah",
+            "Guru",
+            "Kepala Sekolah",
+            "Bendahara",
+            "Tata Usaha",
+            "Pustakawan",
+            "Pembina Ekskul"
           ]
         },
         {

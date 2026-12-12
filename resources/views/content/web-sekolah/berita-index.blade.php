@@ -22,7 +22,7 @@
     <div class="table-responsive">
       <table class="table mb-0">
         <thead>
-          <tr><th>Judul</th><th>Status</th><th>Diterbitkan</th><th>Terakhir Diubah</th><th class="text-end">Aksi</th></tr>
+          <tr><th>Judul</th><th>Penulis</th><th>Status</th><th>Diterbitkan</th><th>Terakhir Diubah</th><th class="text-end">Aksi</th></tr>
         </thead>
         <tbody>
           @forelse ($berita as $b)
@@ -33,6 +33,7 @@
                   <div><a href="{{ route('web-sekolah.berita.tampil', [$sekolah->webSekolah->slug, $b->slug]) }}" target="_blank" rel="noopener"><small>Lihat di web publik</small></a></div>
                 @endif
               </td>
+              <td>{{ $b->penulis?->name ?? '—' }}</td>
               <td><span class="badge {{ $b->status === 'terbit' ? 'bg-label-success' : 'bg-label-warning' }}">{{ $b->status === 'terbit' ? 'Terbit' : 'Draf' }}</span></td>
               <td>{{ $b->diterbitkan_pada?->format('d-m-Y H:i') ?? '—' }}</td>
               <td>{{ $b->updated_at->format('d-m-Y H:i') }}</td>
@@ -46,7 +47,7 @@
               </td>
             </tr>
           @empty
-            <tr><td colspan="5" class="text-center text-muted py-4">Belum ada berita. Klik “Tulis Berita” untuk membuat yang pertama.</td></tr>
+            <tr><td colspan="6" class="text-center text-muted py-4">Belum ada berita. Klik “Tulis Berita” untuk membuat yang pertama.</td></tr>
           @endforelse
         </tbody>
       </table>

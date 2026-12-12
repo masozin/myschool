@@ -187,23 +187,31 @@ Route::controller(WebSekolahController::class)->group(function () {
 
 /*
 |--------------------------------------------------------------------------
-| WEB SEKOLAH — kelola (Operator Sekolah sekolahnya sendiri)
+| WEB SEKOLAH — kelola (berita: seluruh PTK; sisanya Operator Sekolah)
 |--------------------------------------------------------------------------
 */
 Route::controller(WebSekolahKelolaController::class)
   ->prefix('web-sekolah')
   ->name('web-sekolah.kelola.')
-  ->middleware(['auth:sanctum', 'role:Operator Sekolah', 'fitur:web-sekolah', 'semester.session'])
+  ->middleware(['auth:sanctum', 'fitur:web-sekolah', 'semester.session'])
   ->group(function () {
+    // Berita: seluruh PTK sekolah boleh menulis (keputusan
+    // pemilik 2026-12-12); ubah/hapus hanya berita sendiri,
+    // Operator Sekolah boleh semuanya (dijaga di controller).
+    Route::middleware('role:Operator Sekolah|Guru|Kepala Sekolah|Bendahara|Tata Usaha|Pustakawan|Pembina Ekskul')
+      ->group(function () {
+        Route::get('/berita', 'beritaIndex')->name('berita.index');
+        Route::get('/berita/buat', 'beritaCreate')->name('berita.create');
+        Route::post('/berita', 'beritaStore')->name('berita.store');
+        Route::get('/berita/{berita}/edit', 'beritaEdit')->name('berita.edit');
+        Route::put('/berita/{berita}', 'beritaUpdate')->name('berita.update');
+        Route::delete('/berita/{berita}', 'beritaDestroy')->name('berita.destroy');
+      });
+
+    // Pengaturan, galeri, dokumen: tetap Operator Sekolah.
+    Route::middleware('role:Operator Sekolah')->group(function () {
     Route::get('/pengaturan', 'pengaturan')->name('pengaturan');
     Route::put('/pengaturan', 'simpanPengaturan')->name('pengaturan.simpan');
-
-    Route::get('/berita', 'beritaIndex')->name('berita.index');
-    Route::get('/berita/buat', 'beritaCreate')->name('berita.create');
-    Route::post('/berita', 'beritaStore')->name('berita.store');
-    Route::get('/berita/{berita}/edit', 'beritaEdit')->name('berita.edit');
-    Route::put('/berita/{berita}', 'beritaUpdate')->name('berita.update');
-    Route::delete('/berita/{berita}', 'beritaDestroy')->name('berita.destroy');
 
     Route::get('/galeri', 'galeriIndex')->name('galeri.index');
     Route::post('/galeri', 'galeriStore')->name('galeri.store');
@@ -220,6 +228,7 @@ Route::controller(WebSekolahKelolaController::class)
     Route::post('/dokumen', 'dokumenStore')->name('dokumen.store');
     Route::put('/dokumen/{dokumen}', 'dokumenUpdate')->name('dokumen.update');
     Route::delete('/dokumen/{dokumen}', 'dokumenDestroy')->name('dokumen.destroy');
+    });
   });
 
 /*
