@@ -60,35 +60,57 @@
         <p class="text-muted mb-0">Kelompok ini belum punya anggota. Anggota diatur operator lewat menu Kelompok Kokurikuler.</p>
       @endif
       @if ($anggota->isNotEmpty())
-        <form method="POST" action="{{ route('rapor.koku.nilai.deskripsi.simpan', $kelompok->id) }}" class="form-simpan-ajax">
-          @csrf
-          @foreach ($anggota as $a)
-            <div class="mb-3">
-              <div class="d-flex align-items-center gap-2 mb-1">
-                <label class="form-label fw-semibold mb-0">{{ $loop->iteration }}. {{ $a->siswa?->nama_siswa ?? '-' }}</label>
-                @if (isset($manual[$a->id]))<span class="badge bg-label-warning badge-disunting">Disunting</span>@endif
-                @if (isset($terkunci[$a->id]))<span class="badge bg-label-danger">Terkunci — rombel terfinalisasi</span>@endif
-                @if (!isset($terkunci[$a->id]))
-                  <button type="button" class="btn btn-outline-secondary btn-sm btn-reset-deskripsi" title="Reset ke susunan otomatis"
-                          data-url="{{ route('rapor.koku.nilai.deskripsi.reset_satu', [$kelompok->id, $a->id]) }}"
-                          data-nama="{{ $a->siswa?->nama_siswa ?? 'siswa ini' }}"><i class="ri ri-restart-line"></i></button>
-                  @if ($aiAktif)
-                    <button type="button" class="btn btn-outline-primary btn-sm btn-ai-satu" title="Rapikan dengan AI"
-                            data-url="{{ route('rapor.koku.nilai.deskripsi.ai', [$kelompok->id, $a->id]) }}"
-                            data-nama="{{ $a->siswa?->nama_siswa ?? 'siswa ini' }}"><i class="ri ri-sparkling-line"></i></button>
-                  @endif
+        @foreach ($anggota as $a)
+          <div class="mb-3 baris-deskripsi" data-anggota="{{ $a->id }}">
+            <div class="d-flex align-items-center gap-2 mb-1">
+              <span class="fw-semibold">{{ $loop->iteration }}. {{ $a->siswa?->nama_siswa ?? '-' }}</span>
+              @if (isset($manual[$a->id]))<span class="badge bg-label-warning badge-disunting">Disunting</span>@endif
+              @if (isset($terkunci[$a->id]))<span class="badge bg-label-danger">Terkunci — rombel terfinalisasi</span>@endif
+              @if (!isset($terkunci[$a->id]))
+                <button type="button" class="btn btn-primary btn-sm btn-edit-deskripsi" title="Edit deskripsi"
+                        data-url="{{ route('rapor.koku.nilai.deskripsi.simpan_satu', [$kelompok->id, $a->id]) }}"
+                        data-nama="{{ $a->siswa?->nama_siswa ?? 'siswa ini' }}"><i class="ri ri-edit-line"></i></button>
+                <button type="button" class="btn btn-outline-secondary btn-sm btn-reset-deskripsi" title="Reset ke susunan otomatis"
+                        data-url="{{ route('rapor.koku.nilai.deskripsi.reset_satu', [$kelompok->id, $a->id]) }}"
+                        data-nama="{{ $a->siswa?->nama_siswa ?? 'siswa ini' }}"><i class="ri ri-restart-line"></i></button>
+                @if ($aiAktif)
+                  <button type="button" class="btn btn-outline-primary btn-sm btn-ai-satu" title="Generate AI"
+                          data-url="{{ route('rapor.koku.nilai.deskripsi.ai', [$kelompok->id, $a->id]) }}"
+                          data-simpan="{{ route('rapor.koku.nilai.deskripsi.simpan_satu', [$kelompok->id, $a->id]) }}"
+                          data-nama="{{ $a->siswa?->nama_siswa ?? 'siswa ini' }}"><i class="ri ri-sparkling-line"></i></button>
                 @endif
-              </div>
-              <textarea class="form-control" rows="3" maxlength="1000" name="narasi[{{ $a->id }}]" @if (isset($terkunci[$a->id])) disabled @endif placeholder="Belum ada deskripsi — tersusun otomatis sesudah nilai disimpan, atau tulis di sini.">{{ $narasi[$a->id] ?? '' }}</textarea>
+              @endif
             </div>
-          @endforeach
-          <button type="submit" class="btn btn-primary" @if ($semuaTerkunciKoku ?? false) disabled @endif>Simpan Deskripsi</button>
-        </form>
+            @if (trim((string) ($narasi[$a->id] ?? '')) !== '')
+              <p class="mb-0 teks-deskripsi">{{ $narasi[$a->id] }}</p>
+            @else
+              <p class="mb-0 teks-deskripsi text-muted fst-italic">Belum ada deskripsi</p>
+            @endif
+          </div>
+        @endforeach
       @endif
     </div>
   </div>
 
   <script>
+    function perbaruiLabel(wadah, teks) {
+      var label = wadah.querySelector('.teks-deskripsi');
+      if (teks) {
+        label.textContent = teks;
+        label.classList.remove('text-muted', 'fst-italic');
+      } else {
+        label.textContent = 'Belum ada deskripsi';
+        label.classList.add('text-muted', 'fst-italic');
+      }
+    }
+    function tandaiDisuntingBaris(wadah) {
+      if (!wadah.querySelector('.badge-disunting')) {
+        var b = document.createElement('span');
+        b.className = 'badge bg-label-warning badge-disunting';
+        b.textContent = 'Disunting';
+        wadah.querySelector('.d-flex').appendChild(b);
+      }
+    }
     document.querySelectorAll('.btn-reset-deskripsi').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var jalan = function () {
@@ -104,8 +126,8 @@
               Swal.fire({ icon: 'error', title: 'Gagal', text: hasil.data.message || 'Terjadi gangguan.' });
               return;
             }
-            var wadah = btn.closest('.mb-3');
-            wadah.querySelector('textarea').value = hasil.data.teks || '';
+            var wadah = btn.closest('.baris-deskripsi');
+            perbaruiLabel(wadah, hasil.data.teks || '');
             var lencana = wadah.querySelector('.badge-disunting');
             if (lencana) lencana.remove();
             if (typeof Notyf !== 'undefined') new Notyf().success(hasil.data.message);
@@ -128,6 +150,26 @@
   </script>
 
 
+  {{-- Modal edit deskripsi satu siswa. --}}
+  <div class="modal fade" id="modal-edit-deskripsi" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Edit Deskripsi — <span id="edit-deskripsi-nama"></span></h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <div class="modal-body">
+          <textarea class="form-control" rows="4" maxlength="1000" id="edit-deskripsi-teks"
+                    placeholder="Tulis deskripsi kokurikuler siswa ini."></textarea>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+          <button type="button" class="btn btn-primary" id="edit-deskripsi-simpan">Simpan</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   {{-- Modal hasil rapikan AI satu siswa: sebelum vs sesudah,
        diterapkan hanya bila koordinator menekan Terapkan. --}}
   <div class="modal fade" id="modal-ai-satu" tabindex="-1" aria-hidden="true">
@@ -142,7 +184,7 @@
           <p class="border rounded p-3" id="ai-satu-sebelum"></p>
           <h6 class="text-muted">Sesudah (draf AI)</h6>
           <p class="border rounded p-3 mb-0" id="ai-satu-sesudah"></p>
-          <p class="text-muted small mt-2 mb-0">Terapkan hanya mengisi kotak deskripsi; belum tersimpan sampai Anda menekan Simpan Deskripsi.</p>
+          <p class="text-muted small mt-2 mb-0">Terapkan menyimpan draf ini sebagai deskripsi siswa (suntingan manual).</p>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
@@ -195,9 +237,9 @@
       var drafSatu = null;
       document.querySelectorAll('.btn-ai-satu').forEach(function (btn) {
         btn.addEventListener('click', function () {
-          var wadah = btn.closest('.mb-3');
-          var area = wadah.querySelector('textarea');
-          var sebelum = area.value;
+          var wadah = btn.closest('.baris-deskripsi');
+          var label = wadah.querySelector('.teks-deskripsi');
+          var sebelum = label.classList.contains('fst-italic') ? '' : label.textContent.trim();
           btn.disabled = true;
           spinner('Merapikan Deskripsi');
           var fd = new FormData();
@@ -211,7 +253,7 @@
             btn.disabled = false;
             Swal.close();
             if (!hasil.ok || !hasil.data.ok) { galat(hasil.data.pesan); return; }
-            drafSatu = { area: area, teks: hasil.data.teks || sebelum };
+            drafSatu = { wadah: wadah, simpan: btn.getAttribute('data-simpan'), teks: hasil.data.teks || sebelum };
             document.getElementById('ai-satu-nama').textContent = btn.getAttribute('data-nama') || '';
             document.getElementById('ai-satu-sebelum').textContent = sebelum || '(kosong)';
             document.getElementById('ai-satu-sesudah').textContent = drafSatu.teks;
@@ -220,12 +262,25 @@
         });
       });
       document.getElementById('ai-satu-terapkan').addEventListener('click', function () {
-        if (drafSatu) {
-          drafSatu.area.value = drafSatu.teks;
+        if (!drafSatu) return;
+        var btn = this;
+        btn.disabled = true;
+        var fd = new FormData();
+        fd.append('teks', drafSatu.teks);
+        fetch(drafSatu.simpan, {
+          method: 'POST',
+          headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
+          body: fd
+        }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, data: j }; }); })
+        .then(function (hasil) {
+          btn.disabled = false;
+          if (!hasil.ok || !hasil.data.ok) { galat(hasil.data.message); return; }
+          perbaruiLabel(drafSatu.wadah, hasil.data.teks || drafSatu.teks);
+          tandaiDisuntingBaris(drafSatu.wadah);
           drafSatu = null;
-          if (typeof Notyf !== 'undefined') new Notyf().success('Draf AI diterapkan ke kotak deskripsi. Tekan Simpan Deskripsi untuk menyimpan.');
-        }
-        bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-ai-satu')).hide();
+          bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-ai-satu')).hide();
+          if (typeof Notyf !== 'undefined') new Notyf().success('Deskripsi hasil AI tersimpan.');
+        }).catch(function () { btn.disabled = false; galat(); });
       });
       var btnSemua = document.getElementById('btn-ai-semua');
       if (btnSemua) {
@@ -287,16 +342,49 @@
             if (!hasil.ok || !hasil.data.ok) { galat(hasil.data.pesan); return; }
             bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-draf-ai')).hide();
             (hasil.data.items || []).forEach(function (item) {
-              var area = document.querySelector('textarea[name="narasi[' + item.anggota_id + ']"]');
-              if (area) {
-                area.value = item.teks;
-                tandaiDisunting(area.closest('.mb-3'));
+              var wadah = document.querySelector('.baris-deskripsi[data-anggota="' + item.anggota_id + '"]');
+              if (wadah) {
+                perbaruiLabel(wadah, item.teks);
+                tandaiDisuntingBaris(wadah);
               }
             });
             Swal.fire({ icon: 'success', title: 'Berhasil', text: hasil.data.pesan });
           }).catch(function () { btn.disabled = false; galat(); });
         });
       }
+      var editAktif = null;
+      document.querySelectorAll('.btn-edit-deskripsi').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var wadah = btn.closest('.baris-deskripsi');
+          var label = wadah.querySelector('.teks-deskripsi');
+          editAktif = { wadah: wadah, url: btn.getAttribute('data-url') };
+          document.getElementById('edit-deskripsi-nama').textContent = btn.getAttribute('data-nama') || '';
+          document.getElementById('edit-deskripsi-teks').value =
+            label.classList.contains('fst-italic') ? '' : label.textContent.trim();
+          bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-edit-deskripsi')).show();
+        });
+      });
+      document.getElementById('edit-deskripsi-simpan').addEventListener('click', function () {
+        if (!editAktif) return;
+        var btn = this;
+        btn.disabled = true;
+        var fd = new FormData();
+        fd.append('teks', document.getElementById('edit-deskripsi-teks').value);
+        fetch(editAktif.url, {
+          method: 'POST',
+          headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
+          body: fd
+        }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, data: j }; }); })
+        .then(function (hasil) {
+          btn.disabled = false;
+          if (!hasil.ok || !hasil.data.ok) { galat(hasil.data.message); return; }
+          perbaruiLabel(editAktif.wadah, hasil.data.teks || '');
+          if (hasil.data.teks) tandaiDisuntingBaris(editAktif.wadah);
+          editAktif = null;
+          bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-edit-deskripsi')).hide();
+          if (typeof Notyf !== 'undefined') new Notyf().success(hasil.data.message);
+        }).catch(function () { btn.disabled = false; galat(); });
+      });
     })();
   </script>
 

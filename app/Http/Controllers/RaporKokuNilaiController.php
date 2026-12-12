@@ -845,6 +845,35 @@ class RaporKokuNilaiController extends Controller
     ]);
   }
 
+  /** Simpan deskripsi satu siswa dari modal edit / Terapkan AI. */
+  public function simpanDeskripsiSatu(Request $request, int $kelompokId, int $anggotaId)
+  {
+    $kelompok = $this->muatKelompok($kelompokId);
+    $anggota = $this->anggotaKelompok($kelompok);
+    $a = $anggota->firstWhere('id', $anggotaId);
+    abort_if(!$a, 404);
+    $terkunci = $this->anggotaTerkunciFinalisasi($anggota);
+    if (isset($terkunci[$a->id])) {
+      return response()->json(['ok' => false, 'message' => 'Siswa ini berasal dari rombel yang sudah difinalisasi — deskripsinya terkunci.'], 422);
+    }
+    $teks = TeksCapaian::bersihkanKalimat((string) $request->input('teks', ''));
+    RaporKokurikulerNarasi::updateOrCreate(
+      ['anggota_rombel_id' => $a->id, 'semester_id' => $kelompok->semester_id],
+      [
+        'sekolah_id' => $kelompok->sekolah_id,
+        'siswa_id' => $a->siswa_id,
+        'narasi' => $teks === '' ? null : $teks,
+        'manual' => $teks !== '',
+      ]
+    );
+
+    return response()->json([
+      'ok' => true,
+      'message' => 'Deskripsi kokurikuler disimpan.',
+      'teks' => $teks,
+    ]);
+  }
+
   private function aiSiap($kelompok)
   {
     $ai = AiPengaturan::ambil($kelompok->sekolah_id);
