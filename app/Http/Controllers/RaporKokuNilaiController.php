@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\JawabAjax;
 
+use App\Models\AiPengaturan;
 use App\Models\Ptk;
 use App\Models\RaporKokuKegiatan;
 use App\Models\RaporKokuKegiatanTarget;
@@ -15,6 +16,7 @@ use App\Models\RaporKokurikulerNarasi;
 use App\Models\RaporProfilDimensi;
 use App\Models\RombelAnggota;
 use App\Models\Semester;
+use App\Support\GeminiAi;
 use App\Support\TeksCapaian;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -681,7 +683,9 @@ class RaporKokuNilaiController extends Controller
 
     $terkunci = $this->anggotaTerkunciFinalisasi($anggota);
 
-    return view('content.rapor.koku-deskripsi', compact('kelompok', 'anggota', 'narasi', 'manual', 'kegiatans', 'terkunci'));
+    $aiAktif = AiPengaturan::ambil($kelompok->sekolah_id)?->siap() ?? false;
+
+    return view('content.rapor.koku-deskripsi', compact('kelompok', 'anggota', 'narasi', 'manual', 'kegiatans', 'terkunci', 'aiAktif'));
   }
 
   /**
@@ -838,6 +842,146 @@ class RaporKokuNilaiController extends Controller
       'ok' => true,
       'message' => 'Deskripsi dikembalikan ke susunan otomatis.',
       'teks' => $teks ?? '',
+    ]);
+  }
+
+  private function aiSiap($kelompok)
+  {
+    $ai = AiPengaturan::ambil($kelompok->sekolah_id);
+
+    return $ai && $ai->siap() ? $ai : null;
+  }
+
+  /** Rapikan deskripsi satu siswa dengan AI (draf, tidak menyimpan). */
+  public function rapikanDeskripsiAi(Request $request, int $kelompokId, int $anggotaId)
+  {
+    $kelompok = $this->muatKelompok($kelompokId);
+    $anggota = $this->anggotaKelompok($kelompok);
+    $a = $anggota->firstWhere('id', $anggotaId);
+    abort_if(!$a, 404);
+    $terkunci = $this->anggotaTerkunciFinalisasi($anggota);
+    if (isset($terkunci[$a->id])) {
+      return response()->json(['ok' => false, 'pesan' => 'Siswa ini berasal dari rombel yang sudah difinalisasi — deskripsinya terkunci.'], 422);
+    }
+    $ai = $this->aiSiap($kelompok);
+    if (!$ai) {
+      return response()->json(['ok' => false, 'pesan' => 'AI belum diaktifkan untuk sekolah ini. Hubungi Admin/Operator.'], 422);
+    }
+    $teks = TeksCapaian::bersihkanKalimat((string) $request->input('teks', ''));
+    if ($teks === '') {
+      return response()->json(['ok' => false, 'pesan' => 'Deskripsi masih kosong — tidak ada yang dirapikan.'], 422);
+    }
+    try {
+      $hasil = GeminiAi::rapikanNarasiKoku($ai->kunci_api, $ai->model, $teks);
+    } catch (\Throwable $e) {
+      return response()->json(['ok' => false, 'pesan' => $e->getMessage()], 422);
+    }
+
+    return response()->json([
+      'ok' => true,
+      'pesan' => 'Draf AI siap — periksa, lalu klik Simpan Deskripsi.',
+      'teks' => $hasil !== '' ? $hasil : $teks,
+    ]);
+  }
+
+  /** Rapikan deskripsi seluruh anggota kelompok (draf modal). */
+  public function rapikanDeskripsiAiSemua(int $kelompokId)
+  {
+    $kelompok = $this->muatKelompok($kelompokId);
+    $ai = $this->aiSiap($kelompok);
+    if (!$ai) {
+      return response()->json(['ok' => false, 'pesan' => 'AI belum diaktifkan untuk sekolah ini. Hubungi Admin/Operator.'], 422);
+    }
+    $anggota = $this->anggotaKelompok($kelompok);
+    $terkunci = $this->anggotaTerkunciFinalisasi($anggota);
+    $barisNarasi = RaporKokurikulerNarasi::whereIn('anggota_rombel_id', $anggota->pluck('id')->all())
+      ->where('semester_id', $kelompok->semester_id)->get()->keyBy('anggota_rombel_id');
+    $items = [];
+    $dilewati = 0;
+    foreach ($anggota as $a) {
+      if (isset($terkunci[$a->id])) {
+        $dilewati++;
+        continue;
+      }
+      $teks = trim((string) ($barisNarasi[$a->id]->narasi ?? ''));
+      if ($teks !== '') {
+        $items[(int) $a->id] = $teks;
+      }
+    }
+    if ($items === []) {
+      return response()->json(['ok' => false, 'pesan' => 'Tidak ada deskripsi yang perlu dirapikan.'], 422);
+    }
+    try {
+      $hasil = GeminiAi::rapikanNarasiKokuBanyak($ai->kunci_api, $ai->model, $items);
+    } catch (\Throwable $e) {
+      return response()->json(['ok' => false, 'pesan' => $e->getMessage()], 422);
+    }
+    $namaPerAnggota = $anggota->mapWithKeys(fn ($a) => [$a->id => $a->siswa?->nama_siswa ?? '-']);
+    $draf = [];
+    foreach ($hasil as $anggotaId => $teks) {
+      $draf[] = [
+        'anggota_id' => $anggotaId,
+        'nama' => $namaPerAnggota[$anggotaId] ?? '-',
+        'teks' => $teks,
+        'pernah_disunting' => (bool) ($barisNarasi[$anggotaId]->manual ?? false),
+      ];
+    }
+    if ($draf === []) {
+      return response()->json(['ok' => false, 'pesan' => 'AI tidak memberi hasil yang terbaca. Coba lagi.'], 422);
+    }
+
+    return response()->json([
+      'ok' => true,
+      'pesan' => 'Draf AI untuk ' . count($draf) . ' siswa siap'
+        . ($dilewati > 0 ? " ({$dilewati} dilewati karena rombel terfinalisasi)" : '')
+        . '. Pilih yang ingin diterapkan.',
+      'items' => $draf,
+    ]);
+  }
+
+  /** Terapkan draf AI terpilih (items_json) sebagai manual. */
+  public function simpanDeskripsiAiSemua(Request $request, int $kelompokId)
+  {
+    $kelompok = $this->muatKelompok($kelompokId);
+    $mentah = (string) $request->input('items_json', '');
+    $items = json_decode($mentah, true);
+    if (!is_array($items) || $items === []) {
+      return response()->json(['ok' => false, 'pesan' =>
+        'Daftar terpilih tidak terbaca (diterima ' . strlen($mentah) . ' karakter). Coba lagi.'], 422);
+    }
+    $anggota = $this->anggotaKelompok($kelompok)->keyBy('id');
+    $terkunci = $this->anggotaTerkunciFinalisasi($anggota);
+    $tersimpan = 0;
+    $diterapkan = [];
+    foreach ($items as $item) {
+      $a = $anggota->get((int) ($item['anggota_id'] ?? 0));
+      if (!$a || isset($terkunci[$a->id])) {
+        continue;
+      }
+      $teks = TeksCapaian::bersihkanKalimat((string) ($item['teks'] ?? ''));
+      if ($teks === '') {
+        continue;
+      }
+      RaporKokurikulerNarasi::updateOrCreate(
+        ['anggota_rombel_id' => $a->id, 'semester_id' => $kelompok->semester_id],
+        [
+          'sekolah_id' => $kelompok->sekolah_id,
+          'siswa_id' => $a->siswa_id,
+          'narasi' => $teks,
+          'manual' => true,
+        ]
+      );
+      $tersimpan++;
+      $diterapkan[] = ['anggota_id' => (int) $a->id, 'teks' => $teks];
+    }
+    if ($tersimpan === 0) {
+      return response()->json(['ok' => false, 'pesan' => 'Tidak ada deskripsi yang diterapkan.'], 422);
+    }
+
+    return response()->json([
+      'ok' => true,
+      'pesan' => "Deskripsi {$tersimpan} siswa diterapkan dari draf AI.",
+      'items' => $diterapkan,
     ]);
   }
 

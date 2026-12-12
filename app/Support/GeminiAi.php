@@ -153,6 +153,75 @@ class GeminiAi
     return $hasil;
   }
 
+  /** Rapikan satu narasi deskripsi kokurikuler. */
+  public static function rapikanNarasiKoku(string $kunci, string $model, string $teks): string
+  {
+    $prompt = "Anda membantu guru SD Indonesia menulis deskripsi kokurikuler pada rapor Kurikulum Merdeka.\n"
+      . "Rapikan teks berikut menjadi kalimat rapor yang alami, hangat, dan mudah dipahami orang tua, "
+      . "tanpa mengubah makna dan tanpa mengubah tingkat perkembangan yang tersirat, "
+      . "tanpa menambah hal yang tidak tertulis. Maksimal 40 kata, maksimal tiga kalimat pendek. "
+      . "Jangan menyebut nama siswa.\n"
+      . "Jawab HANYA JSON persis bentuk ini: {\"teks\": \"...\"}\n\n"
+      . 'Teks: ' . $teks;
+    try {
+      $jawab = self::minta($kunci, $model, $prompt, 2048, true);
+    } catch (RuntimeException $e) {
+      if ($e->getCode() !== 400) {
+        throw $e;
+      }
+      $jawab = self::minta($kunci, $model, $prompt, 2048);
+    }
+    $bersih = trim($jawab);
+    if (preg_match('/\{.*\}/s', $bersih, $cocok)) {
+      $bersih = $cocok[0];
+    }
+    $data = json_decode($bersih, true);
+    if (!is_array($data)) {
+      throw new RuntimeException('Jawaban AI tidak terbaca. Coba lagi.');
+    }
+
+    return TeksCapaian::bersihkanKalimat((string) ($data['teks'] ?? ''));
+  }
+
+  /** Rapikan narasi koku banyak siswa, per kelompok 8. $items: id => teks. */
+  public static function rapikanNarasiKokuBanyak(string $kunci, string $model, array $items): array
+  {
+    $hasil = [];
+    foreach (array_chunk($items, 8, true) as $kelompok) {
+      $daftar = '';
+      foreach ($kelompok as $id => $teks) {
+        $daftar .= "ID {$id}\nTeks: {$teks}\n\n";
+      }
+      $prompt = "Anda membantu guru SD Indonesia menulis deskripsi kokurikuler pada rapor Kurikulum Merdeka.\n"
+        . "Rapikan teks tiap siswa berikut menjadi kalimat rapor yang alami, hangat, dan mudah "
+        . "dipahami orang tua, tanpa mengubah makna dan tingkat perkembangan yang tersirat, "
+        . "tanpa menambah hal yang tidak tertulis. Tiap teks maksimal 40 kata, maksimal tiga "
+        . "kalimat pendek. Jangan menyebut nama siswa.\n"
+        . "Jawab HANYA JSON array persis bentuk ini: [{\"id\": 1, \"teks\": \"...\"}]\n\n"
+        . $daftar;
+      try {
+        $jawab = self::minta($kunci, $model, $prompt, 4096, true);
+      } catch (RuntimeException) {
+        $jawab = self::minta($kunci, $model, $prompt, 4096, false);
+      }
+      $data = json_decode(trim($jawab), true);
+      if (!is_array($data)) {
+        continue;
+      }
+      foreach ($data as $baris) {
+        if (!is_array($baris) || !isset($baris['id'], $items[(int) $baris['id']])) {
+          continue;
+        }
+        $teks = TeksCapaian::bersihkanKalimat((string) ($baris['teks'] ?? ''));
+        if ($teks !== '') {
+          $hasil[(int) $baris['id']] = $teks;
+        }
+      }
+    }
+
+    return $hasil;
+  }
+
   private static function minta(
     string $kunci,
     string $model,
