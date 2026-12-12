@@ -217,6 +217,19 @@ class RaporLegerSheet implements FromArray, WithTitle, WithColumnWidths, WithSty
         $sheet->getStyle("C{$kepalaKaki}:C{$barisAkhir}")
           ->getAlignment()->setWrapText(true)->setVertical(Alignment::VERTICAL_CENTER);
         $hurufBatas = $this->huruf($this->jumlahKolom - 3);
+        // Tinggi baris keterangan menyesuaikan panjang target
+        // capaian: sel gabungan tidak menyesuaikan tinggi
+        // sendiri di Excel, jadi dihitung dari lebar gabungan
+        // kolom target (perintah pemilik 2026-12-12).
+        $lebarTarget = 0;
+        for ($c = 2; $c <= $this->jumlahKolom - 3; $c++) {
+          $lebarTarget += $this->s['widths'][$c] ?? 11;
+        }
+        for ($r = $kepalaKaki + 1; $r <= $barisAkhir; $r++) {
+          $teks = (string) ($this->s['rows'][$r - $this->barisKepala - 1][2] ?? '');
+          $barisTeks = max(1, (int) ceil(mb_strlen($teks) / max(10, $lebarTarget)));
+          $sheet->getRowDimension($r)->setRowHeight($barisTeks * 15);
+        }
         for ($r = $kepalaKaki; $r <= $barisAkhir; $r++) {
           $sheet->mergeCells("A{$r}:B{$r}");
           if ($this->jumlahKolom - 3 >= 2) {

@@ -463,12 +463,24 @@ class RaporLegerController extends Controller
       foreach ($penilaians as $j => $pen) {
         $kode = 'S' . ($j + 1);
         $headings[] = $kode . "\n(bobot " . $fmtAngka($pen->bobot ?? 1) . ')';
-        $keteranganKode[] = [
-          $kode,
-          trim((string) ($pen->target_teks ?? '')),
-          $pen->batas !== null ? $fmtAngka($pen->batas) : '',
-          $fmtAngka($pen->bobot ?? 1),
-        ];
+        // Keterangan hanya untuk kode yang ada penilaiannya
+        // (minimal satu siswa bernilai; perintah pemilik
+        // 2026-12-12).
+        $adaNilai = false;
+        foreach (($petaSumatif[$pengampuId] ?? []) as $perSiswa) {
+          if (isset($perSiswa[$pen->id])) {
+            $adaNilai = true;
+            break;
+          }
+        }
+        if ($adaNilai) {
+          $keteranganKode[] = [
+            $kode,
+            trim((string) ($pen->target_teks ?? '')),
+            $pen->batas !== null ? $fmtAngka($pen->batas) : '',
+            $fmtAngka($pen->bobot ?? 1),
+          ];
+        }
       }
       $pengaturan = $pengaturanPerPengampu[$pengampuId] ?? null;
       $bobotSumatif = $fmtAngka($pengaturan?->bobot_sumatif ?? 1);
