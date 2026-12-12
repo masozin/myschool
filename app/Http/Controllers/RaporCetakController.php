@@ -180,7 +180,7 @@ class RaporCetakController extends Controller
         // master gabungan di rapor (perintah pemilik 2026-12-08).
         'nama' => $n->pengampu?->cabangMaster?->nama ?? $n->mapelMaster?->nama ?? '-',
         'nilai' => $n->nilai_akhir,
-        'deskripsi' => $n->deskripsi,
+        'deskripsi' => \App\Support\TeksCapaian::rapikanSubjekGanda($n->deskripsi),
       ];
     }
 
@@ -248,7 +248,7 @@ class RaporCetakController extends Controller
       'nis' => $nis ?? '-',
       'nisn' => $siswa?->nisn ?? '-',
       'namaSekolah' => $detail?->nama_sekolah ?? '-',
-      'alamatSekolah' => $detail?->alamat_sekolah ?? '-',
+      'npsn' => $rombel->sekolah?->npsn ?? '-',
       'kelas' => $rombel->nama_rombel,
       'fase' => $this->faseDariTingkat((int) $rombel->tingkat),
       'semesterKe' => $semesterKe,

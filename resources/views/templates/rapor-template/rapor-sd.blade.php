@@ -16,6 +16,13 @@
     .siswa { page-break-after: always; }
     .siswa-terakhir { page-break-after: auto; }
     .halaman2 { page-break-before: always; }
+    /* Blok bawah (tanda tangan + kaki) menempel di dasar
+       halaman (perintah pemilik 2026-12-12), bukan mengikuti
+       akhir isi. Tinggi wadah = tinggi isi A4 sesudah margin
+       atas-bawah 1,4cm (29,7 - 2,8 = 26,9cm), dikurangi
+       sedikit agar tidak tumpah ke halaman kosong. */
+    .halaman { position: relative; height: 26.6cm; }
+    .bawah { position: absolute; bottom: 0; left: 0; right: 0; }
     table { border-collapse: collapse; width: 100%; }
     .ident td { padding: 1px 4px; vertical-align: top; }
     .ident .label { width: 21%; }
@@ -48,6 +55,7 @@
     <div class="{{ $loop->last ? 'siswa-terakhir' : 'siswa' }}">
 
       {{-- ══════════ HALAMAN 1 ══════════ --}}
+      <div class="halaman">
       @if ($d['draf'] ?? false)
         <div class="cap-draf">DRAF — BELUM FINAL<div class="cap-draf-sub">Dokumen ini dicetak sebelum finalisasi rapor dan bukan rapor resmi.</div></div>
       @endif
@@ -65,7 +73,7 @@
           <td class="label">Semester</td><td class="isi">: {{ $d['semesterKe'] }}</td>
         </tr>
         <tr>
-          <td class="label">Alamat</td><td class="isi">: {{ $d['alamatSekolah'] }}</td>
+          <td class="label">NPSN</td><td class="isi">: {{ $d['npsn'] }}</td>
           <td class="label">Tahun Pelajaran</td><td class="isi">: {{ $d['tahunPelajaran'] }}</td>
         </tr>
       </table>
@@ -98,10 +106,11 @@
         </tbody>
       </table>
 
-      <div class="kaki">{{ $d['kelas'] }} | {{ $d['nama'] }} | {{ $d['nis'] }}</div>
+      <div class="bawah"><div class="kaki">{{ $d['kelas'] }} | {{ $d['nama'] }} | {{ $d['nis'] }}</div></div>
+      </div>
 
       {{-- ══════════ HALAMAN 2 ══════════ --}}
-      <div class="halaman2">
+      <div class="halaman2 halaman">
       @if ($d['draf'] ?? false)
         <div class="cap-draf">DRAF — BELUM FINAL<div class="cap-draf-sub">Dokumen ini dicetak sebelum finalisasi rapor dan bukan rapor resmi.</div></div>
       @endif
@@ -119,7 +128,7 @@
             <td class="label">Semester</td><td class="isi">: {{ $d['semesterKe'] }}</td>
           </tr>
           <tr>
-            <td class="label">Alamat</td><td class="isi">: {{ $d['alamatSekolah'] }}</td>
+            <td class="label">NPSN</td><td class="isi">: {{ $d['npsn'] }}</td>
             <td class="label">Tahun Pelajaran</td><td class="isi">: {{ $d['tahunPelajaran'] }}</td>
           </tr>
         </table>
@@ -167,11 +176,12 @@
         <div class="seksi">Tanggapan Orang Tua/Wali Murid</div>
         <div style="border:0.6pt solid #000; height:56px"></div>
 
+        <div class="bawah">
         @if ($d['kenaikanTeks'])
-          <p style="margin-top:12px"><strong>Keterangan Kenaikan Kelas : {{ $d['kenaikanTeks'] }}</strong></p>
+          <p style="margin:0 0 12px 0"><strong>Keterangan Kenaikan Kelas : {{ $d['kenaikanTeks'] }}</strong></p>
         @endif
 
-        <table class="ttd" style="margin-top:18px">
+        <table class="ttd">
           <tr>
             <td style="width:34%"></td>
             <td style="width:32%"></td>
@@ -195,6 +205,7 @@
         </table>
 
         <div class="kaki">{{ $d['kelas'] }} | {{ $d['nama'] }} | {{ $d['nis'] }}</div>
+        </div>
       </div>
 
     </div>

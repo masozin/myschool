@@ -132,6 +132,25 @@ class TeksCapaian
     return $s;
   }
 
+  /**
+   * Rapikan deskripsi yang SUDAH tersimpan (galat 2026-12-12):
+   * deskripsi lama tersusun sebelum pembersih subjek ada,
+   * sehingga tercetak "Menunjukkan penguasaan yang baik dalam
+   * Murid mampu mengidentifikasi ... dan Murid mampu
+   * menyampaikan ...". Subjek + kata bantu sesudah "dalam" /
+   * "dan" di tengah kalimat dibuang; awal kalimat tidak
+   * disentuh (deskripsi manual guru bisa sah diawali subjek).
+   * Dipakai saat cetak; teks tersimpan tidak diubah.
+   */
+  public static function rapikanSubjekGanda(?string $teks): string
+  {
+    $s = (string) $teks;
+    $subjek = implode('|', self::SUBJEK);
+    $bantu = implode('|', self::BANTU);
+
+    return preg_replace('/\b(dalam|dan)\s+(?:' . $subjek . ')\s+(?:' . $bantu . ')\s+/iu', '$1 ', $s) ?? $s;
+  }
+
   /** Buang subjek di awal teks; kata bantu sesudahnya ikut. */
   private static function buangSubjek(string $s): string
   {
