@@ -2751,8 +2751,14 @@ class RaporNilaiController extends Controller
       // deskripsi kosong, jadi kirim menolaknya. Jalan sahnya:
       // isi minimal satu penilaian sumatif (deskripsi tersusun
       // otomatis) atau tulis deskripsinya manual.
+      // Kosong berarti KEDUANYA kosong: capaian terendah memang
+      // sah kosong bila tidak ada TP yang perlu penguatan, dan
+      // capaian tertinggi sah kosong bila satu-satunya TP perlu
+      // peningkatan (galat 2026-12-12: kelas yang semua siswanya
+      // tuntas ditolak kirim karena terendahnya kosong).
       if ($na && $na->nilai_akhir !== null
-        && (trim((string) $na->deskripsi_tertinggi) === '' || trim((string) $na->deskripsi_terendah) === '')) {
+        && trim((string) $na->deskripsi_tertinggi) === ''
+        && trim((string) $na->deskripsi_terendah) === '') {
         $deskKosong++;
       }
     }
