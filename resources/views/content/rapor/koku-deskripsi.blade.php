@@ -28,8 +28,9 @@
   <div class="alert alert-info">
     Deskripsi kokurikuler kelompok <strong>{{ $kelompok->nama }}</strong>. Deskripsi disusun dari
     <strong>semua</strong> nilai kokurikuler siswa semester ini (lintas kelompok &amp; kegiatan) dan
-    inilah narasi yang tampil di rapor siswa. Tombol <strong>Generate</strong> menyusunnya otomatis
-    dari nilai; sesudah itu Anda dapat menyuntingnya per siswa lalu Simpan.
+    inilah narasi yang tampil di rapor siswa. Deskripsi tersusun otomatis setiap nilai disimpan;
+    suntingan manual tidak ditimpa. Tombol <strong>Generate</strong> menyusun ulang semuanya,
+    ikon reset per baris mengembalikan satu siswa ke susunan otomatis.
     <a href="{{ route('rapor.koku.nilai.kegiatan', $kelompok->id) }}" class="alert-link">Kembali ke Tema &amp; Kegiatan</a>
   </div>
 
@@ -58,8 +59,17 @@
           @csrf
           @foreach ($anggota as $a)
             <div class="mb-3">
-              <label class="form-label fw-semibold">{{ $loop->iteration }}. {{ $a->siswa?->nama_siswa ?? '-' }}@if (isset($terkunci[$a->id]))<span class="badge bg-label-danger ms-2">Terkunci — rombel terfinalisasi</span>@endif</label>
-              <textarea class="form-control" rows="3" maxlength="1000" name="narasi[{{ $a->id }}]" @if (isset($terkunci[$a->id])) disabled @endif placeholder="Belum ada deskripsi — isi nilai lalu tekan Generate, atau tulis di sini.">{{ $narasi[$a->id] ?? '' }}</textarea>
+              <div class="d-flex align-items-center gap-2 mb-1">
+                <label class="form-label fw-semibold mb-0">{{ $loop->iteration }}. {{ $a->siswa?->nama_siswa ?? '-' }}</label>
+                @if (isset($manual[$a->id]))<span class="badge bg-label-warning badge-disunting">Disunting</span>@endif
+                @if (isset($terkunci[$a->id]))<span class="badge bg-label-danger">Terkunci — rombel terfinalisasi</span>@endif
+                @if (!isset($terkunci[$a->id]))
+                  <button type="button" class="btn btn-outline-secondary btn-sm btn-reset-deskripsi" title="Reset ke susunan otomatis"
+                          data-url="{{ route('rapor.koku.nilai.deskripsi.reset_satu', [$kelompok->id, $a->id]) }}"
+                          data-nama="{{ $a->siswa?->nama_siswa ?? 'siswa ini' }}"><i class="ri ri-restart-line"></i></button>
+                @endif
+              </div>
+              <textarea class="form-control" rows="3" maxlength="1000" name="narasi[{{ $a->id }}]" @if (isset($terkunci[$a->id])) disabled @endif placeholder="Belum ada deskripsi — tersusun otomatis sesudah nilai disimpan, atau tulis di sini.">{{ $narasi[$a->id] ?? '' }}</textarea>
             </div>
           @endforeach
           <button type="submit" class="btn btn-primary" @if ($semuaTerkunciKoku ?? false) disabled @endif>Simpan Deskripsi</button>
@@ -67,5 +77,44 @@
       @endif
     </div>
   </div>
+
+  <script>
+    document.querySelectorAll('.btn-reset-deskripsi').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var jalan = function () {
+          btn.disabled = true;
+          fetch(btn.getAttribute('data-url'), {
+            method: 'POST',
+            headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Accept': 'application/json' }
+          }).then(function (r) {
+            return r.json().then(function (j) { return { ok: r.ok, data: j }; });
+          }).then(function (hasil) {
+            btn.disabled = false;
+            if (!hasil.ok || !hasil.data.ok) {
+              Swal.fire({ icon: 'error', title: 'Gagal', text: hasil.data.message || 'Terjadi gangguan.' });
+              return;
+            }
+            var wadah = btn.closest('.mb-3');
+            wadah.querySelector('textarea').value = hasil.data.teks || '';
+            var lencana = wadah.querySelector('.badge-disunting');
+            if (lencana) lencana.remove();
+            if (typeof Notyf !== 'undefined') new Notyf().success(hasil.data.message);
+          }).catch(function () {
+            btn.disabled = false;
+            Swal.fire({ icon: 'error', title: 'Gagal', text: 'Terjadi gangguan. Coba lagi.' });
+          });
+        };
+        if (typeof Swal === 'undefined') { jalan(); return; }
+        Swal.fire({
+          icon: 'question',
+          title: 'Reset Deskripsi',
+          text: 'Kembalikan deskripsi ' + btn.getAttribute('data-nama') + ' ke susunan otomatis? Suntingan manualnya hilang.',
+          showCancelButton: true,
+          confirmButtonText: 'Ya, Reset',
+          cancelButtonText: 'Batal'
+        }).then(function (hasil) { if (hasil.isConfirmed) jalan(); });
+      });
+    });
+  </script>
 
 @endsection

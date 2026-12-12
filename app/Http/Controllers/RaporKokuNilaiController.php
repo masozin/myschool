@@ -368,7 +368,9 @@ class RaporKokuNilaiController extends Controller
       }
     });
 
-    $pesan = 'Nilai kokurikuler disimpan.';
+    $this->susunDeskripsiOtomatis($kelompok, $anggota, $terkunci);
+
+    $pesan = 'Nilai kokurikuler disimpan, deskripsi tersusun otomatis.';
     if ($terkunci !== []) {
       $pesan .= ' ' . count($terkunci) . ' siswa dilewati karena rombelnya sudah difinalisasi.';
     }
@@ -646,11 +648,13 @@ class RaporKokuNilaiController extends Controller
             'sekolah_id' => $kelompok->sekolah_id,
             'siswa_id' => $a->siswa_id,
             'narasi' => $teks,
+            'manual' => true,
           ]
         );
         $deskripsiTersimpan++;
       }
     });
+    $this->susunDeskripsiOtomatis($kelompok, $anggota, $terkunci);
     session()->forget("impor_koku_{$kegiatan->id}");
 
     $pesan = "Impor nilai kokurikuler diterapkan ({$tersimpan} sel tersimpan";
@@ -669,14 +673,15 @@ class RaporKokuNilaiController extends Controller
   {
     $kelompok = $this->muatKelompok($kelompokId);
     $anggota = $this->anggotaKelompok($kelompok);
-    $narasi = RaporKokurikulerNarasi::whereIn('anggota_rombel_id', $anggota->pluck('id')->all())
-      ->where('semester_id', $kelompok->semester_id)
-      ->pluck('narasi', 'anggota_rombel_id')->all();
+    $barisNarasi = RaporKokurikulerNarasi::whereIn('anggota_rombel_id', $anggota->pluck('id')->all())
+      ->where('semester_id', $kelompok->semester_id)->get();
+    $narasi = $barisNarasi->pluck('narasi', 'anggota_rombel_id')->all();
+    $manual = $barisNarasi->where('manual', true)->pluck('anggota_rombel_id')->flip()->all();
     $kegiatans = $kelompok->kegiatan()->get();
 
     $terkunci = $this->anggotaTerkunciFinalisasi($anggota);
 
-    return view('content.rapor.koku-deskripsi', compact('kelompok', 'anggota', 'narasi', 'kegiatans', 'terkunci'));
+    return view('content.rapor.koku-deskripsi', compact('kelompok', 'anggota', 'narasi', 'manual', 'kegiatans', 'terkunci'));
   }
 
   /**
@@ -731,6 +736,41 @@ class RaporKokuNilaiController extends Controller
     return implode(' ', $kalimat);
   }
 
+  /**
+   * Susun ulang deskripsi otomatis (pola deskripsi capaian,
+   * keputusan pemilik 2026-12-12): berjalan setiap nilai
+   * disimpan/diterapkan; narasi suntingan manual koordinator
+   * tidak ditimpa.
+   */
+  private function susunDeskripsiOtomatis($kelompok, $anggota, array $terkunci): int
+  {
+    $manual = RaporKokurikulerNarasi::whereIn('anggota_rombel_id', $anggota->pluck('id')->all())
+      ->where('semester_id', $kelompok->semester_id)
+      ->where('manual', true)
+      ->pluck('anggota_rombel_id')->flip()->all();
+    $tersusun = 0;
+    foreach ($anggota as $a) {
+      if (isset($terkunci[$a->id]) || isset($manual[$a->id])) {
+        continue;
+      }
+      $teks = $this->susunNarasi((int) $a->id, (int) $kelompok->semester_id);
+      RaporKokurikulerNarasi::updateOrCreate(
+        ['anggota_rombel_id' => $a->id, 'semester_id' => $kelompok->semester_id],
+        [
+          'sekolah_id' => $kelompok->sekolah_id,
+          'siswa_id' => $a->siswa_id,
+          'narasi' => $teks,
+          'manual' => false,
+        ]
+      );
+      if ($teks !== null) {
+        $tersusun++;
+      }
+    }
+
+    return $tersusun;
+  }
+
   public function generateDeskripsi(int $kelompokId)
   {
     $kelompok = $this->muatKelompok($kelompokId);
@@ -753,6 +793,7 @@ class RaporKokuNilaiController extends Controller
             'sekolah_id' => $kelompok->sekolah_id,
             'siswa_id' => $a->siswa_id,
             'narasi' => $teks,
+            'manual' => false,
           ]
         );
         $tersusun++;
@@ -769,6 +810,35 @@ class RaporKokuNilaiController extends Controller
     }
 
     return back()->with('success', $pesan);
+  }
+
+  /** Reset deskripsi satu siswa ke susunan otomatis. */
+  public function resetDeskripsiSatu(Request $request, int $kelompokId, int $anggotaId)
+  {
+    $kelompok = $this->muatKelompok($kelompokId);
+    $anggota = $this->anggotaKelompok($kelompok);
+    $a = $anggota->firstWhere('id', $anggotaId);
+    abort_if(!$a, 404);
+    $terkunci = $this->anggotaTerkunciFinalisasi($anggota);
+    if (isset($terkunci[$a->id])) {
+      return response()->json(['ok' => false, 'message' => 'Siswa ini berasal dari rombel yang sudah difinalisasi — deskripsinya terkunci.'], 422);
+    }
+    $teks = $this->susunNarasi((int) $a->id, (int) $kelompok->semester_id);
+    RaporKokurikulerNarasi::updateOrCreate(
+      ['anggota_rombel_id' => $a->id, 'semester_id' => $kelompok->semester_id],
+      [
+        'sekolah_id' => $kelompok->sekolah_id,
+        'siswa_id' => $a->siswa_id,
+        'narasi' => $teks,
+        'manual' => false,
+      ]
+    );
+
+    return response()->json([
+      'ok' => true,
+      'message' => 'Deskripsi dikembalikan ke susunan otomatis.',
+      'teks' => $teks ?? '',
+    ]);
   }
 
   public function simpanDeskripsi(Request $request, int $kelompokId)
@@ -789,6 +859,7 @@ class RaporKokuNilaiController extends Controller
           'sekolah_id' => $kelompok->sekolah_id,
           'siswa_id' => $a->siswa_id,
           'narasi' => $teks === '' ? null : $teks,
+          'manual' => $teks !== '',
         ]
       );
     }

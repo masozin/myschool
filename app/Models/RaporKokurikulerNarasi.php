@@ -9,7 +9,9 @@ class RaporKokurikulerNarasi extends Model
 {
   protected $table = 'rapor_kokurikuler_narasi';
 
-  protected $fillable = ['sekolah_id','semester_id','anggota_rombel_id','siswa_id','narasi'];
+  protected $fillable = ['sekolah_id','semester_id','anggota_rombel_id','siswa_id','narasi','manual'];
+
+  protected $casts = ['manual' => 'boolean'];
 
   public function siswa(): BelongsTo
   {

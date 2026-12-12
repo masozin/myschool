@@ -582,6 +582,7 @@ Route::controller(RaporKokuNilaiController::class)
     Route::get('/nilai/{kelompokId}/deskripsi', 'deskripsi')->name('rapor.koku.nilai.deskripsi');
     Route::post('/nilai/{kelompokId}/deskripsi/generate', 'generateDeskripsi')->name('rapor.koku.nilai.deskripsi.generate');
     Route::post('/nilai/{kelompokId}/deskripsi', 'simpanDeskripsi')->name('rapor.koku.nilai.deskripsi.simpan');
+    Route::post('/nilai/{kelompokId}/deskripsi/{anggotaId}/reset', 'resetDeskripsiSatu')->name('rapor.koku.nilai.deskripsi.reset_satu');
   });
 
 
