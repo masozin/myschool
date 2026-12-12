@@ -182,10 +182,18 @@ class RaporKelasController extends Controller
     $anggotaPerRombel = [];
     $anggotaKeRombel = [];
     if ($rombelIds !== []) {
-      foreach (RombelAnggota::whereIn('rombel_id', $rombelIds)
+      foreach (RombelAnggota::with('siswa.registrasiTerbaru')
+        ->whereIn('rombel_id', $rombelIds)
         ->where('semester_id', $semester->id)
-        ->get(['id', 'rombel_id']) as $ag) {
-        $anggotaPerRombel[$ag->rombel_id] = ($anggotaPerRombel[$ag->rombel_id] ?? 0) + 1;
+        ->get(['id', 'rombel_id', 'siswa_id']) as $ag) {
+        // Jumlah siswa di kartu = siswa aktif saja, sama seperti
+        // daftar isian wali kelas: registrasi terakhir bukan
+        // 'aktif' (keluar/pindah/lulus tengah semester) tidak
+        // dihitung; tanpa baris registrasi dianggap aktif.
+        $status = $ag->siswa?->registrasiTerbaru?->status;
+        if ($status === null || $status === 'aktif') {
+          $anggotaPerRombel[$ag->rombel_id] = ($anggotaPerRombel[$ag->rombel_id] ?? 0) + 1;
+        }
         $anggotaKeRombel[$ag->id] = $ag->rombel_id;
       }
     }

@@ -66,35 +66,51 @@
                 <span class="badge bg-label-warning">Kelas Akhir</span>
               @endif
             </div>
-            <div class="d-flex flex-wrap gap-1">
-              <span class="badge bg-label-primary">{{ $ringkasan[$r->id]['siswa'] ?? 0 }} Siswa</span>
-              <span class="badge bg-label-info">Nilai Rapor Draf {{ $ringkasan[$r->id]['draf'] ?? 0 }}</span>
-              <span class="badge bg-label-success">{{ ($ringkasan[$r->id]['sudah_finalisasi'] ?? false) ? 'Nilai Rapor Final' : 'Nilai Rapor Dikirim' }} {{ $ringkasan[$r->id]['final'] ?? 0 }}</span>
+            <div class="row g-2 text-center">
+              <div class="col-4">
+                <div class="rounded py-2 bg-label-primary">
+                  <div class="fw-bold" style="font-size:1.1rem;line-height:1.2">{{ $ringkasan[$r->id]['siswa'] ?? 0 }}</div>
+                  <small>Siswa Aktif</small>
+                </div>
+              </div>
+              <div class="col-4">
+                <div class="rounded py-2 bg-label-info">
+                  <div class="fw-bold" style="font-size:1.1rem;line-height:1.2">{{ $ringkasan[$r->id]['draf'] ?? 0 }}</div>
+                  <small>Nilai Draf</small>
+                </div>
+              </div>
+              <div class="col-4">
+                <div class="rounded py-2 bg-label-success">
+                  <div class="fw-bold" style="font-size:1.1rem;line-height:1.2">{{ $ringkasan[$r->id]['final'] ?? 0 }}</div>
+                  <small>{{ ($ringkasan[$r->id]['sudah_finalisasi'] ?? false) ? 'Nilai Final' : 'Nilai Dikirim' }}</small>
+                </div>
+              </div>
             </div>
+            <small class="text-muted d-block mt-2">Jumlah nilai dihitung per mata pelajaran, jadi bisa lebih besar dari jumlah siswa.</small>
           </div>
           <div class="card-footer">
-            <div class="d-flex flex-wrap gap-1">
-              <a href="{{ route('rapor.kelas.status', $r->id) }}" class="btn btn-outline-info btn-sm"><i class="ri ri-pulse-line me-1"></i>Status</a>
-              <a href="{{ route('rapor.kelas.kehadiran', $r->id) }}" class="btn btn-outline-primary btn-sm"><i class="ri ri-calendar-check-line me-1"></i>Kehadiran</a>
-              <a href="{{ route('rapor.kelas.catatan', $r->id) }}" class="btn btn-outline-primary btn-sm"><i class="ri ri-sticky-note-line me-1"></i>Catatan Wali Kelas</a>
-              <a href="{{ route('rapor.kelas.cek', $r->id) }}" class="btn btn-outline-dark btn-sm"><i class="ri ri-list-check me-1"></i>Cek Kelengkapan</a>
+            <div class="row g-1">
+              <div class="col-6"><a href="{{ route('rapor.kelas.status', $r->id) }}" class="btn btn-outline-info btn-sm w-100"><i class="ri ri-pulse-line me-1"></i>Status</a></div>
+              <div class="col-6"><a href="{{ route('rapor.kelas.kehadiran', $r->id) }}" class="btn btn-outline-primary btn-sm w-100"><i class="ri ri-calendar-check-line me-1"></i>Kehadiran</a></div>
+              <div class="col-6"><a href="{{ route('rapor.kelas.catatan', $r->id) }}" class="btn btn-outline-primary btn-sm w-100"><i class="ri ri-sticky-note-line me-1"></i>Catatan Wali</a></div>
+              <div class="col-6"><a href="{{ route('rapor.kelas.cek', $r->id) }}" class="btn btn-outline-dark btn-sm w-100"><i class="ri ri-list-check me-1"></i>Cek Kelengkapan</a></div>
               @if ($semesterGenap && !($ringkasan[$r->id]['kelas_akhir'] ?? false))
-                <a href="{{ route('rapor.kelas.kenaikan', $r->id) }}" class="btn btn-outline-success btn-sm"><i class="ri ri-arrow-up-circle-line me-1"></i>Kenaikan Kelas</a>
+                <div class="col-6"><a href="{{ route('rapor.kelas.kenaikan', $r->id) }}" class="btn btn-outline-success btn-sm w-100"><i class="ri ri-arrow-up-circle-line me-1"></i>Kenaikan Kelas</a></div>
               @endif
               @if ($semesterGenap && ($ringkasan[$r->id]['kelas_akhir'] ?? false))
-                <a href="{{ route('rapor.kelas.kelulusan', $r->id) }}" class="btn btn-outline-success btn-sm"><i class="ri ri-graduation-cap-line me-1"></i>Kelulusan</a>
+                <div class="col-6"><a href="{{ route('rapor.kelas.kelulusan', $r->id) }}" class="btn btn-outline-success btn-sm w-100"><i class="ri ri-graduation-cap-line me-1"></i>Kelulusan</a></div>
               @endif
-              <a href="{{ route('rapor.kelas.cetak.halaman', $r->id) }}" class="btn btn-outline-secondary btn-sm"><i class="ri ri-printer-line me-1"></i>Cetak</a>
+              <div class="col-6"><a href="{{ route('rapor.kelas.cetak.halaman', $r->id) }}" class="btn btn-outline-secondary btn-sm w-100"><i class="ri ri-printer-line me-1"></i>Cetak</a></div>
               @if ($ringkasan[$r->id]['bisa_isi'] ?? false)
-                <form method="POST" action="{{ route('rapor.kelas.finalisasi', $r->id) }}" class="form-konfirmasi-ajax d-inline" data-judul="Finalisasi Rombel" data-pesan="Kunci semua nilai rapor draf rombel ini? Sesudah final, guru tidak bisa mengubahnya lagi." data-tombol="Ya, Finalisasi" data-bahaya="1">
+                <form method="POST" action="{{ route('rapor.kelas.finalisasi', $r->id) }}" class="form-konfirmasi-ajax col-12" data-judul="Finalisasi Rombel" data-pesan="Kunci semua nilai rapor draf rombel ini? Sesudah final, guru tidak bisa mengubahnya lagi." data-tombol="Ya, Finalisasi" data-bahaya="1">
                   @csrf
-                  <button type="submit" class="btn btn-success btn-sm"><i class="ri ri-lock-line me-1"></i>Finalisasi</button>
+                  <button type="submit" class="btn btn-success btn-sm w-100"><i class="ri ri-lock-line me-1"></i>Finalisasi</button>
                 </form>
               @endif
               @if (auth()->user()->hasAnyRole(['Admin', 'Operator Sekolah']))
-                <form method="POST" action="{{ route('rapor.kelas.buka-kunci', $r->id) }}" class="form-konfirmasi-ajax d-inline" data-judul="Buka Kunci Finalisasi" data-pesan="Buka kunci finalisasi rombel ini?" data-tombol="Ya, Buka Kunci" data-bahaya="1">
+                <form method="POST" action="{{ route('rapor.kelas.buka-kunci', $r->id) }}" class="form-konfirmasi-ajax col-12" data-judul="Buka Kunci Finalisasi" data-pesan="Buka kunci finalisasi rombel ini?" data-tombol="Ya, Buka Kunci" data-bahaya="1">
                   @csrf
-                  <button type="submit" class="btn btn-outline-warning btn-sm"><i class="ri ri-lock-unlock-line me-1"></i>Buka Kunci</button>
+                  <button type="submit" class="btn btn-outline-warning btn-sm w-100"><i class="ri ri-lock-unlock-line me-1"></i>Buka Kunci</button>
                 </form>
               @endif
             </div>

@@ -222,8 +222,11 @@
           <em>Authorized redirect URI</em> persis: <code>{{ route('backup-data.otomatis.drive.callback') }}</code>.
           Tempel Client ID &amp; Secret-nya di atas lalu simpan dan hubungkan.</li>
         <li>Di <strong>cPanel → Cron Jobs</strong>: tambah cron tiap menit dengan perintah
-          <code>php {{ base_path('artisan') }} schedule:run &gt;&gt; /dev/null 2&gt;&amp;1</code>.
-          Tanpa cron ini jadwal tidak akan jalan sendiri (tombol Jalankan Backup Sekarang tetap bisa).</li>
+          <code>/usr/local/bin/ea-php82 {{ base_path('artisan') }} schedule:run &gt;&gt; /dev/null 2&gt;&amp;1</code>.
+          Jangan memakai kata <code>php</code> saja: di banyak hosting itu PHP versi web (CGI) yang tidak
+          meneruskan perintah ke Artisan, sehingga jadwal gagal diam-diam. Sesuaikan angka versi pada
+          <code>ea-php82</code> dengan versi PHP situs ini. Tanpa cron ini jadwal tidak akan jalan sendiri
+          (tombol Jalankan Backup Sekarang tetap bisa).</li>
       </ol>
     </div>
   </div>
