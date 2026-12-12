@@ -224,7 +224,15 @@
   {{-- Nomor halaman tiap lembar PDF, kanan bawah sejajar kaki. --}}
   <script type="text/php">
     if (isset($pdf)) {
-      $pdf->page_text(430, 820, "Halaman {PAGE_NUM} dari {PAGE_COUNT}", "serif", 9, [0, 0, 0]);
+      // Rata kanan ke tepi margin kanan (1,6cm = 45pt dari
+      // tepi kertas A4 595pt): lebar teks dihitung per lembar
+      // karena jumlah halamannya berubah-ubah.
+      $pdf->page_script('
+        $teks = "Halaman $PAGE_NUM dari $PAGE_COUNT";
+        $font = $fontMetrics->getFont("serif");
+        $lebar = $fontMetrics->getTextWidth($teks, $font, 9);
+        $pdf->text(595 - 45 - $lebar, 820, $teks, $font, 9);
+      ');
     }
   </script>
 </body>
