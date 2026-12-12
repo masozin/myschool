@@ -601,6 +601,16 @@
       "roles": [
         "Admin"
       ]
+    },
+    {
+      "url": "/ai-pengaturan",
+      "icon": "menu-icon icon-base ri ri-sparkling-line",
+      "name": "Pengaturan AI",
+      "slug": "ai-pengaturan.index",
+      "roles": [
+        "Admin",
+        "Operator Sekolah"
+      ]
     }
   ]
 }

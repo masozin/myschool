@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AiPengaturan;
 use App\Models\MapelMapping;
 use App\Models\MapelMaster;
 use App\Models\Pengampu;
@@ -17,6 +18,7 @@ use App\Models\RaporTp;
 use App\Models\RombelAnggota;
 use App\Models\Sekolah;
 use App\Models\Semester;
+use App\Support\GeminiAi;
 use App\Support\TeksCapaian;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -1329,9 +1331,11 @@ class RaporNilaiController extends Controller
       ];
     }
 
+    $aiAktif = AiPengaturan::ambil($pengampu->sekolah_id)?->siap() ?? false;
+
     return view('content.rapor.nilai-grid', compact(
       'pengampu', 'semester', 'semesterKe', 'fase', 'tps', 'anggota', 'nilai',
-      'akhir', 'targets', 'penilaians', 'ringkasan', 'bobotSet', 'langkah', 'sudahFinalisasi', 'pesanPayung', 'deskMap'
+      'akhir', 'targets', 'penilaians', 'ringkasan', 'bobotSet', 'langkah', 'sudahFinalisasi', 'pesanPayung', 'deskMap', 'aiAktif'
     ));
   }
 
@@ -2987,6 +2991,46 @@ class RaporNilaiController extends Controller
       'tertinggi' => $baris->deskripsi_tertinggi,
       'terendah' => $baris->deskripsi_terendah,
       'manual' => (bool) $baris->deskripsi_manual,
+    ]);
+  }
+
+  /**
+   * Rapikan deskripsi satu siswa dengan AI sekolah ini
+   * (keputusan pemilik 2026-12-12). Hasilnya hanya draf di
+   * modal — guru membaca, boleh mengubah, lalu menyimpan
+   * sendiri lewat simpanDeskripsiSatu. Nama siswa tidak
+   * dikirim ke AI.
+   */
+  public function rapikanDeskripsiAi(Request $request, int $pengampuId)
+  {
+    $pengampu = $this->muatPengampu($pengampuId);
+    if ($this->rombelSudahFinalisasi($pengampu)) {
+      return response()->json(['ok' => false, 'pesan' => 'Rombel ini sudah difinalisasi wali kelas — deskripsi tidak dapat diubah lagi.'], 422);
+    }
+    if ($galat = $this->galatIndukPayung($pengampu)) {
+      return response()->json(['ok' => false, 'pesan' => ucfirst($galat)], 422);
+    }
+    $ai = AiPengaturan::ambil($pengampu->sekolah_id);
+    if (!$ai || !$ai->siap()) {
+      return response()->json(['ok' => false, 'pesan' => 'AI belum diaktifkan untuk sekolah ini. Hubungi Admin/Operator.'], 422);
+    }
+    $tertinggi = TeksCapaian::bersihkanKalimat((string) $request->input('tertinggi', ''));
+    $terendah = TeksCapaian::bersihkanKalimat((string) $request->input('terendah', ''));
+    if ($tertinggi === '' && $terendah === '') {
+      return response()->json(['ok' => false, 'pesan' => 'Deskripsi masih kosong — tidak ada yang dirapikan.'], 422);
+    }
+    $mapel = $pengampu->cabangMaster?->nama ?? $pengampu->mapping?->masterMapel?->nama ?? 'mata pelajaran ini';
+    try {
+      $hasil = GeminiAi::rapikanDeskripsi($ai->kunci_api, $ai->model, $mapel, $tertinggi, $terendah);
+    } catch (\Throwable $e) {
+      return response()->json(['ok' => false, 'pesan' => $e->getMessage()], 422);
+    }
+
+    return response()->json([
+      'ok' => true,
+      'pesan' => 'Draf AI siap — periksa, lalu klik Simpan Deskripsi.',
+      'tertinggi' => $hasil['tertinggi'] !== '' ? $hasil['tertinggi'] : $tertinggi,
+      'terendah' => $hasil['terendah'] !== '' ? $hasil['terendah'] : $terendah,
     ]);
   }
 

@@ -50,6 +50,7 @@ class CheckSemesterLock
     'pembaruan',
     'backup-data',
     'penyimpanan',
+    'ai-pengaturan',
     'up',
   ];
 

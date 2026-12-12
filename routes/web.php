@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AiPengaturanController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DhSiswaController;
 use App\Http\Controllers\FormulirBuilderController;
@@ -298,6 +299,24 @@ Route::controller(PenyimpananController::class)
     Route::post('/bersihkan-sementara', 'bersihkanSementara')->name('bersihkan-sementara');
   });
 
+/*
+|--------------------------------------------------------------------------
+| PENGATURAN AI PER SEKOLAH (Admin/Operator) — kunci API Gemini
+| milik sekolah sendiri untuk merapikan deskripsi rapor.
+| Path 'ai-pengaturan' dikecualikan dari kunci semester global.
+|--------------------------------------------------------------------------
+*/
+Route::controller(AiPengaturanController::class)
+  ->prefix('ai-pengaturan')
+  ->name('ai-pengaturan.')
+  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah'])
+  ->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::post('/', 'simpan')->name('simpan');
+    Route::post('/uji', 'uji')->name('uji');
+    Route::post('/hapus-kunci', 'hapusKunci')->name('hapus-kunci');
+  });
+
 
 /*
 |--------------------------------------------------------------------------
@@ -465,6 +484,7 @@ Route::controller(RaporNilaiController::class)
     Route::post('/nilai/{pengampuId}/batal-kirim', 'batalKirim')->name('rapor.nilai.batal_kirim');
     Route::post('/nilai/{pengampuId}/deskripsi/reset', 'resetDeskripsi')->name('rapor.nilai.deskripsi.reset');
     Route::post('/nilai/{pengampuId}/deskripsi/simpan-satu', 'simpanDeskripsiSatu')->name('rapor.nilai.deskripsi.simpan_satu');
+    Route::post('/nilai/{pengampuId}/deskripsi/ai', 'rapikanDeskripsiAi')->name('rapor.nilai.deskripsi.ai');
     Route::get('/nilai/{pengampuId}/impor', 'impor')->name('rapor.nilai.impor');
     Route::get('/nilai/{pengampuId}/impor/template', 'templateImpor')->name('rapor.nilai.impor.template');
     Route::post('/nilai/{pengampuId}/impor/pratinjau', 'pratinjauImpor')->name('rapor.nilai.impor.pratinjau');

@@ -237,6 +237,11 @@
             <label class="form-label text-danger" for="edit-desk-terendah">Deskripsi Capaian Terendah (Perlu Penguatan)</label>
             <textarea class="form-control" id="edit-desk-terendah" rows="3" maxlength="500"></textarea>
           </div>
+          @if ($aiAktif ?? false)
+            <button type="button" class="btn btn-sm btn-outline-primary mt-3" id="edit-desk-ai">
+              <i class="ri ri-sparkling-line me-1"></i>Rapikan dengan AI
+            </button>
+          @endif
           <p class="text-muted small mt-3 mb-0" id="edit-desk-petunjuk">Deskripsi yang disunting tidak ditimpa hitung otomatis, sampai Anda me-reset-nya dengan tombol reset pada baris siswa.</p>
         </div>
         <div class="modal-footer">
@@ -468,6 +473,7 @@
       var DESK_SISWA = @json($deskMap);
       var urlSimpanSatu = @json(route('rapor.nilai.deskripsi.simpan_satu', $pengampu->id));
       var urlReset = @json(route('rapor.nilai.deskripsi.reset', $pengampu->id));
+      var urlAiDesk = @json(route('rapor.nilai.deskripsi.ai', $pengampu->id));
       var token = @json(csrf_token());
       var notyfDesk = null;
       if (typeof Notyf !== 'undefined') {
@@ -556,12 +562,37 @@
           ta1.readOnly = kunci;
           ta2.readOnly = kunci;
           document.getElementById('edit-desk-simpan').classList.toggle('d-none', kunci);
+          var btnAi = document.getElementById('edit-desk-ai');
+          if (btnAi) btnAi.classList.toggle('d-none', kunci);
           document.getElementById('edit-desk-petunjuk').classList.toggle('d-none', kunci);
           if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
             bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-edit-deskripsi')).show();
           }
         });
       });
+
+      var btnAiDesk = document.getElementById('edit-desk-ai');
+      if (btnAiDesk) {
+        btnAiDesk.addEventListener('click', function () {
+          btnAiDesk.disabled = true;
+          btnAiDesk.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>AI sedang menulis…';
+          kirimForm(urlAiDesk, {
+            tertinggi: document.getElementById('edit-desk-tertinggi').value,
+            terendah: document.getElementById('edit-desk-terendah').value
+          }).then(function (data) {
+            btnAiDesk.disabled = false;
+            btnAiDesk.innerHTML = '<i class="ri ri-sparkling-line me-1"></i>Rapikan dengan AI';
+            if (!data.ok) { gagal(data.pesan); return; }
+            document.getElementById('edit-desk-tertinggi').value = data.tertinggi || '';
+            document.getElementById('edit-desk-terendah').value = data.terendah || '';
+            if (notyfDesk) notyfDesk.success(data.pesan || 'Draf AI siap.');
+          }).catch(function () {
+            btnAiDesk.disabled = false;
+            btnAiDesk.innerHTML = '<i class="ri ri-sparkling-line me-1"></i>Rapikan dengan AI';
+            gagal('Koneksi gagal. Coba lagi.');
+          });
+        });
+      }
 
       document.getElementById('edit-desk-simpan').addEventListener('click', function () {
         if (!idAktif) return;
