@@ -448,14 +448,25 @@ class RaporLegerController extends Controller
         continue;
       }
       $penilaians = collect($penilaianPerPengampu[$pengampuId] ?? []);
+      // Kepala kolom sumatif cukup kodenya (S1, S2, ...);
+      // target capaian + batasnya ditulis sebagai keterangan
+      // di samping tabel (perintah pemilik 2026-12-12).
       $headings = ['No', 'Nama Siswa'];
+      $keteranganKode = [];
       foreach ($penilaians as $j => $pen) {
-        $teks = trim((string) ($pen->target_teks ?? ''));
-        $headings[] = 'TP ' . ($j + 1) . ($teks !== '' ? ': ' . $teks : '')
-          . ($pen->batas !== null ? ' (batas ' . rtrim(rtrim(number_format((float) $pen->batas, 2, '.', ''), '0'), '.') . ')' : '');
+        $kode = 'S' . ($j + 1);
+        $headings[] = $kode;
+        $keteranganKode[] = [
+          $kode,
+          trim((string) ($pen->target_teks ?? '')),
+          $pen->batas !== null
+            ? rtrim(rtrim(number_format((float) $pen->batas, 2, '.', ''), '0'), '.')
+            : '',
+        ];
       }
       $headings[] = 'Sumatif Akhir';
       $headings[] = 'Nilai Akhir';
+      $headings = array_merge($headings, ['', 'Kode', 'Target Capaian', 'Batas']);
 
       $rows = [];
       $selWarna = [];
@@ -473,7 +484,19 @@ class RaporLegerController extends Controller
         $row[] = $sa === null ? '' : (int) round((float) $sa);
         $na = $data['matriks'][$a->id][$m->id] ?? null;
         $row[] = $na === null ? '' : (int) round((float) $na);
+        $ket = $keteranganKode[$i] ?? ['', '', ''];
+        $row = array_merge($row, [''], $ket);
         $rows[] = $row;
+      }
+
+      // Keterangan kode yang melebihi jumlah siswa tetap
+      // ditulis sebagai baris tambahan di samping tabel.
+      for ($k = count($rows); $k < count($keteranganKode); $k++) {
+        $rows[] = array_merge(
+          array_fill(0, 4 + $penilaians->count(), ''),
+          [''],
+          $keteranganKode[$k]
+        );
       }
 
       $namaSheet = $this->namaSheetAman($m->nama_singkat ?: $m->nama, $namaSheetTerpakai);
@@ -486,8 +509,9 @@ class RaporLegerController extends Controller
         ]),
         'headings' => $headings,
         'rows' => $rows,
-        'widths' => array_merge([6, 34], array_fill(0, $penilaians->count(), 16), [15, 13]),
-        'tengah' => array_merge([0], range(2, count($headings) - 1)),
+        'widths' => array_merge([6, 34], array_fill(0, $penilaians->count(), 11), [15, 13, 3, 8, 72, 10]),
+        'tengah' => array_merge([0], range(2, 3 + $penilaians->count()), [count($headings) - 3, count($headings) - 1]),
+        'bungkus' => [count($headings) - 2],
         'selWarna' => $selWarna,
       ];
     }
