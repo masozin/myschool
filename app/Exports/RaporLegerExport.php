@@ -37,6 +37,8 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
  *  selWarna    peta "barisData:kolom" => warna isi sel
  *  footer      baris data terakhir adalah baris ringkasan
  *  pisahKolom  indeks kolom pemisah dua tabel (tanpa garis/warna)
+ *  saringanBaris jumlah baris data yang ikut saringan
+ *  kakiMulai   indeks baris data awal keterangan di bawah tabel
  */
 class RaporLegerExport implements WithMultipleSheets
 {
@@ -190,6 +192,39 @@ class RaporLegerSheet implements FromArray, WithTitle, WithColumnWidths, WithSty
           ->getFill()->setFillType(Fill::FILL_NONE);
       }
 
+      // Keterangan di bawah tabel (rincian sumatif): baris
+      // kosong, judul tebal, kepala keterangan berwarna,
+      // lalu baris kode — kode digabung dua kolom pertama,
+      // target capaian digabung sampai sebelum Batas/Bobot.
+      if (($this->s['kakiMulai'] ?? null) !== null) {
+        $mulai = $this->barisKepala + 1 + $this->s['kakiMulai'];
+        $sheet->getStyle("A{$mulai}:{$kolomAkhir}{$barisAkhir}")
+          ->getFill()->setFillType(Fill::FILL_NONE);
+        $sheet->getStyle("A{$mulai}:{$kolomAkhir}{$barisAkhir}")
+          ->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_NONE);
+        $judulKaki = $mulai + 1;
+        $sheet->getStyle("A{$judulKaki}")->getFont()->setBold(true)->setSize(11);
+        $kepalaKaki = $mulai + 2;
+        $sheet->getStyle("A{$kepalaKaki}:{$kolomAkhir}{$kepalaKaki}")->getFont()
+          ->setBold(true)->getColor()->setRGB('FFFFFF');
+        $sheet->getStyle("A{$kepalaKaki}:{$kolomAkhir}{$kepalaKaki}")->getFill()
+          ->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('1F4E79');
+        $sheet->getStyle("A{$kepalaKaki}:{$kolomAkhir}{$barisAkhir}")
+          ->getBorders()->getAllBorders()
+          ->setBorderStyle(Border::BORDER_THIN)->getColor()->setRGB('B4C6E7');
+        // Target capaian di bawah tabel boleh membungkus
+        // (perintah pemilik 2026-12-12).
+        $sheet->getStyle("C{$kepalaKaki}:C{$barisAkhir}")
+          ->getAlignment()->setWrapText(true)->setVertical(Alignment::VERTICAL_CENTER);
+        $hurufBatas = $this->huruf($this->jumlahKolom - 3);
+        for ($r = $kepalaKaki; $r <= $barisAkhir; $r++) {
+          $sheet->mergeCells("A{$r}:B{$r}");
+          if ($this->jumlahKolom - 3 >= 2) {
+            $sheet->mergeCells("C{$r}:{$hurufBatas}{$r}");
+          }
+        }
+      }
+
       foreach ($this->s['selWarna'] ?? [] as $kunci => $rgb) {
         [$i, $kolom] = array_map('intval', explode(':', $kunci));
         $sel = $this->huruf($kolom) . ($this->barisKepala + 1 + $i);
@@ -211,7 +246,17 @@ class RaporLegerSheet implements FromArray, WithTitle, WithColumnWidths, WithSty
 
         $sheet->freezePane('C' . ($this->barisKepala + 1));
         if (count($this->s['rows']) > 0) {
-          $sheet->setAutoFilter("A{$this->barisKepala}:{$kolomAkhir}{$barisAkhir}");
+          // Bila sheet memuat dua tabel berdampingan (rincian:
+          // nilai + keterangan kode), saringan hanya untuk
+          // tabel pertama — menyaring/mengurutkan tidak boleh
+          // menyembunyikan atau mengacak baris keterangan.
+          $kolomFilterAkhir = ($this->s['pisahKolom'] ?? null) !== null
+            ? $this->huruf($this->s['pisahKolom'] - 1)
+            : $kolomAkhir;
+          $barisFilterAkhir = ($this->s['saringanBaris'] ?? null) !== null
+            ? $this->barisKepala + $this->s['saringanBaris']
+            : $barisAkhir;
+          $sheet->setAutoFilter("A{$this->barisKepala}:{$kolomFilterAkhir}{$barisFilterAkhir}");
         }
 
         $sheet->getPageSetup()

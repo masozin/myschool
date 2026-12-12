@@ -12,6 +12,7 @@ use App\Models\RaporNilaiAkhir;
 use App\Models\RaporNilaiEkskul;
 use App\Models\RaporPelengkap;
 use App\Models\RaporPenilaian;
+use App\Models\RaporPengaturanPengampu;
 use App\Models\RaporTandaCapaian;
 use App\Models\Rombel;
 use App\Models\RombelAnggota;
@@ -415,6 +416,11 @@ class RaporLegerController extends Controller
 
     $penilaianPerPengampu = RaporPenilaian::whereIn('pengampu_id', $pengampuIds)
       ->orderBy('urutan')->orderBy('id')->get()->groupBy('pengampu_id');
+    // Bobot gabungan Nilai Akhir per pengampu (rerata sumatif
+    // : sumatif akhir), bawaan 1 : 1 bila belum diatur.
+    $pengaturanPerPengampu = RaporPengaturanPengampu::whereIn('pengampu_id', $pengampuIds)
+      ->get()->keyBy('pengampu_id');
+    $fmtAngka = fn ($v) => rtrim(rtrim(number_format((float) $v, 2, '.', ''), '0'), '.');
     $nilaiSumatif = RaporNilai::whereIn('pengampu_id', $pengampuIds)
       ->where('jenis', 'sumatif')->whereNotNull('penilaian_id')
       ->whereIn('anggota_rombel_id', $anggotaIds)->get();
@@ -448,26 +454,27 @@ class RaporLegerController extends Controller
         continue;
       }
       $penilaians = collect($penilaianPerPengampu[$pengampuId] ?? []);
-      // Kepala kolom sumatif cukup kodenya (S1, S2, ...);
-      // target capaian + batasnya ditulis sebagai keterangan
-      // di samping tabel (perintah pemilik 2026-12-12).
+      // Kepala kolom sumatif cukup kodenya (S1, S2, ...) +
+      // bobotnya; target capaian, batas, dan bobot ditulis
+      // sebagai keterangan di bawah tabel (perintah pemilik
+      // 2026-12-12).
       $headings = ['No', 'Nama Siswa'];
       $keteranganKode = [];
       foreach ($penilaians as $j => $pen) {
         $kode = 'S' . ($j + 1);
-        $bobot = rtrim(rtrim(number_format((float) ($pen->bobot ?? 1), 2, '.', ''), '0'), '.');
-        $headings[] = $kode . "\n(bobot " . $bobot . ')';
+        $headings[] = $kode . "\n(bobot " . $fmtAngka($pen->bobot ?? 1) . ')';
         $keteranganKode[] = [
           $kode,
           trim((string) ($pen->target_teks ?? '')),
-          $pen->batas !== null
-            ? rtrim(rtrim(number_format((float) $pen->batas, 2, '.', ''), '0'), '.')
-            : '',
+          $pen->batas !== null ? $fmtAngka($pen->batas) : '',
+          $fmtAngka($pen->bobot ?? 1),
         ];
       }
-      $headings[] = 'Sumatif Akhir';
+      $pengaturan = $pengaturanPerPengampu[$pengampuId] ?? null;
+      $bobotSumatif = $fmtAngka($pengaturan?->bobot_sumatif ?? 1);
+      $bobotSa = $fmtAngka($pengaturan?->bobot_sumatif_akhir ?? 1);
+      $headings[] = "Sumatif Akhir\n(bobot " . $bobotSa . ')';
       $headings[] = 'Nilai Akhir';
-      $headings = array_merge($headings, ['', 'Kode', 'Target Capaian', 'Batas']);
 
       $rows = [];
       $selWarna = [];
@@ -485,36 +492,48 @@ class RaporLegerController extends Controller
         $row[] = $sa === null ? '' : (int) round((float) $sa);
         $na = $data['matriks'][$a->id][$m->id] ?? null;
         $row[] = $na === null ? '' : (int) round((float) $na);
-        $ket = $keteranganKode[$i] ?? ['', '', ''];
-        $row = array_merge($row, [''], $ket);
         $rows[] = $row;
       }
 
-      // Keterangan kode yang melebihi jumlah siswa tetap
-      // ditulis sebagai baris tambahan di samping tabel.
-      for ($k = count($rows); $k < count($keteranganKode); $k++) {
-        $rows[] = array_merge(
-          array_fill(0, 4 + $penilaians->count(), ''),
-          [''],
-          $keteranganKode[$k]
-        );
+      // Keterangan kode di bawah tabel nilai: kode, target
+      // capaian, batas, bobot — ditambah bobot gabungan
+      // Sumatif dan Sumatif Akhir.
+      $jumlahSiswa = count($rows);
+      $kolomTerakhir = count($headings) - 1;
+      $barisKeterangan = function (array $isi) use ($kolomTerakhir) {
+        $row = array_fill(0, $kolomTerakhir + 1, '');
+        $row[0] = $isi[0];
+        $row[2] = $isi[1];
+        $row[$kolomTerakhir - 1] = $isi[2];
+        $row[$kolomTerakhir] = $isi[3];
+
+        return $row;
+      };
+      $rows[] = [''];
+      $rows[] = ['Keterangan Kode Sumatif'];
+      $rows[] = $barisKeterangan(['Kode', 'Target Capaian', 'Batas', 'Bobot']);
+      foreach ($keteranganKode as $ket) {
+        $rows[] = $barisKeterangan($ket);
       }
+      $rows[] = $barisKeterangan(['Sumatif', 'Rerata nilai sumatif di atas', '', $bobotSumatif]);
+      $rows[] = $barisKeterangan(['Sumatif Akhir', '', '', $bobotSa]);
 
       $namaSheet = $this->namaSheetAman($m->nama_singkat ?: $m->nama, $namaSheetTerpakai);
       $namaSheetTerpakai[] = $namaSheet;
       $sheets[] = [
         'nama' => $namaSheet,
         'judul' => array_merge($kepala('RINCIAN NILAI ' . mb_strtoupper($m->nama)), [
+          'Nilai Akhir = rerata Sumatif (bobot ' . $bobotSumatif
+            . ') digabung Sumatif Akhir (bobot ' . $bobotSa . ').',
           'Sel berwarna = tanda capaian diubah manual oleh guru '
             . '(merah Perlu Peningkatan, kuning Cukup, biru Baik, hijau Sangat Baik, ungu Istimewa).',
         ]),
         'headings' => $headings,
         'rows' => $rows,
-        'widths' => array_merge([6, 34], array_fill(0, $penilaians->count(), 11), [15, 13, 3, 8, 110, 10]),
-        'tengah' => array_merge([0], range(2, 3 + $penilaians->count()), [count($headings) - 3, count($headings) - 1]),
-        // Target capaian TIDAK membungkus agar tinggi semua
-        // baris sama (perintah pemilik 2026-12-12).
-        'pisahKolom' => count($headings) - 4,
+        'widths' => array_merge([6, 34], array_fill(0, $penilaians->count(), 11), [15, 13]),
+        'tengah' => array_merge([0], range(2, count($headings) - 1)),
+        'saringanBaris' => $jumlahSiswa,
+        'kakiMulai' => $jumlahSiswa,
         'selWarna' => $selWarna,
       ];
     }
