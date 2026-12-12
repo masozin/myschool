@@ -85,6 +85,14 @@ class AiPengaturanController extends Controller
     if (!$kunci) {
       return back()->with('error', 'Kunci API belum diisi.');
     }
+    // Uji sekalian menyimpan kunci + model + saklar: kolom
+    // kunci tidak pernah diisi ulang sesudah halaman dimuat
+    // ulang, jadi tanpa ini kunci yang baru diuji hilang
+    // sebelum sempat disimpan (kejadian 2026-12-12).
+    $pengaturan->kunci_api = $kunci;
+    $pengaturan->model = $model;
+    $pengaturan->aktif = (bool) $request->input('aktif', false);
+    $pengaturan->save();
 
     try {
       GeminiAi::uji($kunci, $model);

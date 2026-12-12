@@ -72,7 +72,7 @@ class GeminiAi
     }
 
     try {
-      $resp = Http::timeout(30)
+      $resp = Http::timeout(60)
         ->withHeaders(['x-goog-api-key' => $kunci])
         ->post(
           'https://generativelanguage.googleapis.com/v1beta/models/' . $model . ':generateContent',
@@ -86,7 +86,11 @@ class GeminiAi
       throw new RuntimeException('Kuota gratis AI sekolah ini sedang habis untuk saat ini. Coba lagi nanti, atau pakai deskripsi otomatis.');
     }
     if (in_array($resp->status(), [400, 401, 403, 404], true)) {
-      throw new RuntimeException('Kunci API atau nama model AI tidak diterima Google. Periksa di Pengaturan AI.');
+      $pesanGoogle = trim((string) $resp->json('error.message', ''));
+      throw new RuntimeException(
+        'Kunci API atau nama model AI tidak diterima Google. Periksa di Pengaturan AI.'
+        . ($pesanGoogle !== '' ? ' Pesan Google: ' . $pesanGoogle : '')
+      );
     }
     if (!$resp->successful()) {
       throw new RuntimeException('Layanan AI menjawab galat (' . $resp->status() . '). Coba lagi nanti.');
