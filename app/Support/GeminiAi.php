@@ -15,7 +15,7 @@ class GeminiAi
   /** Uji kunci + model dengan permintaan sangat kecil. */
   public static function uji(string $kunci, string $model): string
   {
-    $teks = self::minta($kunci, $model, 'Jawab hanya dengan kata: siap', 16);
+    $teks = self::minta($kunci, $model, 'Jawab hanya dengan kata: siap', 512);
 
     return trim($teks) !== '' ? trim($teks) : 'siap';
   }
@@ -43,7 +43,7 @@ class GeminiAi
       . 'Tertinggi: ' . ($tertinggi !== '' ? $tertinggi : '(kosong)') . "\n"
       . 'Terendah: ' . ($terendah !== '' ? $terendah : '(kosong)');
 
-    $teks = self::minta($kunci, $model, $prompt, 512, true);
+    $teks = self::minta($kunci, $model, $prompt, 2048, true);
     $data = json_decode(trim($teks), true);
     if (!is_array($data)) {
       throw new RuntimeException('Jawaban AI tidak terbaca. Coba lagi.');
@@ -92,8 +92,9 @@ class GeminiAi
       throw new RuntimeException('Layanan AI menjawab galat (' . $resp->status() . '). Coba lagi nanti.');
     }
 
-    $teks = $resp->json('candidates.0.content.parts.0.text');
-    if (!is_string($teks) || trim($teks) === '') {
+    $teks = collect($resp->json('candidates.0.content.parts') ?? [])
+      ->pluck('text')->filter()->implode('');
+    if (trim($teks) === '') {
       throw new RuntimeException('AI tidak memberi jawaban. Coba lagi.');
     }
 
