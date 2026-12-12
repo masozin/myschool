@@ -46,7 +46,20 @@
     <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
       <h5 class="card-title mb-0">Deskripsi Kokurikuler per Siswa</h5>
       <div class="d-flex gap-2">
-      <a href="{{ route('rapor.koku.nilai.kegiatan', $kelompok->id) }}" class="btn btn-outline-primary btn-sm"><i class="ri ri-arrow-left-line me-1"></i>Kembali ke Nilai</a>
+      @if (($kegiatans ?? collect())->count() === 1)
+        <a href="{{ route('rapor.koku.nilai.grid', $kegiatans->first()->id) }}" class="btn btn-outline-primary btn-sm"><i class="ri ri-arrow-left-line me-1"></i>Input Nilai</a>
+      @elseif (($kegiatans ?? collect())->count() > 1)
+        <div class="dropdown">
+          <button type="button" class="btn btn-outline-primary btn-sm dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><i class="ri ri-arrow-left-line me-1"></i>Input Nilai</button>
+          <ul class="dropdown-menu dropdown-menu-end">
+            @foreach ($kegiatans as $keg)
+              <li><a class="dropdown-item" href="{{ route('rapor.koku.nilai.grid', $keg->id) }}">{{ $keg->nama }}</a></li>
+            @endforeach
+          </ul>
+        </div>
+      @else
+        <button type="button" class="btn btn-outline-primary btn-sm" disabled title="Kelompok ini belum punya kegiatan — buat kegiatan dulu di Tema & Kegiatan"><i class="ri ri-arrow-left-line me-1"></i>Input Nilai</button>
+      @endif
       @if ($aiAktif)
         <button type="button" class="btn btn-outline-primary btn-sm" id="btn-ai-semua" @if ($semuaTerkunciKoku ?? false) disabled @endif><i class="ri ri-sparkling-line me-1"></i>Rapikan Deskripsi dengan AI</button>
       @endif
