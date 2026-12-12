@@ -337,6 +337,28 @@ class RaporCetakController extends Controller
     return $pdf->stream($namaFile);
   }
 
+  /**
+   * Anggota rombel yang siswanya masih aktif (registrasi
+   * terakhir 'aktif' atau tanpa baris registrasi), terurut
+   * nama. Siswa keluar/pindah/lulus tengah semester tidak
+   * ditampilkan di halaman cetak dan tidak ikut Cetak Semua
+   * (keputusan pemilik 2026-12-12); nilai tersimpannya tidak
+   * dihapus.
+   */
+  private function anggotaAktif(Rombel $rombel)
+  {
+    return RombelAnggota::with(['siswa', 'siswa.registrasiTerbaru'])
+      ->where('rombel_id', $rombel->id)
+      ->where('semester_id', $rombel->semester_id)
+      ->get()
+      ->filter(function ($a) {
+        $status = $a->siswa?->registrasiTerbaru?->status;
+        return $status === null || $status === 'aktif';
+      })
+      ->sortBy(fn ($a) => $a->siswa?->nama_siswa ?? '')
+      ->values();
+  }
+
   /** Halaman cetak satu rombel: daftar siswa + tombol cetak per siswa/sampul/identitas/semua. */
   public function halamanCetak(int $rombelId)
   {
@@ -346,12 +368,7 @@ class RaporCetakController extends Controller
       abort(403, 'Anda tidak berhak mencetak rapor rombel ini.');
     }
     $semester = Semester::find($rombel->semester_id) ?? $this->semesterAktif();
-    $anggota = RombelAnggota::with('siswa')
-      ->where('rombel_id', $rombel->id)
-      ->where('semester_id', $rombel->semester_id)
-      ->get()
-      ->sortBy(fn ($a) => $a->siswa?->nama_siswa ?? '')
-      ->values();
+    $anggota = $this->anggotaAktif($rombel);
     $p5Anggota = RaporP5Peserta::where('semester_id', $rombel->semester_id)
       ->whereIn('anggota_rombel_id', $anggota->pluck('id')->all())
       ->pluck('anggota_rombel_id')->all();
@@ -463,12 +480,7 @@ class RaporCetakController extends Controller
       abort(403, 'Anda tidak berhak mencetak rapor rombel ini.');
     }
     $semester = Semester::find($rombel->semester_id) ?? $this->semesterAktif();
-    $anggota = RombelAnggota::with('siswa')
-      ->where('rombel_id', $rombel->id)
-      ->where('semester_id', $rombel->semester_id)
-      ->get()
-      ->sortBy(fn ($a) => $a->siswa?->nama_siswa ?? '')
-      ->values();
+    $anggota = $this->anggotaAktif($rombel);
     $massal = $this->muatMassal($rombel, $anggota);
     $daftar = [];
     foreach ($anggota as $a) {
@@ -548,12 +560,7 @@ class RaporCetakController extends Controller
       abort(403, 'Anda tidak berhak mencetak rapor rombel ini.');
     }
     $semester = Semester::find($rombel->semester_id) ?? $this->semesterAktif();
-    $anggota = RombelAnggota::with('siswa')
-      ->where('rombel_id', $rombel->id)
-      ->where('semester_id', $rombel->semester_id)
-      ->get()
-      ->sortBy(fn ($a) => $a->siswa?->nama_siswa ?? '')
-      ->values();
+    $anggota = $this->anggotaAktif($rombel);
 
     $massal = $this->muatMassal($rombel, $anggota);
     $daftar = [];
