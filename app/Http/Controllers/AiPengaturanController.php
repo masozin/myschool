@@ -9,46 +9,56 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 /**
- * Pengaturan AI per sekolah (keputusan pemilik 2026-12-12):
- * Admin/Operator sekolah memasang kunci API Gemini milik
- * sekolahnya sendiri; guru hanya memakai tombolnya di modal
- * deskripsi dan tidak pernah melihat kuncinya.
+ * Pengaturan AI (keputusan pemilik 2026-12-12): Admin adalah
+ * super admin tanpa sekolah — kunci API Admin untuk
+ * kepentingan Admin sendiri. Sekolah membuat kunci API-nya
+ * sendiri lewat Operator Sekolah; guru hanya memakai
+ * tombolnya di modal deskripsi dan tidak pernah melihat
+ * kuncinya.
  */
 class AiPengaturanController extends Controller
 {
+  private function modeAdmin(): bool
+  {
+    return Auth::user()->hasRole('Admin');
+  }
+
   private function sekolahId(): ?int
   {
-    $user = Auth::user();
-    $sekolahId = session('admin_sekolah_id') ?? $user->ptk?->sekolah_id;
-    if (!$sekolahId && Sekolah::count() === 1) {
-      $sekolahId = Sekolah::value('id');
-    }
+    $sekolahId = Auth::user()->ptk?->sekolah_id;
 
     return $sekolahId ? (int) $sekolahId : null;
   }
 
-  public function index()
+  private function pengaturan(): AiPengaturan
   {
+    if ($this->modeAdmin()) {
+      return AiPengaturan::ambilAdmin();
+    }
     $sekolahId = $this->sekolahId();
     abort_if(!$sekolahId, 422, 'Sekolah konteks belum dipilih.');
 
+    return AiPengaturan::ambil($sekolahId);
+  }
+
+  public function index()
+  {
     return view('content.ai-pengaturan.index', [
-      'sekolah' => Sekolah::find($sekolahId),
-      'pengaturan' => AiPengaturan::ambil($sekolahId),
+      'modeAdmin' => $this->modeAdmin(),
+      'sekolah' => $this->modeAdmin() ? null : Sekolah::find($this->sekolahId()),
+      'pengaturan' => $this->pengaturan(),
     ]);
   }
 
   public function simpan(Request $request)
   {
-    $sekolahId = $this->sekolahId();
-    abort_if(!$sekolahId, 422, 'Sekolah konteks belum dipilih.');
     $data = $request->validate([
       'aktif' => ['nullable', 'boolean'],
       'kunci_api' => ['nullable', 'string', 'max:200'],
       'model' => ['required', 'string', 'max:60'],
     ]);
 
-    $pengaturan = AiPengaturan::ambil($sekolahId);
+    $pengaturan = $this->pengaturan();
     $pengaturan->aktif = (bool) ($data['aktif'] ?? false);
     $pengaturan->model = trim($data['model']);
     // Kunci kosong pada formulir = kunci lama dipertahankan
@@ -64,9 +74,7 @@ class AiPengaturanController extends Controller
 
   public function hapusKunci()
   {
-    $sekolahId = $this->sekolahId();
-    abort_if(!$sekolahId, 422, 'Sekolah konteks belum dipilih.');
-    $pengaturan = AiPengaturan::ambil($sekolahId);
+    $pengaturan = $this->pengaturan();
     $pengaturan->kunci_api = null;
     $pengaturan->aktif = false;
     $pengaturan->save();
@@ -77,9 +85,7 @@ class AiPengaturanController extends Controller
 
   public function uji(Request $request)
   {
-    $sekolahId = $this->sekolahId();
-    abort_if(!$sekolahId, 422, 'Sekolah konteks belum dipilih.');
-    $pengaturan = AiPengaturan::ambil($sekolahId);
+    $pengaturan = $this->pengaturan();
     $kunci = trim((string) $request->input('kunci_api', '')) ?: $pengaturan->kunci_api;
     $model = trim((string) $request->input('model', '')) ?: $pengaturan->model;
     if (!$kunci) {

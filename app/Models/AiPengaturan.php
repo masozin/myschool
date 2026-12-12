@@ -33,6 +33,15 @@ class AiPengaturan extends Model
     );
   }
 
+  /** Pengaturan AI Admin (super admin, tanpa sekolah). */
+  public static function ambilAdmin(): self
+  {
+    return static::firstOrCreate(
+      ['sekolah_id' => null],
+      ['aktif' => false, 'model' => 'gemini-3.5-flash-lite']
+    );
+  }
+
   /** Siap dipakai guru: aktif dan kuncinya terisi. */
   public function siap(): bool
   {

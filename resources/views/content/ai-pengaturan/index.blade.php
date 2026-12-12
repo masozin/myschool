@@ -11,8 +11,13 @@
       <div class="flex-grow-1">
         <h4 class="mb-0">Pengaturan AI</h4>
         <small class="text-body-secondary">
-          AI merapikan deskripsi capaian rapor dengan kunci API Gemini milik sekolah ini sendiri
-          (NPSN {{ $sekolah?->npsn ?? '-' }}). Sekolah lain memakai kuncinya masing-masing.
+          @if ($modeAdmin)
+            Kunci API Gemini Admin untuk kepentingan Admin sendiri. Sekolah membuat kunci
+            API-nya masing-masing lewat Operator Sekolah.
+          @else
+            AI merapikan deskripsi capaian rapor dengan kunci API Gemini milik sekolah ini sendiri
+            (NPSN {{ $sekolah?->npsn ?? '-' }}). Sekolah lain memakai kuncinya masing-masing.
+          @endif
         </small>
       </div>
       @if ($pengaturan->siap())
@@ -37,7 +42,7 @@
   <div class="row">
     <div class="col-lg-7">
       <div class="card mb-4">
-        <h5 class="card-header">Kunci API Gemini Sekolah Ini</h5>
+        <h5 class="card-header">Kunci API Gemini {{ $modeAdmin ? 'Admin' : 'Sekolah Ini' }}</h5>
         <div class="card-body">
           <form method="POST" action="{{ route('ai-pengaturan.simpan') }}">
             @csrf
