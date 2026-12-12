@@ -117,6 +117,11 @@ class TeksCapaian
     // Kata bantu tunggal di awal tanpa subjek ("Dapat
     // memahami ...") ikut dibuang.
     $s = self::buangBantu($s);
+    // Hanya kalimat pertama yang masuk deskripsi (keputusan
+    // pemilik 2026-12-12): target yang terlanjur berisi
+    // gabungan banyak TP tidak membuat deskripsi rapor
+    // sepanjang satu halaman. Teks tersimpan tidak diubah.
+    $s = self::kalimatPertama($s);
     // Turunkan huruf pertama bila kata biasa (huruf keduanya
     // kecil); singkatan seperti "IPA" / "KD" dibiarkan.
     if (mb_strlen($s) >= 2) {
@@ -148,7 +153,28 @@ class TeksCapaian
     $subjek = implode('|', self::SUBJEK);
     $bantu = implode('|', self::BANTU);
 
-    return preg_replace('/\b(dalam|dan)\s+(?:' . $subjek . ')\s+(?:' . $bantu . ')\s+/iu', '$1 ', $s) ?? $s;
+    $s = preg_replace('/\b(dalam|dan)\s+(?:' . $subjek . ')\s+(?:' . $bantu . ')\s+/iu', '$1 ', $s) ?? $s;
+    // Deskripsi lama dari target gabungan banyak TP dipotong
+    // per bagian: kalimat pertama capaian tertinggi dan
+    // kalimat pertama perlu penguatan (keputusan pemilik
+    // 2026-12-12).
+    $posisi = mb_stripos($s, 'Perlu penguatan dalam');
+    if ($posisi !== false && $posisi > 0) {
+      $tinggi = self::kalimatPertama(mb_substr($s, 0, $posisi));
+      $rendah = self::kalimatPertama(mb_substr($s, $posisi));
+
+      return $tinggi . '. ' . $rendah . '.';
+    }
+
+    return $s;
+  }
+
+  /** Teks sampai titik pertama yang mengawali kalimat baru. */
+  public static function kalimatPertama(string $s): string
+  {
+    $bagian = preg_split('/(?<=[.!?])\s+(?=\p{Lu})/u', trim($s), 2);
+
+    return rtrim(trim($bagian[0] ?? $s), '.,;:');
   }
 
   /** Buang subjek di awal teks; kata bantu sesudahnya ikut. */

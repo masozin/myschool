@@ -277,7 +277,7 @@
           <div class="mb-3">
             <label class="form-label">Teks Target</label>
             <textarea name="teks" id="target-cepat-teks" class="form-control" rows="2" maxlength="500" placeholder="memahami pesan dalam teks narasi" required></textarea>
-            <div class="form-text">Target tersimpan ke bank Target Capaian mapel ini dan langsung terpilih untuk penilaian yang sedang ditambah. Tulis sebagai frasa: mulai huruf kecil, langsung kata kerja + isi, tanpa awalan "Peserta didik …" / "Siswa mampu …" dan tanpa titik di akhir — teks ini menjadi bahan kalimat deskripsi rapor.</div>
+            <div class="form-text">Target tersimpan ke bank Target Capaian mapel ini dan langsung terpilih untuk penilaian yang sedang ditambah. Tulis sebagai frasa: mulai huruf kecil, langsung kata kerja + isi, tanpa awalan "Peserta didik …" / "Siswa mampu …" dan tanpa titik di akhir — teks ini menjadi bahan kalimat deskripsi rapor.<br><strong>Satu target = satu TP, satu kalimat.</strong> Contoh benar: <em>mengonstruksi dan mengurai bangun ruang (kubus, balok, dan gabungannya)</em> — di rapor menjadi "Menunjukkan penguasaan yang baik dalam mengonstruksi dan mengurai bangun ruang (kubus, balok, dan gabungannya)." Jangan menempel gabungan banyak TP sekaligus (mis. seluruh TP satu semester); buat target terpisah untuk tiap TP. Bila terlanjur banyak kalimat, yang masuk deskripsi rapor hanya kalimat pertamanya.</div>
           </div>
         </div>
         <div class="modal-footer">
@@ -388,7 +388,7 @@
               Tulis sebagai <strong>frasa kelanjutan kalimat</strong>: mulai huruf kecil, langsung kata kerja + isi,
               <strong>tanpa</strong> awalan "Peserta didik …" / "Siswa mampu …" dan tanpa titik di akhir —
               teks ini disisipkan ke kalimat deskripsi "Menunjukkan penguasaan yang baik dalam …".
-              Awalan yang terlanjur tertulis akan dibersihkan otomatis saat deskripsi disusun.
+              Awalan yang terlanjur tertulis akan dibersihkan otomatis saat deskripsi disusun.<br><strong>Satu target = satu TP, satu kalimat.</strong> Contoh benar: <em>mengonstruksi dan mengurai bangun ruang (kubus, balok, dan gabungannya)</em> — di rapor menjadi "Menunjukkan penguasaan yang baik dalam mengonstruksi dan mengurai bangun ruang (kubus, balok, dan gabungannya)." Jangan menempel gabungan banyak TP sekaligus (mis. seluruh TP satu semester); buat target terpisah untuk tiap TP. Bila terlanjur banyak kalimat, yang masuk deskripsi rapor hanya kalimat pertamanya.
             </div>
           </div>
         </div>
