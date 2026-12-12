@@ -276,7 +276,8 @@
           </div>
           <div class="mb-3">
             <label class="form-label">Teks Target</label>
-            <textarea name="teks" id="target-cepat-teks" class="form-control" rows="2" maxlength="500" placeholder="memahami pesan dalam teks narasi" required></textarea>
+            <textarea name="teks" id="target-cepat-teks" class="form-control" rows="2" maxlength="160" placeholder="memahami pesan dalam teks narasi" required></textarea>
+            <div class="form-text text-end"><span id="target-cepat-hitung">0</span>/160 karakter</div>
             <div class="form-text">Target tersimpan ke bank Target Capaian mapel ini dan langsung terpilih untuk penilaian yang sedang ditambah. Tulis sebagai frasa: mulai huruf kecil, langsung kata kerja + isi, tanpa awalan "Peserta didik …" / "Siswa mampu …" dan tanpa titik di akhir — teks ini menjadi bahan kalimat deskripsi rapor.<br><strong>Satu target = satu TP, satu kalimat.</strong> Contoh benar: <em>mengonstruksi dan mengurai bangun ruang (kubus, balok, dan gabungannya)</em> — di rapor menjadi "Menunjukkan penguasaan yang baik dalam mengonstruksi dan mengurai bangun ruang (kubus, balok, dan gabungannya)." Jangan menempel gabungan banyak TP sekaligus (mis. seluruh TP satu semester); buat target terpisah untuk tiap TP. Bila terlanjur banyak kalimat, yang masuk deskripsi rapor hanya kalimat pertamanya.</div>
           </div>
         </div>
@@ -383,7 +384,8 @@
           </div>
           <div class="mb-0">
             <label class="form-label" for="kelola-teks">Teks Target Capaian</label>
-            <textarea id="kelola-teks" class="form-control" rows="3" maxlength="500" placeholder="memahami informasi dan pesan dari teks lisan dan tulisan" required></textarea>
+            <textarea id="kelola-teks" class="form-control" rows="3" maxlength="160" placeholder="memahami informasi dan pesan dari teks lisan dan tulisan" required></textarea>
+            <div class="form-text text-end"><span id="kelola-hitung">0</span>/160 karakter</div>
             <div class="form-text">
               Tulis sebagai <strong>frasa kelanjutan kalimat</strong>: mulai huruf kecil, langsung kata kerja + isi,
               <strong>tanpa</strong> awalan "Peserta didik …" / "Siswa mampu …" dan tanpa titik di akhir —
@@ -752,6 +754,16 @@
       var btnSimpan = document.getElementById('btn-kelola-simpan');
       var modalFormEl = document.getElementById('modal-form-target');
       var judulForm = document.getElementById('judul-form-target');
+      // Penghitung karakter teks target (maks 160).
+      [['kelola-teks', 'kelola-hitung'], ['target-cepat-teks', 'target-cepat-hitung']]
+        .forEach(function (pasangan) {
+          var ta = document.getElementById(pasangan[0]);
+          var hitung = document.getElementById(pasangan[1]);
+          if (!ta || !hitung) return;
+          var segarkan = function () { hitung.textContent = ta.value.length; };
+          ta.addEventListener('input', segarkan);
+          segarkan();
+        });
       var btnTambahBaru = document.getElementById('btn-buka-tambah-target');
       var editId = null;
       var csrf = '{{ csrf_token() }}';

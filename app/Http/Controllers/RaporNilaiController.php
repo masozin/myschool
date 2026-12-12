@@ -1867,7 +1867,7 @@ class RaporNilaiController extends Controller
 
     $data = $request->validate([
       'kode' => ['nullable', 'string', 'max:20'],
-      'teks' => ['required', 'string', 'max:500'],
+      'teks' => ['required', 'string', 'max:160'],
     ]);
     // Teks target lazimnya tempelan PDF/internet/AI: sapu
     // ganti baris, markdown, peluru daftar, dan kotoran
@@ -1917,7 +1917,7 @@ class RaporNilaiController extends Controller
 
     $data = $request->validate([
       'kode' => ['nullable', 'string', 'max:20'],
-      'teks' => ['required', 'string', 'max:500'],
+      'teks' => ['required', 'string', 'max:160'],
     ]);
     // Sanitasi tempelan sama seperti saat target dibuat.
     $teksBersih = TeksCapaian::bersihkan($data['teks']);
