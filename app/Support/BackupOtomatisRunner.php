@@ -33,14 +33,22 @@ class BackupOtomatisRunner
     if ($sekarang->format('H:i') < $p->jam) {
       return false;
     }
-    return !$p->terakhir_jalan_at || !$p->terakhir_jalan_at->isToday();
+    // Slot hari ini dianggap terpakai hanya bila jalan terakhir
+    // terjadi pada/sesudah jam jadwal; jalan manual pagi hari
+    // tidak membatalkan jadwal malamnya.
+    return !$p->terakhir_jalan_at
+      || !$p->terakhir_jalan_at->isToday()
+      || $p->terakhir_jalan_at->format('H:i') < $p->jam;
   }
 
   /**
    * Jalankan satu backup otomatis. Mengembalikan
    * [sukses, pesan]. Kegagalan dicatat, tidak dilempar.
+   * Jalan manual (tombol Jalankan Sekarang) tidak menghabiskan
+   * slot jadwal hari itu: hanya jalan terjadwal yang mengisi
+   * terakhir_jalan_at, penanda slot pada jatuhTempo().
    */
-  public static function jalankan(BackupOtomatis $p): array
+  public static function jalankan(BackupOtomatis $p, bool $terjadwal = false): array
   {
     @set_time_limit(900);
     $pembuat = new PembuatBackup();
@@ -73,21 +81,21 @@ class BackupOtomatisRunner
 
       $pesan = 'Terunggah ke Google Drive sebagai ' . $namaKirim
         . ($dihapus > 0 ? "; {$dihapus} backup lama dihapus (retensi {$p->retensi})." : '.');
-      $p->update([
-        'terakhir_jalan_at' => now(),
+      $p->update(array_filter([
+        'terakhir_jalan_at' => $terjadwal ? now() : null,
         'terakhir_sukses_at' => now(),
         'terakhir_status' => 'sukses',
         'terakhir_pesan' => $pesan,
-      ]);
+      ], fn ($v) => $v !== null));
       $pembuat->catatRiwayat('Otomatis ke Drive (' . $p->jenis . ')', $namaKirim, (int) File::size($pathKirim));
       return [true, $pesan];
     } catch (\Throwable $e) {
       $pesan = $e->getMessage();
-      $p->update([
-        'terakhir_jalan_at' => now(),
+      $p->update(array_filter([
+        'terakhir_jalan_at' => $terjadwal ? now() : null,
         'terakhir_status' => 'gagal',
         'terakhir_pesan' => $pesan,
-      ]);
+      ], fn ($v) => $v !== null));
       $pembuat->catatRiwayat('Otomatis ke Drive GAGAL', '-', 0);
       return [false, $pesan];
     } finally {

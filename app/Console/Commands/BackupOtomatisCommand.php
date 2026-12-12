@@ -28,7 +28,7 @@ class BackupOtomatisCommand extends Command
     if (!$this->option('paksa') && !BackupOtomatisRunner::jatuhTempo($pengaturan)) {
       return self::SUCCESS;
     }
-    [$sukses, $pesan] = BackupOtomatisRunner::jalankan($pengaturan);
+    [$sukses, $pesan] = BackupOtomatisRunner::jalankan($pengaturan, !$this->option('paksa'));
     $sukses ? $this->info($pesan) : $this->error($pesan);
     return $sukses ? self::SUCCESS : self::FAILURE;
   }
