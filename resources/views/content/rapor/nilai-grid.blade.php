@@ -110,7 +110,7 @@
       <h5 class="card-title mb-0">Pratinjau Nilai</h5>
       @if ($aiAktif ?? false)
         <button type="button" class="btn btn-sm btn-outline-primary" id="btn-ai-semua">
-          <i class="ri ri-sparkling-line me-1"></i>Rapikan Semua dengan AI
+          <i class="ri ri-sparkling-line me-1"></i>Rapikan Deskripsi dengan AI
         </button>
       @endif
     </div>
@@ -254,6 +254,30 @@
         <div class="modal-footer">
           <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Tutup</button>
           <button type="button" class="btn btn-primary" id="edit-desk-simpan">Simpan Deskripsi</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {{-- Modal pilihan draf AI seluruh siswa --}}
+  <div class="modal fade" id="modal-ai-semua" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Draf Deskripsi AI</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <div class="modal-body">
+          <p class="text-muted small" id="ai-semua-pesan"></p>
+          <div class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" id="ai-semua-pilih-semua" checked>
+            <label class="form-check-label" for="ai-semua-pilih-semua"><strong>Pilih Semua</strong></label>
+          </div>
+          <div id="ai-semua-daftar"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+          <button type="button" class="btn btn-primary" id="ai-semua-terapkan">Terapkan Terpilih</button>
         </div>
       </div>
     </div>
@@ -482,6 +506,7 @@
       var urlReset = @json(route('rapor.nilai.deskripsi.reset', $pengampu->id));
       var urlAiDesk = @json(route('rapor.nilai.deskripsi.ai', $pengampu->id));
       var urlAiSemua = @json(route('rapor.nilai.deskripsi.ai_semua', $pengampu->id));
+      var urlAiSemuaSimpan = @json(route('rapor.nilai.deskripsi.ai_semua.simpan', $pengampu->id));
       var token = @json(csrf_token());
       var notyfDesk = null;
       if (typeof Notyf !== 'undefined') {
@@ -579,6 +604,39 @@
         });
       });
 
+      var drafAiSemua = [];
+      var pilihSemuaAi = document.getElementById('ai-semua-pilih-semua');
+      if (pilihSemuaAi) {
+        pilihSemuaAi.addEventListener('change', function () {
+          document.querySelectorAll('.ai-semua-centang').forEach(function (c) {
+            c.checked = pilihSemuaAi.checked;
+          });
+        });
+      }
+      var btnTerapkanAi = document.getElementById('ai-semua-terapkan');
+      if (btnTerapkanAi) {
+        btnTerapkanAi.addEventListener('click', function () {
+          var terpilih = [];
+          document.querySelectorAll('.ai-semua-centang:checked').forEach(function (c) {
+            terpilih.push(drafAiSemua[Number(c.getAttribute('data-indeks'))]);
+          });
+          if (terpilih.length === 0) { gagal('Belum ada deskripsi yang dipilih.'); return; }
+          btnTerapkanAi.disabled = true;
+          kirimForm(urlAiSemuaSimpan, { items: terpilih }).then(function (data) {
+            btnTerapkanAi.disabled = false;
+            if (!data.ok) { gagal(data.pesan); return; }
+            if (typeof Swal !== 'undefined') {
+              Swal.fire({ icon: 'success', title: 'Selesai', text: data.pesan })
+                .then(function () { window.location.reload(); });
+            } else {
+              window.location.reload();
+            }
+          }).catch(function () {
+            btnTerapkanAi.disabled = false;
+            gagal('Koneksi gagal. Coba lagi.');
+          });
+        });
+      }
       var btnAiSemua = document.getElementById('btn-ai-semua');
       if (btnAiSemua) {
         btnAiSemua.addEventListener('click', function () {
@@ -586,31 +644,56 @@
             btnAiSemua.disabled = true;
             btnAiSemua.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>AI merapikan seluruh siswa…';
             kirimForm(urlAiSemua, {}).then(function (data) {
-              if (!data.ok) {
-                btnAiSemua.disabled = false;
-                btnAiSemua.innerHTML = '<i class="ri ri-sparkling-line me-1"></i>Rapikan Semua dengan AI';
-                gagal(data.pesan);
-                return;
-              }
-              if (typeof Swal !== 'undefined') {
-                Swal.fire({ icon: 'success', title: 'Selesai', text: data.pesan })
-                  .then(function () { window.location.reload(); });
-              } else {
-                window.location.reload();
+              btnAiSemua.disabled = false;
+              btnAiSemua.innerHTML = '<i class="ri ri-sparkling-line me-1"></i>Rapikan Deskripsi dengan AI';
+              if (!data.ok) { gagal(data.pesan); return; }
+              drafAiSemua = data.items || [];
+              document.getElementById('ai-semua-pesan').textContent = data.pesan || '';
+              var daftar = document.getElementById('ai-semua-daftar');
+              daftar.innerHTML = '';
+              drafAiSemua.forEach(function (item, i) {
+                var kotak = document.createElement('div');
+                kotak.className = 'border rounded p-3 mb-2';
+                var label = document.createElement('label');
+                label.className = 'form-check d-flex gap-2 align-items-start';
+                var centang = document.createElement('input');
+                centang.type = 'checkbox';
+                centang.className = 'form-check-input ai-semua-centang mt-1';
+                centang.checked = true;
+                centang.setAttribute('data-indeks', i);
+                var isi = document.createElement('span');
+                var nama = document.createElement('strong');
+                nama.textContent = item.nama;
+                isi.appendChild(nama);
+                [item.tertinggi, item.terendah].forEach(function (teks, j) {
+                  if (!teks) return;
+                  var p = document.createElement('span');
+                  p.className = 'd-block small' + (j === 1 ? ' text-danger' : '');
+                  p.textContent = teks;
+                  isi.appendChild(p);
+                });
+                label.appendChild(centang);
+                label.appendChild(isi);
+                kotak.appendChild(label);
+                daftar.appendChild(kotak);
+              });
+              document.getElementById('ai-semua-pilih-semua').checked = true;
+              if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-ai-semua')).show();
               }
             }).catch(function () {
               btnAiSemua.disabled = false;
-              btnAiSemua.innerHTML = '<i class="ri ri-sparkling-line me-1"></i>Rapikan Semua dengan AI';
+              btnAiSemua.innerHTML = '<i class="ri ri-sparkling-line me-1"></i>Rapikan Deskripsi dengan AI';
               gagal('Koneksi gagal. Coba lagi.');
             });
           }
           if (typeof Swal !== 'undefined') {
             Swal.fire({
               icon: 'question',
-              title: 'Rapikan Semua dengan AI?',
-              text: 'Deskripsi seluruh siswa yang masih draf dan belum disunting akan dirapikan AI dan tersimpan. Yang sudah disunting atau dikirim dilewati. Prosesnya bisa memakan waktu sampai semenit.',
+              title: 'Rapikan Deskripsi dengan AI?',
+              text: 'Deskripsi seluruh siswa yang masih draf, termasuk yang sudah disunting, akan dirapikan AI menjadi draf pilihan. Belum ada yang tersimpan sampai Anda memilih dan menerapkannya. Prosesnya bisa memakan waktu sampai semenit.',
               showCancelButton: true,
-              confirmButtonText: 'Ya, Rapikan Semua',
+              confirmButtonText: 'Ya, Rapikan',
               cancelButtonText: 'Batal'
             }).then(function (hasil) { if (hasil.isConfirmed) jalankan(); });
           } else {

@@ -3036,9 +3036,9 @@ class RaporNilaiController extends Controller
 
   /**
    * Rapikan deskripsi SELURUH siswa pengampu ini dengan AI
-   * (keputusan pemilik 2026-12-12). Hanya baris draf yang
-   * belum disunting guru; hasil tersimpan sebagai deskripsi
-   * manual agar tidak ditimpa hitung otomatis.
+   * (keputusan pemilik 2026-12-12). Semua baris draf ikut,
+   * termasuk yang sudah disunting guru; hasil tidak langsung
+   * diterapkan — guru memilih di modal.
    */
   public function rapikanDeskripsiAiSemua(int $pengampuId)
   {
@@ -3061,7 +3061,7 @@ class RaporNilaiController extends Controller
       if (!$baris || $baris->nilai_akhir === null) {
         continue;
       }
-      if ($baris->status !== 'draf' || $baris->deskripsi_manual) {
+      if ($baris->status !== 'draf') {
         $dilewati++;
         continue;
       }
@@ -3076,7 +3076,7 @@ class RaporNilaiController extends Controller
       $items[(int) $anggotaId] = [$tinggi, $rendah];
     }
     if ($items === []) {
-      return response()->json(['ok' => false, 'pesan' => 'Tidak ada deskripsi draf yang perlu dirapikan (yang sudah disunting/dikirim dilewati).'], 422);
+      return response()->json(['ok' => false, 'pesan' => 'Tidak ada deskripsi draf yang perlu dirapikan (yang sudah dikirim dilewati).'], 422);
     }
     $mapel = $pengampu->cabangMaster?->nama ?? $pengampu->mapping?->masterMapel?->nama ?? 'mata pelajaran ini';
     try {
@@ -3084,28 +3084,79 @@ class RaporNilaiController extends Controller
     } catch (\Throwable $e) {
       return response()->json(['ok' => false, 'pesan' => $e->getMessage()], 422);
     }
-    $tersimpan = 0;
+    // Hasil TIDAK langsung diterapkan (keputusan pemilik
+    // 2026-12-12): guru memilih di modal mana yang dipakai.
+    $namaPerAnggota = $anggota->mapWithKeys(
+      fn ($a) => [$a->id => $a->siswa?->nama_siswa ?? '-']
+    );
+    $draf = [];
     foreach ($hasil as $anggotaId => $pasangan) {
-      $baris = $akhir[$anggotaId] ?? null;
-      if (!$baris || ($pasangan[0] === '' && $pasangan[1] === '')) {
+      if ($pasangan[0] === '' && $pasangan[1] === '') {
         continue;
       }
-      $baris->deskripsi_tertinggi = $pasangan[0] !== '' ? $pasangan[0] : $baris->deskripsi_tertinggi;
-      $baris->deskripsi_terendah = $pasangan[1] !== '' ? $pasangan[1] : $baris->deskripsi_terendah;
+      $draf[] = [
+        'anggota_id' => $anggotaId,
+        'nama' => $namaPerAnggota[$anggotaId] ?? '-',
+        'tertinggi' => $pasangan[0] !== '' ? $pasangan[0] : $items[$anggotaId][0],
+        'terendah' => $pasangan[1] !== '' ? $pasangan[1] : $items[$anggotaId][1],
+      ];
+    }
+    if ($draf === []) {
+      return response()->json(['ok' => false, 'pesan' => 'AI tidak memberi hasil yang terbaca. Coba lagi.'], 422);
+    }
+
+    return response()->json([
+      'ok' => true,
+      'pesan' => 'Draf AI untuk ' . count($draf) . ' siswa siap'
+        . ($dilewati > 0 ? " ({$dilewati} dilewati karena sudah dikirim)" : '')
+        . '. Pilih yang ingin diterapkan.',
+      'items' => $draf,
+    ]);
+  }
+
+  /** Terapkan draf AI terpilih dari modal rapikan semua. */
+  public function simpanDeskripsiAiSemua(Request $request, int $pengampuId)
+  {
+    $pengampu = $this->muatPengampu($pengampuId);
+    if ($this->rombelSudahFinalisasi($pengampu)) {
+      return response()->json(['ok' => false, 'pesan' => 'Rombel ini sudah difinalisasi wali kelas — deskripsi tidak dapat diubah lagi.'], 422);
+    }
+    if ($galat = $this->galatIndukPayung($pengampu)) {
+      return response()->json(['ok' => false, 'pesan' => ucfirst($galat)], 422);
+    }
+    $data = $request->validate([
+      'items' => ['required', 'array', 'min:1'],
+      'items.*.anggota_id' => ['required', 'integer'],
+      'items.*.tertinggi' => ['nullable', 'string', 'max:500'],
+      'items.*.terendah' => ['nullable', 'string', 'max:500'],
+    ]);
+    [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir] =
+      $this->konteksKisi($pengampu);
+    $tersimpan = 0;
+    foreach ($data['items'] as $item) {
+      $baris = $akhir[(int) $item['anggota_id']] ?? null;
+      if (!$baris || $baris->status !== 'draf') {
+        continue;
+      }
+      $tinggi = TeksCapaian::bersihkanKalimat((string) ($item['tertinggi'] ?? ''));
+      $rendah = TeksCapaian::bersihkanKalimat((string) ($item['terendah'] ?? ''));
+      if ($tinggi === '' && $rendah === '') {
+        continue;
+      }
+      $baris->deskripsi_tertinggi = $tinggi !== '' ? $tinggi : null;
+      $baris->deskripsi_terendah = $rendah !== '' ? $rendah : null;
       $baris->deskripsi = $this->gabungPasangan($baris->deskripsi_tertinggi, $baris->deskripsi_terendah);
       $baris->deskripsi_manual = true;
       $baris->save();
       $tersimpan++;
     }
     if ($tersimpan === 0) {
-      return response()->json(['ok' => false, 'pesan' => 'AI tidak memberi hasil yang terbaca. Coba lagi.'], 422);
+      return response()->json(['ok' => false, 'pesan' => 'Tidak ada deskripsi yang diterapkan.'], 422);
     }
 
     return response()->json([
       'ok' => true,
-      'pesan' => "Deskripsi {$tersimpan} siswa dirapikan dengan AI"
-        . ($dilewati > 0 ? " ({$dilewati} dilewati karena sudah disunting/dikirim)" : '')
-        . '. Periksa hasilnya sebelum mengirim nilai.',
+      'pesan' => "Deskripsi {$tersimpan} siswa diterapkan dari draf AI.",
     ]);
   }
 

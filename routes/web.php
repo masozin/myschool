@@ -486,6 +486,7 @@ Route::controller(RaporNilaiController::class)
     Route::post('/nilai/{pengampuId}/deskripsi/simpan-satu', 'simpanDeskripsiSatu')->name('rapor.nilai.deskripsi.simpan_satu');
     Route::post('/nilai/{pengampuId}/deskripsi/ai', 'rapikanDeskripsiAi')->name('rapor.nilai.deskripsi.ai');
     Route::post('/nilai/{pengampuId}/deskripsi/ai-semua', 'rapikanDeskripsiAiSemua')->name('rapor.nilai.deskripsi.ai_semua');
+    Route::post('/nilai/{pengampuId}/deskripsi/ai-semua/simpan', 'simpanDeskripsiAiSemua')->name('rapor.nilai.deskripsi.ai_semua.simpan');
     Route::get('/nilai/{pengampuId}/impor', 'impor')->name('rapor.nilai.impor');
     Route::get('/nilai/{pengampuId}/impor/template', 'templateImpor')->name('rapor.nilai.impor.template');
     Route::post('/nilai/{pengampuId}/impor/pratinjau', 'pratinjauImpor')->name('rapor.nilai.impor.pratinjau');
