@@ -665,6 +665,12 @@
                 var nama = document.createElement('strong');
                 nama.textContent = item.nama;
                 isi.appendChild(nama);
+                if (item.pernah_disunting) {
+                  var lencana = document.createElement('span');
+                  lencana.className = 'badge bg-info ms-2';
+                  lencana.textContent = 'Pernah Disunting';
+                  isi.appendChild(lencana);
+                }
                 [item.tertinggi, item.terendah].forEach(function (teks, j) {
                   if (!teks) return;
                   var p = document.createElement('span');

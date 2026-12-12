@@ -3099,6 +3099,7 @@ class RaporNilaiController extends Controller
         'nama' => $namaPerAnggota[$anggotaId] ?? '-',
         'tertinggi' => $pasangan[0] !== '' ? $pasangan[0] : $items[$anggotaId][0],
         'terendah' => $pasangan[1] !== '' ? $pasangan[1] : $items[$anggotaId][1],
+        'pernah_disunting' => (bool) ($akhir[$anggotaId]->deskripsi_manual ?? false),
       ];
     }
     if ($draf === []) {
