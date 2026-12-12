@@ -43,8 +43,27 @@ class GeminiAi
       . 'Tertinggi: ' . ($tertinggi !== '' ? $tertinggi : '(kosong)') . "\n"
       . 'Terendah: ' . ($terendah !== '' ? $terendah : '(kosong)');
 
-    $teks = self::minta($kunci, $model, $prompt, 2048, true);
-    $data = json_decode(trim($teks), true);
+    try {
+      $teks = self::minta($kunci, $model, $prompt, 2048, true);
+    } catch (RuntimeException $e) {
+      // Uji koneksi (tanpa mode JSON) diterima tetapi rapikan
+      // pernah ditolak Google (2026-12-12): beda permintaannya
+      // yang paling mencolok adalah responseMimeType JSON, jadi
+      // bila ditolak 400 coba sekali lagi tanpa mode JSON —
+      // promptnya sudah meminta JSON, jawabannya dibaca apa
+      // adanya di bawah.
+      if ($e->getCode() !== 400) {
+        throw $e;
+      }
+      $teks = self::minta($kunci, $model, $prompt, 2048);
+    }
+    // Jawaban tanpa mode JSON bisa terbungkus pagar kode atau
+    // didahului kalimat pengantar; ambil objek JSON-nya saja.
+    $bersih = trim($teks);
+    if (preg_match('/\{.*\}/s', $bersih, $cocok)) {
+      $bersih = $cocok[0];
+    }
+    $data = json_decode($bersih, true);
     if (!is_array($data)) {
       throw new RuntimeException('Jawaban AI tidak terbaca. Coba lagi.');
     }
@@ -88,8 +107,9 @@ class GeminiAi
     if (in_array($resp->status(), [400, 401, 403, 404], true)) {
       $pesanGoogle = trim((string) $resp->json('error.message', ''));
       throw new RuntimeException(
-        'Kunci API atau nama model AI tidak diterima Google. Periksa di Pengaturan AI.'
-        . ($pesanGoogle !== '' ? ' Pesan Google: ' . $pesanGoogle : '')
+        'Kunci API atau nama model AI tidak diterima Google (' . $resp->status() . '). Periksa di Pengaturan AI.'
+        . ($pesanGoogle !== '' ? ' Pesan Google: ' . $pesanGoogle : ''),
+        $resp->status()
       );
     }
     if (!$resp->successful()) {

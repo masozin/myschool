@@ -98,7 +98,8 @@
               dan masuk dengan akun Google sekolah.</li>
             <li>Klik <strong>Get API key</strong>, lalu <strong>Create API key</strong>.</li>
             <li>Salin kuncinya dan tempel pada kolom Kunci API di samping.</li>
-            <li>Klik <strong>Uji Koneksi</strong>. Bila berhasil, centang aktifkan lalu Simpan.</li>
+            <li>Centang <strong>Aktifkan</strong>, lalu klik <strong>Uji Koneksi</strong> — kunci, model, dan
+              saklarnya sekalian tersimpan.</li>
           </ol>
           <p class="small text-body-secondary mb-2">
             Tingkat gratis Gemini tidak memerlukan kartu kredit dan kuotanya jauh lebih dari cukup
