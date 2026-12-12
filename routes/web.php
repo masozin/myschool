@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\AbsenPengaturanController;
+use App\Http\Controllers\AbsenRekapController;
 use App\Http\Controllers\AiPengaturanController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DhSiswaController;
@@ -315,6 +317,33 @@ Route::controller(AiPengaturanController::class)
     Route::post('/', 'simpan')->name('simpan');
     Route::post('/uji', 'uji')->name('uji');
     Route::post('/hapus-kunci', 'hapusKunci')->name('hapus-kunci');
+  });
+
+/*
+|--------------------------------------------------------------------------
+| ABSEN GURU GEOFENCE — pengaturan titik lokasi/radius per
+| sekolah (Admin/Operator Sekolah) dan rekap absensi PTK
+| (Admin/Operator Sekolah/Kepala Sekolah). Absennya sendiri
+| dari aplikasi mobile lewat /api/absen/*. Path
+| 'absen-pengaturan' dikecualikan dari kunci semester global.
+|--------------------------------------------------------------------------
+*/
+Route::controller(AbsenPengaturanController::class)
+  ->prefix('absen-pengaturan')
+  ->name('absen-pengaturan.')
+  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah'])
+  ->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::post('/', 'simpan')->name('simpan');
+  });
+
+Route::controller(AbsenRekapController::class)
+  ->prefix('absen-rekap')
+  ->name('absen-rekap.')
+  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah|Kepala Sekolah'])
+  ->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::get('/excel', 'excel')->name('excel');
   });
 
 

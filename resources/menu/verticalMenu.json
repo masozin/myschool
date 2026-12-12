@@ -135,6 +135,16 @@
             "Operator Sekolah",
             "Kepala Sekolah"
           ]
+        },
+        {
+          "url": "/absen-rekap",
+          "name": "Rekap Absensi Guru",
+          "slug": "absen-rekap.index",
+          "roles": [
+            "Admin",
+            "Operator Sekolah",
+            "Kepala Sekolah"
+          ]
         }
       ]
     },
@@ -600,6 +610,16 @@
       "icon": "menu-icon icon-base ri ri-sparkling-line",
       "name": "Pengaturan AI",
       "slug": "ai-pengaturan.index",
+      "roles": [
+        "Admin",
+        "Operator Sekolah"
+      ]
+    },
+    {
+      "url": "/absen-pengaturan",
+      "icon": "menu-icon icon-base ri ri-map-pin-line",
+      "name": "Pengaturan Absensi",
+      "slug": "absen-pengaturan.index",
       "roles": [
         "Admin",
         "Operator Sekolah"

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AbsenApiController;
 use App\Http\Controllers\Api\AuthApiController;
 use App\Http\Controllers\Api\BosSinkronController;
 use App\Http\Controllers\Api\DapodikSinkronController;
@@ -89,6 +90,10 @@ Route::middleware('auth:sanctum')->group(function () {
 
   Route::get('/siswa', [SiswaApiController::class, 'daftar']);
   Route::get('/siswa/{id}', [SiswaApiController::class, 'detail'])->whereNumber('id');
+
+  Route::get('/absen/status', [AbsenApiController::class, 'status']);
+  Route::post('/absen/masuk', [AbsenApiController::class, 'masuk']);
+  Route::post('/absen/pulang', [AbsenApiController::class, 'pulang']);
 
   Route::get('/info-hari-ini', [InfoApiController::class, 'hariIni']);
 

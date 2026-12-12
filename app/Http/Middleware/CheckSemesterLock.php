@@ -51,6 +51,7 @@ class CheckSemesterLock
     'backup-data',
     'penyimpanan',
     'ai-pengaturan',
+    'absen-pengaturan',
     'up',
   ];
 
