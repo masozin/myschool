@@ -3034,6 +3034,81 @@ class RaporNilaiController extends Controller
     ]);
   }
 
+  /**
+   * Rapikan deskripsi SELURUH siswa pengampu ini dengan AI
+   * (keputusan pemilik 2026-12-12). Hanya baris draf yang
+   * belum disunting guru; hasil tersimpan sebagai deskripsi
+   * manual agar tidak ditimpa hitung otomatis.
+   */
+  public function rapikanDeskripsiAiSemua(int $pengampuId)
+  {
+    $pengampu = $this->muatPengampu($pengampuId);
+    if ($this->rombelSudahFinalisasi($pengampu)) {
+      return response()->json(['ok' => false, 'pesan' => 'Rombel ini sudah difinalisasi wali kelas — deskripsi tidak dapat diubah lagi.'], 422);
+    }
+    if ($galat = $this->galatIndukPayung($pengampu)) {
+      return response()->json(['ok' => false, 'pesan' => ucfirst($galat)], 422);
+    }
+    $ai = AiPengaturan::ambil($pengampu->sekolah_id);
+    if (!$ai || !$ai->siap()) {
+      return response()->json(['ok' => false, 'pesan' => 'AI belum diaktifkan untuk sekolah ini. Hubungi Admin/Operator.'], 422);
+    }
+    [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir] =
+      $this->konteksKisi($pengampu);
+    $items = [];
+    $dilewati = 0;
+    foreach ($akhir as $anggotaId => $baris) {
+      if (!$baris || $baris->nilai_akhir === null) {
+        continue;
+      }
+      if ($baris->status !== 'draf' || $baris->deskripsi_manual) {
+        $dilewati++;
+        continue;
+      }
+      $tinggi = trim((string) $baris->deskripsi_tertinggi);
+      $rendah = trim((string) $baris->deskripsi_terendah);
+      if ($tinggi === '' && $rendah === '') {
+        $tinggi = trim((string) $baris->deskripsi);
+      }
+      if ($tinggi === '' && $rendah === '') {
+        continue;
+      }
+      $items[(int) $anggotaId] = [$tinggi, $rendah];
+    }
+    if ($items === []) {
+      return response()->json(['ok' => false, 'pesan' => 'Tidak ada deskripsi draf yang perlu dirapikan (yang sudah disunting/dikirim dilewati).'], 422);
+    }
+    $mapel = $pengampu->cabangMaster?->nama ?? $pengampu->mapping?->masterMapel?->nama ?? 'mata pelajaran ini';
+    try {
+      $hasil = GeminiAi::rapikanBanyak($ai->kunci_api, $ai->model, $mapel, $items);
+    } catch (\Throwable $e) {
+      return response()->json(['ok' => false, 'pesan' => $e->getMessage()], 422);
+    }
+    $tersimpan = 0;
+    foreach ($hasil as $anggotaId => $pasangan) {
+      $baris = $akhir[$anggotaId] ?? null;
+      if (!$baris || ($pasangan[0] === '' && $pasangan[1] === '')) {
+        continue;
+      }
+      $baris->deskripsi_tertinggi = $pasangan[0] !== '' ? $pasangan[0] : $baris->deskripsi_tertinggi;
+      $baris->deskripsi_terendah = $pasangan[1] !== '' ? $pasangan[1] : $baris->deskripsi_terendah;
+      $baris->deskripsi = $this->gabungPasangan($baris->deskripsi_tertinggi, $baris->deskripsi_terendah);
+      $baris->deskripsi_manual = true;
+      $baris->save();
+      $tersimpan++;
+    }
+    if ($tersimpan === 0) {
+      return response()->json(['ok' => false, 'pesan' => 'AI tidak memberi hasil yang terbaca. Coba lagi.'], 422);
+    }
+
+    return response()->json([
+      'ok' => true,
+      'pesan' => "Deskripsi {$tersimpan} siswa dirapikan dengan AI"
+        . ($dilewati > 0 ? " ({$dilewati} dilewati karena sudah disunting/dikirim)" : '')
+        . '. Periksa hasilnya sebelum mengirim nilai.',
+    ]);
+  }
+
   /** Reset deskripsi satu siswa kembali ke otomatis (tanda suntingan dicabut). */
   public function resetDeskripsi(Request $request, int $pengampuId)
   {

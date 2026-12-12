@@ -32,8 +32,7 @@ class GeminiAi
     string $tertinggi,
     string $terendah
   ): array {
-    $prompt = "Anda membantu guru SD Indonesia menulis deskripsi capaian kompetensi pada rapor Kurikulum Merdeka.\n"
-      . "Mata pelajaran: {$mapel}.\n"
+    $prompt = self::aturan($mapel)
       . "Rapikan dua teks berikut menjadi kalimat rapor yang alami, hangat, dan mudah dipahami orang tua, "
       . "tanpa mengubah makna dan tanpa menambah capaian yang tidak tertulis. "
       . "Tiap teks maksimal dua kalimat pendek. Jangan menyebut nama siswa. "
@@ -86,6 +85,72 @@ class GeminiAi
     ];
   }
 
+  private static function aturan(string $mapel): string
+  {
+    return "Anda membantu guru SD Indonesia menulis deskripsi capaian kompetensi pada rapor Kurikulum Merdeka.\n"
+      . "Mata pelajaran: {$mapel}.\n";
+  }
+
+  /**
+   * Rapikan deskripsi banyak siswa sekaligus (keputusan
+   * pemilik 2026-12-12), dikirim per kelompok 8 siswa agar
+   * jawaban tidak terpotong. $items: id => [tertinggi,
+   * terendah]. Mengembalikan id => [tertinggi, terendah]
+   * hanya untuk yang berhasil dijawab AI.
+   */
+  public static function rapikanBanyak(
+    string $kunci,
+    string $model,
+    string $mapel,
+    array $items
+  ): array {
+    $hasil = [];
+    foreach (array_chunk($items, 8, true) as $kelompok) {
+      $daftar = '';
+      foreach ($kelompok as $id => $pasangan) {
+        $daftar .= "ID {$id}\n"
+          . 'Tertinggi: ' . ($pasangan[0] !== '' ? $pasangan[0] : '(kosong)') . "\n"
+          . 'Terendah: ' . ($pasangan[1] !== '' ? $pasangan[1] : '(kosong)') . "\n\n";
+      }
+      $prompt = self::aturan($mapel)
+        . "Rapikan teks deskripsi tiap siswa berikut menjadi kalimat rapor yang alami, hangat, "
+        . "dan mudah dipahami orang tua, tanpa mengubah makna dan tanpa menambah capaian yang "
+        . "tidak tertulis. Tiap teks maksimal dua kalimat pendek. Jangan menyebut nama siswa. "
+        . "Teks tertinggi memuat tingkat capaian; pertahankan tingkatnya persis dan awali dengan "
+        . "salah satu pilihan kata sesuai tingkatnya:\n"
+        . "- istimewa: 'Sangat terampil', 'Menonjol dalam', atau 'Luar biasa cakap'\n"
+        . "- sangat baik: 'Sudah sangat baik dalam', 'Terampil', atau 'Percaya diri dalam'\n"
+        . "- baik: 'Sudah baik dalam', 'Mampu', atau 'Dapat'\n"
+        . "- cukup: 'Mulai mampu', 'Cukup mampu', atau 'Berangsur mampu'\n"
+        . "- perlu peningkatan: 'Mulai menunjukkan perkembangan dalam' atau 'Sedang berlatih untuk'\n"
+        . "Jangan memakai kata tingkat lain. Teks terendah awali 'Perlu terus didampingi dalam' "
+        . "atau 'Masih perlu penguatan dalam', nada menyemangati. Bila teks kosong, kembalikan kosong.\n"
+        . "Jawab HANYA JSON array persis bentuk ini: "
+        . "[{\"id\": 1, \"tertinggi\": \"...\", \"terendah\": \"...\"}]\n\n"
+        . $daftar;
+      try {
+        $teks = self::minta($kunci, $model, $prompt, 4096, true);
+      } catch (RuntimeException) {
+        $teks = self::minta($kunci, $model, $prompt, 4096, false);
+      }
+      $data = json_decode(trim($teks), true);
+      if (!is_array($data)) {
+        continue;
+      }
+      foreach ($data as $baris) {
+        if (!is_array($baris) || !isset($baris['id'], $items[(int) $baris['id']])) {
+          continue;
+        }
+        $hasil[(int) $baris['id']] = [
+          TeksCapaian::bersihkanKalimat((string) ($baris['tertinggi'] ?? '')),
+          TeksCapaian::bersihkanKalimat((string) ($baris['terendah'] ?? '')),
+        ];
+      }
+    }
+
+    return $hasil;
+  }
+
   private static function minta(
     string $kunci,
     string $model,
@@ -93,7 +158,7 @@ class GeminiAi
     int $maksToken,
     bool $json = false
   ): string {
-    $model = trim($model) !== '' ? trim($model) : 'gemini-3.8-flash';
+    $model = trim($model) !== '' ? trim($model) : 'gemini-3.5-flash-lite';
     $isi = [
       'contents' => [['parts' => [['text' => $prompt]]]],
       'generationConfig' => ['maxOutputTokens' => $maksToken, 'temperature' => 0.3],

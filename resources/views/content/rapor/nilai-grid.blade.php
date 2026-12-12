@@ -106,7 +106,14 @@
   </div>
 
   <div class="card mb-4">
-    <div class="card-header"><h5 class="card-title mb-0">Pratinjau Nilai</h5></div>
+    <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <h5 class="card-title mb-0">Pratinjau Nilai</h5>
+      @if ($aiAktif ?? false)
+        <button type="button" class="btn btn-sm btn-outline-primary" id="btn-ai-semua">
+          <i class="ri ri-sparkling-line me-1"></i>Rapikan Semua dengan AI
+        </button>
+      @endif
+    </div>
     <div class="card-body">
       <div class="table-responsive">
         <table class="table table-sm table-hover align-middle">
@@ -474,6 +481,7 @@
       var urlSimpanSatu = @json(route('rapor.nilai.deskripsi.simpan_satu', $pengampu->id));
       var urlReset = @json(route('rapor.nilai.deskripsi.reset', $pengampu->id));
       var urlAiDesk = @json(route('rapor.nilai.deskripsi.ai', $pengampu->id));
+      var urlAiSemua = @json(route('rapor.nilai.deskripsi.ai_semua', $pengampu->id));
       var token = @json(csrf_token());
       var notyfDesk = null;
       if (typeof Notyf !== 'undefined') {
@@ -570,6 +578,46 @@
           }
         });
       });
+
+      var btnAiSemua = document.getElementById('btn-ai-semua');
+      if (btnAiSemua) {
+        btnAiSemua.addEventListener('click', function () {
+          function jalankan() {
+            btnAiSemua.disabled = true;
+            btnAiSemua.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>AI merapikan seluruh siswa…';
+            kirimForm(urlAiSemua, {}).then(function (data) {
+              if (!data.ok) {
+                btnAiSemua.disabled = false;
+                btnAiSemua.innerHTML = '<i class="ri ri-sparkling-line me-1"></i>Rapikan Semua dengan AI';
+                gagal(data.pesan);
+                return;
+              }
+              if (typeof Swal !== 'undefined') {
+                Swal.fire({ icon: 'success', title: 'Selesai', text: data.pesan })
+                  .then(function () { window.location.reload(); });
+              } else {
+                window.location.reload();
+              }
+            }).catch(function () {
+              btnAiSemua.disabled = false;
+              btnAiSemua.innerHTML = '<i class="ri ri-sparkling-line me-1"></i>Rapikan Semua dengan AI';
+              gagal('Koneksi gagal. Coba lagi.');
+            });
+          }
+          if (typeof Swal !== 'undefined') {
+            Swal.fire({
+              icon: 'question',
+              title: 'Rapikan Semua dengan AI?',
+              text: 'Deskripsi seluruh siswa yang masih draf dan belum disunting akan dirapikan AI dan tersimpan. Yang sudah disunting atau dikirim dilewati. Prosesnya bisa memakan waktu sampai semenit.',
+              showCancelButton: true,
+              confirmButtonText: 'Ya, Rapikan Semua',
+              cancelButtonText: 'Batal'
+            }).then(function (hasil) { if (hasil.isConfirmed) jalankan(); });
+          } else {
+            jalankan();
+          }
+        });
+      }
 
       var btnAiDesk = document.getElementById('edit-desk-ai');
       if (btnAiDesk) {

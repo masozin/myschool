@@ -29,7 +29,7 @@ class AiPengaturan extends Model
 
     return static::firstOrCreate(
       ['sekolah_id' => $sekolahId],
-      ['aktif' => false, 'model' => 'gemini-3.8-flash']
+      ['aktif' => false, 'model' => 'gemini-3.5-flash-lite']
     );
   }
 

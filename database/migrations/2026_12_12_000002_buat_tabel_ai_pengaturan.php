@@ -20,7 +20,7 @@ return new class extends Migration
       $table->foreignId('sekolah_id')->unique()->constrained('tabel_sekolah')->cascadeOnDelete();
       $table->boolean('aktif')->default(false);
       $table->text('kunci_api')->nullable(); // terenkripsi
-      $table->string('model', 60)->default('gemini-3.8-flash');
+      $table->string('model', 60)->default('gemini-3.5-flash-lite');
       $table->timestamps();
     });
   }
