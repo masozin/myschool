@@ -201,9 +201,10 @@ class RaporLegerSheet implements FromArray, WithTitle, WithColumnWidths, WithSty
           ->setOrientation(PageSetup::ORIENTATION_LANDSCAPE)
           ->setPaperSize(PageSetup::PAPERSIZE_A4)
           ->setFitToWidth(1)
-          ->setFitToHeight(0);
-        $sheet->getSheetProperties()->getPageSetUpPr()->setFitToPage(true);
-        $sheet->printTitleRows((string) $this->barisKepala);
+          ->setFitToHeight(0)
+          ->setFitToPage(true);
+        $sheet->getPageSetup()
+          ->setRowsToRepeatAtTopByStartAndEnd($this->barisKepala, $this->barisKepala);
         $sheet->getHeaderFooter()->setOddFooter('&C&"Calibri"&9Halaman &P dari &N');
         $sheet->getPageMargins()
           ->setTop(0.4)->setBottom(0.4)->setLeft(0.3)->setRight(0.3);
