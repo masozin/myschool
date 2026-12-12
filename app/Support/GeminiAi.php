@@ -159,7 +159,8 @@ class GeminiAi
     $prompt = "Anda membantu guru SD Indonesia menulis deskripsi kokurikuler pada rapor Kurikulum Merdeka.\n"
       . "Rapikan teks berikut menjadi kalimat rapor yang alami, hangat, dan mudah dipahami orang tua, "
       . "tanpa mengubah makna dan tanpa mengubah tingkat perkembangan yang tersirat, "
-      . "tanpa menambah hal yang tidak tertulis. Maksimal 40 kata, maksimal tiga kalimat pendek. "
+      . "tanpa menambah hal yang tidak tertulis dan tanpa memangkas isi: sebutkan semua dimensi, "
+      . "subdimensi, dan kegiatan yang tertulis. Tanpa batas jumlah kata. "
       . "Jangan menyebut nama siswa.\n"
       . "Jawab HANYA JSON persis bentuk ini: {\"teks\": \"...\"}\n\n"
       . 'Teks: ' . $teks;
@@ -195,8 +196,8 @@ class GeminiAi
       $prompt = "Anda membantu guru SD Indonesia menulis deskripsi kokurikuler pada rapor Kurikulum Merdeka.\n"
         . "Rapikan teks tiap siswa berikut menjadi kalimat rapor yang alami, hangat, dan mudah "
         . "dipahami orang tua, tanpa mengubah makna dan tingkat perkembangan yang tersirat, "
-        . "tanpa menambah hal yang tidak tertulis. Tiap teks maksimal 40 kata, maksimal tiga "
-        . "kalimat pendek. Jangan menyebut nama siswa.\n"
+        . "tanpa menambah hal yang tidak tertulis dan tanpa memangkas isi: sebutkan semua dimensi, "
+        . "subdimensi, dan kegiatan yang tertulis. Tanpa batas jumlah kata. Jangan menyebut nama siswa.\n"
         . "Jawab HANYA JSON array persis bentuk ini: [{\"id\": 1, \"teks\": \"...\"}]\n\n"
         . $daftar;
       try {
