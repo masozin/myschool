@@ -3127,9 +3127,13 @@ class RaporNilaiController extends Controller
     }
     // Daftar terpilih dikirim sebagai JSON (FormData tidak
     // membawa array bersarang).
-    $items = json_decode((string) $request->input('items_json', ''), true);
+    $mentah = (string) $request->input('items_json', '');
+    $items = json_decode($mentah, true);
     if (!is_array($items) || $items === []) {
-      return response()->json(['ok' => false, 'pesan' => 'Belum ada deskripsi yang dipilih.'], 422);
+      // Keterangan panjang yang diterima membantu membedakan
+      // daftar kosong dari kiriman yang terpotong server.
+      return response()->json(['ok' => false, 'pesan' =>
+        'Daftar terpilih tidak terbaca (diterima ' . strlen($mentah) . ' karakter). Coba lagi.'], 422);
     }
     $data = ['items' => $items];
     [$semester, $semesterKe, $fase, $mapelMasterId, $tps, $anggota, $nilai, $akhir] =
