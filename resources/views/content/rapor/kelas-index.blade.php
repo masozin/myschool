@@ -53,7 +53,7 @@
 
   <div class="row">
     @foreach ($rombels as $r)
-      <div class="col-md-6 col-xl-4 mb-4">
+      <div class="col-md-6 mb-4">
         <div class="card h-100 shadow-sm">
           <div class="card-body pb-2">
             <div class="d-flex align-items-center gap-3 mb-3">
@@ -101,6 +101,7 @@
                 <div class="col-6"><a href="{{ route('rapor.kelas.kelulusan', $r->id) }}" class="btn btn-outline-success btn-sm w-100"><i class="ri ri-graduation-cap-line me-1"></i>Kelulusan</a></div>
               @endif
               <div class="col-6"><a href="{{ route('rapor.kelas.cetak.halaman', $r->id) }}" class="btn btn-outline-secondary btn-sm w-100"><i class="ri ri-printer-line me-1"></i>Cetak</a></div>
+              <div class="col-6"><a href="{{ route('rapor.leger.show', $r->id) }}" class="btn btn-outline-secondary btn-sm w-100"><i class="ri ri-table-line me-1"></i>Leger</a></div>
               @if ($ringkasan[$r->id]['bisa_isi'] ?? false)
                 <form method="POST" action="{{ route('rapor.kelas.finalisasi', $r->id) }}" class="form-konfirmasi-ajax col-12" data-judul="Finalisasi Rombel" data-pesan="Kunci semua nilai rapor draf rombel ini? Sesudah final, guru tidak bisa mengubahnya lagi." data-tombol="Ya, Finalisasi" data-bahaya="1">
                   @csrf

@@ -468,7 +468,7 @@ class RaporLegerController extends Controller
         // yang bernilai (klarifikasi pemilik 2026-12-12).
         $keteranganKode[] = [
           $kode,
-          trim((string) ($pen->target_teks ?? '')),
+          \App\Support\TeksCapaian::bersihkan($pen->target_teks),
           $pen->batas !== null ? $fmtAngka($pen->batas) : '',
           $fmtAngka($pen->bobot ?? 1),
         ];
