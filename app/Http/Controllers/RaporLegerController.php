@@ -540,8 +540,19 @@ class RaporLegerController extends Controller
         'judul' => $kepala('RINCIAN NILAI ' . mb_strtoupper($m->nama)),
         'headings' => $headings,
         'rows' => $rows,
-        'widths' => array_merge([8, 34], array_fill(0, $penilaians->count(), 11), [15, 13]),
-        'kepalaGrup' => ['Sumatif (bobot ' . $bobotSumatif . ')', 2, 1 + $penilaians->count()],
+        // Lebar sekurang-kurangnya sampai kolom G agar tabel
+        // keterangan (A kode, B:E target, F batas, G bobot)
+        // tetap rapi walau sumatifnya kurang dari tiga.
+        'widths' => array_pad(
+          array_merge([8, 34], array_fill(0, $penilaians->count(), 11), [15, 13]),
+          7,
+          11
+        ),
+        // Tanpa sumatif sama sekali tidak ada kepala grup:
+        // rentangnya akan terbalik dan menggagalkan unduhan.
+        'kepalaGrup' => $penilaians->isEmpty()
+          ? null
+          : ['Sumatif (bobot ' . $bobotSumatif . ')', 2, 1 + $penilaians->count()],
         'orientasi' => 'portrait',
         'tengah' => array_merge([0], range(2, count($headings) - 1)),
         'saringanBaris' => $jumlahSiswa,

@@ -149,8 +149,12 @@ class RaporLegerSheet implements FromArray, WithTitle, WithColumnWidths, WithSty
     $sheet->getRowDimension($this->barisKepala)->setRowHeight(42);
     if (!empty($this->s['kepalaGrup'])) {
       [, $awalGrup, $akhirGrup] = $this->s['kepalaGrup'];
-      $sheet->mergeCells($this->huruf($awalGrup) . $barisKepalaAwal
-        . ':' . $this->huruf($akhirGrup) . $barisKepalaAwal);
+      // Satu sumatif saja: rentangnya satu sel, tidak perlu
+      // (dan tidak boleh) digabung.
+      if ($akhirGrup > $awalGrup) {
+        $sheet->mergeCells($this->huruf($awalGrup) . $barisKepalaAwal
+          . ':' . $this->huruf($akhirGrup) . $barisKepalaAwal);
+      }
       foreach ([0, 1, $this->jumlahKolom - 2, $this->jumlahKolom - 1] as $c) {
         $h = $this->huruf($c);
         $sheet->mergeCells("{$h}{$barisKepalaAwal}:{$h}{$this->barisKepala}");
@@ -231,9 +235,14 @@ class RaporLegerSheet implements FromArray, WithTitle, WithColumnWidths, WithSty
       // (perintah pemilik 2026-12-12).
       if (($this->s['kakiMulai'] ?? null) !== null) {
         $mulai = $this->barisKepala + 1 + $this->s['kakiMulai'];
-        $sheet->getStyle("A{$mulai}:G{$barisAkhir}")
+        // Bersihkan sampai kolom terakhir tabel nilai, bukan
+        // hanya G: mapel dengan sumatif lebih dari tiga punya
+        // kolom H dan seterusnya yang kalau tidak dibersihkan
+        // menyisakan kotak bergaris kosong di kanan keterangan.
+        $kolomKakiAkhir = $this->jumlahKolom > 7 ? $kolomAkhir : 'G';
+        $sheet->getStyle("A{$mulai}:{$kolomKakiAkhir}{$barisAkhir}")
           ->getFill()->setFillType(Fill::FILL_NONE);
-        $sheet->getStyle("A{$mulai}:G{$barisAkhir}")
+        $sheet->getStyle("A{$mulai}:{$kolomKakiAkhir}{$barisAkhir}")
           ->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_NONE);
         $judulKaki = $mulai + 1;
         $sheet->getStyle("A{$judulKaki}")->getFont()->setBold(true)->setSize(11);
@@ -320,8 +329,15 @@ class RaporLegerSheet implements FromArray, WithTitle, WithColumnWidths, WithSty
           ->setFitToWidth(1)
           ->setFitToHeight(0)
           ->setFitToPage(true);
+        // Kepala dua baris (rincian) diulang dua-duanya di
+        // tiap halaman cetak; mengulang baris bawah saja
+        // membuat halaman kedua kehilangan label No, Nama
+        // Siswa, Sumatif, Sumatif Akhir, dan Nilai Akhir
+        // karena label itu tinggal di baris atas yang
+        // digabung menurun.
+        $barisKepalaAwal = $this->barisKepala - (!empty($this->s['kepalaGrup']) ? 1 : 0);
         $sheet->getPageSetup()
-          ->setRowsToRepeatAtTopByStartAndEnd($this->barisKepala, $this->barisKepala);
+          ->setRowsToRepeatAtTopByStartAndEnd($barisKepalaAwal, $this->barisKepala);
         $sheet->getHeaderFooter()->setOddFooter('&C&"Calibri"&9Halaman &P dari &N');
         $sheet->getPageMargins()
           ->setTop(0.4)->setBottom(0.4)->setLeft(0.3)->setRight(0.3);
