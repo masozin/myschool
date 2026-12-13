@@ -66,8 +66,8 @@
   <!-- Canonical SEO -->
   <link rel="canonical" href="{{ config('variables.productPage') ? config('variables.productPage') : '' }}" />
   <!-- Favicon -->
-  <link rel="icon" type="image/svg+xml" href="{{ asset('logo-myschool.svg') }}?v=20261213" />
-  <link rel="apple-touch-icon" href="{{ asset('logo-myschool.svg') }}?v=20261213" />
+  <link rel="icon" type="image/svg+xml" href="{{ asset('logo-myschool.svg') }}?v=20261213b" />
+  <link rel="apple-touch-icon" href="{{ asset('logo-myschool.svg') }}?v=20261213b" />
 
   <!-- Include Styles -->
   <!-- $isFront is used to append the front layout styles only on the front layout otherwise the variable will be blank -->
