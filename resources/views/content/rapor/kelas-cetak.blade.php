@@ -65,7 +65,7 @@
                 <td>
                   <div class="d-flex flex-wrap gap-1">
                     <a href="{{ route('rapor.cetak.siswa', $a->id) }}" target="_blank" class="btn btn-primary btn-sm"><i class="ri ri-file-text-line me-1"></i>Rapor</a>
-                    <a href="{{ route('rapor.cetak.sampul', $a->id) }}" target="_blank" class="btn btn-outline-secondary btn-sm"><i class="ri ri-book-cover-line me-1"></i>Sampul</a>
+                    <a href="{{ route('rapor.cetak.sampul', $a->id) }}" target="_blank" class="btn btn-outline-secondary btn-sm"><i class="ri ri-booklet-line me-1"></i>Sampul</a>
                     <a href="{{ route('rapor.cetak.identitas', $a->id) }}" target="_blank" class="btn btn-outline-secondary btn-sm"><i class="ri ri-id-card-line me-1"></i>Identitas</a>
                     @if (in_array($a->id, $p5Anggota, true))
                       <a href="{{ route('rapor.cetak.p5', $a->id) }}" target="_blank" class="btn btn-success btn-sm"><i class="ri ri-leaf-line me-1"></i>P5</a>

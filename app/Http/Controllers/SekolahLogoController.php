@@ -40,7 +40,7 @@ class SekolahLogoController extends Controller
     SekolahLogo::TIPE_KOP_LANDSCAPE => [
       'label'      => 'Kop Sekolah (Landscape)',
       'keterangan' => 'Format PNG/JPG, orientasi landscape untuk dokumen lebar',
-      'icon'       => 'icon-base ri ri-layout-landscape-line',
+      'icon'       => 'icon-base ri ri-layout-horizontal-line',
     ],
     SekolahLogo::TIPE_KOP_KARTU     => [
       'label'      => 'Kop Sekolah (Kartu)',

@@ -106,7 +106,7 @@ function setLoading(isLoading) {
   btn.disabled = isLoading;
   btn.innerHTML = isLoading
     ? '<span class="spinner-border spinner-border-sm me-1"></span> Memproses...'
-    : '<i class="ri-upload-line me-1"></i> Proses Import';
+    : '<i class="ri ri-upload-line me-1"></i> Proses Import';
 }
 
 function onSuccess(res) {

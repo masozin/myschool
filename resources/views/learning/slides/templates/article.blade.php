@@ -16,7 +16,7 @@
         <div class="art-media">
           <img src="{{ asset($slide->media_url) }}" alt="{{ $slide->title }}">
           <div class="art-media-overlay"></div>
-          <span class="art-media-caption"><i class='ri ri-image-alt'></i> Ilustrasi</span>
+          <span class="art-media-caption"><i class='ri ri-image-line'></i> Ilustrasi</span>
         </div>
       </div>
     @endif

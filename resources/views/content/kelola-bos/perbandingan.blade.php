@@ -30,7 +30,7 @@
       <div class="card-body py-4 d-flex align-items-center gap-4 flex-wrap">
         <div class="avatar avatar-xl flex-shrink-0">
           <span class="avatar-initial rounded-circle bg-label-primary">
-            <i class="icon-base ri ri-git-compare-line ri-28px"></i>
+            <i class="icon-base ri ri-scales-3-line ri-28px"></i>
           </span>
         </div>
         <div class="flex-grow-1">

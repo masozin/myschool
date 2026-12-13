@@ -102,7 +102,7 @@
                 <!-- Badge Kelas & Mapel -->
                 <div class="d-flex justify-content-between align-items-start mb-3 gap-2">
                   <span class="badge bg-label-primary">
-                    <i class="bx bx-book me-1"></i>
+                    <i class="ri ri-book-line me-1"></i>
                     {{ $topic->mapelMaster->nama ?? 'Mapel dihapus' }} - Kelas {{ $topic->kelas }}
                   </span>
                   <span class="badge {{ $topic->is_active ? 'bg-label-success' : 'bg-label-secondary' }} flex-shrink-0">

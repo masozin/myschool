@@ -117,7 +117,7 @@
 
           <div class="alert alert-light border mb-4">
             <div class="fw-semibold mb-1">
-              <i class="icon-base ri ri-calendar-settings-line me-1"></i>Tanggal &amp; Tempat Angkatan
+              <i class="icon-base ri ri-calendar-event-line me-1"></i>Tanggal &amp; Tempat Angkatan
             </div>
             <div class="small text-muted">
               Ujian: {{ $konfigurasi?->tanggal_mulai_ujian?->translatedFormat('d F Y') ?? '—' }}
