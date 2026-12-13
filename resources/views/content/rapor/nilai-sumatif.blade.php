@@ -48,6 +48,22 @@
     .select-tanda.tanda-manual-sangat_baik { color: var(--bs-success); border-color: var(--bs-success); font-weight: 600; }
     .select-tanda.tanda-manual-istimewa { color: #6f42c1; border-color: #6f42c1; font-weight: 600; }
     .btn-reset-tanda { line-height: 1; padding: .25rem .35rem; }
+    /* Pemilih Target Capaian di modal penilaian: teks target
+       panjang membungkus beberapa baris, tidak terpotong
+       satu baris (tangkapan layar pemilik 2026-12-13). */
+    .select-target-capaian + .select2-container { width: 100% !important; }
+    .select-target-capaian + .select2-container .select2-selection--single {
+      height: auto; min-height: calc(1.5em + .75rem + 2px);
+      display: flex; align-items: center; padding-top: .375rem; padding-bottom: .375rem;
+    }
+    .select-target-capaian + .select2-container .select2-selection__rendered {
+      white-space: normal; overflow-wrap: anywhere; line-height: 1.4;
+      padding-left: .75rem; padding-right: 2rem;
+    }
+    .select-target-capaian + .select2-container .select2-selection__arrow { top: 50%; transform: translateY(-50%); }
+    .select-target-capaian + .select2-container .select2-results__option {
+      white-space: normal; overflow-wrap: anywhere; line-height: 1.4;
+    }
   </style>
 
   {{-- Tombol kembali di atas, sebelah kiri keterangan halaman
@@ -214,7 +230,7 @@
 
   {{-- Modal tambah penilaian --}}
   <div class="modal fade" id="modal-tambah-penilaian" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
       <form method="POST" action="{{ route('rapor.nilai.penilaian.store', $pengampu->id) }}" class="modal-content form-simpan-ajax" data-muat-ulang="1">
         @csrf
         <div class="modal-header">
@@ -224,28 +240,28 @@
         <div class="modal-body">
           <div class="mb-3">
             <label class="form-label">Target Capaian</label>
-            <div class="d-flex gap-2 align-items-start">
-              <div class="flex-grow-1">
-                <select name="target_id" id="penilaian-target" class="form-select select2" required>
+            <div class="d-flex flex-wrap gap-2 align-items-start">
+              <div class="flex-grow-1" style="min-width:min(260px,100%)">
+                <select name="target_id" id="penilaian-target" class="form-select select2 select-target-capaian" required>
                   <option value="">— pilih —</option>
                   @foreach ($targets as $t)
-                    <option value="{{ $t->id }}" @disabled(in_array($t->id, $targetTerpakai))>{{ $t->kode ? $t->kode . ' — ' : '' }}{{ \Illuminate\Support\Str::limit($t->teks, 70) }} @if (in_array($t->id, $targetTerpakai)) (sudah dipakai) @endif</option>
+                    <option value="{{ $t->id }}" @disabled(in_array($t->id, $targetTerpakai))>{{ $t->kode ? $t->kode . ' — ' : '' }}{{ $t->teks }} @if (in_array($t->id, $targetTerpakai)) (sudah dipakai) @endif</option>
                   @endforeach
                 </select>
               </div>
-              <button type="button" class="btn btn-outline-primary" id="btn-tambah-target" title="Tambah target capaian baru">
-                <i class="ri ri-add-line"></i>
+              <button type="button" class="btn btn-outline-primary text-nowrap" id="btn-tambah-target" title="Tambah target capaian baru ke bank Target Capaian mapel ini">
+                <i class="icon-base ri ri-add-line me-1"></i>Target Baru
               </button>
             </div>
-            <div class="form-text">Target belum ada di daftar? Tekan tombol + untuk menambahkannya ke bank Target Capaian mapel ini.</div>
+            <div class="form-text">Target belum ada di daftar? Tekan tombol Target Baru untuk menambahkannya ke bank Target Capaian mapel ini.</div>
           </div>
           <div class="row g-3">
-            <div class="col-md-6">
+            <div class="col-sm-6 d-flex flex-column">
               <label class="form-label">Batas Ketercapaian (wajib diisi)</label>
               <input type="number" name="batas" class="form-control" min="0" max="100" step="0.01" placeholder="mis. 70" required>
               <div class="form-text">Nilai di bawah batas ini ditulis "perlu penguatan" di deskripsi; nilai jauh di atas batas menjadi capaian terkuat.</div>
             </div>
-            <div class="col-md-6">
+            <div class="col-sm-6 d-flex flex-column">
               <label class="form-label">Bobot <i class="ri ri-information-line text-primary" role="button" tabindex="0" data-bs-toggle="popover" data-bs-trigger="focus" data-bs-placement="top" title="Apa itu Bobot?" data-bs-content="Bobot menentukan seberapa besar pengaruh penilaian ini terhadap rata-rata nilai sumatif siswa. Makin besar bobotnya, makin menentukan: penilaian berbobot 2 berpengaruh dua kali lipat dibanding bobot 1. Bila semua penilaian berbobot sama (1), rata-rata sumatif adalah rata-rata biasa. Isian ini wajib diisi; nilai bawaannya 1. Klik ikon ini sekali lagi atau klik di tempat lain untuk menutup penjelasan."></i></label>
               <input type="number" name="bobot" class="form-control" min="0.01" max="100" step="0.01" value="1" required>
               <div class="form-text">Penilaian berbobot lebih besar lebih menentukan rata-rata sumatif.</div>
@@ -292,7 +308,7 @@
 
   {{-- Modal ubah penilaian --}}
   <div class="modal fade" id="modal-ubah-penilaian" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
       <form method="POST" id="form-ubah-penilaian" action="" class="modal-content form-simpan-ajax" data-muat-ulang="1">
         @csrf
         @method('PUT')
@@ -303,18 +319,18 @@
         <div class="modal-body">
           <div class="mb-3">
             <label class="form-label">Target Capaian</label>
-            <select name="target_id" id="ubah-target" class="form-select select2" required>
+            <select name="target_id" id="ubah-target" class="form-select select2 select-target-capaian" required>
               @foreach ($targets as $t)
-                <option value="{{ $t->id }}">{{ $t->kode ? $t->kode . ' — ' : '' }}{{ \Illuminate\Support\Str::limit($t->teks, 70) }} @if (in_array($t->id, $targetTerpakai)) (sudah dipakai) @endif</option>
+                <option value="{{ $t->id }}">{{ $t->kode ? $t->kode . ' — ' : '' }}{{ $t->teks }} @if (in_array($t->id, $targetTerpakai)) (sudah dipakai) @endif</option>
               @endforeach
             </select>
           </div>
           <div class="row g-3">
-            <div class="col-md-6">
+            <div class="col-sm-6 d-flex flex-column">
               <label class="form-label">Batas Ketercapaian (wajib diisi)</label>
               <input type="number" name="batas" id="ubah-batas" class="form-control" min="0" max="100" step="0.01" required>
             </div>
-            <div class="col-md-6">
+            <div class="col-sm-6 d-flex flex-column">
               <label class="form-label">Bobot <i class="ri ri-information-line text-primary" role="button" tabindex="0" data-bs-toggle="popover" data-bs-trigger="focus" data-bs-placement="top" title="Apa itu Bobot?" data-bs-content="Bobot menentukan seberapa besar pengaruh penilaian ini terhadap rata-rata nilai sumatif siswa. Makin besar bobotnya, makin menentukan: penilaian berbobot 2 berpengaruh dua kali lipat dibanding bobot 1. Bila semua penilaian berbobot sama (1), rata-rata sumatif adalah rata-rata biasa. Isian ini wajib diisi; nilai bawaannya 1. Klik ikon ini sekali lagi atau klik di tempat lain untuk menutup penjelasan."></i></label>
               <input type="number" name="bobot" id="ubah-bobot" class="form-control" min="0.01" max="100" step="0.01" required>
             </div>
@@ -459,8 +475,7 @@
             return;
           }
           var teks = hasil.data.teks || '';
-          var label = (hasil.data.kode ? hasil.data.kode + ' — ' : '') +
-            (teks.length > 70 ? teks.substring(0, 70) + '...' : teks);
+          var label = (hasil.data.kode ? hasil.data.kode + ' — ' : '') + teks;
           ['penilaian-target', 'ubah-target'].forEach(function (idSel) {
             var sel = document.getElementById(idSel);
             if (!sel) return;
@@ -791,7 +806,7 @@
       }
       function labelTarget(t) {
         var teks = t.teks || '';
-        return (t.kode ? t.kode + ' — ' : '') + (teks.length > 70 ? teks.substring(0, 70) + '...' : teks) + (t.terpakai ? ' (sudah dipakai)' : '');
+        return (t.kode ? t.kode + ' — ' : '') + teks + (t.terpakai ? ' (sudah dipakai)' : '');
       }
       function gambarDaftar() {
         if (!stateTarget.length) {
