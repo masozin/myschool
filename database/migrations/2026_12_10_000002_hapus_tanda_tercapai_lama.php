@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Tanda 'tercapai' warisan rancangan 2 pilihan (dipakai hanya
@@ -17,7 +18,9 @@ return new class extends Migration
 {
   public function up(): void
   {
-    DB::table('rapor_tanda_capaian')->where('tanda', 'tercapai')->delete();
+    if (Schema::hasTable('rapor_tanda_capaian')) {
+      DB::table('rapor_tanda_capaian')->where('tanda', 'tercapai')->delete();
+    }
   }
 
   public function down(): void
