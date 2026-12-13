@@ -3,11 +3,25 @@
 @section('title', 'Surat Keterangan Lulus (SKL)')
 
 @section('vendor-style')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/datatables-bs5/datatables.bootstrap5.scss', 'resources/assets/vendor/libs/datatables-responsive-bs5/responsive.bootstrap5.scss'])
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss'])
 @endsection
 
 @section('vendor-script')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/datatables-bs5/datatables-bootstrap5.js'])
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js'])
+@endsection
+
+@section('page-style')
+  <style>
+    /* Tabel biasa tanpa DataTables (keputusan pemilik
+       2026-12-13): semua siswa kelas akhir tampil sekaligus,
+       pencarian + saringan status menyaring di browser.
+       Kolom centang, No & Nama Siswa dibekukan seperti Leger
+       agar tetap terlihat saat tabel digeser mendatar. */
+    .skl-scroll .kolom-centang { position: sticky; left: 0; z-index: 2; width: 2.75rem; min-width: 2.75rem; max-width: 2.75rem; background-color: var(--bs-card-bg, var(--bs-body-bg)); }
+    .skl-scroll .kolom-no { position: sticky; left: 2.75rem; z-index: 2; width: 3rem; min-width: 3rem; max-width: 3rem; background-color: var(--bs-card-bg, var(--bs-body-bg)); }
+    .skl-scroll .kolom-nama { position: sticky; left: 5.75rem; z-index: 2; min-width: 13rem; background-color: var(--bs-card-bg, var(--bs-body-bg)); box-shadow: 4px 0 6px -4px rgba(0, 0, 0, .25); }
+    .skl-scroll thead .kolom-centang, .skl-scroll thead .kolom-no, .skl-scroll thead .kolom-nama { z-index: 3; }
+  </style>
 @endsection
 
 @section('content')
@@ -226,6 +240,11 @@
             <i class="ri ri-printer-line"></i>
           </button>
         </div>
+        {{-- Pencarian + saringan status menyaring baris yang sudah
+             termuat di browser (semua siswa kelas akhir dimuat
+             sekali), tanpa memuat ulang halaman --}}
+        <input type="search" class="form-control form-control-sm" id="cari-skl"
+          placeholder="Cari nama / NISN..." aria-label="Cari nama atau NISN" style="width:14rem">
         {{-- Filter Status --}}
         <select class="form-select form-select-sm" id="filter-status" style="width:auto">
           <option value="">Semua Status</option>
@@ -244,13 +263,13 @@
     <div class="card-header border-bottom">
       <h5 class="card-title mb-0">Daftar Siswa Kelas Akhir — SKL</h5>
     </div>
-    <div class="card-datatable text-nowrap">
-      <table class="table table-bordered table-hover" id="tabel-skl">
+    <div class="table-responsive skl-scroll">
+      <table class="table table-bordered table-hover align-middle mb-0 text-nowrap" id="tabel-skl">
         <thead>
           <tr>
-            <th style="width: 30px;"><input type="checkbox" class="form-check-input" id="check-all"></th>
-            <th>#</th>
-            <th>Nama Siswa</th>
+            <th class="kolom-centang"><input type="checkbox" class="form-check-input" id="check-all"></th>
+            <th class="kolom-no">#</th>
+            <th class="kolom-nama">Nama Siswa</th>
             <th>Kelas / Rombel</th>
             <th>Nomor SKL</th>
             <th>Status</th>
@@ -267,6 +286,8 @@
               $initials = strtoupper(substr($words[0], 0, 1) . (count($words) > 1 ? substr(end($words), 0, 1) : ''));
               $avatarColor = $siswa->jenis_kelamin === 'L' ? 'primary' : 'danger';
               $rombel = $siswa->rombelAnggota->last()?->rombel?->nama_rombel ?? '-';
+              $statusBaris = $skl?->status ?? 'belum';
+              $teksCari = mb_strtolower(trim($siswa->nama_siswa . ' ' . $siswa->nisn . ' ' . $rombel . ' ' . ($skl?->nomor_skl ?? '')));
 
               // Reset Variabel Kelengkapan Nilai
               $persen = 0;
@@ -310,8 +331,8 @@
                   }
               }
             @endphp
-            <tr>
-              <td>
+            <tr class="baris-skl" data-status="{{ $statusBaris }}" data-cari="{{ $teksCari }}">
+              <td class="kolom-centang">
                 @if ($skl)
                   <input type="checkbox" class="form-check-input check-item" value="{{ $skl->id }}"
                     data-status="{{ $skl->status }}">
@@ -319,11 +340,8 @@
                   <input type="checkbox" class="form-check-input" disabled title="SKL belum dibuat">
                 @endif
               </td>
-              <td></td>
-              {{-- data-order: kunci urut nama asli — tanpa ini
-                   DataTables mengurutkan dari teks sel yang
-                   diawali inisial avatar --}}
-              <td data-order="{{ $siswa->nama_siswa }}">
+              <td class="kolom-no">{{ $loop->iteration }}</td>
+              <td class="kolom-nama">
                 <a href="{{ route('siswa.show', $siswa->id) }}" class="text-decoration-none text-reset">
                   <div class="d-flex align-items-center gap-2">
                     <div class="avatar avatar-sm">
@@ -513,8 +531,14 @@
               </td>
             </tr>
           @endforeach
+          <tr id="skl-kosong" class="d-none">
+            <td colspan="8" class="text-center text-muted py-4" id="skl-kosong-teks">Tidak ada siswa yang cocok.</td>
+          </tr>
         </tbody>
       </table>
+    </div>
+    <div class="px-4 py-3 border-top">
+      <small class="text-muted" id="skl-jumlah">{{ $daftarSiswa->count() }} dari {{ $daftarSiswa->count() }} siswa</small>
     </div>
   </div>
 
@@ -709,13 +733,17 @@
       const bulkContainer = document.getElementById('bulk-action-container');
       const selectedCount = document.getElementById('selected-count');
 
+      function checkItemTerlihat() {
+        return Array.from(document.querySelectorAll('.baris-skl:not(.d-none) .check-item'));
+      }
+
       function getSelectedIds() {
-        return Array.from(document.querySelectorAll('.check-item:checked')).map(cb => cb.value);
+        return checkItemTerlihat().filter(cb => cb.checked).map(cb => cb.value);
       }
 
       function toggleBulkPanel() {
         const ids = getSelectedIds();
-        const total = document.querySelectorAll('.check-item').length;
+        const total = checkItemTerlihat().length;
 
         if (checkAll) {
           checkAll.checked = ids.length > 0 && ids.length === total;
@@ -732,7 +760,7 @@
         // Tombol Kepala Sekolah mengikuti status pilihan: hanya
         // yang relevan yang tampil — Setujui/Tolak untuk baris
         // berstatus pengajuan, Batal Setujui untuk yang disetujui
-        const statusTerpilih = Array.from(document.querySelectorAll('.check-item:checked'))
+        const statusTerpilih = checkItemTerlihat().filter(cb => cb.checked)
           .map(cb => cb.dataset.status);
         const adaPengajuan = statusTerpilih.includes('pengajuan');
         const adaDisetujui = statusTerpilih.includes('disetujui');
@@ -744,7 +772,7 @@
 
       if (checkAll) {
         checkAll.addEventListener('change', function() {
-          document.querySelectorAll('.check-item:not([disabled])').forEach(cb => {
+          checkItemTerlihat().forEach(cb => {
             cb.checked = this.checked;
           });
           toggleBulkPanel();
@@ -757,58 +785,53 @@
         }
       });
 
-      // ── DataTable ─────────────────────────────────────────────────────────────
-      new DataTable('#tabel-skl', {
-        scrollX: true,
-        // Tanpa urutan bawaan: tabel mengikuti urutan dari server
-        // (menurut nomor SKL bagi yang sudah bernomor, lalu nama).
-        // Pengurutan manual lewat klik kepala kolom tetap tersedia.
-        order: [],
-        columnDefs: [{
-          targets: [0, 1],
-          orderable: false,
-          searchable: false
-        }],
-        drawCallback: function() {
-          const api = this.api();
-          const start = api.page.info().start;
-          api.rows({
-            page: 'current'
-          }).nodes().each(function(row, i) {
-            row.cells[1].innerHTML = start + i + 1;
-          });
-          toggleBulkPanel();
-        },
-        layout: {
-          topStart: {
-            features: [{
-              pageLength: {
-                menu: [10, 25, 50],
-                text: '_MENU_'
-              }
-            }]
-          },
-          topEnd: {
-            rowClass: 'row ms-1 me-2 my-0 py-0 justify-content-between',
-            features: [{
-              search: {
-                text: '',
-                placeholder: 'Cari nama / NISN...'
-              }
-            }],
-          },
-          bottomStart: {
-            rowClass: 'row mx-3 justify-content-between',
-            features: [{
-              info: {
-                text: '_END_ dari _TOTAL_ siswa'
-              }
-            }],
-          },
-          bottomEnd: 'paging',
-        },
-      });
+      // ── Pencarian + saringan status di browser ─────────────────────────────
+      // Seluruh siswa kelas akhir sudah termuat sekali (urutan dari
+      // server: nomor SKL bagi yang sudah bernomor, lalu nama);
+      // mencari/menyaring hanya menyembunyikan baris, tanpa
+      // permintaan server. Nilai awal saringan status mengikuti
+      // alamat (?status=...) dan alamat disamakan lagi setiap
+      // saringan berubah agar muat ulang manual tetap sama.
+      const inputCariSkl = document.getElementById('cari-skl');
+      const selectStatusSkl = document.getElementById('filter-status');
 
+      function saringSkl() {
+        const kata = (inputCariSkl?.value ?? '').trim().toLowerCase();
+        const status = selectStatusSkl?.value ?? '';
+        let tampil = 0;
+        document.querySelectorAll('.baris-skl').forEach(function(baris) {
+          const cocokStatus = !status || baris.dataset.status === status;
+          const cocokCari = !kata || (baris.dataset.cari || '').includes(kata);
+          const cocok = cocokStatus && cocokCari;
+          baris.classList.toggle('d-none', !cocok);
+          if (cocok) {
+            tampil++;
+            baris.querySelector('.kolom-no').textContent = tampil;
+          }
+        });
+        const totalSkl = document.querySelectorAll('.baris-skl').length;
+        const barisKosong = document.getElementById('skl-kosong');
+        barisKosong.classList.toggle('d-none', tampil > 0);
+        if (tampil === 0) {
+          document.getElementById('skl-kosong-teks').textContent =
+            'Tidak ada siswa' +
+            (status ? ' berstatus ' + selectStatusSkl.options[selectStatusSkl.selectedIndex].text : '') +
+            (kata ? ' untuk pencarian "' + inputCariSkl.value.trim() + '"' : '') + '.';
+        }
+        document.getElementById('skl-jumlah').textContent =
+          tampil + ' dari ' + totalSkl + ' siswa';
+        toggleBulkPanel();
+      }
+
+      inputCariSkl?.addEventListener('input', saringSkl);
+      selectStatusSkl?.addEventListener('change', function() {
+        const url = new URL(window.location.href);
+        if (this.value) url.searchParams.set('status', this.value);
+        else url.searchParams.delete('status');
+        history.replaceState(null, '', url);
+        saringSkl();
+      });
+      saringSkl();
 
       // 3. Eksekusi Aksi Masal
       document.querySelectorAll('.btn-bulk').forEach(btn => {
@@ -873,14 +896,6 @@
             Swal.fire('Error Sistem', err.message, 'error');
           }
         });
-      });
-
-      // ── Filter Status ─────────────────────────────────────────────────────────
-      document.getElementById('filter-status')?.addEventListener('change', function() {
-        const url = new URL(window.location.href);
-        if (this.value) url.searchParams.set('status', this.value);
-        else url.searchParams.delete('status');
-        window.location = url;
       });
 
       // ── Helper fetch ──────────────────────────────────────────────────────────

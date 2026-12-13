@@ -328,16 +328,11 @@ class SklController extends Controller
       ))
       ->values();
 
-    // Filter status jika diminta
-    if ($request->filled('status')) {
-      $filterStatus = $request->status;
-      $daftarSiswa = $daftarSiswa->filter(function ($item) use ($filterStatus) {
-        if ($filterStatus === 'belum') {
-          return $item['skl'] === null;
-        }
-        return $item['skl']?->status === $filterStatus;
-      });
-    }
+    // Saringan status dikerjakan di browser (tabel biasa tanpa
+    // DataTables, keputusan pemilik 2026-12-13): seluruh siswa
+    // kelas akhir dikirim sekali, halaman menyaring barisnya
+    // sendiri. Nilai awal saringan tetap mengikuti ?status=...
+    // di alamat, dibaca view lewat request('status').
 
     // Stat
     $statBelum     = $semuaSiswa->count() - $sklExisting->count();

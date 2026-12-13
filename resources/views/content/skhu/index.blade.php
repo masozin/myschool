@@ -3,11 +3,24 @@
 @section('title', 'SKHU - ' . $jenjang)
 
 @section('vendor-style')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/datatables-bs5/datatables.bootstrap5.scss', 'resources/assets/vendor/libs/datatables-responsive-bs5/responsive.bootstrap5.scss', 'resources/assets/vendor/libs/flatpickr/flatpickr.scss'])
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss'])
 @endsection
 
 @section('vendor-script')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/datatables-bs5/datatables-bootstrap5.js', 'resources/assets/vendor/libs/flatpickr/flatpickr.js'])
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js'])
+@endsection
+
+@section('page-style')
+  <style>
+    /* Tabel biasa tanpa DataTables (keputusan pemilik
+       2026-12-13): semua siswa kelas akhir tampil sekaligus,
+       pencarian menyaring di browser. Kolom No & Nama Siswa
+       dibekukan seperti Leger agar tetap terlihat saat tabel
+       digeser mendatar. */
+    .skhu-scroll .kolom-no { position: sticky; left: 0; z-index: 2; width: 3rem; min-width: 3rem; max-width: 3rem; background-color: var(--bs-card-bg, var(--bs-body-bg)); }
+    .skhu-scroll .kolom-nama { position: sticky; left: 3rem; z-index: 2; min-width: 13rem; background-color: var(--bs-card-bg, var(--bs-body-bg)); box-shadow: 4px 0 6px -4px rgba(0, 0, 0, .25); }
+    .skhu-scroll thead .kolom-no, .skhu-scroll thead .kolom-nama { z-index: 3; }
+  </style>
 @endsection
 
 @section('content')
@@ -170,16 +183,20 @@
 
   {{-- Tabel Siswa --}}
   <div class="card">
-    <div class="card-header border-bottom">
+    <div class="card-header border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
       <h5 class="card-title mb-0">Daftar Siswa Kelas {{ $tingkatAkhir }}</h5>
+      {{-- Pencarian menyaring baris yang sudah termuat di browser
+           (semua siswa kelas akhir dimuat sekali) --}}
+      <input type="search" class="form-control form-control-sm" id="cari-skhu"
+        placeholder="Cari siswa..." aria-label="Cari siswa" style="width:14rem">
     </div>
 
-    <div class="card-datatable text-nowrap">
-      <table class="table table-bordered table-hover" id="tabel-skhu">
+    <div class="table-responsive skhu-scroll">
+      <table class="table table-bordered table-hover align-middle mb-0 text-nowrap" id="tabel-skhu">
         <thead>
           <tr>
-            <th>#</th>
-            <th>Nama Siswa</th>
+            <th class="kolom-no">#</th>
+            <th class="kolom-nama">Nama Siswa</th>
             <th>Rombel</th>
             <th>Status SKHU</th>
             <th>Nomor Surat</th>
@@ -191,13 +208,11 @@
             @php
               $siswa = $anggota->siswa;
               $skhu = $siswa->skhu->first();
+              $teksCari = mb_strtolower(trim($siswa->nama_siswa . ' ' . $siswa->nisn . ' ' . ($anggota->rombel->nama_rombel ?? '') . ' ' . ($skhu?->nomor_surat ?? '') . ' ' . ($skhu ? ($skhu->status === 'final' ? 'final' : 'draft') : 'belum diisi')));
             @endphp
-            <tr>
-              <td></td>
-              {{-- data-order: kunci urut nama asli — tanpa ini
-                   DataTables mengurutkan dari teks sel yang
-                   diawali inisial avatar --}}
-              <td data-order="{{ $siswa->nama_siswa }}">
+            <tr class="baris-skhu" data-cari="{{ $teksCari }}">
+              <td class="kolom-no">{{ $loop->iteration }}</td>
+              <td class="kolom-nama">
                 <div class="d-flex align-items-center">
                   <!-- Kontainer Foto -->
                   <div class="avatar avatar-sm me-3">
@@ -294,8 +309,14 @@
               </td>
             </tr>
           @endforeach
+          <tr id="skhu-kosong" class="d-none">
+            <td colspan="6" class="text-center text-muted py-4" id="skhu-kosong-teks">Tidak ada siswa yang cocok.</td>
+          </tr>
         </tbody>
       </table>
+    </div>
+    <div class="px-4 py-3 border-top">
+      <small class="text-muted" id="skhu-jumlah">{{ $siswaAkhir->count() }} dari {{ $siswaAkhir->count() }} siswa</small>
     </div>
 
   </div>
@@ -455,56 +476,36 @@
         return fetch(url, opts);
       }
 
-      // ── DataTable ───────────────────────────────────────────────────────────
-      new DataTable('#tabel-skhu', {
-        scrollX: true, // Menambahkan scroll horizontal bawaan DataTables
-        // Tanpa urutan bawaan: tabel mengikuti urutan dari server
-        // (menurut nomor SKHU bagi yang sudah bernomor, lalu nama).
-        // Pengurutan manual lewat klik kepala kolom tetap tersedia.
-        order: [],
-        columnDefs: [{
-          targets: 0,
-          orderable: false,
-          searchable: false,
-        }],
-        drawCallback: function() {
-          const api = this.api();
-          const start = api.page.info().start;
-          api.rows({
-            page: 'current'
-          }).nodes().each(function(row, i) {
-            row.cells[0].innerHTML = start + i + 1;
-          });
-        },
-        layout: {
-          topStart: {
-            features: [{
-              pageLength: {
-                menu: [10, 25, 50],
-                text: '_MENU_'
-              }
-            }],
-          },
-          topEnd: {
-            rowClass: 'row ms-1 me-2 my-0 py-0 justify-content-between',
-            features: [{
-              search: {
-                text: '',
-                placeholder: 'Cari siswa...'
-              }
-            }],
-          },
-          bottomStart: {
-            rowClass: 'row mx-3 justify-content-between',
-            features: [{
-              info: {
-                text: '_END_ dari _TOTAL_ siswa'
-              }
-            }],
-          },
-          bottomEnd: 'paging',
-        },
-      });
+      // ── Pencarian di browser ───────────────────────────────────────────────
+      // Seluruh siswa kelas akhir sudah termuat sekali (urutan dari
+      // server: nomor SKHU bagi yang sudah bernomor, lalu nama);
+      // mencari hanya menyembunyikan baris, tanpa permintaan server.
+      const inputCariSkhu = document.getElementById('cari-skhu');
+
+      function saringSkhu() {
+        const kata = (inputCariSkhu?.value ?? '').trim().toLowerCase();
+        let tampil = 0;
+        document.querySelectorAll('.baris-skhu').forEach(function(baris) {
+          const cocok = !kata || (baris.dataset.cari || '').includes(kata);
+          baris.classList.toggle('d-none', !cocok);
+          if (cocok) {
+            tampil++;
+            baris.querySelector('.kolom-no').textContent = tampil;
+          }
+        });
+        const totalSkhu = document.querySelectorAll('.baris-skhu').length;
+        document.getElementById('skhu-kosong').classList.toggle('d-none', tampil > 0);
+        if (tampil === 0) {
+          document.getElementById('skhu-kosong-teks').textContent =
+            'Tidak ada siswa' +
+            (kata ? ' untuk pencarian "' + inputCariSkhu.value.trim() + '"' : '') + '.';
+        }
+        document.getElementById('skhu-jumlah').textContent =
+          tampil + ' dari ' + totalSkhu + ' siswa';
+      }
+
+      inputCariSkhu?.addEventListener('input', saringSkhu);
+      saringSkhu();
 
       // ── Toggle Status per Siswa ────────────────────────────────────────────
 

@@ -20,13 +20,48 @@ use Spatie\Permission\Models\Role;
 
 class SekolahController extends Controller
 {
-  function index()
+  function index(Request $request)
   {
     if (!Auth::user()->hasRole('Admin')) {
       abort(403, 'Anda tidak memiliki akses ke halaman ini.');
     }
 
-    $sekolah = Sekolah::with('sekolahDetail')->get();
+    // Tabel biasa (keputusan 2026-12-13, sama seperti Data PTK):
+    // seluruh sekolah dimuat sekali dan pencarian menyaring di
+    // browser. Urutan sama seperti endpoint tabel lama.
+    $sekolah = Sekolah::with(['detailPerSemester', 'ptk'])
+      ->orderBy('id', 'desc')
+      ->get();
+
+    foreach ($sekolah as $s) {
+      $detail = $s->detailPerSemester;
+
+      // Akun operator ada bila PTK Operator Sekolah sekolah ini
+      // sudah terhubung ke user (sama seperti endpoint tabel lama).
+      $s->setAttribute('has_operator_account', $s->ptk
+        ->where('jabatan', 'Operator Sekolah')
+        ->whereNotNull('user_id')
+        ->isNotEmpty());
+
+      // Teks cari untuk saringan browser: nama, NPSN, jenjang,
+      // alamat, dan kepala sekolah.
+      $s->setAttribute('teks_cari', mb_strtolower(trim(implode(' ', [
+        $detail->nama_sekolah ?? '',
+        $s->npsn ?? '',
+        $s->jenjang ?? '',
+        $detail->alamat_sekolah ?? '',
+        $detail->kepala_sekolah ?? '',
+      ]))));
+    }
+
+    // Sesudah aksi baris berhasil, browser meminta baris segar
+    // lalu menerapkan lagi pencarian yang sedang aktif.
+    if ($request->ajax()) {
+      return response()->json([
+        'html' => view('content.sekolah.partials.baris-tabel', compact('sekolah'))->render(),
+        'jumlah' => $sekolah->count(),
+      ]);
+    }
 
     $semester = Semester::orderBy('kode_semester', 'desc')->get();
 

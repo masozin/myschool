@@ -2,17 +2,40 @@
 @section('title', 'sekolah')
 
 @section('vendor-style')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/datatables-bs5/datatables.bootstrap5.scss', 'resources/assets/vendor/libs/datatables-responsive-bs5/responsive.bootstrap5.scss', 'resources/assets/vendor/libs/datatables-buttons-bs5/buttons.bootstrap5.scss', 'resources/assets/vendor/libs/flatpickr/flatpickr.scss', 'resources/assets/vendor/libs/datatables-rowgroup-bs5/rowgroup.bootstrap5.scss', 'resources/assets/vendor/libs/@form-validation/form-validation.scss', 'resources/assets/vendor/libs/select2/select2.scss'])
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/@form-validation/form-validation.scss', 'resources/assets/vendor/libs/select2/select2.scss'])
 @endsection
 
 @section('vendor-script')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/datatables-bs5/datatables-bootstrap5.js', 'resources/assets/vendor/libs/moment/moment.js', 'resources/assets/vendor/libs/flatpickr/flatpickr.js', 'resources/assets/vendor/libs/@form-validation/popular.js', 'resources/assets/vendor/libs/@form-validation/bootstrap5.js', 'resources/assets/vendor/libs/@form-validation/auto-focus.js', 'resources/assets/vendor/libs/select2/select2.js'])
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/@form-validation/popular.js', 'resources/assets/vendor/libs/@form-validation/bootstrap5.js', 'resources/assets/vendor/libs/@form-validation/auto-focus.js', 'resources/assets/vendor/libs/select2/select2.js'])
 @endsection
 
 @section('page-style')
   <style>
     .ts-dropdown {
       z-index: 2000 !important;
+    }
+
+    .sekolah-kepala { flex-wrap: wrap; gap: .75rem; }
+    .sekolah-tabel-bungkus { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    #tabel-sekolah td, #tabel-sekolah th { vertical-align: middle; }
+    .sekolah-petunjuk-geser { display: none; }
+
+    /* Kolom # dan Sekolah dibekukan seperti Leger: tetap terlihat
+       saat tabel digeser mendatar. Latar solid mengikuti kartu
+       agar tema terang/gelap tetap benar. */
+    .sekolah-tabel-bungkus .kolom-nomor { position: sticky; left: 0; z-index: 2; width: 3rem; min-width: 3rem; max-width: 3rem; background-color: var(--bs-card-bg, var(--bs-body-bg)); }
+    .sekolah-tabel-bungkus .kolom-sekolah { position: sticky; left: 3rem; z-index: 2; min-width: 13rem; background-color: var(--bs-card-bg, var(--bs-body-bg)); box-shadow: 4px 0 6px -4px rgba(0, 0, 0, .25); }
+    .sekolah-tabel-bungkus thead .kolom-nomor, .sekolah-tabel-bungkus thead .kolom-sekolah { z-index: 3; }
+
+    @media (max-width: 991.98px) {
+      /* Layar sempit: tabel digeser mendatar dengan lebar kolom
+         yang wajar, bukan dipaksa muat sampai teks membungkus
+         huruf per huruf. */
+      #tabel-sekolah { min-width: 820px; }
+      .sekolah-petunjuk-geser { display: block; }
+    }
+    @media (max-width: 767.98px) {
+      .sekolah-kepala .btn-tambah { width: 100%; }
     }
   </style>
 @endsection
@@ -21,23 +44,38 @@
 
   {{-- ── TABEL ──────────────────────────────────────────────────────────────── --}}
   <div class="card">
-    <div class="card-header border-bottom">
+    <div class="card-header border-bottom d-flex justify-content-between align-items-center sekolah-kepala">
       <h5 class="card-title mb-0">Data Sekolah</h5>
+      <div class="d-flex gap-2 flex-wrap align-items-center">
+        <input type="search" id="cari-sekolah" class="form-control form-control-sm" style="max-width:220px"
+          placeholder="Cari sekolah…" aria-label="Cari sekolah">
+        <button type="button" class="btn btn-primary btn-tambah add-new" data-bs-toggle="modal"
+          data-bs-target="#modal-form-sekolah">
+          <i class="ri ri-add-line me-1"></i><span class="d-none d-sm-inline-block">Tambah Sekolah</span>
+        </button>
+      </div>
     </div>
-    <div class="card-datatable text-nowrap">
-      <table class="datatables-basic table table-bordered" id="tabel-sekolah">
+    <small class="text-muted sekolah-petunjuk-geser px-4 pt-2"><i class="ri ri-arrow-left-right-line me-1"></i>Geser tabel ke samping untuk melihat alamat dan aksi.</small>
+    <div class="sekolah-tabel-bungkus mt-3">
+      <table class="table table-bordered table-hover mb-0" id="tabel-sekolah">
         <thead>
           <tr>
-            <th>#</th>
-            <th>Sekolah</th>
+            <th class="kolom-nomor">#</th>
+            <th class="kolom-sekolah">Sekolah</th>
             <th>Jenjang</th>
             <th>Alamat</th>
             <th>Kepala Sekolah</th>
             <th>Semester</th>
-            <th>Action</th>
+            <th>Aksi</th>
           </tr>
         </thead>
+        <tbody id="sekolah-tbody">
+          @include('content.sekolah.partials.baris-tabel')
+        </tbody>
       </table>
+    </div>
+    <div class="px-4 py-3">
+      <small class="text-muted" id="sekolah-jumlah">{{ $sekolah->count() }} dari {{ $sekolah->count() }} data</small>
     </div>
   </div>
 
@@ -270,125 +308,76 @@
       }
 
       // ════════════════════════════════════════════════════════════════
-      // DATATABLE
+      // TABEL BIASA: pencarian menyaring di browser
       // ════════════════════════════════════════════════════════════════
+      // Seluruh sekolah sudah termuat sekali dari server; mencari
+      // hanya menyembunyikan/menampilkan baris berdasarkan
+      // data-cari (nama, NPSN, jenjang, alamat, kepala sekolah).
 
-      const tabelEl = document.getElementById('tabel-sekolah');
-      if (tabelEl) {
-        window.dtSekolah = new DataTable(tabelEl, {
-          processing: true,
-          serverSide: false,
-          scrollx: true,
-          deferRender: true,
-          scroller: true,
-          ajax: {
-            url: '/sekolah/tabel',
-            dataSrc: ''
-          },
-          columns: [{
-              data: null
-            },
-            {
-              data: 'nama_sekolah'
-            },
-            {
-              data: 'jenjang'
-            },
-            {
-              data: 'alamat_sekolah'
-            },
-            {
-              data: 'kepala_sekolah'
-            },
-            {
-              data: 'semester_id'
-            },
-            {
-              data: null
-            }
-          ],
-          columnDefs: [{
-              targets: 0,
-              render: (_, __, _r, meta) => meta.row + 1
-            },
-            {
-              targets: 1,
-              render: (_, __, full) =>
-                `<div class="d-flex flex-column">
-                <span class="text-truncate h6 mb-0">${full.nama_sekolah}</span>
-                <small class="text-truncate">${full.npsn}</small>
-             </div>`
-            },
-            {
-              targets: -1,
-              searchable: false,
-              orderable: false,
-              render: (_, __, full) => {
-                const btnAkun = full.has_operator_account ?
-                  `<button class="dropdown-item reset-password" data-id="${full.id}" data-type="sekolah" data-name="${full.nama_sekolah}">
-                   <i class="icon-base ri ri-lock-password-line me-2"></i>Reset Password</button>` :
-                  `<button class="dropdown-item generate-akun" data-id="${full.id}" data-name="${full.nama_sekolah}">
-                   <i class="icon-base ri ri-user-add-line me-2"></i>Generate</button>`;
+      const tbodySekolah = document.getElementById('sekolah-tbody');
+      const inputCariSekolah = document.getElementById('cari-sekolah');
+      const jumlahSekolah = document.getElementById('sekolah-jumlah');
 
-                return `<div class="d-flex align-items-center gap-4">
-              <button class="btn btn-icon btn-text-secondary btn-sm rounded-pill edit-data"
-                data-id="${full.id}" data-bs-toggle="modal" data-bs-target="#modal-form-sekolah">
-                <i class="icon-base ri ri-edit-box-line icon-22px"></i></button>
-              <button class="btn btn-icon btn-text-secondary btn-sm rounded-pill dropdown-toggle hide-arrow" data-bs-toggle="dropdown">
-                <i class="icon-base ri ri-more-2-line icon-22px"></i></button>
-              <div class="dropdown-menu dropdown-menu-end m-0">
-                <button class="dropdown-item hapus-sekolah" data-id="${full.id}">
-                  <i class="icon-base ri ri-delete-bin-7-line me-2"></i>Hapus</button>
-                <button class="dropdown-item kelola-fitur" data-id="${full.id}" data-nama="${full.nama_sekolah}">
-                  <i class="icon-base ri ri-settings-3-line me-2"></i>Kelola Fitur</button>
-                ${btnAkun}
-              </div>
-            </div>`;
-              }
-            }
-          ],
-          layout: {
-            topStart: {
-              rowClass: 'row m-3 my-0',
-              features: [{
-                  pageLength: {
-                    menu: [7, 10, 20, 50, 70, 100],
-                    text: '_MENU_'
-                  }
-                },
-                {
-                  search: {
-                    placeholder: 'Search',
-                    text: '_INPUT_'
-                  }
-                }
-              ]
-            },
-            topEnd: {
-              features: [{
-                buttons: [{
-                  text: '<i class="icon-base ri ri-add-line icon-sm me-0 me-sm-2"></i><span class="d-none d-sm-inline-block">Tambah Sekolah</span>',
-                  className: 'add-new btn btn-primary',
-                  attr: {
-                    'data-bs-toggle': 'modal',
-                    'data-bs-target': '#modal-form-sekolah'
-                  }
-                }]
-              }]
-            },
-            bottomStart: {
-              rowClass: 'row mx-3 justify-content-between',
-              features: [{
-                info: {
-                  text: '_END_ dari _TOTAL_ data'
-                }
-              }]
-            },
-            bottomEnd: 'paging'
-          },
-          initComplete: () => document.querySelectorAll('.dt-buttons .btn').forEach(b => b.classList.remove(
-            'btn-secondary'))
+      function saringSekolah() {
+        const kata = inputCariSekolah.value.trim().toLowerCase();
+        let tampil = 0;
+        let total = 0;
+        tbodySekolah.querySelectorAll('.baris-sekolah').forEach(function(baris) {
+          total++;
+          const cocok = !kata || (baris.dataset.cari || '').includes(kata);
+          baris.classList.toggle('d-none', !cocok);
+          if (cocok) {
+            tampil++;
+            baris.querySelector('.kolom-nomor').textContent = tampil;
+          }
         });
+        const barisKosong = document.getElementById('sekolah-kosong');
+        if (barisKosong) {
+          barisKosong.classList.toggle('d-none', tampil > 0);
+          document.getElementById('sekolah-kosong-teks').textContent =
+            total === 0 ? 'Belum ada data sekolah.' :
+            'Tidak ada sekolah yang cocok untuk pencarian "' + inputCariSekolah.value.trim() + '".';
+        }
+        jumlahSekolah.textContent = tampil + ' dari ' + total + ' data';
+      }
+
+      inputCariSekolah.addEventListener('input', saringSekolah);
+      saringSekolah();
+
+      // Dipakai sesudah aksi baris berhasil: muat segar seluruh
+      // baris dari server, lalu terapkan lagi pencarian aktif.
+      async function segarkanTabelSekolah() {
+        tbodySekolah.style.opacity = '.45';
+        tbodySekolah.setAttribute('aria-busy', 'true');
+        try {
+          const res = await fetch(window.location.pathname, {
+            headers: {
+              'X-Requested-With': 'XMLHttpRequest',
+              'Accept': 'application/json'
+            }
+          });
+          if (!res.ok) {
+            throw new Error('Server menjawab ' + res.status +
+              (res.status === 419 ? ' (sesi kedaluwarsa)' : '') + '.');
+          }
+          const data = await res.json();
+          tbodySekolah.innerHTML = data.html;
+          saringSekolah();
+        } catch (error) {
+          await Swal.fire({
+            icon: 'error',
+            title: 'Gagal Memuat Data Sekolah',
+            text: (error.message || 'Terjadi kesalahan jaringan.') +
+              ' Halaman akan dimuat ulang dengan cara biasa.',
+            customClass: {
+              confirmButton: 'btn btn-primary'
+            }
+          });
+          window.location.reload();
+        } finally {
+          tbodySekolah.style.opacity = '';
+          tbodySekolah.removeAttribute('aria-busy');
+        }
       }
 
       // ════════════════════════════════════════════════════════════════
@@ -523,7 +512,7 @@
               }
             });
             $(modalEl).modal('hide');
-            window.dtSekolah?.ajax.reload(null, saveMode === 'add');
+            segarkanTabelSekolah();
           } else if (res.status === 422) {
             const errorList = Object.values(data.errors).map(e => `<li>${e[0]}</li>`).join('');
             Object.entries(data.errors).forEach(([key, msgs]) => {
@@ -568,6 +557,7 @@
           saveMode = 'add';
           formEl.reset();
           judulForm.innerText = 'Tambah Data Sekolah';
+          document.getElementById('card-fitur-sekolah')?.classList.add('d-none');
           $('.select2').val(null).trigger('change');
         }
 
@@ -580,7 +570,13 @@
           Swal.showLoading();
 
           try {
-            const data = await fetch(`/sekolah/${globalId}/edit`).then(r => r.json());
+            const resEdit = await fetch(`/sekolah/${globalId}/edit`, {
+              headers: {
+                Accept: 'application/json'
+              }
+            });
+            if (!resEdit.ok) throw new Error('Server menjawab ' + resEdit.status + '.');
+            const data = await resEdit.json();
             Swal.close();
 
             ['npsn', 'nama_sekolah', 'alamat_sekolah', 'kepala_sekolah', 'nip', 'akreditasi', 'kode_pos'].forEach(id => {
@@ -604,8 +600,9 @@
                 t.checked = data.fitur_aktif?.includes(t.id.replace('fitur-', '')) ?? false;
               });
             }
-          } catch {
-            swalErr('Gagal mengambil data');
+          } catch (err) {
+            Swal.close();
+            swalErr('Gagal mengambil data. ' + (err.message || ''));
           }
         }
 
@@ -622,20 +619,22 @@
             t.disabled = true;
           });
 
-          new bootstrap.Modal(document.getElementById('modal-kelola-fitur')).show();
+          if (window.bootstrap) new bootstrap.Modal(document.getElementById('modal-kelola-fitur')).show();
 
           try {
-            const data = await fetch(`/sekolah/${sekolahId}/fitur`, {
+            const resFitur = await fetch(`/sekolah/${sekolahId}/fitur`, {
               headers: {
                 Accept: 'application/json'
               }
-            }).then(r => r.json());
+            });
+            if (!resFitur.ok) throw new Error('Server menjawab ' + resFitur.status + '.');
+            const data = await resFitur.json();
             toggles.forEach(t => {
               t.checked = data.fitur_aktif?.includes(t.dataset.kode) ?? false;
               t.disabled = false;
             });
-          } catch {
-            swalErr('Gagal memuat fitur sekolah.', 'Gagal');
+          } catch (err) {
+            swalErr('Gagal memuat fitur sekolah. ' + (err.message || ''), 'Gagal');
           }
         }
 
@@ -665,6 +664,7 @@
                 }
               });
               const data = await res.json();
+              if (!res.ok) throw new Error(data.message || 'Gagal menghapus data');
               Swal.fire({
                 icon: 'success',
                 title: 'Terhapus!',
@@ -673,9 +673,9 @@
                   confirmButton: 'btn btn-success'
                 }
               });
-              window.dtSekolah?.ajax.reload(null, false);
-            } catch {
-              swalErr('Gagal menghapus data');
+              segarkanTabelSekolah();
+            } catch (err) {
+              swalErr(err.message || 'Gagal menghapus data');
             }
           }
         }
@@ -736,7 +736,7 @@
                 confirmButton: 'btn btn-success'
               }
             });
-            window.dtSekolah?.ajax.reload(null, false);
+            segarkanTabelSekolah();
           }
         }
 
@@ -841,6 +841,7 @@
 
       modalEl?.addEventListener('hide.bs.modal', () => {
         formEl.reset();
+        document.getElementById('card-fitur-sekolah')?.classList.add('d-none');
         fv.resetForm(true);
         $('.select2').val(null).trigger('change');
       });

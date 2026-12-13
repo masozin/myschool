@@ -3,11 +3,24 @@
 @section('title', 'Surat Keterangan Lulus (SKL)')
 
 @section('vendor-style')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/datatables-bs5/datatables.bootstrap5.scss', 'resources/assets/vendor/libs/datatables-responsive-bs5/responsive.bootstrap5.scss', 'resources/assets/vendor/libs/flatpickr/flatpickr.scss'])
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/flatpickr/flatpickr.scss'])
 @endsection
 
 @section('vendor-script')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/datatables-bs5/datatables-bootstrap5.js', 'resources/assets/vendor/libs/flatpickr/flatpickr.js'])
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/flatpickr/flatpickr.js'])
+@endsection
+
+@section('page-style')
+  <style>
+    /* Tabel biasa tanpa DataTables (keputusan pemilik
+       2026-12-13): semua siswa kelas akhir tampil sekaligus,
+       pencarian + saringan status menyaring di browser.
+       Kolom No & Nama Siswa dibekukan seperti Leger agar tetap
+       terlihat saat tabel digeser mendatar. */
+    .ijazah-scroll .kolom-no { position: sticky; left: 0; z-index: 2; width: 3rem; min-width: 3rem; max-width: 3rem; background-color: var(--bs-card-bg, var(--bs-body-bg)); }
+    .ijazah-scroll .kolom-nama { position: sticky; left: 3rem; z-index: 2; min-width: 13rem; background-color: var(--bs-card-bg, var(--bs-body-bg)); box-shadow: 4px 0 6px -4px rgba(0, 0, 0, .25); }
+    .ijazah-scroll thead .kolom-no, .ijazah-scroll thead .kolom-nama { z-index: 3; }
+  </style>
 @endsection
 
 @section('content')
@@ -91,6 +104,11 @@
         </a>
       </div>
       <div class="d-flex gap-2 flex-wrap align-items-center">
+        {{-- Pencarian + saringan status menyaring baris yang sudah
+             termuat di browser (semua siswa kelas akhir dimuat
+             sekali), tanpa memuat ulang halaman --}}
+        <input type="search" class="form-control form-control-sm" id="cari-ijazah"
+          placeholder="Cari nama / NISN..." aria-label="Cari nama atau NISN" style="width:14rem">
         {{-- Filter Status --}}
         <select class="form-select form-select-sm" id="filter-status" style="width:auto">
           <option value="">Semua Status</option>
@@ -109,12 +127,12 @@
     <div class="card-header border-bottom">
       <h5 class="card-title mb-0">Daftar Siswa Kelas Akhir — SKL</h5>
     </div>
-    <div class="card-datatable text-nowrap">
-      <table class="table table-bordered table-hover" id="tabel-skl">
+    <div class="table-responsive ijazah-scroll">
+      <table class="table table-bordered table-hover align-middle mb-0 text-nowrap" id="tabel-skl">
         <thead>
           <tr>
-            <th>#</th>
-            <th>Nama Siswa</th>
+            <th class="kolom-no">#</th>
+            <th class="kolom-nama">Nama Siswa</th>
             <th>NISN</th>
             <th>Kelas / Rombel</th>
             <th>Mode Input</th>
@@ -133,6 +151,8 @@
               $initials = strtoupper(substr($words[0], 0, 1) . (count($words) > 1 ? substr(end($words), 0, 1) : ''));
               $avatarColor = $siswa->jenis_kelamin === 'L' ? 'primary' : 'danger';
               $rombel = $siswa->rombelAnggota->last()?->rombel?->nama_rombel ?? '-';
+              $statusBaris = $skl?->status ?? 'belum';
+              $teksCari = mb_strtolower(trim($siswa->nama_siswa . ' ' . $siswa->nisn . ' ' . $rombel . ' ' . ($skl?->nomor_skl ?? '')));
 
               // Kelengkapan nilai
               if ($skl) {
@@ -141,9 +161,9 @@
                   $persen = $totalMapel > 0 ? round(($sudahDiisi / $totalMapel) * 100) : 0;
               }
             @endphp
-            <tr>
-              <td></td>
-              <td>
+            <tr class="baris-ijazah" data-status="{{ $statusBaris }}" data-cari="{{ $teksCari }}">
+              <td class="kolom-no">{{ $loop->iteration }}</td>
+              <td class="kolom-nama">
                 <div class="d-flex align-items-center gap-2">
                   <div class="avatar avatar-sm">
                     @if ($siswa->photo)
@@ -270,8 +290,14 @@
               </td>
             </tr>
           @endforeach
+          <tr id="ijazah-kosong" class="d-none">
+            <td colspan="9" class="text-center text-muted py-4" id="ijazah-kosong-teks">Tidak ada siswa yang cocok.</td>
+          </tr>
         </tbody>
       </table>
+    </div>
+    <div class="px-4 py-3 border-top">
+      <small class="text-muted" id="ijazah-jumlah">{{ $daftarSiswa->count() }} dari {{ $daftarSiswa->count() }} siswa</small>
     </div>
   </div>
 
@@ -363,63 +389,50 @@
         });
       }
 
-      // ── DataTable ─────────────────────────────────────────────────────────────
-      new DataTable('#tabel-skl', {
-        scrollX: true,
-        order: [
-          [1, 'asc']
-        ],
-        columnDefs: [{
-          targets: 0,
-          orderable: false,
-          searchable: false
-        }],
-        drawCallback: function() {
-          const api = this.api();
-          const start = api.page.info().start;
-          api.rows({
-            page: 'current'
-          }).nodes().each(function(row, i) {
-            row.cells[0].innerHTML = start + i + 1;
-          });
-        },
-        layout: {
-          topStart: {
-            features: [{
-              pageLength: {
-                menu: [10, 25, 50],
-                text: '_MENU_'
-              }
-            }]
-          },
-          topEnd: {
-            rowClass: 'row ms-1 me-2 my-0 py-0 justify-content-between',
-            features: [{
-              search: {
-                text: '',
-                placeholder: 'Cari nama / NISN...'
-              }
-            }],
-          },
-          bottomStart: {
-            rowClass: 'row mx-3 justify-content-between',
-            features: [{
-              info: {
-                text: '_END_ dari _TOTAL_ siswa'
-              }
-            }],
-          },
-          bottomEnd: 'paging',
-        },
-      });
+      // ── Pencarian + saringan status di browser ─────────────────────────────
+      // Seluruh siswa kelas akhir sudah termuat sekali; mencari/
+      // menyaring hanya menyembunyikan baris, tanpa permintaan
+      // server. Nilai awal saringan status mengikuti alamat
+      // (?status=...) dan alamat disamakan lagi setiap saringan
+      // berubah agar muat ulang manual tetap sama.
+      const inputCariIjazah = document.getElementById('cari-ijazah');
+      const selectStatusIjazah = document.getElementById('filter-status');
 
-      // ── Filter Status ─────────────────────────────────────────────────────────
-      document.getElementById('filter-status')?.addEventListener('change', function() {
+      function saringIjazah() {
+        const kata = (inputCariIjazah?.value ?? '').trim().toLowerCase();
+        const status = selectStatusIjazah?.value ?? '';
+        let tampil = 0;
+        document.querySelectorAll('.baris-ijazah').forEach(function(baris) {
+          const cocokStatus = !status || baris.dataset.status === status;
+          const cocokCari = !kata || (baris.dataset.cari || '').includes(kata);
+          const cocok = cocokStatus && cocokCari;
+          baris.classList.toggle('d-none', !cocok);
+          if (cocok) {
+            tampil++;
+            baris.querySelector('.kolom-no').textContent = tampil;
+          }
+        });
+        const totalIjazah = document.querySelectorAll('.baris-ijazah').length;
+        document.getElementById('ijazah-kosong').classList.toggle('d-none', tampil > 0);
+        if (tampil === 0) {
+          document.getElementById('ijazah-kosong-teks').textContent =
+            'Tidak ada siswa' +
+            (status ? ' berstatus ' + selectStatusIjazah.options[selectStatusIjazah.selectedIndex].text : '') +
+            (kata ? ' untuk pencarian "' + inputCariIjazah.value.trim() + '"' : '') + '.';
+        }
+        document.getElementById('ijazah-jumlah').textContent =
+          tampil + ' dari ' + totalIjazah + ' siswa';
+      }
+
+      inputCariIjazah?.addEventListener('input', saringIjazah);
+      selectStatusIjazah?.addEventListener('change', function() {
         const url = new URL(window.location.href);
         if (this.value) url.searchParams.set('status', this.value);
         else url.searchParams.delete('status');
-        window.location = url;
+        history.replaceState(null, '', url);
+        saringIjazah();
       });
+      saringIjazah();
 
       // ── Helper fetch ──────────────────────────────────────────────────────────
       async function apiFetch(url, body = null, method = 'POST') {

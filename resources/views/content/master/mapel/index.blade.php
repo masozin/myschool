@@ -3,11 +3,11 @@
 @section('title', 'Data Master — Mata Pelajaran')
 
 @section('vendor-style')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/datatables-bs5/datatables.bootstrap5.scss', 'resources/assets/vendor/libs/datatables-responsive-bs5/responsive.bootstrap5.scss'])
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss'])
 @endsection
 
 @section('vendor-script')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/datatables-bs5/datatables-bootstrap5.js'])
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js'])
 @endsection
 
 @section('content')
@@ -122,8 +122,8 @@
         </div>
         <span class="badge bg-label-primary">{{ $jenjangDipilih }}</span>
       </div>
-      <div class="card-datatable text-nowrap">
-        <table class="table table-sm table-bordered table-hover mb-0">
+      <div class="card-datatable text-nowrap pb-3">
+        <table class="table table-sm table-borderless table-hover mb-0">
           <thead>
             <tr>
               <th width="60" class="text-center">Urutan</th>

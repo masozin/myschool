@@ -3,11 +3,35 @@
 @section('title', 'Data Rombel')
 
 @section('vendor-style')
-  @vite(['resources/assets/vendor/libs/animate-css/animate.scss', 'resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/datatables-bs5/datatables.bootstrap5.scss', 'resources/assets/vendor/libs/datatables-responsive-bs5/responsive.bootstrap5.scss', 'resources/assets/vendor/libs/datatables-buttons-bs5/buttons.bootstrap5.scss', 'resources/assets/vendor/libs/@form-validation/form-validation.scss'])
+  @vite(['resources/assets/vendor/libs/animate-css/animate.scss', 'resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/@form-validation/form-validation.scss'])
 @endsection
 
 @section('vendor-script')
-  @vite(['resources/assets/vendor/libs/chartjs/chartjs.js', 'resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/datatables-bs5/datatables-bootstrap5.js', 'resources/assets/vendor/libs/@form-validation/popular.js', 'resources/assets/vendor/libs/@form-validation/bootstrap5.js', 'resources/assets/vendor/libs/@form-validation/auto-focus.js'])
+  @vite(['resources/assets/vendor/libs/chartjs/chartjs.js', 'resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/@form-validation/popular.js', 'resources/assets/vendor/libs/@form-validation/bootstrap5.js', 'resources/assets/vendor/libs/@form-validation/auto-focus.js'])
+@endsection
+
+@section('page-style')
+  <style>
+    .anggota-tabel-bungkus { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    #tabel_anggota_rombel td, #tabel_anggota_rombel th { vertical-align: middle; }
+    .anggota-petunjuk-geser { display: none; }
+
+    /* Kolom centang, #, dan Siswa dibekukan seperti Leger: tetap
+       terlihat saat tabel anggota digeser mendatar. Lebar ketiga
+       kolom tetap agar posisi bekunya pas; latar solid mengikuti
+       kartu agar tema terang/gelap tetap benar. */
+    .anggota-tabel-bungkus .kolom-centang { position: sticky; left: 0; z-index: 2; width: 2.75rem; min-width: 2.75rem; max-width: 2.75rem; background-color: var(--bs-card-bg, var(--bs-body-bg)); }
+    .anggota-tabel-bungkus .kolom-nomor { position: sticky; left: 2.75rem; z-index: 2; width: 2.75rem; min-width: 2.75rem; max-width: 2.75rem; background-color: var(--bs-card-bg, var(--bs-body-bg)); }
+    .anggota-tabel-bungkus .kolom-siswa { position: sticky; left: 5.5rem; z-index: 2; min-width: 13rem; background-color: var(--bs-card-bg, var(--bs-body-bg)); box-shadow: 4px 0 6px -4px rgba(0, 0, 0, .25); }
+    .anggota-tabel-bungkus thead .kolom-centang, .anggota-tabel-bungkus thead .kolom-nomor, .anggota-tabel-bungkus thead .kolom-siswa { z-index: 3; }
+
+    @media (max-width: 767.98px) {
+      /* Layar sempit: tabel digeser mendatar dengan lebar kolom
+         yang wajar, bukan dipaksa muat. */
+      #tabel_anggota_rombel { min-width: 640px; }
+      .anggota-petunjuk-geser { display: block; }
+    }
+  </style>
 @endsection
 
 @section('content')
@@ -174,22 +198,33 @@
       </div>
     </div>
 
-    {{-- Card Anggota Rombel (DataTable) --}}
+    {{-- Card Anggota Rombel (tabel biasa, semua baris tampil) --}}
     <div class="card">
-      <div class="card-datatable text-nowrap">
-        <table class="table table-bordered" id="tabel_anggota_rombel">
+      <small class="text-muted anggota-petunjuk-geser px-4 pt-3"><i class="ri ri-arrow-left-right-line me-1"></i>Geser tabel ke samping untuk melihat NIS/NISN dan aksi.</small>
+      <div class="anggota-tabel-bungkus mt-3">
+        <table class="table table-bordered table-hover mb-0" id="tabel_anggota_rombel">
           <thead>
             <tr>
-              <th><input type="checkbox" class="form-check-input" id="check-all-anggota"
-                  title="Centang semua di halaman ini"></th>
-              <th>#</th>
-              <th>Siswa</th>
+              <th class="kolom-centang text-center"><input type="checkbox" class="form-check-input" id="check-all-anggota"
+                  title="Centang semua yang tampil"></th>
+              <th class="kolom-nomor">#</th>
+              <th class="kolom-siswa">Siswa</th>
               <th>NIS / NISN</th>
               <th>JK</th>
               <th>Aksi</th>
             </tr>
           </thead>
+          <tbody id="tbody-anggota">
+            <tr>
+              <td colspan="6" class="text-center py-4 text-muted">
+                <span class="spinner-border spinner-border-sm me-2"></span> Memuat data...
+              </td>
+            </tr>
+          </tbody>
         </table>
+      </div>
+      <div class="px-4 py-3">
+        <small class="text-muted" id="anggota-jumlah"></small>
       </div>
     </div>
   </div>
@@ -326,7 +361,7 @@
       let globalEditId = null;
       let allRombel = [];
       let allTersedia = [];
-      let dtAnggota = null;
+      let allAnggota = [];
 
       // ── Avatar Helpers ────────────────────────────────────────────────────────
       const AVATAR_PALETTE = [
@@ -345,7 +380,17 @@
         return AVATAR_PALETTE[h % AVATAR_PALETTE.length];
       }
 
-      // Render avatar circle + nama sebagai link — dipakai di DataTable & modal tersedia
+      function escapeHtml(teks) {
+        return String(teks ?? '').replace(/[&<>"']/g, c => ({
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          '"': '&quot;',
+          "'": '&#39;'
+        } [c]));
+      }
+
+      // Render avatar circle + nama sebagai link — dipakai di tabel anggota & modal tersedia
       function renderSiswaCell(nama, siswaId) {
         const initials = getInitials(nama);
         const color = avatarColor(nama);
@@ -355,10 +400,10 @@
                class="d-flex align-items-center justify-content-center rounded-circle
                       text-white text-decoration-none fw-semibold flex-shrink-0"
                style="width:36px;height:36px;background:${color};font-size:13px"
-               title="Lihat detail ${nama}">
-              ${initials}
+               title="Lihat detail ${escapeHtml(nama)}">
+              ${escapeHtml(initials)}
             </a>
-            <a href="/siswa/${siswaId}/show" class="text-body text-decoration-none">${nama}</a>
+            <a href="/siswa/${siswaId}/show" class="text-body text-decoration-none">${escapeHtml(nama)}</a>
           </div>`;
       }
 
@@ -405,16 +450,15 @@
         document.getElementById('detail-jumlah-l').textContent = rowData.jumlah_l ?? 0;
         document.getElementById('detail-jumlah-p').textContent = rowData.jumlah_p ?? 0;
 
-        initDtAnggota(rowData.id);
+        document.getElementById('search-anggota').value = '';
+        muatAnggota(rowData.id);
       }
 
       function refreshHeaderCounts() {
-        if (!dtAnggota) return;
-        const rows = dtAnggota.rows().data().toArray();
-        const jumlahL = rows.filter(r => r.siswa.jenis_kelamin === 'L').length;
-        const jumlahP = rows.filter(r => r.siswa.jenis_kelamin === 'P').length;
+        const jumlahL = allAnggota.filter(r => r.siswa.jenis_kelamin === 'L').length;
+        const jumlahP = allAnggota.filter(r => r.siswa.jenis_kelamin === 'P').length;
 
-        document.getElementById('detail-jumlah-siswa').textContent = rows.length;
+        document.getElementById('detail-jumlah-siswa').textContent = allAnggota.length;
         document.getElementById('detail-jumlah-l').textContent = jumlahL;
         document.getElementById('detail-jumlah-p').textContent = jumlahP;
       }
@@ -423,8 +467,7 @@
         document.getElementById('view-anggota').classList.add('d-none');
         document.getElementById('view-rombel').classList.remove('d-none');
         globalRombelId = null;
-        // Instance DataTable anggota sengaja TIDAK dimusnahkan di sini;
-        // ia dipakai ulang saat membuka rombel lain (lihat initDtAnggota).
+        allAnggota = [];
       }
 
       document.getElementById('btn-kembali').addEventListener('click', function() {
@@ -436,7 +479,6 @@
       // ── Tabel Rombel (plain AJAX) ─────────────────────────────────────────────
       async function loadTabelRombel() {
         const tbody = document.getElementById('tbody-rombel');
-        const info = document.getElementById('info-rombel');
         tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-muted">
     <span class="spinner-border spinner-border-sm me-2"></span> Memuat data...</td></tr>`;
 
@@ -454,8 +496,7 @@
           renderTabelRombel(allRombel);
         } catch (err) {
           tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-danger">
-      <i class="ri ri-error-warning-line me-1"></i> ${err.message}</td></tr>`;
-          info.textContent = '';
+      <i class="ri ri-error-warning-line me-1"></i> ${escapeHtml(err.message)}</td></tr>`;
         }
       }
 
@@ -590,70 +631,65 @@
 
       loadTabelRombel();
 
-      // ── DataTable Anggota Rombel ──────────────────────────────────────────────
-      function initDtAnggota(rombelId) {
-        // DataTable dibuat SEKALI saja. Pindah rombel cukup mengganti URL
-        // ajax lalu memuat ulang — pola destroy + buat baru berulang memicu
-        // warning "Cannot reinitialise DataTable" karena instance lama
-        // belum benar-benar bersih saat instance baru dibuat.
-        if (dtAnggota) {
-          dtAnggota.search('');
-          document.getElementById('search-anggota').value = '';
-          dtAnggota.ajax.url(`/anggota-rombel/${rombelId}/list`).load();
-          return;
-        }
+      // ── Tabel Anggota Rombel (tabel biasa) ────────────────────────────────────
+      // Seluruh anggota dimuat sekali dari endpoint yang sama;
+      // pencarian menyaring di browser dan semua baris tampil
+      // tanpa pagination. Urutan bawaan nama A–Z, sama seperti
+      // urutan awal tabel lama.
+      async function muatAnggota(rombelId) {
+        const tbody = document.getElementById('tbody-anggota');
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-muted">
+          <span class="spinner-border spinner-border-sm me-2"></span> Memuat data...</td></tr>`;
+        document.getElementById('anggota-jumlah').textContent = '';
 
-        dtAnggota = new DataTable('#tabel_anggota_rombel', {
-          processing: true,
-          serverSide: false,
-          scrollX: true,
-          ajax: {
-            url: `/anggota-rombel/${rombelId}/list`,
-            dataSrc: 'anggota'
-          },
-          columns: [{
-              // Centang untuk keluarkan massal
-              data: null,
-              orderable: false,
-              searchable: false,
-              render: (d, t, row) =>
-                `<input type="checkbox" class="form-check-input check-anggota" value="${row.id}">`
-            },
-            {
-              // Nomor urut
-              data: null,
-              orderable: false,
-              searchable: false,
-              render: (d, t, r, m) => m.row + 1
-            },
-            {
-              // Avatar + Nama (keduanya link ke detail siswa).
-              // Data kolom berupa string nama — bukan objek siswa —
-              // supaya pengurutan dan pencarian bekerja pada namanya
-              data: 'siswa.nama_siswa',
-              // Urut & cari memakai nama asli, bukan teks sel yang
-              // diawali inisial avatar
-              render: (nama, t, row) => (t === 'sort' || t === 'filter') ?
-                nama : renderSiswaCell(nama, row.siswa.id)
-            },
-            {
-              // NIS / NISN
-              data: 'siswa.nisn',
-              render: (nisn, t, row) =>
-                `<small class="text-muted">${nisn || '-'} / ${row.siswa.nis || '-'}</small>`
-            },
-            {
-              // Jenis Kelamin
-              data: 'siswa.jenis_kelamin',
-              render: jk => jk === 'L' ?
-                '<span class="badge bg-label-primary">L</span>' : '<span class="badge bg-label-danger">P</span>'
-            },
-            {
-              // Aksi
-              data: 'id',
-              orderable: false,
-              searchable: false,
-              render: (id, t, row) => `
+        try {
+          const res = await fetch(`/anggota-rombel/${rombelId}/list`, {
+            headers: {
+              Accept: 'application/json'
+            }
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.message || 'Server menjawab ' + res.status + '.');
+
+          allAnggota = (data.anggota || []).slice()
+            .sort((a, b) => a.siswa.nama_siswa.localeCompare(b.siswa.nama_siswa));
+          renderTabelAnggota();
+          refreshHeaderCounts();
+        } catch (err) {
+          // Gagal memuat dibedakan dari rombel kosong: pesannya
+          // menyebut penyebabnya, bukan "belum ada anggota".
+          allAnggota = [];
+          tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-danger">
+            <i class="ri ri-error-warning-line me-1"></i> Gagal memuat anggota: ${escapeHtml(err.message)}</td></tr>`;
+        }
+      }
+
+      function renderTabelAnggota() {
+        const tbody = document.getElementById('tbody-anggota');
+        const q = document.getElementById('search-anggota').value.toLowerCase().trim();
+        const tampil = q ? allAnggota.filter(row =>
+          row.siswa.nama_siswa.toLowerCase().includes(q) ||
+          String(row.siswa.nisn || '').toLowerCase().includes(q) ||
+          String(row.siswa.nis || '').toLowerCase().includes(q) ||
+          String(row.siswa.jenis_kelamin || '').toLowerCase() === q) : allAnggota;
+
+        if (!tampil.length) {
+          tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-muted">
+            <i class="ri ${allAnggota.length ? 'ri-search-line' : 'ri-inbox-line'} me-1"></i>
+            ${allAnggota.length ? 'Tidak ada siswa yang cocok.' : 'Belum ada anggota di rombel ini.'}</td></tr>`;
+        } else {
+          tbody.innerHTML = tampil.map((row, i) => `
+            <tr>
+              <td class="kolom-centang text-center">
+                <input type="checkbox" class="form-check-input check-anggota" value="${row.id}">
+              </td>
+              <td class="kolom-nomor">${i + 1}</td>
+              <td class="kolom-siswa">${renderSiswaCell(row.siswa.nama_siswa, row.siswa.id)}</td>
+              <td><small class="text-muted">${escapeHtml(row.siswa.nisn || '-')} / ${escapeHtml(row.siswa.nis || '-')}</small></td>
+              <td>${row.siswa.jenis_kelamin === 'L' ?
+                '<span class="badge bg-label-primary">L</span>' :
+                '<span class="badge bg-label-danger">P</span>'}</td>
+              <td>
                 <div class="d-flex gap-2">
                   <a href="/siswa/${row.siswa.id}/show"
                      class="btn btn-icon btn-sm btn-text-secondary rounded-pill"
@@ -661,68 +697,23 @@
                     <i class="ri ri-eye-line icon-18px"></i>
                   </a>
                   <button class="btn btn-icon btn-sm btn-text-secondary rounded-pill btn-hapus-anggota"
-                    data-id="${id}" data-nama="${row.siswa.nama_siswa}"
+                    data-id="${row.id}" data-nama="${escapeHtml(row.siswa.nama_siswa)}"
                     title="Keluarkan dari rombel">
                     <i class="ri ri-user-unfollow-line icon-18px"></i>
                   </button>
-                </div>`
-            },
-          ],
-          order: [
-            [2, 'asc']
-          ],
-          layout: {
-            topStart: {
-              rowClass: 'row mx-2 my-0 justify-content-beetwen',
-              features: [{
-                pageLength: {
-                  menu: [10, 25, 50],
-                  text: '_MENU_'
-                }
-              }, ]
-            },
-            topEnd: {},
-            bottomStart: {
-              rowClass: 'row mx-3 justify-content-between',
-              features: [{
-                info: {
-                  text: '_END_ dari _TOTAL_ siswa'
-                }
-              }]
-            },
-            bottomEnd: 'paging'
-          },
-          displayLength: 10,
-          language: {
-            paginate: {
-              next: '<i class="ri ri-arrow-right-s-line icon-22px"></i>',
-              previous: '<i class="ri ri-arrow-left-s-line icon-22px"></i>',
-            },
-            emptyTable: '<span class="text-muted"><i class="ri ri-inbox-line me-1"></i> Belum ada anggota di rombel ini.</span>',
-            zeroRecords: '<span class="text-muted"><i class="ri ri-search-line me-1"></i> Tidak ada siswa yang cocok.</span>',
-          }
-        });
+                </div>
+              </td>
+            </tr>`).join('');
+        }
 
-        dtAnggota.on('draw.dt', function() {
-          const checkAll = document.getElementById('check-all-anggota');
-          if (checkAll) checkAll.checked = false;
-          segarkanTombolMassal();
-          // Indeks dari column().nodes() sudah posisi global pada
-          // urutan tampil — JANGAN ditambah info.start lagi, karena
-          // halaman 2 dst akan kelebihan satu halaman penuh
-          dtAnggota.column(1, {
-              search: 'applied',
-              order: 'applied'
-            })
-            .nodes().each((cell, i) => {
-              cell.innerHTML = i + 1;
-            });
-        });
+        document.getElementById('anggota-jumlah').textContent =
+          tampil.length + ' dari ' + allAnggota.length + ' siswa';
+        // Baris digambar ulang: centang lama tidak berlaku lagi
+        document.getElementById('check-all-anggota').checked = false;
+        segarkanTombolMassal();
       }
 
-      document.getElementById('search-anggota').addEventListener('input', function() {
-        if (dtAnggota) dtAnggota.search(this.value).draw();
-      });
+      document.getElementById('search-anggota').addEventListener('input', renderTabelAnggota);
 
       // ── Keluarkan Anggota Massal ─────────────────────────────────────────────
       function segarkanTombolMassal() {
@@ -781,7 +772,7 @@
               title: 'Berhasil',
               text: data.message
             });
-            dtAnggota.ajax.reload(() => refreshHeaderCounts(), false);
+            muatAnggota(globalRombelId);
           } else {
             throw new Error(data.message || 'Gagal mengeluarkan siswa');
           }
@@ -876,7 +867,7 @@
                 <input type="checkbox" class="form-check-input check-siswa" value="${siswa.id}">
               </td>
               <td>${renderSiswaCell(siswa.nama_siswa, siswa.id)}</td>
-              <td><small class="text-muted">${nisn} / ${nis}</small></td>
+              <td><small class="text-muted">${escapeHtml(nisn)} / ${escapeHtml(nis)}</small></td>
               <td class="text-center">
                 <span class="badge bg-label-secondary">Tingkat ${siswa.tingkat_acuan ?? reg?.tingkat ?? '-'}</span>
               </td>
@@ -977,7 +968,7 @@
               title: 'Berhasil',
               text: res.message
             });
-            bootstrap.Offcanvas.getInstance(offcanvasEl).hide();
+            window.bootstrap?.Offcanvas.getInstance(offcanvasEl)?.hide();
             formRombel.reset();
             fv.resetForm(true);
             loadTabelRombel();
@@ -1097,7 +1088,7 @@
           allTersedia = [];
           document.getElementById('tbody-siswa-tersedia').innerHTML = '';
           document.getElementById('info-tersedia').textContent = '';
-          new bootstrap.Modal(document.getElementById('modal-tambah-anggota')).show();
+          if (window.bootstrap) new bootstrap.Modal(document.getElementById('modal-tambah-anggota')).show();
           loadSiswaTersedia(globalRombelId);
         }
 
@@ -1132,14 +1123,13 @@
             });
             const data = await res.json();
             if (res.ok) {
-              bootstrap.Modal.getInstance(document.getElementById('modal-tambah-anggota'))
-                .hide();
+              window.bootstrap?.Modal.getInstance(document.getElementById('modal-tambah-anggota'))?.hide();
               Swal.fire({
                 icon: 'success',
                 title: 'Berhasil',
                 text: data.message
               });
-              dtAnggota.ajax.reload(() => refreshHeaderCounts(), false);
+              muatAnggota(globalRombelId);
             } else {
               throw new Error(data.message || 'Gagal menyimpan');
             }
@@ -1189,7 +1179,7 @@
                   title: 'Berhasil',
                   text: data.message
                 });
-                dtAnggota.ajax.reload(() => refreshHeaderCounts(), false);
+                muatAnggota(globalRombelId);
               } else {
                 throw new Error(data.message || 'Gagal mengeluarkan siswa');
               }
