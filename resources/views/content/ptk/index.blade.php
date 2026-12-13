@@ -21,16 +21,25 @@
     .ptk-tab-bungkus .btn-group { flex-wrap: nowrap; }
     .ptk-tab-bungkus .tab-ptk { white-space: nowrap; }
     #tabel-ptk td, #tabel-ptk th { vertical-align: middle; }
+    .ptk-nama-teks { min-width: 0; overflow-wrap: break-word; word-break: normal; }
+    .ptk-petunjuk-geser { display: none; }
     @media (max-width: 767.98px) {
       .ptk-kepala .btn-tambah { width: 100%; }
-      #tabel-ptk .kolom-nomor, #tabel-ptk .kolom-sekolah, #tabel-ptk .kolom-jk { display: none; }
-      #tabel-ptk { width: 100% !important; table-layout: fixed; }
-      #tabel-ptk th, #tabel-ptk td { padding: .5rem .4rem; }
-      #tabel-ptk .kolom-nama { width: 52%; }
-      #tabel-ptk .kolom-jabatan { width: 30%; }
-      #tabel-ptk .kolom-aksi { width: 18%; text-align: right; }
+      .ptk-petunjuk-geser { display: block; }
+      /* Layar sempit: tabel digeser mendatar (scroll-x) dengan lebar
+         kolom tetap yang wajar, bukan dipaksa muat sampai nama
+         membungkus huruf per huruf. */
+      .card-datatable .dt-layout-table { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+      #tabel-ptk { width: 720px !important; min-width: 720px; }
+      #tabel-ptk th, #tabel-ptk td { padding: .5rem .6rem; }
+      #tabel-ptk .kolom-nomor { width: 44px; }
+      #tabel-ptk .kolom-nama { width: 260px; min-width: 260px; }
+      #tabel-ptk .kolom-jk { width: 56px; }
+      #tabel-ptk .kolom-jabatan { width: 190px; min-width: 190px; }
+      #tabel-ptk .kolom-sekolah { width: 200px; min-width: 200px; }
+      #tabel-ptk .kolom-aksi { width: 96px; min-width: 96px; }
       #tabel-ptk .badge { white-space: normal; text-align: left; line-height: 1.25; }
-      #tabel-ptk .ptk-aksi { gap: .1rem !important; justify-content: flex-end; }
+      #tabel-ptk .ptk-aksi { gap: .1rem !important; }
       .card-datatable .dt-layout-row { flex-wrap: wrap; gap: .5rem; }
       .card-datatable .dt-search { flex: 1 1 100%; }
       .card-datatable .dt-search input { width: 100% !important; }
@@ -63,6 +72,7 @@
       </div>
       <small class="text-muted d-block mt-2">Tab Guru berisi Kepala Sekolah &amp; Guru. Pembina Ekskul adalah pelatih dari luar sekolah — terpisah dan tidak ikut rekap Guru/Tendik. PTK tidak aktif dan pensiun hanya tampil di tab Tidak Aktif; aktifkan kembali lewat menu Ubah Status.</small>
     </div>
+    <small class="text-muted ptk-petunjuk-geser px-4 pt-2"><i class="ri ri-arrow-left-right-line me-1"></i>Geser tabel ke samping untuk melihat jabatan dan aksi.</small>
     <div class="card-datatable">
       <table class="datatables-basic table table-bordered hover" id="tabel-ptk"
         data-role-admin="{{ auth()->user()->hasRole('Admin') ? 'true' : 'false' }}">
@@ -229,7 +239,7 @@
                   const warna = palet[(full.id || 0) % palet.length];
                   avatar = `<span class="flex-shrink-0" style="width:38px;height:38px;border-radius:50%;background:${warna};color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:.85rem">${inisial}</span>`;
                 }
-                return `<div class="d-flex align-items-center gap-2">${avatar}<div class="text-break"><span class="fw-medium">${nama}</span><br><small class="text-muted">${full.nip || '-'}<span class="d-md-none"> &middot; ${full.jenis_kelamin || '-'}</span></small></div></div>`;
+                return `<div class="d-flex align-items-center gap-2">${avatar}<div class="ptk-nama-teks"><span class="fw-medium">${nama}</span><br><small class="text-muted">${full.nip || '-'}<span class="d-md-none"> &middot; ${full.jenis_kelamin || '-'}</span></small></div></div>`;
               }
             },
             {
