@@ -53,6 +53,17 @@ class PtkController extends Controller
       $ptk->setAttribute('warna_avatar', $palet[($ptk->id ?? 0) % count($palet)]);
     }
 
+    // Pindah tab/cari/saring sekolah lewat AJAX: kirim baris tabel
+    // saja, saringan dan wewenang sama persis dengan muat biasa.
+    if ($request->ajax()) {
+      return response()->json([
+        'html' => view('content.ptk.partials.baris-tabel', compact(
+          'daftarPtk', 'cari', 'isAdmin'
+        ))->render(),
+        'jumlah' => $daftarPtk->count(),
+      ]);
+    }
+
     return view('content.ptk.index', compact(
       'dataSekolah', 'daftarPtk', 'tab', 'cari', 'sekolahTerpilih', 'isAdmin'
     ));

@@ -58,28 +58,27 @@
       <div class="ptk-tab-bungkus">
         <div class="btn-group" role="group" aria-label="Tab PTK">
           <a href="{{ route('ptk.index', array_filter(['tab' => 'semua', 'cari' => $cari, 'sekolah_id' => $sekolahTerpilih])) }}"
-            class="btn tab-ptk {{ $tab === 'semua' ? 'btn-primary' : 'btn-outline-primary' }}">Semua</a>
+            data-tab="semua" class="btn tab-ptk {{ $tab === 'semua' ? 'btn-primary' : 'btn-outline-primary' }}">Semua</a>
           <a href="{{ route('ptk.index', array_filter(['tab' => 'guru', 'cari' => $cari, 'sekolah_id' => $sekolahTerpilih])) }}"
-            class="btn tab-ptk {{ $tab === 'guru' ? 'btn-primary' : 'btn-outline-primary' }}">Guru</a>
+            data-tab="guru" class="btn tab-ptk {{ $tab === 'guru' ? 'btn-primary' : 'btn-outline-primary' }}">Guru</a>
           <a href="{{ route('ptk.index', array_filter(['tab' => 'tendik', 'cari' => $cari, 'sekolah_id' => $sekolahTerpilih])) }}"
-            class="btn tab-ptk {{ $tab === 'tendik' ? 'btn-primary' : 'btn-outline-primary' }}">Tendik</a>
+            data-tab="tendik" class="btn tab-ptk {{ $tab === 'tendik' ? 'btn-primary' : 'btn-outline-primary' }}">Tendik</a>
           <a href="{{ route('ptk.index', array_filter(['tab' => 'pembina', 'cari' => $cari, 'sekolah_id' => $sekolahTerpilih])) }}"
-            class="btn tab-ptk {{ $tab === 'pembina' ? 'btn-primary' : 'btn-outline-primary' }}">Pembina Ekskul</a>
+            data-tab="pembina" class="btn tab-ptk {{ $tab === 'pembina' ? 'btn-primary' : 'btn-outline-primary' }}">Pembina Ekskul</a>
           <a href="{{ route('ptk.index', array_filter(['tab' => 'tidak_aktif', 'cari' => $cari, 'sekolah_id' => $sekolahTerpilih])) }}"
-            class="btn tab-ptk {{ $tab === 'tidak_aktif' ? 'btn-primary' : 'btn-outline-primary' }}">Tidak Aktif</a>
+            data-tab="tidak_aktif" class="btn tab-ptk {{ $tab === 'tidak_aktif' ? 'btn-primary' : 'btn-outline-primary' }}">Tidak Aktif</a>
         </div>
       </div>
       <small class="text-muted d-block mt-2">Tab Guru berisi Kepala Sekolah &amp; Guru. Pembina Ekskul adalah pelatih dari luar sekolah — terpisah dan tidak ikut rekap Guru/Tendik. PTK tidak aktif dan pensiun hanya tampil di tab Tidak Aktif; aktifkan kembali lewat menu Ubah Status.</small>
-      <form method="GET" action="{{ route('ptk.index') }}" class="row g-2 mt-2">
-        <input type="hidden" name="tab" value="{{ $tab }}">
+      <form method="GET" action="{{ route('ptk.index') }}" class="row g-2 mt-2" id="form-saring-ptk">
+        <input type="hidden" name="tab" id="saring-tab" value="{{ $tab }}">
         <div class="col-12 col-md-5">
-          <input type="search" name="cari" value="{{ $cari }}" class="form-control"
+          <input type="search" name="cari" id="saring-cari" value="{{ $cari }}" class="form-control"
             placeholder="Cari nama / NIP…" aria-label="Cari nama atau NIP">
         </div>
         @if ($isAdmin)
           <div class="col-12 col-md-4">
-            <select name="sekolah_id" class="form-select" aria-label="Saring sekolah"
-              onchange="this.form.submit()">
+            <select name="sekolah_id" id="saring-sekolah" class="form-select" aria-label="Saring sekolah">
               <option value="">Semua Sekolah</option>
               @foreach ($dataSekolah as $sekolah)
                 <option value="{{ $sekolah->id }}" @selected((string) $sekolahTerpilih === (string) $sekolah->id)>
@@ -93,9 +92,8 @@
           <button type="submit" class="btn btn-outline-primary">
             <i class="ri ri-search-line me-1"></i> Cari
           </button>
-          @if ($cari !== '' || $sekolahTerpilih)
-            <a href="{{ route('ptk.index', ['tab' => $tab]) }}" class="btn btn-outline-secondary">Reset</a>
-          @endif
+          <a href="{{ route('ptk.index', ['tab' => $tab]) }}" id="tombol-reset-ptk"
+            class="btn btn-outline-secondary {{ $cari !== '' || $sekolahTerpilih ? '' : 'd-none' }}">Reset</a>
         </div>
       </form>
     </div>
@@ -114,105 +112,13 @@
             <th class="kolom-aksi">Aksi</th>
           </tr>
         </thead>
-        <tbody>
-          @forelse ($daftarPtk as $ptk)
-            <tr>
-              <td class="kolom-nomor">{{ $loop->iteration }}</td>
-              <td class="kolom-nama">
-                <div class="d-flex align-items-center gap-2">
-                  @if ($ptk->photo)
-                    <img src="{{ route('ptk.foto', $ptk->id) }}" alt="" class="rounded-circle flex-shrink-0"
-                      style="width:38px;height:38px;object-fit:cover">
-                  @endif
-                  @if (!$ptk->photo)
-                    <span class="flex-shrink-0"
-                      style="width:38px;height:38px;border-radius:50%;background:{{ $ptk->warna_avatar }};color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:.85rem">{{ $ptk->inisial }}</span>
-                  @endif
-                  <div class="ptk-nama-teks">
-                    <span class="fw-medium">{{ $ptk->nama_lengkap ?: $ptk->nama_ptk }}</span><br>
-                    <small class="text-muted">{{ $ptk->nip ?: '-' }}<span class="d-md-none"> &middot; {{ $ptk->jenis_kelamin ?: '-' }}</span></small>
-                  </div>
-                </div>
-              </td>
-              <td class="kolom-jk">{{ $ptk->jenis_kelamin ?: '-' }}</td>
-              <td class="kolom-jabatan">
-                <span class="badge bg-label-primary">{{ $ptk->jabatan ?: '-' }}</span>
-                @foreach ((array) $ptk->peran_tambahan as $peran)
-                  <span class="badge bg-label-info">{{ $peran }}</span>
-                @endforeach
-                <br>
-                @if ($ptk->status === 'tidak_aktif')
-                  <span class="badge bg-label-secondary mt-1">Tidak Aktif</span>
-                @endif
-                @if ($ptk->status === 'pensiun')
-                  <span class="badge bg-label-warning mt-1">Pensiun</span>
-                @endif
-                @if ($ptk->status === 'aktif' || !$ptk->status)
-                  <span class="badge bg-label-success mt-1">Aktif</span>
-                @endif
-                @if ($ptk->status !== 'aktif' && $ptk->tanggal_keluar)
-                  <br><small class="text-muted">Keluar: {{ \Illuminate\Support\Carbon::parse($ptk->tanggal_keluar)->format('d/m/Y') }}</small>
-                @endif
-              </td>
-              @if ($isAdmin)
-                <td class="kolom-sekolah">
-                  @if ($ptk->sekolah)
-                    {{ $ptk->sekolah->detailTerbaru->nama_sekolah ?? $ptk->sekolah->npsn }}
-                    @if ($ptk->sekolah->detailTerbaru)
-                      ({{ $ptk->sekolah->npsn }})
-                    @endif
-                  @endif
-                  @if (!$ptk->sekolah)
-                    -
-                  @endif
-                </td>
-              @endif
-              <td class="kolom-aksi">
-                <div class="d-flex align-items-center gap-4 ptk-aksi">
-                  <a class="btn btn-icon btn-text-secondary btn-sm rounded-pill edit-data"
-                    href="{{ url('/ptk') }}/{{ $ptk->id }}/ubah" title="Ubah">
-                    <i class="icon-base ri ri-edit-box-line icon-22px"></i>
-                  </a>
-                  <button class="btn btn-icon btn-text-secondary btn-sm rounded-pill dropdown-toggle hide-arrow"
-                    data-bs-toggle="dropdown" title="Aksi lain">
-                    <i class="icon-base ri ri-more-2-line icon-22px"></i>
-                  </button>
-                  <div class="dropdown-menu dropdown-menu-end m-0">
-                    <button class="dropdown-item hapus-ptk" data-id="{{ $ptk->id }}" data-name="{{ $ptk->nama_ptk }}">
-                      <i class="icon-base ri ri-delete-bin-7-line icon-22px me-2"></i>Hapus
-                    </button>
-                    <button class="dropdown-item ubah-status" data-id="{{ $ptk->id }}" data-name="{{ $ptk->nama_ptk }}"
-                      data-status="{{ $ptk->status ?? 'aktif' }}"
-                      data-tanggal="{{ $ptk->tanggal_keluar ? \Illuminate\Support\Carbon::parse($ptk->tanggal_keluar)->format('Y-m-d') : '' }}">
-                      <i class="icon-base ri ri-user-follow-line icon-22px me-2"></i>Ubah Status
-                    </button>
-                    @if ($ptk->user_id && ($isAdmin || $ptk->jabatan !== 'Operator Sekolah'))
-                      <a href="javascript:;" class="dropdown-item reset-password" data-id="{{ $ptk->id }}"
-                        data-name="{{ $ptk->nama_ptk }}">
-                        <i class="icon-base ri ri-lock-password-line me-2"></i> Reset Password
-                      </a>
-                    @endif
-                    @if (!$ptk->user_id)
-                      <button class="dropdown-item generate-akun" data-id="{{ $ptk->id }}" data-name="{{ $ptk->nama_ptk }}">
-                        <i class="icon-base ri ri-user-add-line icon-22px me-2"></i>Generate Akun
-                      </button>
-                    @endif
-                  </div>
-                </div>
-              </td>
-            </tr>
-          @empty
-            <tr>
-              <td colspan="{{ $isAdmin ? 6 : 5 }}" class="text-center text-muted py-4">
-                Tidak ada PTK pada tab ini{{ $cari !== '' ? ' untuk pencarian "' . $cari . '"' : '' }}.
-              </td>
-            </tr>
-          @endforelse
+        <tbody id="ptk-tbody">
+          @include('content.ptk.partials.baris-tabel')
         </tbody>
       </table>
     </div>
     <div class="px-4 py-3">
-      <small class="text-muted">{{ $daftarPtk->count() }} data</small>
+      <small class="text-muted" id="ptk-jumlah">{{ $daftarPtk->count() }} data</small>
     </div>
   </div>
 
@@ -266,6 +172,133 @@
         });
       }
 
+
+      // ─── Tab, pencarian, dan saringan sekolah lewat AJAX ─────────
+      // Isi tabel diganti tanpa muat ulang; alamat tetap membawa
+      // tab/cari/sekolah_id agar muat ulang manual dan tombol
+      // kembali peramban tetap di keadaan yang sama.
+      const tbodyPtk = document.getElementById('ptk-tbody');
+      const jumlahPtk = document.getElementById('ptk-jumlah');
+      const formSaring = document.getElementById('form-saring-ptk');
+      const inputTab = document.getElementById('saring-tab');
+      const inputCari = document.getElementById('saring-cari');
+      const selectSekolah = document.getElementById('saring-sekolah');
+      const tombolReset = document.getElementById('tombol-reset-ptk');
+      let urutanMuat = 0;
+
+      function keadaanDariAlamat() {
+        const q = new URLSearchParams(window.location.search);
+        return {
+          tab: q.get('tab') || 'semua',
+          cari: q.get('cari') || '',
+          sekolah_id: q.get('sekolah_id') || ''
+        };
+      }
+
+      function alamatDariKeadaan(k) {
+        const q = new URLSearchParams();
+        q.set('tab', k.tab);
+        if (k.cari) q.set('cari', k.cari);
+        if (k.sekolah_id) q.set('sekolah_id', k.sekolah_id);
+        return window.location.pathname + '?' + q.toString();
+      }
+
+      function tampilkanKeadaan(k) {
+        inputTab.value = k.tab;
+        inputCari.value = k.cari;
+        if (selectSekolah) selectSekolah.value = k.sekolah_id;
+        document.querySelectorAll('.tab-ptk').forEach(function (el) {
+          const aktif = el.dataset.tab === k.tab;
+          el.classList.toggle('btn-primary', aktif);
+          el.classList.toggle('btn-outline-primary', !aktif);
+        });
+        tombolReset.classList.toggle('d-none', !(k.cari || k.sekolah_id));
+        tombolReset.href = alamatDariKeadaan({ tab: k.tab, cari: '', sekolah_id: '' });
+      }
+
+      async function muatPtk(k, dorongRiwayat) {
+        const urutan = ++urutanMuat;
+        const alamat = alamatDariKeadaan(k);
+        tbodyPtk.style.opacity = '.45';
+        tbodyPtk.setAttribute('aria-busy', 'true');
+        try {
+          const res = await fetch(alamat, {
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+          });
+          if (!res.ok) {
+            throw new Error('Server menjawab ' + res.status +
+              (res.status === 419 ? ' (sesi kedaluwarsa)' : '') + '.');
+          }
+          const data = await res.json();
+          if (urutan !== urutanMuat) return; // sudah ada muatan lebih baru
+          tbodyPtk.innerHTML = data.html;
+          jumlahPtk.textContent = data.jumlah + ' data';
+          tampilkanKeadaan(k);
+          if (dorongRiwayat) history.pushState(k, '', alamat);
+        } catch (error) {
+          if (urutan !== urutanMuat) return;
+          // Gagal AJAX: beri tahu sebabnya, lalu jatuh ke muat biasa
+          // agar halaman tetap bisa dipakai.
+          await Swal.fire({
+            icon: 'error',
+            title: 'Gagal Memuat Data PTK',
+            text: (error.message || 'Terjadi kesalahan jaringan.') +
+              ' Halaman akan dimuat ulang dengan cara biasa.',
+            customClass: { confirmButton: 'btn btn-primary' }
+          });
+          window.location.href = alamat;
+        } finally {
+          if (urutan === urutanMuat) {
+            tbodyPtk.style.opacity = '';
+            tbodyPtk.removeAttribute('aria-busy');
+          }
+        }
+      }
+
+      // Dipakai sesudah aksi baris berhasil: segarkan tab yang sama.
+      window.segarkanTabelPtk = function () {
+        muatPtk(keadaanDariAlamat(), false);
+      };
+
+      document.querySelectorAll('.tab-ptk').forEach(function (el) {
+        el.addEventListener('click', function (e) {
+          e.preventDefault();
+          const k = keadaanDariAlamat();
+          k.tab = el.dataset.tab;
+          k.cari = inputCari.value.trim();
+          k.sekolah_id = selectSekolah ? selectSekolah.value : '';
+          muatPtk(k, true);
+        });
+      });
+
+      formSaring.addEventListener('submit', function (e) {
+        e.preventDefault();
+        muatPtk({
+          tab: inputTab.value,
+          cari: inputCari.value.trim(),
+          sekolah_id: selectSekolah ? selectSekolah.value : ''
+        }, true);
+      });
+
+      if (selectSekolah) {
+        selectSekolah.addEventListener('change', function () {
+          muatPtk({
+            tab: inputTab.value,
+            cari: inputCari.value.trim(),
+            sekolah_id: selectSekolah.value
+          }, true);
+        });
+      }
+
+      tombolReset.addEventListener('click', function (e) {
+        e.preventDefault();
+        muatPtk({ tab: inputTab.value, cari: '', sekolah_id: '' }, true);
+      });
+
+      window.addEventListener('popstate', function () {
+        muatPtk(keadaanDariAlamat(), false);
+      });
+
       // Aksi baris: hapus, generate akun, ubah status, reset password
       document.addEventListener('click', async function(e) {
         // Tombol Hapus
@@ -311,7 +344,7 @@
                   customClass: {
                     confirmButton: 'btn btn-success'
                   }
-                }).then(() => window.location.reload());
+                }).then(() => segarkanTabelPtk());
               } catch (error) {
                 Swal.fire({
                   icon: 'error',
@@ -356,7 +389,7 @@
                   icon: 'success',
                   title: 'Berhasil',
                   html: `Username: <b>${res.data.username}</b><br>Password: <b>${res.data.password}</b>`
-                }).then(() => window.location.reload());
+                }).then(() => segarkanTabelPtk());
               } else {
                 Swal.fire('Gagal', res.message, 'error');
               }
@@ -477,7 +510,7 @@
 
           window.bootstrap?.Modal.getInstance(document.getElementById('modal-status-ptk'))?.hide();
           Swal.fire('Berhasil', data.message, 'success')
-            .then(() => window.location.reload());
+            .then(() => segarkanTabelPtk());
         } catch (error) {
           Swal.fire('Gagal', error.message, 'error');
         }
