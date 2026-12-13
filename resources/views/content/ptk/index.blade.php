@@ -12,7 +12,6 @@
 
 @section('page-style')
   <style>
-    .ptk-kepala { flex-wrap: wrap; gap: .75rem; }
     .ptk-tab-bungkus { overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none;
       -webkit-mask-image: linear-gradient(to right, black calc(100% - 2rem), transparent);
       mask-image: linear-gradient(to right, black calc(100% - 2rem), transparent); }
@@ -24,7 +23,7 @@
     .ptk-nama-teks { min-width: 0; overflow-wrap: break-word; word-break: normal; }
     .ptk-petunjuk-geser { display: none; }
     @media (max-width: 767.98px) {
-      .ptk-kepala .btn-tambah { width: 100%; }
+      .ptk-toolbar .btn-tambah { width: 100%; }
       .ptk-petunjuk-geser { display: block; }
       /* Layar sempit: tabel digeser mendatar (scroll-x) dengan lebar
          kolom tetap yang wajar, bukan dipaksa muat sampai nama
@@ -44,17 +43,32 @@
 @endsection
 
 @section('content')
-  <div class="card">
-    <div class="card-header border-bottom d-flex justify-content-between align-items-center ptk-kepala">
-      <div>
-        <h5 class="card-title mb-1">Manajemen Data PTK</h5>
-        <small class="text-muted">Guru, tenaga kependidikan, dan pembina ekskul.</small>
+  {{-- Info header, pola sama seperti Data Rombel --}}
+  <div class="row mb-4 g-4">
+    <div class="col-12">
+      <div class="card h-100">
+        <div class="card-body d-flex align-items-center gap-4 py-4">
+          <div class="avatar avatar-xl flex-shrink-0">
+            <span class="avatar-initial rounded-circle bg-label-primary">
+              <i class="icon-base ri ri-team-line ri-28px"></i>
+            </span>
+          </div>
+          <div>
+            <h4 class="mb-1">Manajemen Data PTK</h4>
+            <div class="d-flex gap-4 flex-wrap">
+              <span class="text-muted"><i class="icon-base ri ri-group-line me-1"></i><span
+                  id="info-jumlah-ptk">{{ $daftarPtk->count() }}</span> PTK</span>
+              <span class="text-muted">Guru, tenaga kependidikan, dan pembina ekskul.</span>
+            </div>
+          </div>
+        </div>
       </div>
-      <a href="{{ route('ptk.create') }}" id="tambah-ptk" class="btn btn-primary btn-tambah">
-        <i class="ri ri-add-line me-1"></i> Tambah PTK
-      </a>
     </div>
-    <div class="px-4 pt-3">
+  </div>
+
+  {{-- Toolbar: tab, lalu cari di kiri dan tambah di kanan --}}
+  <div class="card mb-4 ptk-toolbar">
+    <div class="card-body py-3">
       <div class="ptk-tab-bungkus">
         <div class="btn-group" role="group" aria-label="Tab PTK">
           <a href="{{ route('ptk.index', array_filter(['tab' => 'semua', 'cari' => $cari, 'sekolah_id' => $sekolahTerpilih])) }}"
@@ -70,15 +84,15 @@
         </div>
       </div>
       <small class="text-muted d-block mt-2">Tab Guru berisi Kepala Sekolah &amp; Guru. Pembina Ekskul adalah pelatih dari luar sekolah — terpisah dan tidak ikut rekap Guru/Tendik. PTK tidak aktif dan pensiun hanya tampil di tab Tidak Aktif; aktifkan kembali lewat menu Ubah Status.</small>
-      <form method="GET" action="{{ route('ptk.index') }}" class="row g-2 mt-2 align-items-center" id="form-saring-ptk">
-        <input type="hidden" name="tab" id="saring-tab" value="{{ $tab }}">
-        <div class="col-12 col-md-5">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mt-2">
+        <form method="GET" action="{{ route('ptk.index') }}" class="d-flex flex-wrap gap-2 align-items-center"
+          id="form-saring-ptk">
+          <input type="hidden" name="tab" id="saring-tab" value="{{ $tab }}">
           <input type="search" name="cari" id="saring-cari" value="{{ $cari }}" class="form-control form-control-sm"
-            placeholder="Cari nama / NIP…" aria-label="Cari nama atau NIP">
-        </div>
-        @if ($isAdmin)
-          <div class="col-12 col-md-4">
-            <select name="sekolah_id" id="saring-sekolah" class="form-select form-select-sm" aria-label="Saring sekolah">
+            style="max-width:220px" placeholder="Cari nama / NIP…" aria-label="Cari nama atau NIP">
+          @if ($isAdmin)
+            <select name="sekolah_id" id="saring-sekolah" class="form-select form-select-sm" style="max-width:260px"
+              aria-label="Saring sekolah">
               <option value="">Semua Sekolah</option>
               @foreach ($dataSekolah as $sekolah)
                 <option value="{{ $sekolah->id }}" @selected((string) $sekolahTerpilih === (string) $sekolah->id)>
@@ -86,18 +100,23 @@
                 </option>
               @endforeach
             </select>
-          </div>
-        @endif
-        <div class="col-12 col-md-auto">
+          @endif
           <button type="submit" class="btn btn-sm btn-outline-primary">
             <i class="ri ri-search-line me-1"></i> Cari
           </button>
           <a href="{{ route('ptk.index', ['tab' => $tab]) }}" id="tombol-reset-ptk"
             class="btn btn-sm btn-outline-secondary {{ $cari !== '' || $sekolahTerpilih ? '' : 'd-none' }}">Reset</a>
-        </div>
-      </form>
+        </form>
+        <a href="{{ route('ptk.create') }}" id="tambah-ptk" class="btn btn-primary btn-sm btn-tambah">
+          <i class="ri ri-add-line me-1"></i> Tambah PTK
+        </a>
+      </div>
     </div>
-    <small class="text-muted ptk-petunjuk-geser px-4 pt-2"><i class="ri ri-arrow-left-right-line me-1"></i>Geser tabel ke samping untuk melihat jabatan dan aksi.</small>
+  </div>
+
+  {{-- Tabel PTK --}}
+  <div class="card">
+    <small class="text-muted ptk-petunjuk-geser px-4 pt-3"><i class="ri ri-arrow-left-right-line me-1"></i>Geser tabel ke samping untuk melihat jabatan dan aksi.</small>
     <div class="ptk-tabel-bungkus mt-3">
       <table class="table table-bordered table-hover mb-0" id="tabel-ptk">
         <thead>
@@ -227,7 +246,9 @@
       function saringPtk(k, riwayat) {
         const kata = k.cari.trim().toLowerCase();
         let tampil = 0;
+        let totalPtk = 0;
         tbodyPtk.querySelectorAll('.baris-ptk').forEach(function (baris) {
+          totalPtk++;
           const cocokTab = (baris.dataset.kelompok || '').split(' ').includes(k.tab);
           const cocokCari = !kata || (baris.dataset.cari || '').includes(kata);
           const cocok = cocokTab && cocokCari;
@@ -245,6 +266,7 @@
             (k.cari ? ' untuk pencarian "' + k.cari + '"' : '') + '.';
         }
         jumlahPtk.textContent = tampil + ' data';
+        document.getElementById('info-jumlah-ptk').textContent = totalPtk;
         tampilkanKeadaan(k);
         if (riwayat === 'dorong') history.pushState(k, '', alamatDariKeadaan(k));
         if (riwayat === 'ganti') history.replaceState(k, '', alamatDariKeadaan(k));

@@ -63,12 +63,19 @@ class SekolahController extends Controller
       ]);
     }
 
+    // Ringkasan jenjang untuk kartu info kepala halaman.
+    $ringkasanJenjang = $sekolah->pluck('jenjang')
+      ->filter()
+      ->map(fn ($j) => strtoupper($j))
+      ->unique()
+      ->implode(', ') ?: '-';
+
     $semester = Semester::orderBy('kode_semester', 'desc')->get();
 
     $provinces = Province::all();
     $fiturs    = Fitur::all();
 
-    return view('content.sekolah.index', compact('sekolah', 'semester', 'provinces', 'fiturs'));
+    return view('content.sekolah.index', compact('sekolah', 'semester', 'provinces', 'fiturs', 'ringkasanJenjang'));
   }
 
   public function tabel(): JsonResponse

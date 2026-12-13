@@ -15,7 +15,6 @@
       z-index: 2000 !important;
     }
 
-    .sekolah-kepala { flex-wrap: wrap; gap: .75rem; }
     .sekolah-tabel-bungkus { overflow-x: auto; -webkit-overflow-scrolling: touch; }
     #tabel-sekolah td, #tabel-sekolah th { vertical-align: middle; }
     .sekolah-petunjuk-geser { display: none; }
@@ -34,28 +33,54 @@
       #tabel-sekolah { min-width: 820px; }
       .sekolah-petunjuk-geser { display: block; }
     }
-    @media (max-width: 767.98px) {
-      .sekolah-kepala .btn-tambah { width: 100%; }
-    }
   </style>
 @endsection
 
 @section('content')
 
-  {{-- ── TABEL ──────────────────────────────────────────────────────────────── --}}
-  <div class="card">
-    <div class="card-header border-bottom d-flex justify-content-between align-items-center sekolah-kepala">
-      <h5 class="card-title mb-0">Data Sekolah</h5>
-      <div class="d-flex gap-2 flex-wrap align-items-center">
+  {{-- Info header, pola sama seperti Data Rombel --}}
+  <div class="row mb-4 g-4">
+    <div class="col-12">
+      <div class="card h-100">
+        <div class="card-body d-flex align-items-center gap-4 py-4">
+          <div class="avatar avatar-xl flex-shrink-0">
+            <span class="avatar-initial rounded-circle bg-label-primary">
+              <i class="icon-base ri ri-school-line ri-28px"></i>
+            </span>
+          </div>
+          <div>
+            <h4 class="mb-1">Data Sekolah</h4>
+            <div class="d-flex gap-4 flex-wrap">
+              <span class="text-muted"><i class="icon-base ri ri-building-4-line me-1"></i><span
+                  id="info-jumlah-sekolah">{{ $sekolah->count() }}</span> Sekolah Terdaftar</span>
+              <span class="text-muted"><i class="icon-base ri ri-stack-line me-1"></i>Jenjang
+                {{ $ringkasanJenjang }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {{-- Toolbar: cari di kiri, tambah di kanan, seperti Data Rombel --}}
+  <div class="card mb-4">
+    <div class="card-body py-3 d-flex justify-content-between align-items-center flex-wrap gap-3">
+      <div class="d-flex gap-2 flex-wrap">
         <input type="search" id="cari-sekolah" class="form-control form-control-sm" style="max-width:220px"
           placeholder="Cari sekolah…" aria-label="Cari sekolah">
-        <button type="button" class="btn btn-primary btn-tambah add-new" data-bs-toggle="modal"
+      </div>
+      <div class="d-flex gap-3 align-items-center">
+        <button type="button" class="btn btn-primary btn-sm add-new" data-bs-toggle="modal"
           data-bs-target="#modal-form-sekolah">
           <i class="ri ri-add-line me-1"></i><span class="d-none d-sm-inline-block">Tambah Sekolah</span>
         </button>
       </div>
     </div>
-    <small class="text-muted sekolah-petunjuk-geser px-4 pt-2"><i class="ri ri-arrow-left-right-line me-1"></i>Geser tabel ke samping untuk melihat alamat dan aksi.</small>
+  </div>
+
+  {{-- ── TABEL ──────────────────────────────────────────────────────────────── --}}
+  <div class="card">
+    <small class="text-muted sekolah-petunjuk-geser px-4 pt-3"><i class="ri ri-arrow-left-right-line me-1"></i>Geser tabel ke samping untuk melihat alamat dan aksi.</small>
     <div class="sekolah-tabel-bungkus mt-3">
       <table class="table table-bordered table-hover mb-0" id="tabel-sekolah">
         <thead>
@@ -339,6 +364,7 @@
             'Tidak ada sekolah yang cocok untuk pencarian "' + inputCariSekolah.value.trim() + '".';
         }
         jumlahSekolah.textContent = tampil + ' dari ' + total + ' data';
+        document.getElementById('info-jumlah-sekolah').textContent = total;
       }
 
       inputCariSekolah.addEventListener('input', saringSekolah);
