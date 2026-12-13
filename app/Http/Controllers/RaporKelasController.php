@@ -826,6 +826,51 @@ class RaporKelasController extends Controller
     return $khusus !== '' ? $khusus : $umum;
   }
 
+  /**
+   * Simpan pesan umum sekelas + pesan khusus per siswa untuk AI
+   * dari modal persiapan (satu siswa maupun massal). Dipanggil
+   * saat Generate ditekan, sebelum AI berjalan, agar pesan tetap
+   * tersimpan walau generate gagal atau draf dibatalkan.
+   */
+  public function catatanAiSimpanPesan(Request $request, int $rombelId)
+  {
+    $this->pastikanAkses();
+    $semester = $this->semesterAktif();
+    $rombel = $this->ambilRombel($rombelId, $semester);
+    $this->pastikanWali($rombel);
+    if ($this->sudahFinalisasi($rombel)) {
+      return response()->json(['ok' => false, 'pesan' => 'Rombel ini sudah difinalisasi — catatan wali terkunci.'], 422);
+    }
+    $items = json_decode((string) $request->input('items_json', ''), true);
+    $anggota = $this->anggota($rombel)->keyBy('id');
+    DB::transaction(function () use ($request, $rombel, $anggota, $items) {
+      if ($request->has('pesan_umum')) {
+        $pesanUmum = TeksCapaian::bersihkanKalimat((string) $request->input('pesan_umum', ''));
+        RaporCatatanPesanUmum::updateOrCreate(
+          ['rombel_id' => $rombel->id, 'semester_id' => $rombel->semester_id],
+          ['sekolah_id' => $rombel->sekolah_id, 'pesan' => $pesanUmum === '' ? null : $pesanUmum]
+        );
+      }
+      foreach (is_array($items) ? $items : [] as $item) {
+        $a = $anggota->get((int) ($item['anggota_id'] ?? 0));
+        if (!$a || !array_key_exists('pesan_khusus', (array) $item)) {
+          continue;
+        }
+        $pesanKhusus = TeksCapaian::bersihkanKalimat((string) $item['pesan_khusus']);
+        RaporPelengkap::updateOrCreate(
+          ['anggota_rombel_id' => $a->id, 'semester_id' => $rombel->semester_id],
+          [
+            'sekolah_id' => $rombel->sekolah_id,
+            'siswa_id' => $a->siswa_id,
+            'pesan_khusus' => $pesanKhusus === '' ? null : $pesanKhusus,
+          ]
+        );
+      }
+    });
+
+    return response()->json(['ok' => true, 'pesan' => 'Pesan untuk AI tersimpan.']);
+  }
+
   /** Susun/rapikan catatan satu siswa dengan AI (draf, tidak menyimpan). */
   public function catatanAiSatu(Request $request, int $rombelId, int $anggotaId)
   {

@@ -37,19 +37,12 @@
           Tombol <strong>AI</strong> per siswa menyusun catatan dari data (kotak kosong) atau merapikan
           catatan yang sudah Anda tulis. Hasilnya selalu ditampilkan dulu sebagai draf dan baru
           tersimpan sesudah Anda menekan <strong>Terapkan</strong>. Nama siswa tidak dikirim ke AI.
-          <strong>Pesan khusus</strong> dan <strong>pesan umum sekelas</strong> hanya untuk AI,
-          tidak tercetak di rapor.
+          <strong>Pesan khusus</strong> per siswa dan <strong>pesan umum sekelas</strong> diisi di
+          modal yang muncul saat tombol AI ditekan — hanya untuk AI, tidak tercetak di rapor.
         </div>
       @endif
       <form method="POST" action="{{ route('rapor.kelas.pelengkap', $rombel->id) }}" class="form-simpan-ajax" id="form-catatan">
         @csrf
-        @if ($adalahWali)
-          <div class="mb-3">
-            <label class="form-label" for="pesan-umum">Pesan Umum Sekelas untuk AI <span class="text-muted">(tidak tercetak; pesan khusus per siswa menang bila keduanya ada)</span></label>
-            <textarea class="form-control form-control-sm" rows="2" maxlength="1000" name="pesan_umum" id="pesan-umum"
-              placeholder="Mis. semester ini kelas banyak mengikuti kegiatan literasi…" @if (!$bolehUbah) disabled @endif>{{ $pesanUmum }}</textarea>
-          </div>
-        @endif
         <div class="table-responsive">
           <table class="table table-sm align-middle">
             <thead>
@@ -78,10 +71,6 @@
                                 data-nama="{{ $a->siswa?->nama_siswa ?? 'siswa ini' }}"><i class="ri ri-sparkling-line"></i></button>
                       @endif
                     </div>
-                    @if ($adalahWali)
-                      <textarea class="form-control form-control-sm mt-1 pesan-khusus" rows="1" maxlength="1000" name="lengkap[{{ $a->id }}][pesan_khusus]"
-                        placeholder="Pesan khusus untuk AI (tidak tercetak), mis. semester ini sering membantu teman…" @if (!$bolehUbah) disabled @endif>{{ $pelengkap[$a->id]->pesan_khusus ?? '' }}</textarea>
-                    @endif
                   </td>
                 </tr>
               @endforeach
@@ -92,6 +81,78 @@
       </form>
     </div>
   </div>
+
+  @if ($aiAktif && $bolehUbah)
+    {{-- Modal persiapan AI massal: pesan umum di atas, pesan khusus per siswa di bawah. --}}
+    <div class="modal fade" id="modal-catatan-ai-persiapan" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title">Susun Catatan dengan AI</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+          </div>
+          <div class="modal-body">
+            <p class="text-muted">Pesan di bawah ini hanya untuk AI, tidak tercetak di rapor.
+              Pesan khusus per siswa menang atas pesan umum sekelas. Keduanya boleh dikosongkan.
+              Pesan tersimpan saat <strong>Generate</strong> ditekan.</p>
+            <div class="mb-3">
+              <label class="form-label" for="persiapan-pesan-umum"><strong>Pesan Umum Sekelas</strong></label>
+              <textarea class="form-control form-control-sm" rows="2" maxlength="1000" id="persiapan-pesan-umum"
+                placeholder="Mis. semester ini kelas banyak mengikuti kegiatan literasi…">{{ $pesanUmum }}</textarea>
+            </div>
+            <h6 class="mt-4">Pesan Khusus per Siswa</h6>
+            @foreach ($anggota as $a)
+              <div class="row g-2 align-items-start mb-2">
+                <div class="col-sm-4">
+                  <label class="form-label mb-0 pt-1" for="persiapan-khusus-{{ $a->id }}">{{ $loop->iteration }}. {{ $a->siswa?->nama_siswa ?? '-' }}</label>
+                </div>
+                <div class="col-sm-8">
+                  <textarea class="form-control form-control-sm persiapan-pesan-khusus" rows="1" maxlength="1000"
+                    id="persiapan-khusus-{{ $a->id }}" data-anggota="{{ $a->id }}"
+                    placeholder="Mis. semester ini sering membantu teman…">{{ $pelengkap[$a->id]->pesan_khusus ?? '' }}</textarea>
+                </div>
+              </div>
+            @endforeach
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+            <button type="button" class="btn btn-primary" id="btn-catatan-generate-semua"><i class="ri ri-sparkling-line me-1"></i>Generate</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {{-- Modal persiapan AI satu siswa. --}}
+    <div class="modal fade" id="modal-catatan-ai-persiapan-satu" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title">Catatan AI — <span id="persiapan-satu-nama"></span></h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+          </div>
+          <div class="modal-body">
+            <p class="text-muted">Pesan di bawah ini hanya untuk AI, tidak tercetak di rapor.
+              Pesan khusus menang atas pesan umum sekelas. Keduanya boleh dikosongkan.
+              Pesan tersimpan saat <strong>Generate</strong> ditekan.</p>
+            <div class="mb-3">
+              <label class="form-label" for="persiapan-satu-pesan-khusus"><strong>Pesan Khusus Siswa Ini</strong></label>
+              <textarea class="form-control form-control-sm" rows="2" maxlength="1000" id="persiapan-satu-pesan-khusus"
+                placeholder="Mis. baru pindah semester ini; orang tua minta ditekankan kedisiplinan…"></textarea>
+            </div>
+            <div class="mb-0">
+              <label class="form-label" for="persiapan-satu-pesan-umum"><strong>Pesan Umum Sekelas</strong></label>
+              <textarea class="form-control form-control-sm" rows="2" maxlength="1000" id="persiapan-satu-pesan-umum"
+                placeholder="Berlaku untuk semua siswa…"></textarea>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+            <button type="button" class="btn btn-primary" id="btn-catatan-generate-satu"><i class="ri ri-sparkling-line me-1"></i>Generate</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  @endif
 
   {{-- Modal hasil AI satu siswa: sebelum vs sesudah. --}}
   <div class="modal fade" id="modal-catatan-ai-satu" tabindex="-1" aria-hidden="true">
@@ -145,6 +206,7 @@
     (function () {
       var csrf = '{{ csrf_token() }}';
       var urlTerapkan = @json(route('rapor.kelas.catatan.ai_terapkan', $rombel->id));
+      var urlSimpanPesan = @json(route('rapor.kelas.catatan.ai_pesan', $rombel->id));
       function galat(pesan) { Swal.fire({ icon: 'error', title: 'Gagal', text: pesan || 'Terjadi gangguan. Coba lagi.' }); }
       function spinner() {
         Swal.fire({ title: 'Menyusun Catatan', text: 'AI sedang menyusun catatan, mohon tunggu...',
@@ -161,9 +223,28 @@
             .then(function (j) { return { ok: r.ok, status: r.status, data: j }; });
         });
       }
+      // Keadaan pesan tinggal di modal persiapan massal; modal
+      // satu siswa membaca/menulis ke tempat yang sama agar
+      // keduanya selalu sinkron tanpa memuat ulang halaman.
       function pesanUmum() {
-        var el = document.getElementById('pesan-umum');
+        var el = document.getElementById('persiapan-pesan-umum');
         return el ? el.value : '';
+      }
+      function khususDariModal(anggotaId) {
+        var el = document.querySelector('.persiapan-pesan-khusus[data-anggota="' + anggotaId + '"]');
+        return el ? el.value : '';
+      }
+      function simpanPesan(items, umum) {
+        var fd = new FormData();
+        fd.append('items_json', JSON.stringify(items));
+        fd.append('pesan_umum', umum);
+        return minta(urlSimpanPesan, fd).then(function (hasil) {
+          if (!hasil.ok || !hasil.data.ok) {
+            galat(hasil.data.pesan || hasil.data.message || 'Pesan untuk AI gagal disimpan.');
+            return false;
+          }
+          return true;
+        }).catch(function () { galat('Pesan untuk AI gagal disimpan karena gangguan jaringan.'); return false; });
       }
       function tandaiDisunting(wadah) {
         if (!wadah.querySelector('.badge-disunting')) {
@@ -193,16 +274,15 @@
       }
 
       var drafSatu = null;
-      function generateSatu(btn, paksa) {
+      function generateSatu(btn, paksa, khusus, umum) {
         var wadah = btn.closest('.baris-catatan');
         var sebelum = wadah.querySelector('.teks-catatan').value.trim();
-        var khususEl = wadah.querySelector('.pesan-khusus');
         btn.disabled = true;
         spinner();
         var fd = new FormData();
         fd.append('catatan', sebelum);
-        fd.append('pesan_khusus', khususEl ? khususEl.value : '');
-        fd.append('pesan_umum', pesanUmum());
+        fd.append('pesan_khusus', khusus);
+        fd.append('pesan_umum', umum);
         if (paksa) fd.append('paksa', '1');
         minta(btn.getAttribute('data-url'), fd).then(function (hasil) {
           btn.disabled = false;
@@ -216,7 +296,7 @@
                 showCancelButton: true,
                 confirmButtonText: 'Lanjut Susun',
                 cancelButtonText: 'Lengkapi Dulu'
-              }).then(function (pilih) { if (pilih.isConfirmed) generateSatu(btn, true); });
+              }).then(function (pilih) { if (pilih.isConfirmed) generateSatu(btn, true, khusus, umum); });
               return;
             }
             galat(hasil.data.pesan);
@@ -225,7 +305,7 @@
           drafSatu = {
             anggota_id: parseInt(wadah.getAttribute('data-anggota'), 10),
             teks: hasil.data.teks,
-            pesan_khusus: khususEl ? khususEl.value : ''
+            pesan_khusus: khusus
           };
           document.getElementById('catatan-ai-nama').textContent = btn.getAttribute('data-nama') || '';
           document.getElementById('catatan-ai-sebelum').textContent = sebelum || '(kosong — disusun dari data)';
@@ -240,9 +320,38 @@
           bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-catatan-ai-satu')).show();
         }).catch(function () { btn.disabled = false; Swal.close(); galat(); });
       }
+      var btnSatuAktif = null;
       document.querySelectorAll('.btn-catatan-ai-satu').forEach(function (btn) {
-        btn.addEventListener('click', function () { generateSatu(btn, false); });
+        btn.addEventListener('click', function () {
+          btnSatuAktif = btn;
+          var anggotaId = btn.closest('.baris-catatan').getAttribute('data-anggota');
+          document.getElementById('persiapan-satu-nama').textContent = btn.getAttribute('data-nama') || '';
+          document.getElementById('persiapan-satu-pesan-khusus').value = khususDariModal(anggotaId);
+          document.getElementById('persiapan-satu-pesan-umum').value = pesanUmum();
+          bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-catatan-ai-persiapan-satu')).show();
+        });
       });
+      var btnGenerateSatu = document.getElementById('btn-catatan-generate-satu');
+      if (btnGenerateSatu) {
+        btnGenerateSatu.addEventListener('click', function () {
+          if (!btnSatuAktif) return;
+          var btn = btnSatuAktif;
+          var anggotaId = parseInt(btn.closest('.baris-catatan').getAttribute('data-anggota'), 10);
+          var khusus = document.getElementById('persiapan-satu-pesan-khusus').value;
+          var umum = document.getElementById('persiapan-satu-pesan-umum').value;
+          // Sinkronkan kembali ke modal massal.
+          var khususMassal = document.querySelector('.persiapan-pesan-khusus[data-anggota="' + anggotaId + '"]');
+          if (khususMassal) khususMassal.value = khusus;
+          var umumMassal = document.getElementById('persiapan-pesan-umum');
+          if (umumMassal) umumMassal.value = umum;
+          bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-catatan-ai-persiapan-satu')).hide();
+          spinner();
+          simpanPesan([{ anggota_id: anggotaId, pesan_khusus: khusus }], umum).then(function (tersimpan) {
+            if (!tersimpan) { Swal.close(); return; }
+            generateSatu(btn, false, khusus, umum);
+          });
+        });
+      }
       document.getElementById('catatan-ai-terapkan').addEventListener('click', function () {
         if (!drafSatu) return;
         var btn = this;
@@ -257,58 +366,66 @@
       var btnSemua = document.getElementById('btn-catatan-ai-semua');
       if (btnSemua) {
         btnSemua.addEventListener('click', function () {
+          bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-catatan-ai-persiapan')).show();
+        });
+        document.getElementById('btn-catatan-generate-semua').addEventListener('click', function () {
           var isian = [];
           document.querySelectorAll('.baris-catatan').forEach(function (wadah) {
-            var khususEl = wadah.querySelector('.pesan-khusus');
+            var anggotaId = parseInt(wadah.getAttribute('data-anggota'), 10);
             isian.push({
-              anggota_id: parseInt(wadah.getAttribute('data-anggota'), 10),
+              anggota_id: anggotaId,
               catatan: wadah.querySelector('.teks-catatan').value,
-              pesan_khusus: khususEl ? khususEl.value : ''
+              pesan_khusus: khususDariModal(anggotaId)
             });
           });
+          var umum = pesanUmum();
+          bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-catatan-ai-persiapan')).hide();
           btnSemua.disabled = true;
           spinner();
-          var fd = new FormData();
-          fd.append('items_json', JSON.stringify(isian));
-          fd.append('pesan_umum', pesanUmum());
-          minta(@json(route('rapor.kelas.catatan.ai_semua', $rombel->id)), fd).then(function (hasil) {
-            btnSemua.disabled = false;
-            Swal.close();
-            if (!hasil.ok || !hasil.data.ok) { galat(hasil.data.pesan); return; }
-            document.getElementById('catatan-draf-pesan').textContent = hasil.data.pesan;
-            var daftar = document.getElementById('catatan-draf-daftar');
-            daftar.innerHTML = '';
-            hasil.data.items.forEach(function (item) {
-              var div = document.createElement('div');
-              div.className = 'border rounded p-3 mb-2';
-              div.innerHTML = '<div class="form-check"><input class="form-check-input cek-catatan-draf" type="checkbox" checked>' +
-                '<label class="form-check-label fw-semibold"></label></div><p class="mb-0 mt-1"></p>';
-              div.querySelector('label').textContent = item.nama;
-              if (item.pernah_disunting) {
-                var b = document.createElement('span');
-                b.className = 'badge bg-label-warning ms-2';
-                b.textContent = 'Pernah Disunting';
-                div.querySelector('label').appendChild(b);
-              }
-              if (item.kurang && item.kurang.length) {
-                var k = document.createElement('span');
-                k.className = 'badge bg-label-danger ms-2';
-                k.textContent = 'Data kurang: ' + item.kurang.join(', ');
-                div.querySelector('label').appendChild(k);
-              }
-              div.querySelector('p').textContent = item.teks;
-              var wadah = document.querySelector('.baris-catatan[data-anggota="' + item.anggota_id + '"]');
-              var khususEl = wadah ? wadah.querySelector('.pesan-khusus') : null;
-              div.querySelector('.cek-catatan-draf').dataset.item = JSON.stringify({
-                anggota_id: item.anggota_id,
-                teks: item.teks,
-                pesan_khusus: khususEl ? khususEl.value : ''
+          simpanPesan(isian.map(function (i) {
+            return { anggota_id: i.anggota_id, pesan_khusus: i.pesan_khusus };
+          }), umum).then(function (tersimpan) {
+            if (!tersimpan) { btnSemua.disabled = false; Swal.close(); return; }
+            var fd = new FormData();
+            fd.append('items_json', JSON.stringify(isian));
+            fd.append('pesan_umum', umum);
+            minta(@json(route('rapor.kelas.catatan.ai_semua', $rombel->id)), fd).then(function (hasil) {
+              btnSemua.disabled = false;
+              Swal.close();
+              if (!hasil.ok || !hasil.data.ok) { galat(hasil.data.pesan); return; }
+              document.getElementById('catatan-draf-pesan').textContent = hasil.data.pesan;
+              var daftar = document.getElementById('catatan-draf-daftar');
+              daftar.innerHTML = '';
+              hasil.data.items.forEach(function (item) {
+                var div = document.createElement('div');
+                div.className = 'border rounded p-3 mb-2';
+                div.innerHTML = '<div class="form-check"><input class="form-check-input cek-catatan-draf" type="checkbox" checked>' +
+                  '<label class="form-check-label fw-semibold"></label></div><p class="mb-0 mt-1"></p>';
+                div.querySelector('label').textContent = item.nama;
+                if (item.pernah_disunting) {
+                  var b = document.createElement('span');
+                  b.className = 'badge bg-label-warning ms-2';
+                  b.textContent = 'Pernah Disunting';
+                  div.querySelector('label').appendChild(b);
+                }
+                if (item.kurang && item.kurang.length) {
+                  var k = document.createElement('span');
+                  k.className = 'badge bg-label-danger ms-2';
+                  k.textContent = 'Data kurang: ' + item.kurang.join(', ');
+                  div.querySelector('label').appendChild(k);
+                }
+                div.querySelector('p').textContent = item.teks;
+                div.querySelector('.cek-catatan-draf').dataset.item = JSON.stringify({
+                  anggota_id: item.anggota_id,
+                  teks: item.teks,
+                  pesan_khusus: khususDariModal(item.anggota_id)
+                });
+                daftar.appendChild(div);
               });
-              daftar.appendChild(div);
-            });
-            document.getElementById('catatan-pilih-semua').checked = true;
-            bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-catatan-draf-ai')).show();
-          }).catch(function () { btnSemua.disabled = false; Swal.close(); galat(); });
+              document.getElementById('catatan-pilih-semua').checked = true;
+              bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-catatan-draf-ai')).show();
+            }).catch(function () { btnSemua.disabled = false; Swal.close(); galat(); });
+          });
         });
         document.getElementById('catatan-pilih-semua').addEventListener('change', function () {
           var cek = this.checked;

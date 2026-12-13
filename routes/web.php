@@ -558,6 +558,7 @@ Route::controller(RaporKelasController::class)
     Route::post('/kelas/{rombelId}/kehadiran/impor/pratinjau', 'pratinjauImporKehadiran')->name('rapor.kelas.kehadiran.impor.pratinjau');
     Route::post('/kelas/{rombelId}/kehadiran/impor/terapkan', 'terapkanImporKehadiran')->name('rapor.kelas.kehadiran.impor.terapkan');
     Route::get('/kelas/{rombelId}/catatan', 'catatan')->name('rapor.kelas.catatan');
+    Route::post('/kelas/{rombelId}/catatan/ai-pesan', 'catatanAiSimpanPesan')->name('rapor.kelas.catatan.ai_pesan');
     Route::post('/kelas/{rombelId}/catatan/ai-semua', 'catatanAiSemua')->name('rapor.kelas.catatan.ai_semua');
     Route::post('/kelas/{rombelId}/catatan/ai-terapkan', 'catatanAiTerapkan')->name('rapor.kelas.catatan.ai_terapkan');
     Route::post('/kelas/{rombelId}/catatan/ai/{anggotaId}', 'catatanAiSatu')->name('rapor.kelas.catatan.ai');
