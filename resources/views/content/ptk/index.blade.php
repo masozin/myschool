@@ -70,15 +70,15 @@
         </div>
       </div>
       <small class="text-muted d-block mt-2">Tab Guru berisi Kepala Sekolah &amp; Guru. Pembina Ekskul adalah pelatih dari luar sekolah — terpisah dan tidak ikut rekap Guru/Tendik. PTK tidak aktif dan pensiun hanya tampil di tab Tidak Aktif; aktifkan kembali lewat menu Ubah Status.</small>
-      <form method="GET" action="{{ route('ptk.index') }}" class="row g-2 mt-2" id="form-saring-ptk">
+      <form method="GET" action="{{ route('ptk.index') }}" class="row g-2 mt-2 align-items-center" id="form-saring-ptk">
         <input type="hidden" name="tab" id="saring-tab" value="{{ $tab }}">
         <div class="col-12 col-md-5">
-          <input type="search" name="cari" id="saring-cari" value="{{ $cari }}" class="form-control"
+          <input type="search" name="cari" id="saring-cari" value="{{ $cari }}" class="form-control form-control-sm"
             placeholder="Cari nama / NIP…" aria-label="Cari nama atau NIP">
         </div>
         @if ($isAdmin)
           <div class="col-12 col-md-4">
-            <select name="sekolah_id" id="saring-sekolah" class="form-select" aria-label="Saring sekolah">
+            <select name="sekolah_id" id="saring-sekolah" class="form-select form-select-sm" aria-label="Saring sekolah">
               <option value="">Semua Sekolah</option>
               @foreach ($dataSekolah as $sekolah)
                 <option value="{{ $sekolah->id }}" @selected((string) $sekolahTerpilih === (string) $sekolah->id)>
@@ -89,11 +89,11 @@
           </div>
         @endif
         <div class="col-12 col-md-auto">
-          <button type="submit" class="btn btn-outline-primary">
+          <button type="submit" class="btn btn-sm btn-outline-primary">
             <i class="ri ri-search-line me-1"></i> Cari
           </button>
           <a href="{{ route('ptk.index', ['tab' => $tab]) }}" id="tombol-reset-ptk"
-            class="btn btn-outline-secondary {{ $cari !== '' || $sekolahTerpilih ? '' : 'd-none' }}">Reset</a>
+            class="btn btn-sm btn-outline-secondary {{ $cari !== '' || $sekolahTerpilih ? '' : 'd-none' }}">Reset</a>
         </div>
       </form>
     </div>
@@ -118,7 +118,7 @@
       </table>
     </div>
     <div class="px-4 py-3">
-      <small class="text-muted" id="ptk-jumlah">{{ $daftarPtk->count() }} data</small>
+      <small class="text-muted" id="ptk-jumlah">{{ $jumlahTampil }} data</small>
     </div>
   </div>
 
@@ -173,10 +173,13 @@
       }
 
 
-      // ─── Tab, pencarian, dan saringan sekolah lewat AJAX ─────────
-      // Isi tabel diganti tanpa muat ulang; alamat tetap membawa
-      // tab/cari/sekolah_id agar muat ulang manual dan tombol
-      // kembali peramban tetap di keadaan yang sama.
+      // ─── Tab dan pencarian menyaring di browser ─────────────────
+      // Seluruh PTK dalam lingkup pengguna sudah termuat sekali;
+      // pindah tab dan mencari hanya menyembunyikan/menampilkan
+      // baris, tanpa permintaan server. Hanya saringan sekolah
+      // Admin yang memuat ulang data dari server. Alamat tetap
+      // membawa tab/cari/sekolah_id agar muat ulang manual dan
+      // tombol kembali peramban tetap di keadaan yang sama.
       const tbodyPtk = document.getElementById('ptk-tbody');
       const jumlahPtk = document.getElementById('ptk-jumlah');
       const formSaring = document.getElementById('form-saring-ptk');
@@ -184,6 +187,9 @@
       const inputCari = document.getElementById('saring-cari');
       const selectSekolah = document.getElementById('saring-sekolah');
       const tombolReset = document.getElementById('tombol-reset-ptk');
+      // Sekolah yang datanya sedang termuat (Admin); bila alamat
+      // berubah ke sekolah lain, data harus dimuat ulang server.
+      const sekolahTermuat = selectSekolah ? selectSekolah.value : '';
       let urutanMuat = 0;
 
       function keadaanDariAlamat() {
@@ -216,13 +222,51 @@
         tombolReset.href = alamatDariKeadaan({ tab: k.tab, cari: '', sekolah_id: '' });
       }
 
-      async function muatPtk(k, dorongRiwayat) {
+      // Saring baris yang sudah termuat: tab dari data-kelompok,
+      // pencarian dari data-cari (nama/NIP/jabatan huruf kecil).
+      function saringPtk(k, riwayat) {
+        const kata = k.cari.trim().toLowerCase();
+        let tampil = 0;
+        tbodyPtk.querySelectorAll('.baris-ptk').forEach(function (baris) {
+          const cocokTab = (baris.dataset.kelompok || '').split(' ').includes(k.tab);
+          const cocokCari = !kata || (baris.dataset.cari || '').includes(kata);
+          const cocok = cocokTab && cocokCari;
+          baris.classList.toggle('d-none', !cocok);
+          if (cocok) {
+            tampil++;
+            baris.querySelector('.kolom-nomor').textContent = tampil;
+          }
+        });
+        const barisKosong = document.getElementById('ptk-kosong');
+        if (barisKosong) {
+          barisKosong.classList.toggle('d-none', tampil > 0);
+          document.getElementById('ptk-kosong-teks').textContent =
+            'Tidak ada PTK pada tab ini' +
+            (k.cari ? ' untuk pencarian "' + k.cari + '"' : '') + '.';
+        }
+        jumlahPtk.textContent = tampil + ' data';
+        tampilkanKeadaan(k);
+        if (riwayat === 'dorong') history.pushState(k, '', alamatDariKeadaan(k));
+        if (riwayat === 'ganti') history.replaceState(k, '', alamatDariKeadaan(k));
+      }
+
+      function keadaanSekarang() {
+        return {
+          tab: inputTab.value,
+          cari: inputCari.value.trim(),
+          sekolah_id: selectSekolah ? selectSekolah.value : ''
+        };
+      }
+
+      // Dipakai sesudah aksi baris berhasil: muat segar seluruh data
+      // lingkup ini dari server, lalu terapkan lagi tab/cari aktif.
+      window.segarkanTabelPtk = async function () {
+        const k = keadaanDariAlamat();
         const urutan = ++urutanMuat;
-        const alamat = alamatDariKeadaan(k);
         tbodyPtk.style.opacity = '.45';
         tbodyPtk.setAttribute('aria-busy', 'true');
         try {
-          const res = await fetch(alamat, {
+          const res = await fetch(alamatDariKeadaan(k), {
             headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
           });
           if (!res.ok) {
@@ -230,15 +274,11 @@
               (res.status === 419 ? ' (sesi kedaluwarsa)' : '') + '.');
           }
           const data = await res.json();
-          if (urutan !== urutanMuat) return; // sudah ada muatan lebih baru
+          if (urutan !== urutanMuat) return;
           tbodyPtk.innerHTML = data.html;
-          jumlahPtk.textContent = data.jumlah + ' data';
-          tampilkanKeadaan(k);
-          if (dorongRiwayat) history.pushState(k, '', alamat);
+          saringPtk(k, null);
         } catch (error) {
           if (urutan !== urutanMuat) return;
-          // Gagal AJAX: beri tahu sebabnya, lalu jatuh ke muat biasa
-          // agar halaman tetap bisa dipakai.
           await Swal.fire({
             icon: 'error',
             title: 'Gagal Memuat Data PTK',
@@ -246,58 +286,65 @@
               ' Halaman akan dimuat ulang dengan cara biasa.',
             customClass: { confirmButton: 'btn btn-primary' }
           });
-          window.location.href = alamat;
+          window.location.reload();
         } finally {
           if (urutan === urutanMuat) {
             tbodyPtk.style.opacity = '';
             tbodyPtk.removeAttribute('aria-busy');
           }
         }
-      }
-
-      // Dipakai sesudah aksi baris berhasil: segarkan tab yang sama.
-      window.segarkanTabelPtk = function () {
-        muatPtk(keadaanDariAlamat(), false);
       };
 
       document.querySelectorAll('.tab-ptk').forEach(function (el) {
         el.addEventListener('click', function (e) {
           e.preventDefault();
-          const k = keadaanDariAlamat();
+          const k = keadaanSekarang();
           k.tab = el.dataset.tab;
-          k.cari = inputCari.value.trim();
-          k.sekolah_id = selectSekolah ? selectSekolah.value : '';
-          muatPtk(k, true);
+          saringPtk(k, 'dorong');
         });
+      });
+
+      // Mencari menyaring seketika saat mengetik; tombol Cari dan
+      // Enter tetap bekerja dan mencatat riwayat.
+      inputCari.addEventListener('input', function () {
+        saringPtk(keadaanSekarang(), 'ganti');
       });
 
       formSaring.addEventListener('submit', function (e) {
         e.preventDefault();
-        muatPtk({
-          tab: inputTab.value,
-          cari: inputCari.value.trim(),
-          sekolah_id: selectSekolah ? selectSekolah.value : ''
-        }, true);
+        saringPtk(keadaanSekarang(), 'dorong');
       });
 
+      // Ganti sekolah (Admin): data sekolah itu dimuat ulang server,
+      // tab dan pencarian yang sedang aktif tetap terbawa.
       if (selectSekolah) {
         selectSekolah.addEventListener('change', function () {
-          muatPtk({
-            tab: inputTab.value,
-            cari: inputCari.value.trim(),
-            sekolah_id: selectSekolah.value
-          }, true);
+          window.location.href = alamatDariKeadaan(keadaanSekarang());
         });
       }
 
       tombolReset.addEventListener('click', function (e) {
         e.preventDefault();
-        muatPtk({ tab: inputTab.value, cari: '', sekolah_id: '' }, true);
+        if (sekolahTermuat) {
+          // Melepas saringan sekolah berarti memuat ulang semua data.
+          window.location.href = alamatDariKeadaan(
+            { tab: inputTab.value, cari: '', sekolah_id: '' });
+          return;
+        }
+        saringPtk({ tab: inputTab.value, cari: '', sekolah_id: '' }, 'dorong');
       });
 
       window.addEventListener('popstate', function () {
-        muatPtk(keadaanDariAlamat(), false);
+        const k = keadaanDariAlamat();
+        if (k.sekolah_id !== sekolahTermuat) {
+          window.location.reload();
+          return;
+        }
+        saringPtk(k, null);
       });
+
+      // Samakan nomor urut dan jumlah dengan tab/cari dari alamat.
+      saringPtk(keadaanDariAlamat(), null);
 
       // Aksi baris: hapus, generate akun, ubah status, reset password
       document.addEventListener('click', async function(e) {

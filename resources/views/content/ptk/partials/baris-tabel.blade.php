@@ -1,5 +1,6 @@
-          @forelse ($daftarPtk as $ptk)
-            <tr>
+          @foreach ($daftarPtk as $ptk)
+            <tr class="baris-ptk {{ $ptk->tampil_awal ? '' : 'd-none' }}"
+              data-kelompok="{{ $ptk->kelompok_tab }}" data-cari="{{ $ptk->teks_cari }}">
               <td class="kolom-nomor">{{ $loop->iteration }}</td>
               <td class="kolom-nama">
                 <div class="d-flex align-items-center gap-2">
@@ -84,10 +85,9 @@
                 </div>
               </td>
             </tr>
-          @empty
-            <tr>
-              <td colspan="{{ $isAdmin ? 6 : 5 }}" class="text-center text-muted py-4">
-                Tidak ada PTK pada tab ini{{ $cari !== '' ? ' untuk pencarian "' . $cari . '"' : '' }}.
-              </td>
-            </tr>
-          @endforelse
+          @endforeach
+          <tr id="ptk-kosong" class="{{ $jumlahTampil > 0 ? 'd-none' : '' }}">
+            <td colspan="{{ $isAdmin ? 6 : 5 }}" class="text-center text-muted py-4" id="ptk-kosong-teks">
+              Tidak ada PTK pada tab ini{{ $cari !== '' ? ' untuk pencarian "' . $cari . '"' : '' }}.
+            </td>
+          </tr>

@@ -30,13 +30,11 @@ class PtkController extends Controller
     $cari = trim((string) $request->query('cari', ''));
     $sekolahTerpilih = $isAdmin ? $request->query('sekolah_id') : null;
 
-    $query = $this->queryPtkTab($tab);
-    if ($cari !== '') {
-      $query->where(fn ($q) => $q
-        ->where('nama_ptk', 'like', '%' . $cari . '%')
-        ->orWhere('nip', 'like', '%' . $cari . '%')
-        ->orWhere('jabatan', 'like', '%' . $cari . '%'));
-    }
+    // Semua PTK dalam lingkup pengguna dimuat sekali; tab dan
+    // pencarian menyaring di browser. Hanya saringan sekolah Admin
+    // yang tetap dari server, agar data sekolah lain tidak ikut
+    // terkirim. SekolahScope membatasi Operator ke sekolahnya.
+    $query = Ptk::with('sekolah.detailTerbaru');
     if ($sekolahTerpilih) {
       $query->where('sekolah_id', $sekolahTerpilih);
     }
@@ -51,21 +49,53 @@ class PtkController extends Controller
         . (count($kata) > 1 ? mb_substr(end($kata), 0, 1) : ''));
       $ptk->setAttribute('inisial', $inisial);
       $ptk->setAttribute('warna_avatar', $palet[($ptk->id ?? 0) % count($palet)]);
-    }
 
-    // Pindah tab/cari/saring sekolah lewat AJAX: kirim baris tabel
-    // saja, saringan dan wewenang sama persis dengan muat biasa.
+      // Kelompok tab sama persis dengan klasifikasi queryPtkTab():
+      // tab aktif hanya status 'aktif', Tidak Aktif status selain
+      // itu (status null tidak masuk tab mana pun, seperti SQL).
+      $kelompok = [];
+      if ($ptk->status === 'aktif') {
+        $kelompok[] = 'semua';
+        if (in_array($ptk->jabatan, ['Kepala Sekolah', 'Guru'], true)) {
+          $kelompok[] = 'guru';
+        } elseif ($ptk->jabatan === 'Pembina Ekskul') {
+          $kelompok[] = 'pembina';
+        } else {
+          $kelompok[] = 'tendik';
+        }
+      } elseif ($ptk->status !== null) {
+        $kelompok[] = 'tidak_aktif';
+      }
+      $ptk->setAttribute('kelompok_tab', implode(' ', $kelompok));
+
+      // Teks cari sama dengan saringan server sebelumnya:
+      // nama, NIP, jabatan.
+      $teksCari = mb_strtolower(trim(
+        ($ptk->nama_ptk ?? '') . ' ' . ($ptk->nip ?? '') . ' ' . ($ptk->jabatan ?? '')
+      ));
+      $ptk->setAttribute('teks_cari', $teksCari);
+
+      // Baris di luar tab/pencarian awal disembunyikan sejak render
+      // agar tidak berkedip sebelum saringan browser berjalan.
+      $tampilAwal = in_array($tab, $kelompok, true)
+        && ($cari === '' || str_contains($teksCari, mb_strtolower($cari)));
+      $ptk->setAttribute('tampil_awal', $tampilAwal);
+    }
+    $jumlahTampil = $daftarPtk->where('tampil_awal', true)->count();
+
+    // Sesudah aksi baris berhasil, browser meminta baris segar
+    // seluruh lingkup ini lalu menerapkan lagi tab/cari aktifnya.
     if ($request->ajax()) {
       return response()->json([
         'html' => view('content.ptk.partials.baris-tabel', compact(
-          'daftarPtk', 'cari', 'isAdmin'
+          'daftarPtk', 'cari', 'isAdmin', 'jumlahTampil'
         ))->render(),
         'jumlah' => $daftarPtk->count(),
       ]);
     }
 
     return view('content.ptk.index', compact(
-      'dataSekolah', 'daftarPtk', 'tab', 'cari', 'sekolahTerpilih', 'isAdmin'
+      'dataSekolah', 'daftarPtk', 'tab', 'cari', 'sekolahTerpilih', 'isAdmin', 'jumlahTampil'
     ));
   }
 
