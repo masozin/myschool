@@ -3,35 +3,126 @@
      Tautan tombol: aset APK rilis terbaru bila terbaca dari
      GitHub, selain itu halaman rilis tetapnya. --}}
 @php($rilisMobile = \App\Support\AplikasiMobile::rilisTerbaru())
-<div class="card border shadow-none {{ $kelasKartu ?? '' }}">
-  <div class="card-body">
-    <div class="d-flex align-items-start gap-3">
-      <span class="avatar avatar-md flex-shrink-0">
-        <span class="avatar-initial rounded-3 bg-label-success text-success">
-          <i class="ri ri-smartphone-line fs-4"></i>
-        </span>
+<style>
+  .kartu-aplikasi-mobile {
+    position: relative;
+    overflow: hidden;
+    border: 0;
+    border-radius: 1rem;
+    color: #fff;
+    background: linear-gradient(135deg, #696cff 0%, #5a4fcf 45%, #28c76f 130%);
+    box-shadow: 0 0.75rem 1.5rem rgba(105, 108, 255, 0.35);
+  }
+  .kartu-aplikasi-mobile::before,
+  .kartu-aplikasi-mobile::after {
+    content: '';
+    position: absolute;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.12);
+    pointer-events: none;
+  }
+  .kartu-aplikasi-mobile::before {
+    width: 220px; height: 220px;
+    top: -110px; right: -60px;
+  }
+  .kartu-aplikasi-mobile::after {
+    width: 140px; height: 140px;
+    bottom: -80px; left: 12%;
+    background: rgba(255, 255, 255, 0.08);
+  }
+  .kartu-aplikasi-mobile .isi { position: relative; z-index: 1; }
+  .kartu-aplikasi-mobile .ubin-ikon {
+    width: 64px; height: 64px;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 1.1rem;
+    font-size: 2rem; color: #fff;
+    background: rgba(255, 255, 255, 0.18);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    backdrop-filter: blur(4px);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  }
+  .kartu-aplikasi-mobile .lencana-versi {
+    background: rgba(255, 255, 255, 0.22);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    color: #fff;
+    font-weight: 600;
+  }
+  .kartu-aplikasi-mobile .fitur {
+    display: inline-flex; align-items: center; gap: 0.35rem;
+    padding: 0.3rem 0.7rem;
+    border-radius: 999px;
+    font-size: 0.78rem; font-weight: 600;
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    color: #fff;
+    white-space: nowrap;
+  }
+  .kartu-aplikasi-mobile .btn-unduh {
+    background: #fff;
+    color: #4b3fb8;
+    border: 0;
+    font-weight: 700;
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.22);
+  }
+  .kartu-aplikasi-mobile .btn-unduh:hover,
+  .kartu-aplikasi-mobile .btn-unduh:focus {
+    background: #f2f1ff;
+    color: #3d3296;
+  }
+  .kartu-aplikasi-mobile .langkah {
+    display: flex; flex-wrap: wrap; gap: 0.4rem 1.1rem;
+    margin: 0; padding: 0; list-style: none;
+    font-size: 0.8rem; color: rgba(255, 255, 255, 0.88);
+  }
+  .kartu-aplikasi-mobile .langkah li {
+    display: inline-flex; align-items: center; gap: 0.45rem;
+  }
+  .kartu-aplikasi-mobile .nomor {
+    width: 20px; height: 20px; flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 50%;
+    font-size: 0.72rem; font-weight: 700;
+    background: rgba(255, 255, 255, 0.25);
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    color: #fff;
+  }
+</style>
+<div class="card kartu-aplikasi-mobile {{ $kelasKartu ?? '' }}">
+  <div class="card-body isi p-4">
+    <div class="d-flex flex-wrap align-items-center gap-3">
+      <span class="ubin-ikon flex-shrink-0">
+        <i class="ri ri-smartphone-line"></i>
       </span>
-      <div class="flex-grow-1 min-w-0">
-        <h6 class="fw-bold mb-1">Aplikasi MySchool Mobile</h6>
-        <p class="text-muted small mb-3">
-          Absen guru dengan lokasi, presensi siswa, data siswa, dan jadwal
-          pelajaran langsung dari HP Android.
+      <div class="flex-grow-1" style="min-width: 220px;">
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+          <h5 class="fw-bold mb-0 text-white">Aplikasi MySchool Mobile</h5>
           @if ($rilisMobile && $rilisMobile['versi'] !== '')
-            <span class="badge bg-label-success rounded-pill ms-1">
+            <span class="badge rounded-pill lencana-versi">
               Versi {{ $rilisMobile['versi'] }}@if ($rilisMobile['ukuran_mb']) &bull; {{ number_format($rilisMobile['ukuran_mb'], 1, ',', '.') }} MB @endif
             </span>
           @endif
+        </div>
+        <p class="mb-0" style="color: rgba(255, 255, 255, 0.88);">
+          Semua keperluan guru dalam genggaman, langsung dari HP Android.
         </p>
-        <a href="{{ $rilisMobile['url_unduh'] ?? \App\Support\AplikasiMobile::URL_RILIS }}"
-          target="_blank" rel="noopener" class="btn btn-success btn-sm fw-semibold shadow-sm">
-          <i class="ri ri-download-2-line me-1"></i> Unduh untuk Android
-        </a>
-        <ol class="text-muted small mt-3 mb-0 ps-3">
-          <li>Unduh berkas APK-nya, lalu buka untuk memasang.</li>
-          <li>Bila diminta, izinkan pemasangan dari sumber ini.</li>
-          <li>Masuk dengan email/NIP dan kata sandi yang sama seperti di web.</li>
-        </ol>
       </div>
+      <a href="{{ $rilisMobile['url_unduh'] ?? \App\Support\AplikasiMobile::URL_RILIS }}"
+        target="_blank" rel="noopener" class="btn btn-unduh btn-lg rounded-pill px-4 flex-shrink-0">
+        <i class="ri ri-download-2-line me-1"></i> Unduh untuk Android
+      </a>
     </div>
+
+    <div class="d-flex flex-wrap gap-2 mt-3">
+      <span class="fitur"><i class="ri ri-map-pin-line"></i> Absen guru dengan lokasi</span>
+      <span class="fitur"><i class="ri ri-checkbox-circle-line"></i> Presensi siswa</span>
+      <span class="fitur"><i class="ri ri-calendar-schedule-line"></i> Jadwal pelajaran</span>
+      <span class="fitur"><i class="ri ri-fingerprint-line"></i> Kunci sidik jari</span>
+    </div>
+
+    <ol class="langkah mt-3">
+      <li><span class="nomor">1</span> Unduh berkas APK-nya, lalu buka untuk memasang.</li>
+      <li><span class="nomor">2</span> Bila diminta, izinkan pemasangan dari sumber ini.</li>
+      <li><span class="nomor">3</span> Masuk dengan email/NIP dan kata sandi yang sama seperti di web.</li>
+    </ol>
   </div>
 </div>
