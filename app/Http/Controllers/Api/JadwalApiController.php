@@ -9,6 +9,7 @@ use App\Models\Ptk;
 use App\Models\Rombel;
 use App\Models\Sekolah;
 use App\Models\Semester;
+use App\Support\InfoHariIni;
 use Illuminate\Http\Request;
 
 /**
@@ -419,6 +420,87 @@ class JadwalApiController extends Controller
         'tingkat' => $rombel->tingkat,
         'wali_kelas' => $rombel->ptk?->nama_lengkap,
       ],
+      'hari' => $hari,
+    ]);
+  }
+
+  /**
+   * Data pengingat notifikasi lokal aplikasi mobile untuk
+   * 14 hari ke depan (hari ini termasuk): jadwal mengajar
+   * guru bertanggal (hari libur mingguan + libur Kalender
+   * Pendidikan dikosongkan), PTK yang berulang tahun, dan
+   * kegiatan Kalender Pendidikan yang MULAI pada tanggal itu
+   * (untuk pengingat sehari sebelumnya + pagi harinya).
+   * Aplikasi menjadwalkan notifikasinya sendiri di HP;
+   * endpoint ini hanya sumber datanya, penjaga sama dengan
+   * endpoint jadwal lain (auth:sanctum, konteks PTK login).
+   */
+  public function pengingat(Request $request)
+  {
+    ['ptk' => $ptk, 'sekolah' => $sekolah, 'semester' => $semester] = $this->konteks($request);
+
+    $namaHari = self::HARI + [7 => 'Minggu'];
+    $liburMingguan = $sekolah?->detailTerbaru?->libur_mingguan;
+    if (!is_array($liburMingguan) || $liburMingguan === []) {
+      $liburMingguan = ['Minggu'];
+    }
+
+    $hari = [];
+    for ($geser = 0; $geser < 14; $geser++) {
+      $tanggal = now()->startOfDay()->addDays($geser);
+      $nomor = (int) $tanggal->dayOfWeekIso; // 1=Senin .. 7=Minggu
+      $nama = $namaHari[$nomor];
+
+      $kaldik = InfoHariIni::kaldikPada($tanggal);
+      $liburKaldik = $kaldik->first(fn($k) => (bool) $k->is_libur);
+      $libur = in_array($nama, $liburMingguan, true) || $liburKaldik !== null;
+
+      $jadwal = [];
+      if (!$libur && $ptk && $sekolah && $semester && $nomor <= 6) {
+        $jadwal = $this->blokGuruHari($sekolah, $semester->id, (int) $ptk->id, $nomor);
+      }
+
+      $ulangTahun = InfoHariIni::ulangTahunPada($tanggal, $sekolah?->id)
+        ->map(function ($p) use ($tanggal, $ptk) {
+          $saya = $ptk && (int) $ptk->id === (int) $p->id;
+          return [
+            'id' => $p->id,
+            'nama' => $p->nama_lengkap,
+            'jabatan' => $p->jabatan,
+            'usia' => InfoHariIni::usiaPada($p, $tanggal),
+            'saya' => $saya,
+            'ucapan_judul' => $saya
+              ? InfoHariIni::ucapanUntuk($p, $tanggal)['judul']
+              : null,
+          ];
+        })->values();
+
+      // Kegiatan yang mulai pada tanggal ini saja — kegiatan
+      // berhari-hari cukup diingatkan sekali di awalnya.
+      $kegiatan = $kaldik
+        ->filter(fn($k) => $k->tanggal_mulai?->isSameDay($tanggal))
+        ->map(fn($k) => [
+          'kegiatan' => $k->kegiatan,
+          'jenis' => $k->jenis,
+          'is_libur' => (bool) $k->is_libur,
+          'tanggal_mulai' => $k->tanggal_mulai?->format('Y-m-d'),
+          'tanggal_selesai' => $k->tanggal_selesai?->format('Y-m-d'),
+        ])->values();
+
+      $hari[] = [
+        'tanggal' => $tanggal->format('Y-m-d'),
+        'nama_hari' => $nama,
+        'libur' => $libur,
+        'nama_libur' => $liburKaldik?->kegiatan
+          ?? (in_array($nama, $liburMingguan, true) ? 'Libur mingguan' : null),
+        'jadwal' => $jadwal,
+        'ulang_tahun' => $ulangTahun,
+        'kegiatan' => $kegiatan,
+      ];
+    }
+
+    return response()->json([
+      'tanggal' => now()->format('Y-m-d'),
       'hari' => $hari,
     ]);
   }

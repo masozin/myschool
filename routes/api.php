@@ -98,6 +98,7 @@ Route::middleware('auth:sanctum')->group(function () {
   Route::get('/info-hari-ini', [InfoApiController::class, 'hariIni']);
 
   Route::get('/jadwal/hari-ini', [JadwalApiController::class, 'hariIni']);
+  Route::get('/pengingat', [JadwalApiController::class, 'pengingat']);
   Route::get('/jadwal/saya', [JadwalApiController::class, 'jadwalSaya']);
   Route::get('/jadwal/rombel', [JadwalApiController::class, 'daftarRombel']);
   Route::get('/jadwal/rombel/{id}', [JadwalApiController::class, 'jadwalRombel'])->whereNumber('id');
