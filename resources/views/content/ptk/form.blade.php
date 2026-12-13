@@ -18,7 +18,7 @@
   {{-- ── Kepala Halaman ─────────────────────────────────────────── --}}
   <div class="d-flex align-items-center gap-3 flex-wrap mb-4">
     <a href="{{ route('ptk.index') }}" class="btn btn-icon btn-outline-secondary rounded-pill" title="Kembali ke daftar PTK">
-      <i class="ri-arrow-left-line"></i>
+      <i class="ri ri-arrow-left-line"></i>
     </a>
     <div>
       <h4 class="mb-0">{{ $modeUbah ? 'Ubah PTK' : 'Tambah PTK' }}</h4>
@@ -36,7 +36,7 @@
     {{-- ── Kartu Data Pribadi ───────────────────────────────────── --}}
     <div class="card mb-4">
       <div class="card-header">
-        <h5 class="card-title mb-0"><i class="ri-user-line me-2"></i>Data Pribadi</h5>
+        <h5 class="card-title mb-0"><i class="ri ri-user-line me-2"></i>Data Pribadi</h5>
       </div>
       <div class="card-body">
         <div class="mb-4">
@@ -123,7 +123,7 @@
     {{-- ── Kartu Kepegawaian ────────────────────────────────────── --}}
     <div class="card mb-4">
       <div class="card-header">
-        <h5 class="card-title mb-0"><i class="ri-briefcase-line me-2"></i>Kepegawaian</h5>
+        <h5 class="card-title mb-0"><i class="ri ri-briefcase-line me-2"></i>Kepegawaian</h5>
       </div>
       <div class="card-body">
         <div class="row">
@@ -204,7 +204,7 @@
     {{-- ── Kartu Rekening untuk SPJ ─────────────────────────────── --}}
     <div class="card mb-4">
       <div class="card-header">
-        <h5 class="card-title mb-0"><i class="ri-bank-card-line me-2"></i>Rekening untuk SPJ</h5>
+        <h5 class="card-title mb-0"><i class="ri ri-bank-card-line me-2"></i>Rekening untuk SPJ</h5>
       </div>
       <div class="card-body">
         <div class="row">
@@ -230,7 +230,7 @@
     {{-- ── Kartu Riwayat Kepangkatan ────────────────────────────── --}}
     <div class="card mb-4">
       <div class="card-header">
-        <h5 class="card-title mb-0"><i class="ri-award-line me-2"></i>Riwayat Kepangkatan</h5>
+        <h5 class="card-title mb-0"><i class="ri ri-award-line me-2"></i>Riwayat Kepangkatan</h5>
       </div>
       <div class="card-body">
         @if ($modeUbah)
@@ -279,7 +279,7 @@
             </div>
           </div>
           <button type="button" id="btn-tambah-pangkat" class="btn btn-outline-primary btn-sm mt-3">
-            <i class="ri-add-line me-1"></i> Tambah Riwayat
+            <i class="ri ri-add-line me-1"></i> Tambah Riwayat
           </button>
           <small class="text-muted d-block mt-2">Pangkat/golongan yang berlaku adalah entri dengan TMT
             terbaru — dipakai untuk daftar penerima SPJ.</small>
@@ -296,7 +296,7 @@
       <div class="card-body d-flex justify-content-end gap-2 flex-wrap">
         <a href="{{ route('ptk.index') }}" class="btn btn-outline-secondary">Batal</a>
         <button type="submit" id="submit" class="btn btn-primary">
-          <i class="ri-save-line me-1"></i> Simpan PTK
+          <i class="ri ri-save-line me-1"></i> Simpan PTK
         </button>
       </div>
     </div>

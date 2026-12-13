@@ -4,9 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\JawabAjax;
 
+use App\Models\AiPengaturan;
 use App\Models\Pengampu;
 use App\Models\Presensi;
 use App\Models\Ptk;
+use App\Models\RaporCatatanPesanUmum;
 use App\Models\RaporEkskul;
 use App\Models\RaporKokurikuler;
 use App\Models\RaporKokurikulerNarasi;
@@ -22,6 +24,7 @@ use App\Models\Rombel;
 use App\Models\RombelAnggota;
 use App\Models\Sekolah;
 use App\Models\Semester;
+use App\Support\GeminiAi;
 use App\Support\TeksCapaian;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -532,10 +535,14 @@ class RaporKelasController extends Controller
     $this->pastikanAkses();
     $semester = $this->semesterAktif();
     $rombel = $this->ambilRombel($rombelId, $semester);
-    $bolehUbah = $this->adalahWali($rombel) && !$this->sudahFinalisasi($rombel);
+    $adalahWali = $this->adalahWali($rombel);
+    $bolehUbah = $adalahWali && !$this->sudahFinalisasi($rombel);
+    $aiAktif = AiPengaturan::ambil($rombel->sekolah_id)?->siap() ?? false;
+    $pesanUmum = RaporCatatanPesanUmum::where('rombel_id', $rombel->id)
+      ->where('semester_id', $rombel->semester_id)->value('pesan') ?? '';
 
     return view('content.rapor.kelas-catatan', array_merge(
-      compact('semester', 'rombel', 'bolehUbah'),
+      compact('semester', 'rombel', 'bolehUbah', 'adalahWali', 'aiAktif', 'pesanUmum'),
       $this->konteksPelengkap($rombel)
     ));
   }
@@ -586,8 +593,10 @@ class RaporKelasController extends Controller
       return $this->jawabAjax($request, false, 'Rombel ini sudah difinalisasi — kehadiran, catatan, dan keputusan kenaikan/kelulusan tidak dapat diubah lagi. Minta Admin/Operator membuka kunci finalisasi lewat Rapor Kelas bila perlu mengubahnya.');
     }
     $anggota = $this->anggota($rombel)->keyBy('id');
+    $pelengkapLama = RaporPelengkap::whereIn('anggota_rombel_id', $anggota->keys()->all())
+      ->where('semester_id', $rombel->semester_id)->get()->keyBy('anggota_rombel_id');
 
-    DB::transaction(function () use ($request, $rombel, $anggota) {
+    DB::transaction(function () use ($request, $rombel, $anggota, $pelengkapLama) {
       foreach ((array) $request->input('lengkap', []) as $anggotaId => $isi) {
         $a = $anggota->get((int) $anggotaId);
         if (!$a || !is_array($isi)) {
@@ -601,6 +610,18 @@ class RaporKelasController extends Controller
         if (array_key_exists('catatan', $isi)) {
           $catatanBersih = TeksCapaian::bersihkanKalimat((string) $isi['catatan']);
           $nilai['catatan_wali'] = $catatanBersih === '' ? null : $catatanBersih;
+          // Simpan manual yang MENGUBAH teks menjadikan catatan
+          // manual murni lagi: penanda AI dan Nilai Berubah
+          // gugur. Teks yang sama tidak menyentuh penanda.
+          $lama = $pelengkapLama[$a->id] ?? null;
+          if ($catatanBersih !== trim((string) ($lama->catatan_wali ?? ''))) {
+            $nilai['catatan_ai'] = false;
+            $nilai['catatan_nilai_berubah'] = false;
+          }
+        }
+        if (array_key_exists('pesan_khusus', $isi)) {
+          $pesanKhusus = TeksCapaian::bersihkanKalimat((string) $isi['pesan_khusus']);
+          $nilai['pesan_khusus'] = $pesanKhusus === '' ? null : $pesanKhusus;
         }
         if (array_key_exists('kenaikan_status', $isi)) {
           $nilai['kenaikan_status'] = $teks($isi['kenaikan_status']);
@@ -627,7 +648,374 @@ class RaporKelasController extends Controller
       }
     });
 
+    // Pesan umum sekelas untuk AI hanya dikirim halaman
+    // Catatan Wali Kelas; halaman pelengkap lain tidak
+    // menyentuhnya.
+    if ($request->has('pesan_umum')) {
+      $pesanUmum = TeksCapaian::bersihkanKalimat((string) $request->input('pesan_umum', ''));
+      RaporCatatanPesanUmum::updateOrCreate(
+        ['rombel_id' => $rombel->id, 'semester_id' => $rombel->semester_id],
+        ['sekolah_id' => $rombel->sekolah_id, 'pesan' => $pesanUmum === '' ? null : $pesanUmum]
+      );
+    }
+
     return $this->jawabAjax($request, true, 'Pelengkap rapor disimpan.');
+  }
+
+  // ── AI CATATAN WALI KELAS (keputusan pemilik 2026-12-13) ──────
+  // Dua mode: kotak kosong disusun dari data, catatan manual
+  // dirapikan. Hasil hanya draf (modal sebelum vs sesudah /
+  // modal draf massal); tersimpan hanya lewat Terapkan.
+  // Nama siswa tidak dikirim ke AI.
+
+  private function aiCatatanSiap(Rombel $rombel)
+  {
+    $ai = AiPengaturan::ambil($rombel->sekolah_id);
+
+    return $ai && $ai->siap() ? $ai : null;
+  }
+
+  /**
+   * Fakta satu siswa untuk AI + kelengkapannya.
+   * Inti (nilai akhir/deskripsi capaian + kehadiran) kosong =
+   * generate ditolak. Pelengkap (ekskul, narasi koku, status
+   * kenaikan semester genap) kosong = peringatan, wali yang
+   * memutuskan lanjut.
+   *
+   * @return array{fakta: string, inti_kurang: array, pelengkap_kurang: array}
+   */
+  private function faktaCatatanSiswa(Rombel $rombel, $semester, $a, array $konteks): array
+  {
+    $pel = $konteks['pelengkap'][$a->id] ?? null;
+    $baris = [];
+    $baris[] = '- Kelas: tingkat ' . $rombel->tingkat . ' (' . $rombel->nama_rombel . '), semester '
+      . strtolower((string) ($semester->semester ?? '')) . ' ' . ($semester->tahun_pelajaran ?? '');
+
+    // Gambaran nilai akhir (nama mapel saja untuk terkuat/perlu penguatan).
+    $nilaiRows = $konteks['nilaiAkhir'][$a->id] ?? [];
+    $intiKurang = [];
+    if ($nilaiRows === []) {
+      $intiKurang[] = 'nilai akhir dan deskripsi capaian';
+    } else {
+      $rata = array_sum(array_column($nilaiRows, 'nilai')) / count($nilaiRows);
+      $tuntas = 0;
+      $perlu = [];
+      foreach ($nilaiRows as $n) {
+        if ($n['perlu_penguatan']) {
+          $perlu[] = $n['mapel'];
+        } else {
+          $tuntas++;
+        }
+      }
+      $urut = $nilaiRows;
+      usort($urut, fn ($x, $y) => $y['nilai'] <=> $x['nilai']);
+      $terkuat = array_column(array_slice($urut, 0, 2), 'mapel');
+      $baris[] = '- Rata-rata nilai akhir: ' . number_format($rata, 1, ',', '.')
+        . ' dari ' . count($nilaiRows) . ' mata pelajaran, ' . $tuntas . ' tuntas';
+      $baris[] = '- Mata pelajaran terkuat: ' . implode(', ', $terkuat);
+      $baris[] = '- Mata pelajaran perlu penguatan: ' . ($perlu !== [] ? implode(', ', $perlu) : 'tidak ada');
+    }
+
+    // Kehadiran: timpaan wali menang atas hitungan presensi.
+    $hitung = $konteks['hadirHitung'][$a->id] ?? ['sakit' => 0, 'izin' => 0, 'alpa' => 0];
+    $adaTimpaan = $pel && ($pel->hadir_sakit !== null || $pel->hadir_izin !== null || $pel->hadir_alpa !== null);
+    $adaPresensi = isset($konteks['adaPresensiSiswa'][$a->siswa_id]);
+    if (!$adaTimpaan && !$adaPresensi) {
+      $intiKurang[] = 'kehadiran';
+    } else {
+      $sakit = $pel?->hadir_sakit !== null ? (int) $pel->hadir_sakit : $hitung['sakit'];
+      $izin = $pel?->hadir_izin !== null ? (int) $pel->hadir_izin : $hitung['izin'];
+      $alpa = $pel?->hadir_alpa !== null ? (int) $pel->hadir_alpa : $hitung['alpa'];
+      $baris[] = "- Kehadiran semester ini: sakit {$sakit} hari, izin {$izin} hari, tanpa keterangan {$alpa} hari";
+    }
+
+    $pelengkapKurang = [];
+    $ekskul = $konteks['ekskul'][$a->id] ?? [];
+    if ($ekskul === []) {
+      $pelengkapKurang[] = 'ekstrakurikuler';
+    } else {
+      foreach ($ekskul as $e) {
+        $baris[] = '- Ekstrakurikuler: ' . $e;
+      }
+    }
+
+    $narasi = trim((string) ($konteks['narasiKoku'][$a->id] ?? ''));
+    if ($narasi === '') {
+      $pelengkapKurang[] = 'deskripsi kokurikuler';
+    } else {
+      $baris[] = '- Ringkasan kokurikuler: ' . $narasi;
+    }
+
+    if (strtolower((string) ($semester->semester ?? '')) === 'genap') {
+      $status = trim((string) ($pel->kenaikan_status ?? ''));
+      $label = ['naik' => 'naik kelas', 'tidak_naik' => 'tidak naik kelas',
+        'lulus' => 'lulus', 'tidak_lulus' => 'tidak lulus'][$status] ?? null;
+      if ($label === null) {
+        $pelengkapKurang[] = 'status kenaikan/kelulusan';
+      } else {
+        $baris[] = '- Keputusan akhir semester: ' . $label;
+      }
+    }
+
+    return [
+      'fakta' => implode("\n", $baris),
+      'inti_kurang' => $intiKurang,
+      'pelengkap_kurang' => $pelengkapKurang,
+    ];
+  }
+
+  /** Data bersama fakta catatan satu rombel (nilai, ekskul, koku, presensi). */
+  private function konteksFaktaCatatan(Rombel $rombel, $anggota): array
+  {
+    $anggotaIds = $anggota->pluck('id')->all();
+    $nilaiAkhir = [];
+    foreach (RaporNilaiAkhir::with('mapelMaster')
+      ->whereIn('anggota_rombel_id', $anggotaIds)
+      ->where('semester_id', $rombel->semester_id)
+      ->whereNotNull('nilai_akhir')->get() as $n) {
+      // Baris tanpa deskripsi capaian sama sekali tidak ikut
+      // gambaran: nilainya belum bisa diceritakan.
+      if (trim((string) $n->deskripsi_tertinggi) === '' && trim((string) $n->deskripsi_terendah) === '') {
+        continue;
+      }
+      $nilaiAkhir[$n->anggota_rombel_id][] = [
+        'mapel' => $n->mapelMaster?->nama ?? 'Mata pelajaran',
+        'nilai' => (float) $n->nilai_akhir,
+        'perlu_penguatan' => trim((string) $n->deskripsi_terendah) !== '',
+      ];
+    }
+
+    $ekskul = [];
+    foreach (RaporNilaiEkskul::with('ekskul')
+      ->whereIn('anggota_rombel_id', $anggotaIds)
+      ->where('semester_id', $rombel->semester_id)->get() as $ne) {
+      $predikat = RaporNilaiEkskul::PREDIKAT[$ne->predikat] ?? trim((string) $ne->predikat);
+      $ekskul[$ne->anggota_rombel_id][] = ($ne->ekskul?->nama ?? 'Ekstrakurikuler')
+        . ($predikat !== '' ? ' (predikat ' . $predikat . ')' : '');
+    }
+
+    $narasiKoku = RaporKokurikulerNarasi::whereIn('anggota_rombel_id', $anggotaIds)
+      ->where('semester_id', $rombel->semester_id)
+      ->pluck('narasi', 'anggota_rombel_id')->all();
+
+    $adaPresensiSiswa = Presensi::whereIn('siswa_id', $anggota->pluck('siswa_id')->all())
+      ->where('semester_id', $rombel->semester_id)
+      ->distinct()->pluck('siswa_id')->flip()->all();
+
+    return compact('nilaiAkhir', 'ekskul', 'narasiKoku', 'adaPresensiSiswa');
+  }
+
+  /** Penjaga bersama endpoint AI catatan: wali + belum finalisasi + AI siap. */
+  private function penjagaAiCatatan(Rombel $rombel)
+  {
+    $this->pastikanWali($rombel);
+    if ($this->sudahFinalisasi($rombel)) {
+      return [null, response()->json(['ok' => false, 'pesan' => 'Rombel ini sudah difinalisasi — catatan wali terkunci.'], 422)];
+    }
+    $ai = $this->aiCatatanSiap($rombel);
+    if (!$ai) {
+      return [null, response()->json(['ok' => false, 'pesan' => 'AI belum diaktifkan untuk sekolah ini. Hubungi Admin/Operator.'], 422)];
+    }
+
+    return [$ai, null];
+  }
+
+  /** Pesan khusus efektif: per siswa menang atas pesan umum sekelas. */
+  private function pesanKhususEfektif(string $khusus, string $umum): string
+  {
+    return $khusus !== '' ? $khusus : $umum;
+  }
+
+  /** Susun/rapikan catatan satu siswa dengan AI (draf, tidak menyimpan). */
+  public function catatanAiSatu(Request $request, int $rombelId, int $anggotaId)
+  {
+    $this->pastikanAkses();
+    $semester = $this->semesterAktif();
+    $rombel = $this->ambilRombel($rombelId, $semester);
+    [$ai, $tolak] = $this->penjagaAiCatatan($rombel);
+    if ($tolak) {
+      return $tolak;
+    }
+    $konteks = $this->konteksPelengkap($rombel);
+    $a = $konteks['anggota']->firstWhere('id', $anggotaId);
+    abort_if(!$a, 404);
+    $konteks += $this->konteksFaktaCatatan($rombel, $konteks['anggota']);
+    $fakta = $this->faktaCatatanSiswa($rombel, $semester, $a, $konteks);
+    if ($fakta['inti_kurang'] !== []) {
+      return response()->json(['ok' => false, 'pesan' =>
+        'Catatan belum bisa disusun AI: data inti ' . implode(' dan ', $fakta['inti_kurang'])
+        . ' siswa ini belum ada. Lengkapi dulu, lalu coba lagi.'], 422);
+    }
+    if ($fakta['pelengkap_kurang'] !== [] && !$request->boolean('paksa')) {
+      return response()->json([
+        'ok' => false,
+        'perlu_konfirmasi' => true,
+        'kurang' => $fakta['pelengkap_kurang'],
+        'pesan' => 'Data pelengkap belum lengkap: ' . implode(', ', $fakta['pelengkap_kurang'])
+          . ' belum ada. Catatan tetap bisa disusun dari data yang ada.',
+      ], 422);
+    }
+    $catatanManual = TeksCapaian::bersihkanKalimat((string) $request->input('catatan', ''));
+    $pesan = $this->pesanKhususEfektif(
+      TeksCapaian::bersihkanKalimat((string) $request->input('pesan_khusus', '')),
+      TeksCapaian::bersihkanKalimat((string) $request->input('pesan_umum', ''))
+    );
+    try {
+      $hasil = GeminiAi::susunCatatanWali($ai->kunci_api, $ai->model, $fakta['fakta'], $catatanManual, $pesan);
+    } catch (\Throwable $e) {
+      return response()->json(['ok' => false, 'pesan' => $e->getMessage()], 422);
+    }
+    if ($hasil === '') {
+      return response()->json(['ok' => false, 'pesan' => 'AI tidak memberi hasil yang terbaca. Coba lagi.'], 422);
+    }
+
+    return response()->json([
+      'ok' => true,
+      'pesan' => 'Draf AI siap — periksa, lalu tekan Terapkan.',
+      'teks' => $hasil,
+      'kurang' => $fakta['pelengkap_kurang'],
+    ]);
+  }
+
+  /** Susun/rapikan catatan seluruh siswa rombel (draf modal). */
+  public function catatanAiSemua(Request $request, int $rombelId)
+  {
+    $this->pastikanAkses();
+    $semester = $this->semesterAktif();
+    $rombel = $this->ambilRombel($rombelId, $semester);
+    [$ai, $tolak] = $this->penjagaAiCatatan($rombel);
+    if ($tolak) {
+      return $tolak;
+    }
+    $mentah = (string) $request->input('items_json', '');
+    $isian = json_decode($mentah, true);
+    $isianPerAnggota = [];
+    if (is_array($isian)) {
+      foreach ($isian as $baris) {
+        if (is_array($baris) && isset($baris['anggota_id'])) {
+          $isianPerAnggota[(int) $baris['anggota_id']] = $baris;
+        }
+      }
+    }
+    $pesanUmum = TeksCapaian::bersihkanKalimat((string) $request->input('pesan_umum', ''));
+    $konteks = $this->konteksPelengkap($rombel);
+    $konteks += $this->konteksFaktaCatatan($rombel, $konteks['anggota']);
+
+    $items = [];
+    $infoPerAnggota = [];
+    $dilewatiInti = [];
+    foreach ($konteks['anggota'] as $a) {
+      $fakta = $this->faktaCatatanSiswa($rombel, $semester, $a, $konteks);
+      if ($fakta['inti_kurang'] !== []) {
+        $dilewatiInti[] = ($a->siswa?->nama_siswa ?? 'Siswa')
+          . ' (' . implode(' dan ', $fakta['inti_kurang']) . ' belum ada)';
+        continue;
+      }
+      $isi = $isianPerAnggota[$a->id] ?? [];
+      $catatanManual = TeksCapaian::bersihkanKalimat((string) ($isi['catatan']
+        ?? $konteks['pelengkap'][$a->id]->catatan_wali ?? ''));
+      $pesan = $this->pesanKhususEfektif(
+        TeksCapaian::bersihkanKalimat((string) ($isi['pesan_khusus']
+          ?? $konteks['pelengkap'][$a->id]->pesan_khusus ?? '')),
+        $pesanUmum
+      );
+      $items[(int) $a->id] = [$fakta['fakta'], $catatanManual, $pesan];
+      $infoPerAnggota[$a->id] = [
+        'nama' => $a->siswa?->nama_siswa ?? '-',
+        'kurang' => $fakta['pelengkap_kurang'],
+        'pernah_disunting' => $catatanManual !== '',
+      ];
+    }
+    if ($items === []) {
+      return response()->json(['ok' => false, 'pesan' =>
+        'Tidak ada siswa yang bisa disusun catatannya: data inti semua siswa belum lengkap.'], 422);
+    }
+    try {
+      $hasil = GeminiAi::susunCatatanWaliBanyak($ai->kunci_api, $ai->model, $items);
+    } catch (\Throwable $e) {
+      return response()->json(['ok' => false, 'pesan' => $e->getMessage()], 422);
+    }
+    $draf = [];
+    foreach ($hasil as $anggotaId => $teks) {
+      $draf[] = [
+        'anggota_id' => $anggotaId,
+        'nama' => $infoPerAnggota[$anggotaId]['nama'],
+        'teks' => $teks,
+        'kurang' => $infoPerAnggota[$anggotaId]['kurang'],
+        'pernah_disunting' => $infoPerAnggota[$anggotaId]['pernah_disunting'],
+      ];
+    }
+    if ($draf === []) {
+      return response()->json(['ok' => false, 'pesan' => 'AI tidak memberi hasil yang terbaca. Coba lagi.'], 422);
+    }
+
+    return response()->json([
+      'ok' => true,
+      'pesan' => 'Draf AI untuk ' . count($draf) . ' siswa siap. Pilih yang ingin diterapkan.'
+        . ($dilewatiInti !== []
+          ? ' Dilewati karena data inti belum lengkap: ' . implode('; ', $dilewatiInti) . '.'
+          : ''),
+      'items' => $draf,
+    ]);
+  }
+
+  /** Terapkan draf AI terpilih (items_json) sebagai catatan wali berpenanda AI. */
+  public function catatanAiTerapkan(Request $request, int $rombelId)
+  {
+    $this->pastikanAkses();
+    $semester = $this->semesterAktif();
+    $rombel = $this->ambilRombel($rombelId, $semester);
+    $this->pastikanWali($rombel);
+    if ($this->sudahFinalisasi($rombel)) {
+      return response()->json(['ok' => false, 'pesan' => 'Rombel ini sudah difinalisasi — catatan wali terkunci.'], 422);
+    }
+    $mentah = (string) $request->input('items_json', '');
+    $items = json_decode($mentah, true);
+    if (!is_array($items) || $items === []) {
+      return response()->json(['ok' => false, 'pesan' =>
+        'Daftar terpilih tidak terbaca (diterima ' . strlen($mentah) . ' karakter). Coba lagi.'], 422);
+    }
+    $anggota = $this->anggota($rombel)->keyBy('id');
+    $tersimpan = 0;
+    $diterapkan = [];
+    DB::transaction(function () use ($items, $rombel, $anggota, &$tersimpan, &$diterapkan) {
+      foreach ($items as $item) {
+        $a = $anggota->get((int) ($item['anggota_id'] ?? 0));
+        if (!$a) {
+          continue;
+        }
+        $teks = TeksCapaian::bersihkanKalimat((string) ($item['teks'] ?? ''));
+        if ($teks === '') {
+          continue;
+        }
+        $nilai = [
+          'sekolah_id' => $rombel->sekolah_id,
+          'siswa_id' => $a->siswa_id,
+          'catatan_wali' => $teks,
+          'catatan_ai' => true,
+          'catatan_nilai_berubah' => false,
+        ];
+        if (array_key_exists('pesan_khusus', (array) $item)) {
+          $pesanKhusus = TeksCapaian::bersihkanKalimat((string) $item['pesan_khusus']);
+          $nilai['pesan_khusus'] = $pesanKhusus === '' ? null : $pesanKhusus;
+        }
+        RaporPelengkap::updateOrCreate(
+          ['anggota_rombel_id' => $a->id, 'semester_id' => $rombel->semester_id],
+          $nilai
+        );
+        $tersimpan++;
+        $diterapkan[] = ['anggota_id' => (int) $a->id, 'teks' => $teks];
+      }
+    });
+    if ($tersimpan === 0) {
+      return response()->json(['ok' => false, 'pesan' => 'Tidak ada catatan yang diterapkan.'], 422);
+    }
+
+    return response()->json([
+      'ok' => true,
+      'pesan' => "Catatan {$tersimpan} siswa diterapkan dari draf AI.",
+      'items' => $diterapkan,
+    ]);
   }
 
   /**

@@ -49,7 +49,7 @@
           <!-- Alert Pesan Sukses -->
           @if (session('status'))
             <div class="alert alert-success d-flex align-items-center mb-5 rounded-3 shadow-sm" role="alert">
-              <i class="ri-checkbox-circle-fill me-2 fs-5"></i>
+              <i class="ri ri-checkbox-circle-fill me-2 fs-5"></i>
               <div>{{ session('status') }}</div>
             </div>
           @endif
@@ -120,7 +120,7 @@
             <!-- Button Submit -->
             <button class="btn btn-primary d-grid w-100 shadow-sm" type="submit">
               <span class="d-flex align-items-center justify-content-center gap-2">
-                Masuk <i class="ri-login-box-line"></i>
+                Masuk <i class="ri ri-login-box-line"></i>
               </span>
             </button>
           </form>

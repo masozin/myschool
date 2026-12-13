@@ -12,6 +12,7 @@ use App\Models\Ptk;
 use App\Models\RaporFinalisasiRombel;
 use App\Models\RaporNilai;
 use App\Models\RaporNilaiAkhir;
+use App\Models\RaporPelengkap;
 use App\Models\RaporPengaturanPengampu;
 use App\Models\RaporPenilaian;
 use App\Models\RaporTandaCapaian;
@@ -2923,8 +2924,9 @@ class RaporNilaiController extends Controller
     $nonAktif = $this->siswaNonAktif($pengampu);
     $tandaMap = $this->petaTanda($pengampu);
     $terhitung = 0;
+    $nilaiBerubahIds = [];
     DB::transaction(function () use (
-      $pengampu, $anggota, $nilai, $tps, $targets, $penilaians, $bobotSet, $mapelMasterId, $blokir, $nonAktif, $tandaMap, $hanyaAnggota, &$terhitung
+      $pengampu, $anggota, $nilai, $tps, $targets, $penilaians, $bobotSet, $mapelMasterId, $blokir, $nonAktif, $tandaMap, $hanyaAnggota, &$terhitung, &$nilaiBerubahIds
     ) {
       foreach ($anggota as $a) {
         if ($hanyaAnggota !== null && !in_array($a->id, $hanyaAnggota, true)) {
@@ -2952,6 +2954,9 @@ class RaporNilaiController extends Controller
         }
         if ($komp['na'] === null) {
           if ($baris->exists) {
+            if ($baris->nilai_akhir !== null) {
+              $nilaiBerubahIds[] = (int) $a->id;
+            }
             $baris->nilai_akhir = null;
             $baris->deskripsi_tertinggi = null;
             $baris->deskripsi_terendah = null;
@@ -2962,6 +2967,9 @@ class RaporNilaiController extends Controller
           continue;
         }
         $na = (float) round($komp['na']);
+        if ($baris->nilai_akhir === null || (float) $baris->nilai_akhir !== $na) {
+          $nilaiBerubahIds[] = (int) $a->id;
+        }
         $baris->sekolah_id = $pengampu->sekolah_id;
         $baris->semester_id = $pengampu->semester_id;
         $baris->siswa_id = $a->siswa_id;
@@ -2990,6 +2998,12 @@ class RaporNilaiController extends Controller
         $terhitung++;
       }
     });
+
+    // Catatan wali hasil AI yang nilainya berubah sesudah
+    // catatan dibuat ditandai 'Nilai Berubah' (pola koku).
+    if ($nilaiBerubahIds !== []) {
+      RaporPelengkap::tandaiCatatanNilaiBerubah($nilaiBerubahIds, (int) $pengampu->semester_id);
+    }
 
     return $terhitung;
   }

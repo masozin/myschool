@@ -579,7 +579,7 @@
                 </button>
                 <span class="badge bg-primary fs-6 fw-bold">Slide <span class="slide-number-label">${slideId}</span></span>
                 <span id="slide-type-badge-${slideId}" class="fs-6 badge bg-primary text-white d-inline-flex align-items-center gap-1">
-                  <i class="ri-flag-2-fill"></i> Banner Pembuka
+                  <i class="ri ri-flag-2-fill"></i> Banner Pembuka
                 </span>
               </div>
               <div class="d-flex align-items-center gap-2 flex-wrap">

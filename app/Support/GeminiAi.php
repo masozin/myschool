@@ -227,6 +227,104 @@ class GeminiAi
     return $hasil;
   }
 
+  /** Aturan bersama AI Catatan Wali Kelas (keputusan pemilik 2026-12-13). */
+  private static function aturanCatatanWali(): string
+  {
+    return "Anda membantu wali kelas SD Indonesia menulis Catatan Wali Kelas pada rapor Kurikulum Merdeka.\n"
+      . "Tulis catatan 40-50 kata, 2-3 kalimat, nada hangat dan memotivasi sesuai tingkat kelas, "
+      . "mudah dipahami orang tua. Jangan menyebut nama siswa.\n"
+      . "HANYA gunakan fakta yang diberikan di bawah: dilarang mengarang sifat, sikap, kejadian, "
+      . "atau prestasi di luar data dan pesan khusus wali kelas. Kalimat penyemangat umum boleh. "
+      . "Saran perbaikan harus menunjuk fakta nyata dari data (mis. mapel yang perlu penguatan "
+      . "atau ketidakhadiran), bukan tuduhan sifat.\n"
+      . "Bila ada pesan khusus wali kelas, itu fakta PRIORITAS TERTINGGI: olah menjadi kalimat "
+      . "halus dengan kata sendiri, jangan menyalinnya mentah, dan jangan bertentangan dengan data.\n"
+      . "Bila ada catatan manual wali kelas, rapikan dan poles catatan itu menjadi catatan akhir "
+      . "tanpa mengubah maknanya, tetap selaras dengan fakta dan pesan khusus. "
+      . "Bila catatan manual kosong, susun catatan baru dari fakta dan pesan khusus.\n";
+  }
+
+  /**
+   * Susun/rapikan satu Catatan Wali Kelas dari fakta siswa.
+   * $fakta: daftar baris fakta tanpa nama siswa.
+   */
+  public static function susunCatatanWali(
+    string $kunci,
+    string $model,
+    string $fakta,
+    string $catatanManual,
+    string $pesanKhusus
+  ): string {
+    $prompt = self::aturanCatatanWali()
+      . "Jawab HANYA JSON persis bentuk ini: {\"teks\": \"...\"}\n\n"
+      . "Fakta siswa:\n" . $fakta . "\n"
+      . 'Pesan khusus wali kelas: ' . ($pesanKhusus !== '' ? $pesanKhusus : '(tidak ada)') . "\n"
+      . 'Catatan manual wali kelas: ' . ($catatanManual !== '' ? $catatanManual : '(kosong)');
+    try {
+      $jawab = self::minta($kunci, $model, $prompt, 2048, true);
+    } catch (RuntimeException $e) {
+      if ($e->getCode() !== 400) {
+        throw $e;
+      }
+      $jawab = self::minta($kunci, $model, $prompt, 2048);
+    }
+    $bersih = trim($jawab);
+    if (preg_match('/\{.*\}/s', $bersih, $cocok)) {
+      $bersih = $cocok[0];
+    }
+    $data = json_decode($bersih, true);
+    if (!is_array($data)) {
+      throw new RuntimeException('Jawaban AI tidak terbaca. Coba lagi.');
+    }
+
+    return TeksCapaian::bersihkanKalimat((string) ($data['teks'] ?? ''));
+  }
+
+  /**
+   * Susun/rapikan Catatan Wali Kelas banyak siswa, per
+   * kelompok 8. $items: id => [fakta, catatanManual, pesanKhusus].
+   */
+  public static function susunCatatanWaliBanyak(string $kunci, string $model, array $items): array
+  {
+    $hasil = [];
+    foreach (array_chunk($items, 8, true) as $kelompok) {
+      $daftar = '';
+      foreach ($kelompok as $id => $isi) {
+        $daftar .= "ID {$id}\nFakta siswa:\n" . $isi[0] . "\n"
+          . 'Pesan khusus wali kelas: ' . ($isi[2] !== '' ? $isi[2] : '(tidak ada)') . "\n"
+          . 'Catatan manual wali kelas: ' . ($isi[1] !== '' ? $isi[1] : '(kosong)') . "\n\n";
+      }
+      $prompt = self::aturanCatatanWali()
+        . "Susun catatan tiap siswa berikut dengan aturan yang sama.\n"
+        . "Jawab HANYA JSON array persis bentuk ini: [{\"id\": 1, \"teks\": \"...\"}]\n\n"
+        . $daftar;
+      try {
+        $jawab = self::minta($kunci, $model, $prompt, 4096, true);
+      } catch (RuntimeException) {
+        $jawab = self::minta($kunci, $model, $prompt, 4096, false);
+      }
+      $bersih = trim($jawab);
+      if (preg_match('/\[.*\]/s', $bersih, $cocok)) {
+        $bersih = $cocok[0];
+      }
+      $data = json_decode($bersih, true);
+      if (!is_array($data)) {
+        continue;
+      }
+      foreach ($data as $baris) {
+        if (!is_array($baris) || !isset($baris['id'], $items[(int) $baris['id']])) {
+          continue;
+        }
+        $teks = TeksCapaian::bersihkanKalimat((string) ($baris['teks'] ?? ''));
+        if ($teks !== '') {
+          $hasil[(int) $baris['id']] = $teks;
+        }
+      }
+    }
+
+    return $hasil;
+  }
+
   private static function minta(
     string $kunci,
     string $model,

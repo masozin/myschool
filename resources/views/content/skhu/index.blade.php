@@ -660,7 +660,7 @@
         window.open('/skhu/download-bulk', '_blank');
         setTimeout(() => {
           this.disabled = false;
-          this.innerHTML = '<i class="ri-download-2-line me-1"></i>Download Semua PDF';
+          this.innerHTML = '<i class="ri ri-download-2-line me-1"></i>Download Semua PDF';
         }, 3000);
       });
 

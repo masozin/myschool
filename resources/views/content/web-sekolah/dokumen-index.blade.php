@@ -74,7 +74,7 @@
           <div class="card-body">
             <div class="d-flex align-items-start gap-3 mb-3">
               <span class="badge {{ $d->isPdf() ? 'bg-label-danger' : 'bg-label-info' }} p-2">
-                <i class="{{ $d->isPdf() ? 'ri-file-pdf-2-line' : 'ri-image-line' }} ri-24px"></i>
+                <i class="ri {{ $d->isPdf() ? 'ri-file-pdf-2-line' : 'ri-image-line' }} ri-24px"></i>
               </span>
               <div class="flex-grow-1">
                 <div class="fw-semibold">{{ $d->judul }}</div>

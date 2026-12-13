@@ -154,7 +154,7 @@
     </div>
 
     <button type="submit" class="btn btn-primary">
-      <i class="ri-file-copy-line me-1"></i> Salin Data ke Semester Ini
+      <i class="ri ri-file-copy-line me-1"></i> Salin Data ke Semester Ini
     </button>
   </form>
   @endif

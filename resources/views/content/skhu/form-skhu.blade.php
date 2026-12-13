@@ -132,7 +132,7 @@
 
           @if ($skhu)
             <div class="alert alert-{{ $isFinal ? 'success' : 'warning' }} py-2 mb-0">
-              <i class="ri-information-line me-1"></i>
+              <i class="ri ri-information-line me-1"></i>
               Status: <strong>{{ $isFinal ? 'Final' : 'Draft' }}</strong>
               @if ($skhu->generated_at)
                 <br><small>Terakhir disimpan: {{ $skhu->generated_at->diffForHumans() }}</small>

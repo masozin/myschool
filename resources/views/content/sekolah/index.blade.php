@@ -205,7 +205,7 @@
             </div>
           @empty
             <div class="text-center py-4 text-muted">
-              <i class="ri-settings-line ri-48px mb-2 d-block"></i>
+              <i class="ri ri-settings-line ri-48px mb-2 d-block"></i>
               Belum ada fitur yang tersedia.
             </div>
           @endforelse
@@ -213,7 +213,7 @@
 
         <div class="modal-footer border-top">
           <small class="text-muted me-auto">
-            <i class="ri-information-line me-1"></i>Perubahan langsung tersimpan
+            <i class="ri ri-information-line me-1"></i>Perubahan langsung tersimpan
           </small>
           <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Tutup</button>
         </div>
