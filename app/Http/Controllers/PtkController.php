@@ -18,17 +18,75 @@ use Illuminate\Support\Facades\Storage;
 
 class PtkController extends Controller
 {
-  public function index()
+  public function index(Request $request)
   {
-    $dataSekolah = [];
+    $dataSekolah = $this->dataFormPtk();
+    $isAdmin = Auth::user()->hasRole('Admin');
 
-    if (Auth::user()->hasRole('Admin')) {
-      $dataSekolah = Sekolah::with(['detailTerbaru' => function ($q) {
-        $q->select('id', 'nama_sekolah');
-      }])->get();
+    $tab = (string) $request->query('tab', 'semua');
+    if (!in_array($tab, ['semua', 'guru', 'tendik', 'pembina', 'tidak_aktif'], true)) {
+      $tab = 'semua';
+    }
+    $cari = trim((string) $request->query('cari', ''));
+    $sekolahTerpilih = $isAdmin ? $request->query('sekolah_id') : null;
+
+    $query = $this->queryPtkTab($tab);
+    if ($cari !== '') {
+      $query->where(fn ($q) => $q
+        ->where('nama_ptk', 'like', '%' . $cari . '%')
+        ->orWhere('nip', 'like', '%' . $cari . '%')
+        ->orWhere('jabatan', 'like', '%' . $cari . '%'));
+    }
+    if ($sekolahTerpilih) {
+      $query->where('sekolah_id', $sekolahTerpilih);
     }
 
-    return view('content.ptk.index', compact('dataSekolah'));
+    $daftarPtk = $query->orderBy('nama_ptk')->get();
+
+    // Inisial + warna avatar disiapkan di sini agar Blade tetap datar.
+    $palet = ['#7367f0', '#28c76f', '#ff9f43', '#ea5455', '#00cfe8', '#1d5cbf'];
+    foreach ($daftarPtk as $ptk) {
+      $kata = preg_split('/\s+/', trim((string) $ptk->nama_ptk)) ?: ['?'];
+      $inisial = mb_strtoupper(mb_substr($kata[0] ?: '?', 0, 1)
+        . (count($kata) > 1 ? mb_substr(end($kata), 0, 1) : ''));
+      $ptk->setAttribute('inisial', $inisial);
+      $ptk->setAttribute('warna_avatar', $palet[($ptk->id ?? 0) % count($palet)]);
+    }
+
+    return view('content.ptk.index', compact(
+      'dataSekolah', 'daftarPtk', 'tab', 'cari', 'sekolahTerpilih', 'isAdmin'
+    ));
+  }
+
+  /**
+   * Query dasar daftar PTK per tab (dipakai halaman tabel biasa dan
+   * endpoint data lama agar klasifikasinya tidak berbeda).
+   * SekolahScope membatasi data sesuai sekolah pengguna.
+   */
+  private function queryPtkTab(string $tab)
+  {
+    $query = Ptk::with('sekolah.detailTerbaru');
+
+    // PTK tidak aktif (tidak_aktif / pensiun) hanya tampil di tab
+    // Tidak Aktif; tab lain hanya PTK aktif, sama seperti definisi
+    // PTK aktif di Dashboard (status = 'aktif').
+    if ($tab === 'tidak_aktif') {
+      $query->where('status', '!=', 'aktif');
+    } else {
+      $query->where('status', 'aktif');
+    }
+
+    if ($tab === 'guru') {
+      $query->whereIn('jabatan', ['Kepala Sekolah', 'Guru']);
+    } elseif ($tab === 'pembina') {
+      $query->where('jabatan', 'Pembina Ekskul');
+    } elseif ($tab === 'tendik') {
+      $query->where(fn ($q) => $q
+        ->whereNotIn('jabatan', ['Kepala Sekolah', 'Guru', 'Pembina Ekskul'])
+        ->orWhereNull('jabatan'));
+    }
+
+    return $query;
   }
 
   /**
@@ -68,36 +126,13 @@ class PtkController extends Controller
 
   public function data(Request $request)
   {
-    // Mengambil data PTK beserta relasi sekolahnya
-    // SekolahScope akan otomatis membatasi data sesuai sekolah si operator
-    $query = Ptk::with('sekolah.detailTerbaru');
-
     // Tab halaman PTK: guru | tendik | pembina (Pembina Ekskul =
     // pelatih dari luar sekolah). Klasifikasi sama dengan rekap
     // Dashboard: Guru mencakup Kepala Sekolah; Tendik jabatan lain.
     $tab = (string) $request->query('tab', 'semua');
 
-    // PTK tidak aktif (tidak_aktif / pensiun) hanya tampil di tab
-    // Tidak Aktif; tab lain hanya PTK aktif, sama seperti definisi
-    // PTK aktif di Dashboard (status = 'aktif').
-    if ($tab === 'tidak_aktif') {
-      $query->where('status', '!=', 'aktif');
-    } else {
-      $query->where('status', 'aktif');
-    }
-
-    if ($tab === 'guru') {
-      $query->whereIn('jabatan', ['Kepala Sekolah', 'Guru']);
-    } elseif ($tab === 'pembina') {
-      $query->where('jabatan', 'Pembina Ekskul');
-    } elseif ($tab === 'tendik') {
-      $query->where(fn ($q) => $q
-        ->whereNotIn('jabatan', ['Kepala Sekolah', 'Guru', 'Pembina Ekskul'])
-        ->orWhereNull('jabatan'));
-    }
-
     return response()->json([
-      'data' => $query->get()
+      'data' => $this->queryPtkTab($tab)->get()
     ]);
   }
 

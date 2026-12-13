@@ -3,13 +3,12 @@
 @section('title', 'Data PTK')
 
 @section('vendor-style')
-  @vite(['resources/assets/vendor/libs/animate-css/animate.scss', 'resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/datatables-bs5/datatables.bootstrap5.scss', 'resources/assets/vendor/libs/datatables-responsive-bs5/responsive.bootstrap5.scss', 'resources/assets/vendor/libs/datatables-buttons-bs5/buttons.bootstrap5.scss', 'resources/assets/vendor/libs/select2/select2.scss', 'resources/assets/vendor/libs/@form-validation/form-validation.scss', 'resources/assets/vendor/libs/flatpickr/flatpickr.scss'])
+  @vite(['resources/assets/vendor/libs/animate-css/animate.scss', 'resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/flatpickr/flatpickr.scss'])
 @endsection
 
 @section('vendor-script')
-  @vite(['resources/assets/vendor/libs/cleave-zen/cleave-zen.js', 'resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/datatables-bs5/datatables-bootstrap5.js', 'resources/assets/vendor/libs/select2/select2.js', 'resources/assets/vendor/libs/@form-validation/popular.js', 'resources/assets/vendor/libs/@form-validation/bootstrap5.js', 'resources/assets/vendor/libs/@form-validation/auto-focus.js', 'resources/assets/vendor/libs/flatpickr/flatpickr.js'])
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/flatpickr/flatpickr.js'])
 @endsection
-
 
 @section('page-style')
   <style>
@@ -20,6 +19,7 @@
     .ptk-tab-bungkus::-webkit-scrollbar { display: none; }
     .ptk-tab-bungkus .btn-group { flex-wrap: nowrap; }
     .ptk-tab-bungkus .tab-ptk { white-space: nowrap; }
+    .ptk-tabel-bungkus { overflow-x: auto; -webkit-overflow-scrolling: touch; }
     #tabel-ptk td, #tabel-ptk th { vertical-align: middle; }
     .ptk-nama-teks { min-width: 0; overflow-wrap: break-word; word-break: normal; }
     .ptk-petunjuk-geser { display: none; }
@@ -29,8 +29,7 @@
       /* Layar sempit: tabel digeser mendatar (scroll-x) dengan lebar
          kolom tetap yang wajar, bukan dipaksa muat sampai nama
          membungkus huruf per huruf. */
-      .card-datatable .dt-layout-table { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-      #tabel-ptk { width: 720px !important; min-width: 720px; }
+      #tabel-ptk { width: 720px; min-width: 720px; }
       #tabel-ptk th, #tabel-ptk td { padding: .5rem .6rem; }
       #tabel-ptk .kolom-nomor { width: 44px; }
       #tabel-ptk .kolom-nama { width: 260px; min-width: 260px; }
@@ -40,11 +39,6 @@
       #tabel-ptk .kolom-aksi { width: 96px; min-width: 96px; }
       #tabel-ptk .badge { white-space: normal; text-align: left; line-height: 1.25; }
       #tabel-ptk .ptk-aksi { gap: .1rem !important; }
-      .card-datatable .dt-layout-row { flex-wrap: wrap; gap: .5rem; }
-      .card-datatable .dt-search { flex: 1 1 100%; }
-      .card-datatable .dt-search input { width: 100% !important; }
-      .card-datatable .dt-length { flex: 0 0 auto; }
-      .card-datatable .dt-paging { flex-wrap: wrap; justify-content: center; }
     }
   </style>
 @endsection
@@ -62,33 +56,163 @@
     </div>
     <div class="px-4 pt-3">
       <div class="ptk-tab-bungkus">
-      <div class="btn-group" role="group" aria-label="Tab PTK">
-        <button type="button" class="btn btn-primary tab-ptk" data-tab="semua">Semua</button>
-        <button type="button" class="btn btn-outline-primary tab-ptk" data-tab="guru">Guru</button>
-        <button type="button" class="btn btn-outline-primary tab-ptk" data-tab="tendik">Tendik</button>
-        <button type="button" class="btn btn-outline-primary tab-ptk" data-tab="pembina">Pembina Ekskul</button>
-        <button type="button" class="btn btn-outline-primary tab-ptk" data-tab="tidak_aktif">Tidak Aktif</button>
-      </div>
+        <div class="btn-group" role="group" aria-label="Tab PTK">
+          <a href="{{ route('ptk.index', array_filter(['tab' => 'semua', 'cari' => $cari, 'sekolah_id' => $sekolahTerpilih])) }}"
+            class="btn tab-ptk {{ $tab === 'semua' ? 'btn-primary' : 'btn-outline-primary' }}">Semua</a>
+          <a href="{{ route('ptk.index', array_filter(['tab' => 'guru', 'cari' => $cari, 'sekolah_id' => $sekolahTerpilih])) }}"
+            class="btn tab-ptk {{ $tab === 'guru' ? 'btn-primary' : 'btn-outline-primary' }}">Guru</a>
+          <a href="{{ route('ptk.index', array_filter(['tab' => 'tendik', 'cari' => $cari, 'sekolah_id' => $sekolahTerpilih])) }}"
+            class="btn tab-ptk {{ $tab === 'tendik' ? 'btn-primary' : 'btn-outline-primary' }}">Tendik</a>
+          <a href="{{ route('ptk.index', array_filter(['tab' => 'pembina', 'cari' => $cari, 'sekolah_id' => $sekolahTerpilih])) }}"
+            class="btn tab-ptk {{ $tab === 'pembina' ? 'btn-primary' : 'btn-outline-primary' }}">Pembina Ekskul</a>
+          <a href="{{ route('ptk.index', array_filter(['tab' => 'tidak_aktif', 'cari' => $cari, 'sekolah_id' => $sekolahTerpilih])) }}"
+            class="btn tab-ptk {{ $tab === 'tidak_aktif' ? 'btn-primary' : 'btn-outline-primary' }}">Tidak Aktif</a>
+        </div>
       </div>
       <small class="text-muted d-block mt-2">Tab Guru berisi Kepala Sekolah &amp; Guru. Pembina Ekskul adalah pelatih dari luar sekolah — terpisah dan tidak ikut rekap Guru/Tendik. PTK tidak aktif dan pensiun hanya tampil di tab Tidak Aktif; aktifkan kembali lewat menu Ubah Status.</small>
+      <form method="GET" action="{{ route('ptk.index') }}" class="row g-2 mt-2">
+        <input type="hidden" name="tab" value="{{ $tab }}">
+        <div class="col-12 col-md-5">
+          <input type="search" name="cari" value="{{ $cari }}" class="form-control"
+            placeholder="Cari nama / NIP…" aria-label="Cari nama atau NIP">
+        </div>
+        @if ($isAdmin)
+          <div class="col-12 col-md-4">
+            <select name="sekolah_id" class="form-select" aria-label="Saring sekolah"
+              onchange="this.form.submit()">
+              <option value="">Semua Sekolah</option>
+              @foreach ($dataSekolah as $sekolah)
+                <option value="{{ $sekolah->id }}" @selected((string) $sekolahTerpilih === (string) $sekolah->id)>
+                  {{ $sekolah->detailTerbaru->nama_sekolah ?? $sekolah->npsn }} ({{ $sekolah->npsn }})
+                </option>
+              @endforeach
+            </select>
+          </div>
+        @endif
+        <div class="col-12 col-md-auto">
+          <button type="submit" class="btn btn-outline-primary">
+            <i class="ri ri-search-line me-1"></i> Cari
+          </button>
+          @if ($cari !== '' || $sekolahTerpilih)
+            <a href="{{ route('ptk.index', ['tab' => $tab]) }}" class="btn btn-outline-secondary">Reset</a>
+          @endif
+        </div>
+      </form>
     </div>
     <small class="text-muted ptk-petunjuk-geser px-4 pt-2"><i class="ri ri-arrow-left-right-line me-1"></i>Geser tabel ke samping untuk melihat jabatan dan aksi.</small>
-    <div class="card-datatable">
-      <table class="datatables-basic table table-bordered hover" id="tabel-ptk"
-        data-role-admin="{{ auth()->user()->hasRole('Admin') ? 'true' : 'false' }}">
+    <div class="ptk-tabel-bungkus mt-3">
+      <table class="table table-bordered table-hover mb-0" id="tabel-ptk">
         <thead>
           <tr>
             <th class="kolom-nomor">#</th>
             <th class="kolom-nama">Nama / NIP</th>
             <th class="kolom-jk">JK</th>
             <th class="kolom-jabatan">Jabatan</th>
-            @hasrole('Admin')
+            @if ($isAdmin)
               <th class="kolom-sekolah">Sekolah</th>
-            @endhasrole
+            @endif
             <th class="kolom-aksi">Aksi</th>
           </tr>
         </thead>
+        <tbody>
+          @forelse ($daftarPtk as $ptk)
+            <tr>
+              <td class="kolom-nomor">{{ $loop->iteration }}</td>
+              <td class="kolom-nama">
+                <div class="d-flex align-items-center gap-2">
+                  @if ($ptk->photo)
+                    <img src="{{ route('ptk.foto', $ptk->id) }}" alt="" class="rounded-circle flex-shrink-0"
+                      style="width:38px;height:38px;object-fit:cover">
+                  @endif
+                  @if (!$ptk->photo)
+                    <span class="flex-shrink-0"
+                      style="width:38px;height:38px;border-radius:50%;background:{{ $ptk->warna_avatar }};color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:.85rem">{{ $ptk->inisial }}</span>
+                  @endif
+                  <div class="ptk-nama-teks">
+                    <span class="fw-medium">{{ $ptk->nama_lengkap ?: $ptk->nama_ptk }}</span><br>
+                    <small class="text-muted">{{ $ptk->nip ?: '-' }}<span class="d-md-none"> &middot; {{ $ptk->jenis_kelamin ?: '-' }}</span></small>
+                  </div>
+                </div>
+              </td>
+              <td class="kolom-jk">{{ $ptk->jenis_kelamin ?: '-' }}</td>
+              <td class="kolom-jabatan">
+                <span class="badge bg-label-primary">{{ $ptk->jabatan ?: '-' }}</span>
+                @foreach ((array) $ptk->peran_tambahan as $peran)
+                  <span class="badge bg-label-info">{{ $peran }}</span>
+                @endforeach
+                <br>
+                @if ($ptk->status === 'tidak_aktif')
+                  <span class="badge bg-label-secondary mt-1">Tidak Aktif</span>
+                @endif
+                @if ($ptk->status === 'pensiun')
+                  <span class="badge bg-label-warning mt-1">Pensiun</span>
+                @endif
+                @if ($ptk->status === 'aktif' || !$ptk->status)
+                  <span class="badge bg-label-success mt-1">Aktif</span>
+                @endif
+                @if ($ptk->status !== 'aktif' && $ptk->tanggal_keluar)
+                  <br><small class="text-muted">Keluar: {{ \Illuminate\Support\Carbon::parse($ptk->tanggal_keluar)->format('d/m/Y') }}</small>
+                @endif
+              </td>
+              @if ($isAdmin)
+                <td class="kolom-sekolah">
+                  @if ($ptk->sekolah)
+                    {{ $ptk->sekolah->detailTerbaru->nama_sekolah ?? $ptk->sekolah->npsn }}
+                    @if ($ptk->sekolah->detailTerbaru)
+                      ({{ $ptk->sekolah->npsn }})
+                    @endif
+                  @endif
+                  @if (!$ptk->sekolah)
+                    -
+                  @endif
+                </td>
+              @endif
+              <td class="kolom-aksi">
+                <div class="d-flex align-items-center gap-4 ptk-aksi">
+                  <a class="btn btn-icon btn-text-secondary btn-sm rounded-pill edit-data"
+                    href="{{ url('/ptk') }}/{{ $ptk->id }}/ubah" title="Ubah">
+                    <i class="icon-base ri ri-edit-box-line icon-22px"></i>
+                  </a>
+                  <button class="btn btn-icon btn-text-secondary btn-sm rounded-pill dropdown-toggle hide-arrow"
+                    data-bs-toggle="dropdown" title="Aksi lain">
+                    <i class="icon-base ri ri-more-2-line icon-22px"></i>
+                  </button>
+                  <div class="dropdown-menu dropdown-menu-end m-0">
+                    <button class="dropdown-item hapus-ptk" data-id="{{ $ptk->id }}" data-name="{{ $ptk->nama_ptk }}">
+                      <i class="icon-base ri ri-delete-bin-7-line icon-22px me-2"></i>Hapus
+                    </button>
+                    <button class="dropdown-item ubah-status" data-id="{{ $ptk->id }}" data-name="{{ $ptk->nama_ptk }}"
+                      data-status="{{ $ptk->status ?? 'aktif' }}"
+                      data-tanggal="{{ $ptk->tanggal_keluar ? \Illuminate\Support\Carbon::parse($ptk->tanggal_keluar)->format('Y-m-d') : '' }}">
+                      <i class="icon-base ri ri-user-follow-line icon-22px me-2"></i>Ubah Status
+                    </button>
+                    @if ($ptk->user_id && ($isAdmin || $ptk->jabatan !== 'Operator Sekolah'))
+                      <a href="javascript:;" class="dropdown-item reset-password" data-id="{{ $ptk->id }}"
+                        data-name="{{ $ptk->nama_ptk }}">
+                        <i class="icon-base ri ri-lock-password-line me-2"></i> Reset Password
+                      </a>
+                    @endif
+                    @if (!$ptk->user_id)
+                      <button class="dropdown-item generate-akun" data-id="{{ $ptk->id }}" data-name="{{ $ptk->nama_ptk }}">
+                        <i class="icon-base ri ri-user-add-line icon-22px me-2"></i>Generate Akun
+                      </button>
+                    @endif
+                  </div>
+                </div>
+              </td>
+            </tr>
+          @empty
+            <tr>
+              <td colspan="{{ $isAdmin ? 6 : 5 }}" class="text-center text-muted py-4">
+                Tidak ada PTK pada tab ini{{ $cari !== '' ? ' untuk pencarian "' . $cari . '"' : '' }}.
+              </td>
+            </tr>
+          @endforelse
+        </tbody>
       </table>
+    </div>
+    <div class="px-4 py-3">
+      <small class="text-muted">{{ $daftarPtk->count() }} data</small>
     </div>
   </div>
 
@@ -142,250 +266,7 @@
         });
       }
 
-      const tabelPtk = document.getElementById('tabel-ptk');
-
-      // Ambil isAdmin dari data-attribute tabel
-      const isAdmin = @json(auth()->user()->hasRole('Admin'));
-
-      // 1. Inisialisasi Kolom
-      let columns = [{
-        data: null
-      }, {
-        data: 'nama_ptk',
-        className: 'kolom-nama'
-      }, {
-        data: 'jenis_kelamin',
-        className: 'kolom-jk'
-      }, {
-        data: 'jabatan',
-        className: 'kolom-jabatan',
-        render: function(data, type, full) {
-          const tambahan = Array.isArray(full.peran_tambahan) ? full.peran_tambahan : [];
-          if (type !== 'display') {
-            return [data, ...tambahan].filter(Boolean).join(' ');
-          }
-          const petaStatus = {
-            aktif: ['Aktif', 'bg-label-success'],
-            tidak_aktif: ['Tidak Aktif', 'bg-label-secondary'],
-            pensiun: ['Pensiun', 'bg-label-warning']
-          };
-          const status = petaStatus[full.status] ? full.status : 'aktif';
-          const [labelStatus, kelasStatus] = petaStatus[status];
-          let html = `<span class="badge bg-label-primary">${data ?? '-'}</span>`;
-          tambahan.forEach(peran => {
-            html += ` <span class="badge bg-label-info">${peran}</span>`;
-          });
-          html += `<br><span class="badge ${kelasStatus} mt-1">${labelStatus}</span>`;
-          if (status !== 'aktif' && full.tanggal_keluar) {
-            html += `<br><small class="text-muted">Keluar: ${String(full.tanggal_keluar).slice(0, 10)}</small>`;
-          }
-          return html;
-        }
-      }];
-
-      if (isAdmin) {
-        columns.push({
-          className: 'kolom-sekolah',
-          data: 'sekolah.detail_terbaru.nama_sekolah',
-          render: function(data, type, full) {
-            // Validasi jika data kosong agar tidak error
-            if (!full.sekolah) {
-              return '-';
-            }
-            return full.sekolah.detail_terbaru ?
-              full.sekolah.detail_terbaru.nama_sekolah + ' (' + full.sekolah.npsn + ')' :
-              full.sekolah.npsn;
-          }
-        });
-      }
-
-      // Tambah kolom action
-      columns.push({
-        data: null
-      });
-
-      // 2. Inisialisasi DataTable
-      if (tabelPtk) {
-        window.dtPtk = new DataTable(tabelPtk, {
-          processing: true,
-          serverSide: false,
-          ajax: {
-            url: '/ptk/data',
-            dataSrc: 'data'
-          },
-          columns: columns,
-          columnDefs: [{
-              targets: 0,
-              className: 'kolom-nomor',
-              orderable: false,
-              searchable: false,
-              data: null,
-              defaultContent: ''
-            },
-            {
-              targets: 1, // Gabungkan Foto/Inisial, Nama & NIP
-              render: function(data, type, full) {
-                const nama = full.nama_lengkap || full.nama_ptk || '-';
-                if (type !== 'display') {
-                  return nama;
-                }
-                let avatar;
-                if (full.photo) {
-                  avatar = `<img src="/ptk/${full.id}/foto" alt="" class="rounded-circle flex-shrink-0" style="width:38px;height:38px;object-fit:cover">`;
-                } else {
-                  const kata = (full.nama_ptk || '?').trim().split(/\s+/);
-                  const inisial = ((kata[0] || '?').charAt(0) + (kata.length > 1 ? kata[kata.length - 1].charAt(0) : '')).toUpperCase();
-                  const palet = ['#7367f0', '#28c76f', '#ff9f43', '#ea5455', '#00cfe8', '#1d5cbf'];
-                  const warna = palet[(full.id || 0) % palet.length];
-                  avatar = `<span class="flex-shrink-0" style="width:38px;height:38px;border-radius:50%;background:${warna};color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:.85rem">${inisial}</span>`;
-                }
-                return `<div class="d-flex align-items-center gap-2">${avatar}<div class="ptk-nama-teks"><span class="fw-medium">${nama}</span><br><small class="text-muted">${full.nip || '-'}<span class="d-md-none"> &middot; ${full.jenis_kelamin || '-'}</span></small></div></div>`;
-              }
-            },
-            {
-              // Actions
-              targets: -1,
-              title: 'Aksi',
-              className: 'kolom-aksi',
-              searchable: false,
-              orderable: false,
-              render: function(data, type, full, meta) {
-                // Logika Kondisional untuk tombol reset password
-                const canResetPassword = isAdmin || (full.jabatan !== 'Operator Sekolah');
-                let akunBtn = '';
-
-                if (full.user_id) {
-                  if (canResetPassword) {
-                    akunBtn = `
-                      <a href="javascript:;" class="dropdown-item reset-password" data-id="${full.id}" data-name="${full.nama_ptk}">
-                        <i class="icon-base ri ri-lock-password-line me-2"></i> Reset Password
-                      </a>
-                    `;
-                  }
-                } else {
-                  // Jika belum punya akun
-                  akunBtn = `<button class="dropdown-item generate-akun" data-id="${full['id']}" data-name="${full['nama_ptk']}"><i
-                  class="icon-base ri ri-user-add-line icon-22px me-2"></i>Generate Akun</button>`;
-                }
-
-                return (
-                  '<div class="d-flex align-items-center gap-4 ptk-aksi">' +
-                  `<a class="btn btn-icon btn-text-secondary btn-sm rounded-pill edit-data" href="{{ url('/ptk') }}/${full['id']}/ubah"><i
-        class="icon-base ri ri-edit-box-line icon-22px"></i></a>` +
-                  '<button class="btn btn-icon btn-text-secondary btn-sm rounded-pill dropdown-toggle hide-arrow" data-bs-toggle="dropdown"><i class="icon-base ri ri-more-2-line icon-22px"></i></button>' +
-                  '<div class="dropdown-menu dropdown-menu-end m-0">' +
-                  '<a href="#" class="dropdown-item">View</a>' +
-                  `<button class="dropdown-item hapus-ptk" data-id="${full['id']}" data-name="${full['nama_ptk']}"><i
-          class="icon-base ri ri-delete-bin-7-line icon-22px me-2"></i>Hapus</button>` +
-                  `<button class="dropdown-item ubah-status" data-id="${full['id']}" data-name="${full['nama_ptk']}"
-          data-status="${full.status ?? 'aktif'}" data-tanggal="${full.tanggal_keluar ? String(full.tanggal_keluar).slice(0, 10) : ''}"><i
-          class="icon-base ri ri-user-follow-line icon-22px me-2"></i>Ubah Status</button>` +
-                  akunBtn +
-                  '</div>' +
-                  '</div>'
-                );
-              }
-            }
-          ],
-          layout: {
-            topStart: {
-              rowClass: 'row m-3 my-0',
-              features: [{
-                  pageLength: {
-                    menu: [10, 25, 50, 100],
-                    text: '_MENU_'
-                  }
-                },
-                {
-                  search: {
-                    placeholder: 'Cari nama / NIP…',
-                    text: '_INPUT_'
-                  }
-                }
-              ]
-            },
-            topEnd: {
-              features: [{}]
-            },
-            bottomStart: {
-              rowClass: 'row mx-3 justify-content-between',
-              features: [{
-                info: {
-                  text: '_END_ dari _TOTAL_ data'
-                }
-              }]
-            },
-            bottomEnd: 'paging'
-          },
-          displayLength: 25,
-          language: {
-            paginate: {
-              next: '<i class="icon-base ri ri-arrow-right-s-line scaleX-n1-rtl icon-22px"></i>',
-              previous: '<i class="icon-base ri ri-arrow-left-s-line scaleX-n1-rtl icon-22px"></i>',
-              first: '<i class="icon-base ri ri-skip-back-mini-line scaleX-n1-rtl icon-22px"></i>',
-              last: '<i class="icon-base ri ri-skip-forward-mini-line scaleX-n1-rtl icon-22px"></i>'
-            }
-          },
-          initComplete: function() {
-            const api = this.api();
-
-            // --- FITUR DROPDOWN FILTER SEKOLAH ---
-            // Asumsi: Kolom 'Nama Sekolah' ada di index ke-3 (sesuaikan index ini)
-            const indexSekolah = 4;
-
-            if (isAdmin) {
-              const select = $(
-                  '<select class="form-select form-select-sm ms-sm-2 mt-2 mt-sm-0" style="width: 200px;"><option value="">Semua Sekolah</option></select>'
-                )
-                .appendTo('.dt-layout-end:eq(0)') // Masukkan ke area filter kiri atas
-                .on('change', function() {
-                  const val = $.fn.dataTable.util.escapeRegex($(this).val());
-                  api
-                    .column(indexSekolah)
-                    .search(val ? '^' + val + '$' : '', true, false)
-                    .draw();
-                });
-
-              // Isi dropdown dengan data unik dari kolom sekolah
-              api
-                .column(indexSekolah, {
-                  page: 'all'
-                })
-                .render('display')
-                .unique()
-                .sort()
-                .each(function(d) {
-                  if (d) {
-                    const cleanText = d.replace(/<[^>]*>?/gm, '').trim();
-                    select.append(`<option value="${cleanText}">${cleanText}</option>`);
-                  }
-                });
-            }
-            // Remove btn-secondary from export buttons
-            document.querySelectorAll('.dt-buttons .btn').forEach(btn => {
-              btn.classList.remove('btn-secondary');
-            });
-          }
-        });
-
-        if (window.dtPtk) {
-          window.dtPtk.on('draw.dt', function() {
-            // Indeks dari column().nodes() sudah posisi global pada
-            // urutan tampil — jangan ditambah info.start lagi
-            window.dtPtk
-              .column(0, {
-                search: 'applied',
-                order: 'applied'
-              })
-              .nodes()
-              .each(function(cell, i) {
-                cell.innerHTML = i + 1;
-              });
-          });
-        }
-      }
-
-      // 3. Event Delegation
+      // Aksi baris: hapus, generate akun, ubah status, reset password
       document.addEventListener('click', async function(e) {
         // Tombol Hapus
         const hapusBtn = e.target.closest('.hapus-ptk');
@@ -430,11 +311,7 @@
                   customClass: {
                     confirmButton: 'btn btn-success'
                   }
-                });
-
-                if (window.dtPtk) {
-                  window.dtPtk.ajax.reload(null, false);
-                }
+                }).then(() => window.location.reload());
               } catch (error) {
                 Swal.fire({
                   icon: 'error',
@@ -479,8 +356,7 @@
                   icon: 'success',
                   title: 'Berhasil',
                   html: `Username: <b>${res.data.username}</b><br>Password: <b>${res.data.password}</b>`
-                });
-                window.dtPtk.ajax.reload(null, false); // Refresh tabel
+                }).then(() => window.location.reload());
               } else {
                 Swal.fire('Gagal', res.message, 'error');
               }
@@ -600,85 +476,13 @@
           if (!res.ok) throw new Error(data.message || 'Gagal mengubah status.');
 
           window.bootstrap?.Modal.getInstance(document.getElementById('modal-status-ptk'))?.hide();
-          Swal.fire('Berhasil', data.message, 'success');
-          window.dtPtk.ajax.reload(null, false);
+          Swal.fire('Berhasil', data.message, 'success')
+            .then(() => window.location.reload());
         } catch (error) {
           Swal.fire('Gagal', error.message, 'error');
         }
       });
 
-      // Filter form control to default size
-      // ? setTimeout used for multilingual table initialization
-      setTimeout(() => {
-        const elementsToModify = [{
-            selector: '.dt-buttons .btn',
-            classToRemove: 'btn-secondary'
-          },
-          {
-            selector: '.dt-length .form-select',
-            classToAdd: 'ms-0'
-          },
-          {
-            selector: '.dt-length',
-            classToAdd: 'mb-md-5 mb-0'
-          },
-          {
-            selector: '.dt-layout-end',
-            classToRemove: 'justify-content-between',
-            classToAdd: 'd-flex gap-md-4 justify-content-md-between justify-content-center gap-md-2 flex-wrap mt-0'
-          },
-          {
-            selector: '.dt-layout-start',
-            classToAdd: 'mt-md-0 mt-5'
-          },
-          {
-            selector: '.dt-layout-start .dt-buttons',
-            classToAdd: 'd-md-flex d-block gap-4 justify-content-center'
-          },
-          {
-            selector: '.dt-layout-end .dt-buttons',
-            classToAdd: 'd-md-flex d-block gap-4 mb-md-0 mb-5 justify-content-center'
-          },
-          {
-            selector: '.dt-layout-table',
-            classToRemove: 'row mt-2'
-          },
-          {
-            selector: '.dt-layout-full',
-            classToRemove: 'col-md col-12'
-          }
-          // { selector: '.dt-layout-full .table', classToAdd: 'table-responsive' }
-        ];
-
-        // Delete record
-        elementsToModify.forEach(({
-          selector,
-          classToRemove,
-          classToAdd
-        }) => {
-          document.querySelectorAll(selector).forEach(element => {
-            if (classToRemove) {
-              classToRemove.split(' ').forEach(className => element.classList.remove(className));
-            }
-            if (classToAdd) {
-              classToAdd.split(' ').forEach(className => element.classList.add(className));
-            }
-          });
-        });
-      }, 100);
-    });
-    // Tab PTK: Semua | Guru | Tendik | Pembina Ekskul — penyaringan
-    // dilakukan server lewat parameter tab pada sumber data tabel.
-    document.querySelectorAll('.tab-ptk').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        document.querySelectorAll('.tab-ptk').forEach(function (b2) {
-          b2.classList.toggle('btn-primary', b2 === btn);
-          b2.classList.toggle('btn-outline-primary', b2 !== btn);
-        });
-        if (window.dtPtk) {
-          window.dtPtk.ajax.url('/ptk/data?tab=' + btn.dataset.tab).load();
-        }
-      });
     });
   </script>
 @endsection
