@@ -15,7 +15,10 @@
   Pakai: form diberi class "form-konfirmasi-ajax" dan atribut
   data-judul, data-pesan (atau data-pesan-html untuk isi
   berformat), data-tombol, data-bahaya="1" (opsional,
-  tombol konfirmasi jadi merah). Halaman yang memakai partial ini
+  tombol konfirmasi jadi merah), data-tanpa-lanjut="1"
+  (opsional: dialog pemberitahuan saja, tanpa tombol lanjut
+  dan form tidak dikirim — mis. Finalisasi yang terhalang
+  mapel belum dikirim guru). Halaman yang memakai partial ini
   WAJIB memuat section vendor-style/vendor-script berisi
   sweetalert2 + notyf (lihat pola @vite di bawah).
 --}}
@@ -33,7 +36,10 @@
         if (!form) return;
         var teks = (form.getAttribute('data-pesan-html') || form.getAttribute('data-pesan') || 'Lanjutkan?')
           .replace(/<[^>]*>/g, ' ');
-        if (!window.confirm(teks)) e.preventDefault();
+        if (form.getAttribute('data-tanpa-lanjut') === '1') {
+          e.preventDefault();
+          window.alert(teks);
+        } else if (!window.confirm(teks)) e.preventDefault();
       });
       return;
     }
@@ -80,6 +86,7 @@
       var pesanHtml = form.getAttribute('data-pesan-html');
       var tombol = form.getAttribute('data-tombol') || 'Ya, Lanjutkan';
       var bahaya = form.getAttribute('data-bahaya') === '1';
+      var tanpaLanjut = form.getAttribute('data-tanpa-lanjut') === '1';
 
       var opsi = {
         title: judul,
@@ -98,8 +105,13 @@
         delete opsi.text;
         opsi.html = pesanHtml;
       }
+      if (tanpaLanjut) {
+        opsi.showCancelButton = false;
+        opsi.confirmButtonText = 'Mengerti';
+        opsi.customClass = { confirmButton: 'btn btn-primary' };
+      }
       Swal.fire(opsi).then(function (hasil) {
-        if (!hasil.isConfirmed) return;
+        if (tanpaLanjut || !hasil.isConfirmed) return;
 
         Swal.fire({
           title: 'Memproses...',

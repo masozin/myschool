@@ -204,6 +204,7 @@ class RaporKelasController extends Controller
     $anggotaPerRombel = [];
     $anggotaKeRombel = [];
     $anggotaAktifIds = [];
+    $agamaAnggota = [];
     if ($rombelIds !== []) {
       foreach (RombelAnggota::with('siswa.registrasiTerbaru')
         ->whereIn('rombel_id', $rombelIds)
@@ -217,6 +218,7 @@ class RaporKelasController extends Controller
         if ($status === null || $status === 'aktif') {
           $anggotaPerRombel[$ag->rombel_id] = ($anggotaPerRombel[$ag->rombel_id] ?? 0) + 1;
           $anggotaAktifIds[$ag->id] = true;
+          $agamaAnggota[$ag->id] = $this->normAgama($ag->siswa?->agama ?? null);
         }
         $anggotaKeRombel[$ag->id] = $ag->rombel_id;
       }
@@ -235,25 +237,57 @@ class RaporKelasController extends Controller
       : RaporFinalisasiRombel::whereIn('rombel_id', $rombelIds)
         ->where('semester_id', $semester->id)->pluck('rombel_id')->flip()->all();
 
-    // Ringkasan mapel terkirim/belum untuk dialog konfirmasi
-    // Finalisasi & Buka (SweetAlert, permintaan pemilik
-    // 2026-12-13): wali harus melihat mapel mana yang belum
-    // dikirim guru sebelum mengunci semuanya. Dihitung dari
-    // baris nilai akhir bernilai milik anggota aktif: mapel
-    // terbaca Dikirim bila semua barisnya berpenanda
+    // Ringkasan mapel terkirim/belum untuk dialog Finalisasi
+    // & Buka (SweetAlert, keputusan pemilik 2026-12-13):
+    // finalisasi hanya boleh bila semua mapel bernilai sudah
+    // dikirim guru, jadi wali harus melihat mapel + guru mana
+    // yang belum Kirim. Dihitung dari baris nilai akhir
+    // bernilai milik anggota aktif yang BERHAK atas mapelnya:
+    // induk payung agama/seni tidak dihitung (nilainya tinggal
+    // di cabang), baris siswa beda agama tidak dihitung, dan
+    // mapel tanpa siswa berhak tidak menghalangi. Mapel
+    // terbaca Dikirim bila semua baris berhaknya berpenanda
     // dikirim_guru_pada, selain itu Belum Dikirim.
+    $guruPerRombelMapel = [];
+    if ($rombelIds !== []) {
+      foreach (Pengampu::with(['mapping.masterMapel', 'ptk', 'cabangTerpilih'])
+        ->whereIn('rombel_id', $rombelIds)
+        ->where('semester_id', $semester->id)->get() as $pg) {
+        $masterPg = $pg->mapping?->masterMapel;
+        if (!$masterPg || !$pg->ptk) {
+          continue;
+        }
+        // Pengampu induk payung: gurunya adalah guru cabang
+        // terpilihnya, bukan guru induknya.
+        $midPg = $this->masterPayung($masterPg)
+          ? $pg->cabang_terpilih_id
+          : $masterPg->id;
+        if ($midPg) {
+          $guruPerRombelMapel[$pg->rombel_id][$midPg][$pg->ptk->nama_ptk] = true;
+        }
+      }
+    }
     $mapelPerRombel = [];
     if ($anggotaAktifIds !== []) {
       $naRows = RaporNilaiAkhir::whereIn('anggota_rombel_id', array_keys($anggotaAktifIds))
         ->where('semester_id', $semester->id)
         ->whereNotNull('nilai_akhir')
         ->get(['anggota_rombel_id', 'mapel_master_id', 'dikirim_guru_pada']);
-      $namaMaster = MapelMaster::whereIn('id', $naRows->pluck('mapel_master_id')->unique()->all())
-        ->pluck('nama', 'id');
+      $masterRows = MapelMaster::whereIn('id', $naRows->pluck('mapel_master_id')->unique()->all())
+        ->get()->keyBy('id');
       foreach ($naRows as $row) {
+        $master = $masterRows[$row->mapel_master_id] ?? null;
+        if ($master && $this->masterPayung($master)) {
+          continue;
+        }
+        $varian = $master ? $this->varianAgamaMaster($master) : null;
+        $agamaSiswa = $agamaAnggota[$row->anggota_rombel_id] ?? null;
+        if ($varian !== null && $agamaSiswa !== null && $agamaSiswa !== $varian) {
+          continue; // siswa terblokir agama di mapel ini
+        }
         $rid = $anggotaKeRombel[$row->anggota_rombel_id];
         $mid = $row->mapel_master_id;
-        $mapelPerRombel[$rid][$mid]['nama'] = $namaMaster[$mid] ?? ('Mapel #' . $mid);
+        $mapelPerRombel[$rid][$mid]['nama'] = $master?->nama ?? ('Mapel #' . $mid);
         $mapelPerRombel[$rid][$mid]['semua_terkirim'] =
           ($mapelPerRombel[$rid][$mid]['semua_terkirim'] ?? true) && $row->dikirim_guru_pada !== null;
       }
@@ -268,18 +302,28 @@ class RaporKelasController extends Controller
         ->filter(fn ($m) => $m['semua_terkirim'])->pluck('nama')->sort()->values()->all();
       $belumDikirim = collect($mapelPerRombel[$r->id] ?? [])
         ->reject(fn ($m) => $m['semua_terkirim'])->pluck('nama')->sort()->values()->all();
+      $belumDenganGuru = collect($mapelPerRombel[$r->id] ?? [])
+        ->reject(fn ($m) => $m['semua_terkirim'])
+        ->map(function ($m, $mid) use ($guruPerRombelMapel, $r) {
+          $guru = array_keys($guruPerRombelMapel[$r->id][$mid] ?? []);
+          sort($guru);
+
+          return $m['nama'] . ($guru === [] ? '' : ' (' . implode(', ', $guru) . ')');
+        })->sort()->values()->all();
       $daftar = fn (array $nama) => $nama === [] ? '<em>tidak ada</em>'
         : '<strong>' . implode('</strong>, <strong>', array_map(fn ($n) => e($n), $nama)) . '</strong>';
-      // Isi dialog SweetAlert konfirmasi Finalisasi/Buka:
-      // ringkasan mapel terkirim & belum, akibatnya, dan
-      // jalan perubahan sesudahnya. Batal tidak mengubah apa pun.
+      // Isi dialog SweetAlert Finalisasi/Buka. Keputusan
+      // pemilik 2026-12-13: finalisasi hanya bila semua mapel
+      // sudah dikirim guru — bila masih ada yang belum, dialog
+      // menyatakan belum bisa (tanpa tombol lanjut) dan
+      // menyebut mapel + gurunya; penjaga server menolak juga.
       $pesanFinalisasi = $belumDikirim === []
         ? 'Semua mapel yang sudah bernilai sudah dikirim guru (' . $daftar($terkirim) . '). '
           . 'Finalisasi akan mengunci nilai rapor rombel ini; sesudah final, perubahan harus lewat tombol Buka.'
-        : 'Mapel yang sudah dikirim guru: ' . $daftar($terkirim) . '.<br><br>'
-          . 'Mapel yang <strong>BELUM dikirim</strong> guru: ' . $daftar($belumDikirim) . '.<br><br>'
-          . 'Finalisasi tetap bisa berjalan dan akan mengunci semuanya, termasuk yang belum dikirim. '
-          . 'Sesudah final, guru tidak bisa mengubah nilai lagi; perubahan harus lewat tombol Buka.';
+        : 'Finalisasi <strong>belum bisa</strong> dilakukan: masih ada mapel yang belum dikirim guru.<br><br>'
+          . 'Mapel yang <strong>BELUM dikirim</strong>: ' . $daftar($belumDenganGuru) . '.<br><br>'
+          . 'Ingatkan guru pengampunya untuk menekan <strong>Kirim</strong> pada mapel itu, '
+          . 'baru sesudah semua mapel terkirim rombel ini bisa difinalisasi.';
       $pesanBuka = 'Buka kunci finalisasi rombel ini?<br><br>'
         . 'Nilai mapel yang sudah dikirim guru (' . $daftar($terkirim) . ') tetap terkunci berstatus Dikirim; '
         . 'nilai mapel yang belum dikirim (' . $daftar($belumDikirim) . ') kembali draf dan bisa diubah lagi.';
@@ -292,6 +336,7 @@ class RaporKelasController extends Controller
         'sudah_finalisasi' => isset($finalisasiSet[$r->id]),
         'kelas_akhir' => $this->kelasAkhir($r, $jenjangPerSekolah[$r->sekolah_id] ?? null),
         'pesan_finalisasi' => $pesanFinalisasi,
+        'finalisasi_terhalang' => $belumDikirim !== [],
         'pesan_buka' => $pesanBuka,
       ];
     }
@@ -1189,9 +1234,12 @@ class RaporKelasController extends Controller
     $hasil = $this->hitungKelengkapan($rombel, $anggota, $semesterGenap);
     $cek = $hasil['cek'];
     $jmlSiap = $hasil['jmlSiap'];
+    // Syarat finalisasi selain kelengkapan isian: semua mapel
+    // sudah dikirim guru (keputusan pemilik 2026-12-13).
+    $belumDikirim = $this->mapelBelumDikirim($rombel, $anggota);
 
     return view('content.rapor.kelas-cek', compact(
-      'semester', 'rombel', 'cek', 'semesterGenap', 'jmlSiap'
+      'semester', 'rombel', 'cek', 'semesterGenap', 'jmlSiap', 'belumDikirim'
     ));
   }
 
@@ -1433,6 +1481,88 @@ class RaporKelasController extends Controller
     return ['cek' => $cek, 'jmlSiap' => $jmlSiap];
   }
 
+  /** Master induk payung agama/seni (nilainya tinggal di cabang). */
+  private function masterPayung($master): bool
+  {
+    return $master->indukSeni()
+      || ($master->indukAgama() && $this->varianAgamaMaster($master) === null);
+  }
+
+  /**
+   * Mapel bernilai yang belum dikirim guru (keputusan pemilik
+   * 2026-12-13: finalisasi hanya bila semua mapel sudah
+   * dikirim guru). Dihitung atas siswa aktif yang berhak atas
+   * mapelnya: induk payung agama/seni tidak menghalangi
+   * (cabang bernilai wajib terkirim seperti mapel lain),
+   * siswa nonaktif dan terblokir agama tidak dihitung, mapel
+   * tanpa siswa berhak tidak menghalangi.
+   *
+   * @return array<int, array{nama: string, guru: string[]}>
+   */
+  private function mapelBelumDikirim(Rombel $rombel, $anggota): array
+  {
+    $anggota->loadMissing('siswa.registrasiTerbaru');
+    $anggota = $anggota->filter(function ($a) {
+      $status = $a->siswa?->registrasiTerbaru?->status;
+      return $status === null || $status === 'aktif';
+    })->values();
+    if ($anggota->isEmpty()) {
+      return [];
+    }
+    $agamaAnggota = $anggota->mapWithKeys(
+      fn ($a) => [$a->id => $this->normAgama($a->siswa?->agama ?? null)]
+    )->all();
+
+    $guruPerMapel = [];
+    foreach (Pengampu::with(['mapping.masterMapel', 'ptk'])
+      ->where('rombel_id', $rombel->id)
+      ->where('semester_id', $rombel->semester_id)->get() as $pg) {
+      $masterPg = $pg->mapping?->masterMapel;
+      if (!$masterPg || !$pg->ptk) {
+        continue;
+      }
+      $midPg = $this->masterPayung($masterPg) ? $pg->cabang_terpilih_id : $masterPg->id;
+      if ($midPg) {
+        $guruPerMapel[$midPg][$pg->ptk->nama_ptk] = true;
+      }
+    }
+
+    $rows = RaporNilaiAkhir::whereIn('anggota_rombel_id', $anggota->pluck('id')->all())
+      ->where('semester_id', $rombel->semester_id)
+      ->whereNotNull('nilai_akhir')
+      ->whereNull('dikirim_guru_pada')
+      ->get(['anggota_rombel_id', 'mapel_master_id']);
+    if ($rows->isEmpty()) {
+      return [];
+    }
+    $masterRows = MapelMaster::whereIn('id', $rows->pluck('mapel_master_id')->unique()->all())
+      ->get()->keyBy('id');
+
+    $belum = [];
+    foreach ($rows as $row) {
+      $master = $masterRows[$row->mapel_master_id] ?? null;
+      if ($master && $this->masterPayung($master)) {
+        continue;
+      }
+      $varian = $master ? $this->varianAgamaMaster($master) : null;
+      $agamaSiswa = $agamaAnggota[$row->anggota_rombel_id] ?? null;
+      if ($varian !== null && $agamaSiswa !== null && $agamaSiswa !== $varian) {
+        continue;
+      }
+      $mid = $row->mapel_master_id;
+      if (!isset($belum[$mid])) {
+        $guru = array_keys($guruPerMapel[$mid] ?? []);
+        sort($guru);
+        $belum[$mid] = [
+          'nama' => $master?->nama ?? ('Mapel #' . $mid),
+          'guru' => $guru,
+        ];
+      }
+    }
+
+    return collect($belum)->sortBy('nama')->values()->all();
+  }
+
   /**
    * Ringkasan mapel terkirim/belum dikirim guru untuk dialog
    * hasil Finalisasi/Buka (SweetAlert, koreksi pemilik
@@ -1478,11 +1608,15 @@ class RaporKelasController extends Controller
     // Validasi kelengkapan (perintah pemilik 2026-12-03):
     // finalisasi DITOLAK selama masih ada isian rapor yang
     // belum lengkap, dengan aturan yang sama persis seperti
-    // halaman Cek Kelengkapan. Pesan merinci jumlah kekurangan
-    // per jenis isian.
+    // halaman Cek Kelengkapan. Keputusan pemilik 2026-12-13:
+    // finalisasi juga hanya bila semua mapel sudah dikirim
+    // guru — mapel bernilai yang belum Kirim menolak
+    // finalisasi dan disebut nama mapel + guru pengampunya.
     $semesterGenap = strtolower((string) ($semester->semester ?? '')) === 'genap';
-    $hasil = $this->hitungKelengkapan($rombel, $this->anggota($rombel), $semesterGenap);
-    if ($hasil['jmlSiap'] < count($hasil['cek'])) {
+    $anggota = $this->anggota($rombel);
+    $hasil = $this->hitungKelengkapan($rombel, $anggota, $semesterGenap);
+    $belumDikirim = $this->mapelBelumDikirim($rombel, $anggota);
+    if ($hasil['jmlSiap'] < count($hasil['cek']) || $belumDikirim !== []) {
       $c = collect($hasil['cek']);
       $kurang = [];
       $n = $c->where('nilai_ok', false)->count();
@@ -1512,9 +1646,24 @@ class RaporKelasController extends Controller
         }
       }
 
-      $htmlKurang = 'Rapor rombel <strong>' . e($rombel->nama_rombel) . '</strong> belum lengkap:<br><br>'
-        . '<ul class="text-start">' . implode('', array_map(fn ($k) => '<li>' . e(ucfirst($k)) . '</li>', $kurang)) . '</ul>'
-        . 'Periksa rinciannya lewat tombol <strong>Cek Kelengkapan</strong>, lengkapi dulu, lalu finalisasi lagi.';
+      $htmlKurang = '';
+      if ($kurang !== []) {
+        $htmlKurang .= 'Rapor rombel <strong>' . e($rombel->nama_rombel) . '</strong> belum lengkap:<br><br>'
+          . '<ul class="text-start">' . implode('', array_map(fn ($k) => '<li>' . e(ucfirst($k)) . '</li>', $kurang)) . '</ul>';
+      }
+      if ($belumDikirim !== []) {
+        $daftarBelum = implode('', array_map(
+          fn ($m) => '<li><strong>' . e($m['nama']) . '</strong>'
+            . ($m['guru'] === [] ? '' : ' — guru pengampu: ' . e(implode(', ', $m['guru']))) . '</li>',
+          $belumDikirim
+        ));
+        $htmlKurang .= ($htmlKurang === '' ? '' : '<br>')
+          . 'Mapel berikut <strong>belum dikirim guru</strong>, jadi rombel ini belum bisa difinalisasi:'
+          . '<ul class="text-start">' . $daftarBelum . '</ul>'
+          . 'Ingatkan guru pengampunya untuk menekan <strong>Kirim</strong> pada mapel itu, '
+          . 'baru sesudah semua mapel terkirim finalisasi bisa berjalan.<br><br>';
+      }
+      $htmlKurang .= 'Periksa rinciannya lewat tombol <strong>Cek Kelengkapan</strong>, lengkapi dulu, lalu finalisasi lagi.';
 
       return back()->with('pesan_dialog', [
         'ikon' => 'error',
@@ -1557,10 +1706,8 @@ class RaporKelasController extends Controller
     $html = 'Rombel <strong>' . e($rombel->nama_rombel) . '</strong> sudah <strong>FINAL</strong>.<br><br>'
       . "{$jml} nilai rapor baru dikunci; total <strong>{$totalTerkunci} nilai</strong> dari "
       . "<strong>{$ringkas['jml_mapel']} mapel</strong> kini terkunci.<br><br>";
-    $html .= $ringkas['belum'] === []
-      ? 'Semua mapel sudah dikirim guru sebelum finalisasi.'
-      : 'Mapel yang belum dikirim guru ikut terkunci: ' . $ringkas['daftar']($ringkas['belum'])
-        . '. Perubahan sesudah ini harus lewat tombol Buka.';
+    $html .= 'Semua mapel sudah dikirim guru sebelum finalisasi. '
+      . 'Perubahan sesudah ini harus lewat tombol Buka.';
     if ($sisaKosong > 0) {
       $html .= "<br><br><strong>Perhatian:</strong> {$sisaKosong} baris nilai masih kosong dan TIDAK ikut dikunci (tetap draf) — lengkapi dulu lewat guru pengampunya, lalu finalisasi lagi.";
     }

@@ -15,6 +15,20 @@
         <span class="badge bg-label-danger">{{ count($cek) - $jmlSiap }} siswa belum lengkap</span>
         <span class="text-muted small ms-2">Pemeriksaan isian rapor per siswa sebelum finalisasi. Halaman ini hanya memeriksa — tidak mengubah data apa pun.</span>
       </p>
+      @if (($belumDikirim ?? []) === [])
+        <div class="alert alert-success py-2">
+          <i class="ri ri-send-plane-line me-1"></i>Semua mapel sudah dikirim guru — syarat terkirim untuk finalisasi terpenuhi.
+        </div>
+      @endif
+      @if (($belumDikirim ?? []) !== [])
+        <div class="alert alert-warning py-2">
+          <i class="ri ri-send-plane-line me-1"></i><strong>Belum bisa difinalisasi:</strong> mapel berikut belum dikirim guru —
+          @foreach ($belumDikirim as $m)
+            <strong>{{ $m['nama'] }}</strong>@if ($m['guru'] !== []) ({{ implode(', ', $m['guru']) }})@endif{{ $loop->last ? '.' : '; ' }}
+          @endforeach
+          Ingatkan guru pengampunya untuk menekan Kirim pada mapel itu.
+        </div>
+      @endif
       <div class="table-responsive">
         <table class="table table-sm align-middle">
           <thead>
@@ -109,7 +123,7 @@
           </tbody>
         </table>
       </div>
-      <p class="text-muted mb-0 mt-3">Kehadiran dianggap terisi bila ada rekap presensi semester ini atau angka ketidakhadiran diisi manual di halaman Kehadiran. Nilai Rapor "Lengkap" berarti nilai rapor sudah terbentuk untuk semua mapel yang wajib bagi siswa itu (varian agama lain tidak dihitung) DAN deskripsi capaiannya terisi — nilai dari sumatif akhir saja belum punya deskripsi, jadi belum dianggap lengkap. Kokurikuler terisi bila narasi/deskripsi kokurikuler siswa sudah ditulis koordinator.</p>
+      <p class="text-muted mb-0 mt-3">Kehadiran dianggap terisi bila ada rekap presensi semester ini atau angka ketidakhadiran diisi manual di halaman Kehadiran. Nilai Rapor "Lengkap" berarti nilai rapor sudah terbentuk untuk semua mapel yang wajib bagi siswa itu (varian agama lain tidak dihitung) DAN deskripsi capaiannya terisi — nilai dari sumatif akhir saja belum punya deskripsi, jadi belum dianggap lengkap. Kokurikuler terisi bila narasi/deskripsi kokurikuler siswa sudah ditulis koordinator. Selain isian lengkap, finalisasi hanya bisa berjalan bila semua mapel sudah dikirim guru pengampunya.</p>
     </div>
   </div>
 
