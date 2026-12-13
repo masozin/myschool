@@ -136,7 +136,7 @@
           </p>
 
           <!-- Unduh Aplikasi Mobile -->
-          @include('_partials.unduh-aplikasi-mobile', ['kelasKartu' => 'mt-5'])
+          @include('_partials.unduh-aplikasi-mobile', ['kelasKartu' => 'mt-5', 'mode' => 'ringkas'])
 
           <!-- Footer/Divider -->
           <div class="divider my-5">

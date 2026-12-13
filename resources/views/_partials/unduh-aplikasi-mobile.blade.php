@@ -1,8 +1,11 @@
 {{-- Kartu unduhan aplikasi MySchool Mobile (Android).
-     Dipakai di halaman login (sebelum masuk) dan dashboard.
+     Dashboard: kartu lengkap. Login: mode 'ringkas' — tampilan
+     kecil yang membuka modal berisi kartu lengkap yang sama.
      Tautan tombol: aset APK rilis terbaru bila terbaca dari
      GitHub, selain itu halaman rilis tetapnya. --}}
 @php($rilisMobile = \App\Support\AplikasiMobile::rilisTerbaru())
+@php($modeMobile = $mode ?? 'lengkap')
+@php($kelasKartuMobile = $modeMobile === 'ringkas' ? '' : ($kelasKartu ?? ''))
 <style>
   .kartu-aplikasi-mobile {
     position: relative;
@@ -86,8 +89,67 @@
     border: 1px solid rgba(255, 255, 255, 0.4);
     color: #fff;
   }
+  /* Tampilan kecil di login: satu baris, membuka modal info lengkap. */
+  .kartu-aplikasi-mobile-ringkas {
+    display: block; width: 100%;
+    font: inherit;
+    padding: 0.7rem 0.9rem;
+    border-radius: 0.85rem;
+    text-align: left; cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+  .kartu-aplikasi-mobile-ringkas:hover,
+  .kartu-aplikasi-mobile-ringkas:focus-visible {
+    transform: translateY(-1px);
+    box-shadow: 0 0.9rem 1.6rem rgba(105, 108, 255, 0.42);
+  }
+  .kartu-aplikasi-mobile-ringkas .ubin-ikon {
+    width: 44px; height: 44px;
+    border-radius: 0.8rem;
+  }
+  .kartu-aplikasi-mobile-ringkas .judul-ringkas {
+    display: block; font-weight: 700; line-height: 1.25;
+  }
+  .kartu-aplikasi-mobile-ringkas .keterangan-ringkas {
+    display: block; font-size: 0.8rem; line-height: 1.3;
+    color: rgba(255, 255, 255, 0.88);
+  }
+  .kartu-aplikasi-mobile-ringkas .tombol-lihat {
+    display: inline-flex; align-items: center; gap: 0.15rem;
+    padding: 0.32rem 0.7rem;
+    border-radius: 999px;
+    font-size: 0.8rem; font-weight: 700;
+    background: #fff; color: #4b3fb8;
+    white-space: nowrap;
+  }
 </style>
-<div class="card kartu-aplikasi-mobile {{ $kelasKartu ?? '' }}">
+@if ($modeMobile === 'ringkas')
+  <button type="button"
+    class="kartu-aplikasi-mobile kartu-aplikasi-mobile-ringkas {{ $kelasKartu ?? '' }}"
+    data-bs-toggle="modal" data-bs-target="#modalAplikasiMobile"
+    aria-haspopup="dialog" title="Lihat info Aplikasi MySchool Mobile">
+    <span class="isi d-flex align-items-center gap-3">
+      <span class="ubin-ikon flex-shrink-0">
+        @include('_partials.logo-myschool', ['ukuran' => 30, 'varian' => 'putih'])
+      </span>
+      <span class="flex-grow-1" style="min-width: 0;">
+        <span class="judul-ringkas">Aplikasi MySchool Mobile</span>
+        <span class="keterangan-ringkas">Absen, presensi &amp; jadwal dari HP Android</span>
+      </span>
+      <span class="tombol-lihat flex-shrink-0">Lihat <i class="ri ri-arrow-right-s-line"></i></span>
+    </span>
+  </button>
+
+  <div class="modal fade" id="modalAplikasiMobile" tabindex="-1"
+    aria-labelledby="modalAplikasiMobileJudul" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content bg-transparent border-0 shadow-none">
+        <div class="modal-body p-0 position-relative">
+          <h2 class="visually-hidden" id="modalAplikasiMobileJudul">Aplikasi MySchool Mobile</h2>
+          <button type="button" class="btn-close btn-close-white position-absolute top-0 end-0 m-3"
+            style="z-index: 3;" data-bs-dismiss="modal" aria-label="Tutup"></button>
+@endif
+<div class="card kartu-aplikasi-mobile {{ $kelasKartuMobile }}">
   <div class="card-body isi p-4">
     <div class="d-flex flex-wrap align-items-center gap-3">
       <span class="ubin-ikon flex-shrink-0">
@@ -126,3 +188,9 @@
     </ol>
   </div>
 </div>
+@if ($modeMobile === 'ringkas')
+        </div>
+      </div>
+    </div>
+  </div>
+@endif
