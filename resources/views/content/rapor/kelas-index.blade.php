@@ -13,6 +13,9 @@
 @section('content')
   @include('content.rapor.partials.konfirmasi-ajax')
 
+  @if (session('pesan_dialog'))
+    <div class="d-none" id="pesan-dialog" data-ikon="{{ session('pesan_dialog.ikon') }}" data-judul="{{ session('pesan_dialog.judul') }}">{!! session('pesan_dialog.html') !!}</div>
+  @endif
   @if (session('success'))
     <div class="alert alert-success">{{ session('success') }}</div>
   @endif
@@ -111,13 +114,13 @@
               {{-- Satu tombol berganti tulisan: belum final = Finalisasi, sudah final = Buka.
                    Hanya wali kelas rombel ini atau Admin; Operator hanya melihat lencana status di atas. --}}
               @if (($ringkasan[$r->id]['bisa_finalisasi'] ?? false) && !($ringkasan[$r->id]['sudah_finalisasi'] ?? false))
-                <form method="POST" action="{{ route('rapor.kelas.finalisasi', $r->id) }}" class="form-konfirmasi-ajax col-12" data-judul="Finalisasi Rombel" data-pesan="Kunci semua nilai rapor draf rombel ini? Sesudah final, guru tidak bisa mengubahnya lagi." data-tombol="Ya, Finalisasi" data-bahaya="1">
+                <form method="POST" action="{{ route('rapor.kelas.finalisasi', $r->id) }}" class="form-konfirmasi-ajax col-12" data-judul="Finalisasi Rombel" data-pesan-html="{{ $ringkasan[$r->id]['pesan_finalisasi'] ?? '' }}" data-tombol="Ya, Finalisasi" data-bahaya="1">
                   @csrf
                   <button type="submit" class="btn btn-success btn-sm w-100"><i class="ri ri-lock-line me-1"></i>Finalisasi</button>
                 </form>
               @endif
               @if (($ringkasan[$r->id]['bisa_finalisasi'] ?? false) && ($ringkasan[$r->id]['sudah_finalisasi'] ?? false))
-                <form method="POST" action="{{ route('rapor.kelas.buka-kunci', $r->id) }}" class="form-konfirmasi-ajax col-12" data-judul="Buka Kunci Finalisasi" data-pesan="Buka kunci finalisasi rombel ini? Nilai yang sudah dikirim guru tetap terkunci berstatus Dikirim; hanya yang belum dikirim yang kembali draf." data-tombol="Ya, Buka" data-bahaya="1">
+                <form method="POST" action="{{ route('rapor.kelas.buka-kunci', $r->id) }}" class="form-konfirmasi-ajax col-12" data-judul="Buka Kunci Finalisasi" data-pesan-html="{{ $ringkasan[$r->id]['pesan_buka'] ?? '' }}" data-tombol="Ya, Buka" data-bahaya="1">
                   @csrf
                   <button type="submit" class="btn btn-outline-warning btn-sm w-100" title="Buka Kunci Finalisasi"><i class="ri ri-lock-unlock-line me-1"></i>Buka</button>
                 </form>
