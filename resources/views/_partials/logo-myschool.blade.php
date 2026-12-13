@@ -1,0 +1,29 @@
+{{-- Logo MySchool pilihan pengguna (berkas logo_pendidikan_vector.svg,
+     bentuk path tidak diubah). Warna gradasi biru diikat ke warna utama
+     tema --bs-primary (terang/tengah/gelap lewat color-mix) dan gradasi
+     emas ke --bs-warning, jadi ganti warna tema logo ikut berubah.
+     Varian 'putih' untuk latar berwarna (kartu unduh aplikasi mobile).
+     Pakai: @include('_partials.logo-myschool', ['ukuran' => 40])
+            @include('_partials.logo-myschool', ['ukuran' => 44, 'varian' => 'putih']) --}}
+@php($ukuranLogo = $ukuran ?? 34)
+@php($tinggiLogo = round($ukuranLogo * 800 / 930))
+@php($varianLogo = $varian ?? 'tema')
+@php($idLogo = 'lg' . uniqid())
+<svg width="{{ $ukuranLogo }}" height="{{ $tinggiLogo }}" viewBox="150 220 930 800" fill="none"
+  xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Logo MySchool"
+  @if ($varianLogo === 'putih')
+    style="--logo-utama:rgba(255,255,255,.92);--logo-cerah:#fff;--logo-gelap:rgba(255,255,255,.55);--logo-aksen:rgba(255,255,255,.85);--logo-aksen-terang:#fff;--logo-aksen-gelap:rgba(255,255,255,.6)"
+  @else
+    style="--logo-utama:var(--bs-primary,#696cff);--logo-cerah:color-mix(in srgb,var(--bs-primary,#696cff) 45%,#38bdf8);--logo-gelap:color-mix(in srgb,var(--bs-primary,#696cff) 42%,#000);--logo-aksen:var(--bs-warning,#ff9f43);--logo-aksen-terang:color-mix(in srgb,var(--bs-warning,#ff9f43) 45%,#fde047);--logo-aksen-gelap:color-mix(in srgb,var(--bs-warning,#ff9f43) 70%,#c2410c)"
+  @endif>
+  <defs><linearGradient id="{{ $idLogo }}cap" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" style="stop-color:var(--logo-cerah)"/><stop offset="48%" style="stop-color:var(--logo-utama)"/><stop offset="100%" style="stop-color:var(--logo-gelap)"/></linearGradient><linearGradient id="{{ $idLogo }}bookL" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" style="stop-color:var(--logo-cerah)"/><stop offset="55%" style="stop-color:var(--logo-utama)"/><stop offset="100%" style="stop-color:var(--logo-gelap)"/></linearGradient><linearGradient id="{{ $idLogo }}bookR" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" style="stop-color:var(--logo-aksen)"/><stop offset="55%" style="stop-color:var(--logo-aksen-terang)"/><stop offset="100%" style="stop-color:var(--logo-aksen-gelap)"/></linearGradient><linearGradient id="{{ $idLogo }}figure" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" style="stop-color:var(--logo-gelap)"/><stop offset="48%" style="stop-color:var(--logo-utama)"/><stop offset="100%" style="stop-color:var(--logo-cerah)"/></linearGradient><linearGradient id="{{ $idLogo }}head" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" style="stop-color:var(--logo-cerah)"/><stop offset="100%" style="stop-color:var(--logo-gelap)"/></linearGradient><linearGradient id="{{ $idLogo }}tassel" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" style="stop-color:var(--logo-aksen-terang)"/><stop offset="100%" style="stop-color:var(--logo-aksen)"/></linearGradient><linearGradient id="{{ $idLogo }}sqBlue1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" style="stop-color:var(--logo-cerah)"/><stop offset="100%" style="stop-color:var(--logo-gelap)"/></linearGradient><linearGradient id="{{ $idLogo }}sqGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" style="stop-color:var(--logo-aksen-terang)"/><stop offset="100%" style="stop-color:var(--logo-aksen)"/></linearGradient><linearGradient id="{{ $idLogo }}sqBlue2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" style="stop-color:var(--logo-cerah)"/><stop offset="100%" style="stop-color:var(--logo-gelap)"/></linearGradient></defs>
+  <path d="M 939 367 L 935 362 L 648 243 L 627 239 L 607 243 L 316 370 L 312 376 L 312 380 L 316 386 L 442 443 L 446 447 L 446 501 L 448 503 L 453 503 L 490 478 L 530 458 L 569 445 L 612 438 L 652 439 L 676 443 L 705 451 L 747 469 L 772 483 L 800 502 L 806 503 L 809 497 L 808 485 L 810 437 L 817 431 L 851 413 L 934 373 L 938 370 Z" fill="url(#{{ $idLogo }}cap)"/>
+  <path d="M 200 855 L 201 856 L 216 850 L 245 843 L 293 838 L 324 839 L 350 842 L 381 848 L 432 864 L 469 880 L 519 908 L 570 945 L 626 997 L 625 943 L 621 917 L 611 882 L 590 838 L 574 815 L 557 795 L 526 767 L 488 742 L 444 722 L 403 710 L 357 703 L 320 703 L 299 706 L 292 709 Z" fill="url(#{{ $idLogo }}bookL)"/>
+  <path d="M 1054 855 L 974 724 L 963 709 L 939 704 L 897 703 L 862 708 L 832 716 L 793 731 L 771 742 L 745 758 L 716 781 L 692 805 L 679 821 L 664 844 L 653 865 L 640 900 L 633 929 L 630 952 L 630 996 L 677 949 L 723 913 L 764 888 L 797 872 L 828 860 L 891 844 L 935 839 L 972 839 L 994 841 L 1022 846 L 1052 856 Z" fill="url(#{{ $idLogo }}bookR)"/>
+  <path d="M 313 521 L 361 546 L 411 579 L 460 619 L 505 664 L 549 717 L 583 767 L 608 813 L 623 847 L 627 860 L 630 858 L 649 812 L 674 764 L 698 724 L 730 677 L 761 637 L 793 601 L 839 556 L 877 525 L 868 525 L 846 529 L 806 540 L 775 552 L 743 568 L 721 581 L 687 605 L 660 628 L 627 661 L 593 626 L 554 594 L 522 573 L 479 551 L 442 537 L 398 526 L 357 521 Z" fill="url(#{{ $idLogo }}figure)"/>
+  <path d="M 618 475 L 604 479 L 594 484 L 576 501 L 566 523 L 565 547 L 568 558 L 574 570 L 579 577 L 591 588 L 603 595 L 612 598 L 632 600 L 647 597 L 660 591 L 678 575 L 689 553 L 691 533 L 689 521 L 683 507 L 678 499 L 667 488 L 646 477 L 637 475 Z" fill="url(#{{ $idLogo }}head)"/>
+  <path d="M 939 380 L 924 386 L 921 390 L 921 493 L 914 498 L 907 511 L 895 559 L 895 570 L 902 580 L 910 583 L 925 585 L 947 584 L 958 581 L 964 576 L 967 570 L 966 551 L 955 509 L 950 500 L 941 492 L 941 382 Z" fill="url(#{{ $idLogo }}tassel)"/>
+  <path d="M 239 437 L 238 489 L 241 494 L 245 496 L 302 496 L 308 491 L 309 438 L 304 433 L 246 432 Z" fill="url(#{{ $idLogo }}sqBlue1)"/>
+  <path d="M 246 558 L 242 563 L 243 608 L 248 612 L 293 611 L 297 606 L 296 561 L 291 557 Z" fill="url(#{{ $idLogo }}sqGold)"/>
+  <path d="M 178 502 L 174 509 L 174 546 L 176 550 L 182 554 L 224 553 L 227 550 L 229 544 L 229 520 L 227 504 L 221 500 L 182 500 Z" fill="url(#{{ $idLogo }}sqBlue2)"/>
+</svg>

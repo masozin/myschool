@@ -91,7 +91,7 @@
   <div class="card-body isi p-4">
     <div class="d-flex flex-wrap align-items-center gap-3">
       <span class="ubin-ikon flex-shrink-0">
-        <i class="ri ri-smartphone-line"></i>
+        @include('_partials.logo-myschool', ['ukuran' => 44, 'varian' => 'putih'])
       </span>
       <div class="flex-grow-1" style="min-width: 220px;">
         <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
