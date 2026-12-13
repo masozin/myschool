@@ -898,6 +898,91 @@
         });
       });
 
+      // ── Cetak ZIP Masal ─────────────────────────────────────────────────────
+      // Tombol ini sebelumnya tidak punya penangan klik sama sekali,
+      // padahal endpoint skl.bulk.cetak sudah ada. ZIP hanya memuat
+      // SKL yang dicentang; cakupannya dibatasi lagi di server
+      // (sekolah konteks, dan untuk Guru hanya rombel walinya).
+      document.getElementById('btn-bulk-print')?.addEventListener('click', async function() {
+        const ids = getSelectedIds();
+        if (ids.length === 0) return;
+
+        const konfirm = await Swal.fire({
+          icon: 'question',
+          title: 'Cetak ZIP Masal?',
+          text: ids.length + ' SKL terpilih akan diunduh sebagai satu berkas ZIP berisi PDF per siswa.',
+          showCancelButton: true,
+          confirmButtonText: 'Ya, Unduh ZIP',
+          cancelButtonText: 'Batal'
+        });
+        if (!konfirm.isConfirmed) return;
+
+        const tombol = this;
+        const ikonAsli = tombol.innerHTML;
+        tombol.disabled = true;
+        tombol.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+
+        try {
+          const res = await fetch('{{ route('skl.bulk.cetak') }}?ids=' + ids.join(','), {
+            headers: {
+              'Accept': 'application/zip, application/json'
+            }
+          });
+
+          if (!res.ok) {
+            let pesan = 'Server menjawab ' + res.status + '.';
+            if (res.status === 419) {
+              pesan = 'Sesi telah berakhir. Muat ulang halaman lalu coba lagi.';
+            } else if (res.status === 403) {
+              pesan = 'Anda tidak berwenang mengunduh SKL terpilih.';
+            } else {
+              try {
+                const data = await res.json();
+                if (data.message) pesan = data.message;
+              } catch (e) {
+                // Badan jawaban bukan JSON; pesan status di atas dipakai.
+              }
+            }
+            Swal.fire({
+              icon: 'error',
+              title: 'ZIP Belum Bisa Dibuat',
+              text: pesan
+            });
+            return;
+          }
+
+          const blob = await res.blob();
+          let namaBerkas = 'BULK_SKL.zip';
+          const disposisi = res.headers.get('Content-Disposition') || '';
+          const cocokNama = disposisi.match(/filename\*?=(?:UTF-8'')?"?([^";]+)"?/i);
+          if (cocokNama) namaBerkas = decodeURIComponent(cocokNama[1]);
+
+          const urlUnduh = URL.createObjectURL(blob);
+          const tautan = document.createElement('a');
+          tautan.href = urlUnduh;
+          tautan.download = namaBerkas;
+          document.body.appendChild(tautan);
+          tautan.click();
+          tautan.remove();
+          setTimeout(() => URL.revokeObjectURL(urlUnduh), 1000);
+
+          Swal.fire({
+            icon: 'success',
+            title: 'ZIP Diunduh',
+            text: ids.length + ' SKL sudah dikemas dalam ' + namaBerkas + '.'
+          });
+        } catch (err) {
+          Swal.fire({
+            icon: 'error',
+            title: 'Gagal',
+            text: 'Tidak dapat menghubungi server. Periksa koneksi lalu coba lagi.'
+          });
+        } finally {
+          tombol.disabled = false;
+          tombol.innerHTML = ikonAsli;
+        }
+      });
+
       // ── Helper fetch ──────────────────────────────────────────────────────────
       async function apiFetch(url, body = null, method = 'POST') {
         return fetch(url, {

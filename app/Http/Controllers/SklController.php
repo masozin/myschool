@@ -2019,6 +2019,8 @@ class SklController extends Controller
       ->where('sekolah_id', $sekolah->id)
       ->findOrFail($sklId);
 
+    $this->abortUnlessWaliKelasSkl($skl);
+
     // Generate URL untuk QR Code Validator
     $urlCekSkl = route('api.skl', ['nisn' => $skl->siswa->nisn]); // Sesuaikan rute API validasi Anda
 
@@ -2068,6 +2070,8 @@ class SklController extends Controller
       ->where('sekolah_id', $sekolah->id)
       ->findOrFail($sklId);
 
+    $this->abortUnlessWaliKelasSkl($skl);
+
     // Tetap buat QR Code agar hasil download resmi memiliki QR Code
     $urlCekSkl = route('api.skl', ['nisn' => $skl->siswa->nisn]);
     $options   = new QROptions(['version' => 5, 'outputType' => 'svg', 'eccLevel' => 1, 'scale' => 10, 'imageBase64' => true]);
@@ -2105,12 +2109,21 @@ class SklController extends Controller
       'siswa',
       'sekolah.detailPerSemester.village'
     ])
-      ->where('sekolah_id', $sekolah->id)
       ->where('semester_id', $semester->id);
 
+    // Cakupan sama dengan aksi massal lain: sekolah konteks, dan
+    // untuk Guru hanya siswa rombel yang ia wali kelasi. Tanpa ini
+    // Guru bisa mengunduh ZIP berisi SKL seluruh sekolah.
+    $this->cakupanMassal($query);
+
     // Filter berdasarkan checkbox ID jika parameter dikirimkan
-    if ($request->has('ids') && !empty($request->ids)) {
-      $idsArray = explode(',', $request->ids);
+    if ($request->filled('ids')) {
+      $idsArray = collect(explode(',', (string) $request->ids))
+        ->map(fn($id) => (int) trim($id))
+        ->filter(fn($id) => $id > 0)
+        ->unique()
+        ->values()
+        ->all();
       $query->whereIn('id', $idsArray);
     }
 
