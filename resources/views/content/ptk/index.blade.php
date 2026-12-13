@@ -83,7 +83,6 @@
             data-tab="tidak_aktif" class="btn tab-ptk {{ $tab === 'tidak_aktif' ? 'btn-primary' : 'btn-outline-primary' }}">Tidak Aktif</a>
         </div>
       </div>
-      <small class="text-muted d-block mt-2">Tab Guru berisi Kepala Sekolah &amp; Guru. Pembina Ekskul adalah pelatih dari luar sekolah — terpisah dan tidak ikut rekap Guru/Tendik. PTK tidak aktif dan pensiun hanya tampil di tab Tidak Aktif; aktifkan kembali lewat menu Ubah Status.</small>
       <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mt-2">
         <form method="GET" action="{{ route('ptk.index') }}" class="d-flex flex-wrap gap-2 align-items-center"
           id="form-saring-ptk">
@@ -101,9 +100,6 @@
               @endforeach
             </select>
           @endif
-          <button type="submit" class="btn btn-sm btn-outline-primary">
-            <i class="ri ri-search-line me-1"></i> Cari
-          </button>
           <a href="{{ route('ptk.index', ['tab' => $tab]) }}" id="tombol-reset-ptk"
             class="btn btn-sm btn-outline-secondary {{ $cari !== '' || $sekolahTerpilih ? '' : 'd-none' }}">Reset</a>
         </form>
@@ -326,8 +322,8 @@
         });
       });
 
-      // Mencari menyaring seketika saat mengetik; tombol Cari dan
-      // Enter tetap bekerja dan mencatat riwayat.
+      // Mencari menyaring seketika saat mengetik; Enter tidak
+      // memuat ulang halaman, hanya mencatat riwayat.
       inputCari.addEventListener('input', function () {
         saringPtk(keadaanSekarang(), 'ganti');
       });
