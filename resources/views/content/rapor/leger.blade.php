@@ -2,15 +2,18 @@
 
 @section('title', 'Leger Rapor')
 
-@section('vendor-style')
-  @vite(['resources/assets/vendor/libs/datatables-bs5/datatables.bootstrap5.scss', 'resources/assets/vendor/libs/datatables-responsive-bs5/responsive.bootstrap5.scss'])
-@endsection
-
-@section('vendor-script')
-  @vite(['resources/assets/vendor/libs/datatables-bs5/datatables-bootstrap5.js'])
-@endsection
-
 @section('content')
+
+  <style>
+    /* Kolom No & Nama Siswa dibekukan (perintah pemilik
+       2026-12-13): tetap terlihat saat tabel leger digeser
+       mendatar, pola sama dengan kisi sumatif. Latar solid
+       mengikuti kartu agar tema terang/gelap tetap benar. */
+    .leger-scroll .kolom-no { position: sticky; left: 0; z-index: 2; width: 3rem; min-width: 3rem; max-width: 3rem; background-color: var(--bs-card-bg, var(--bs-body-bg)); }
+    .leger-scroll .kolom-nama { position: sticky; left: 3rem; z-index: 2; background-color: var(--bs-card-bg, var(--bs-body-bg)); box-shadow: 4px 0 6px -4px rgba(0, 0, 0, .25); }
+    .leger-scroll thead .kolom-no, .leger-scroll thead .kolom-nama { z-index: 3; }
+    .leger-scroll tfoot .kolom-nama { left: 0; }
+  </style>
 
   @if (session('success'))
     <div class="alert alert-success">{{ session('success') }}</div>
@@ -32,12 +35,12 @@
         <p class="text-muted mb-0">Belum ada nilai rapor untuk rombel ini. Leger terisi sesudah guru menghitung nilai rapor di Input Nilai Rapor.</p>
       @endif
       @if ($kolom->isNotEmpty())
-        <div class="table-responsive">
-          <table id="tabel-leger" class="table table-sm table-bordered align-middle text-center">
+        <div class="table-responsive leger-scroll">
+          <table class="table table-sm table-bordered align-middle text-center">
             <thead>
               <tr>
-                <th style="min-width:3rem">No</th>
-                <th class="text-start" style="min-width:13rem">Nama Siswa</th>
+                <th class="kolom-no">No</th>
+                <th class="text-start kolom-nama" style="min-width:13rem">Nama Siswa</th>
                 @foreach ($kolom as $m)
                   <th title="{{ $m->nama }}">{{ $m->nama_singkat ?: $m->nama }}</th>
                 @endforeach
@@ -50,8 +53,8 @@
             <tbody>
               @foreach ($anggota as $a)
                 <tr>
-                  <td>{{ $loop->iteration }}</td>
-                  <td class="text-start">{{ $a->siswa?->nama_siswa ?? '-' }}</td>
+                  <td class="kolom-no">{{ $loop->iteration }}</td>
+                  <td class="text-start kolom-nama">{{ $a->siswa?->nama_siswa ?? '-' }}</td>
                   @foreach ($kolom as $m)
                     <td>{{ isset($matriks[$a->id][$m->id]) && $matriks[$a->id][$m->id] !== null ? (int) round($matriks[$a->id][$m->id]) : '' }}</td>
                   @endforeach
@@ -72,7 +75,7 @@
             </tbody>
             <tfoot>
               <tr class="fw-bold">
-                <td colspan="2" class="text-start">Rata-rata Kelas</td>
+                <td colspan="2" class="text-start kolom-nama">Rata-rata Kelas</td>
                 @foreach ($kolom as $m)
                   <td>{{ $rataMapel[$m->id] !== null ? number_format($rataMapel[$m->id], 2) : '' }}</td>
                 @endforeach
@@ -86,27 +89,4 @@
     </div>
   </div>
 
-@endsection
-
-@section('page-script')
-  <script>
-    // DataTables client-side — standar UI Fase 1 (myschool-standar-ui.md §5.7)
-    document.addEventListener('DOMContentLoaded', function () {
-      if (window.jQuery && $.fn.DataTable) {
-        $('#tabel-leger').DataTable({
-          order: [],
-          pageLength: 50,
-          lengthMenu: [[10, 25, 50, 100, -1], [10, 25, 50, 100, 'Semua']],
-          language: {
-            search: 'Cari:',
-            lengthMenu: 'Tampilkan _MENU_ baris',
-            info: 'Menampilkan _START_ sampai _END_ dari _TOTAL_ siswa',
-            infoEmpty: 'Tidak ada data',
-            zeroRecords: 'Tidak ada data yang cocok',
-            paginate: { previous: 'Sebelumnya', next: 'Berikutnya' }
-          }
-        });
-      }
-    });
-  </script>
 @endsection
