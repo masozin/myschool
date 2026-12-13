@@ -135,6 +135,9 @@
             @endif
           </p>
 
+          <!-- Unduh Aplikasi Mobile -->
+          @include('_partials.unduh-aplikasi-mobile', ['kelasKartu' => 'mt-5'])
+
           <!-- Footer/Divider -->
           <div class="divider my-5">
             <div class="divider-text text-muted">

@@ -544,6 +544,13 @@
   </div>
   {{-- /ROW 1 --}}
 
+  {{-- ── Unduh aplikasi mobile ── --}}
+  <div class="row g-6 mb-6">
+    <div class="col-12">
+      @include('_partials.unduh-aplikasi-mobile')
+    </div>
+  </div>
+
   {{-- ── ROW 2 : Kartu statistik ── --}}
   <div class="row g-6 mb-6">
     @if ($isAdmin)
