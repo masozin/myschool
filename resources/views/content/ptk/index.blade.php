@@ -100,8 +100,6 @@
               @endforeach
             </select>
           @endif
-          <a href="{{ route('ptk.index', ['tab' => $tab]) }}" id="tombol-reset-ptk"
-            class="btn btn-sm btn-outline-secondary {{ $cari !== '' || $sekolahTerpilih ? '' : 'd-none' }}">Reset</a>
         </form>
         <a href="{{ route('ptk.create') }}" id="tambah-ptk" class="btn btn-primary btn-sm btn-tambah">
           <i class="ri ri-add-line me-1"></i> Tambah PTK
@@ -201,7 +199,6 @@
       const inputTab = document.getElementById('saring-tab');
       const inputCari = document.getElementById('saring-cari');
       const selectSekolah = document.getElementById('saring-sekolah');
-      const tombolReset = document.getElementById('tombol-reset-ptk');
       // Sekolah yang datanya sedang termuat (Admin); bila alamat
       // berubah ke sekolah lain, data harus dimuat ulang server.
       const sekolahTermuat = selectSekolah ? selectSekolah.value : '';
@@ -233,8 +230,6 @@
           el.classList.toggle('btn-primary', aktif);
           el.classList.toggle('btn-outline-primary', !aktif);
         });
-        tombolReset.classList.toggle('d-none', !(k.cari || k.sekolah_id));
-        tombolReset.href = alamatDariKeadaan({ tab: k.tab, cari: '', sekolah_id: '' });
       }
 
       // Saring baris yang sudah termuat: tab dari data-kelompok,
@@ -340,17 +335,6 @@
           window.location.href = alamatDariKeadaan(keadaanSekarang());
         });
       }
-
-      tombolReset.addEventListener('click', function (e) {
-        e.preventDefault();
-        if (sekolahTermuat) {
-          // Melepas saringan sekolah berarti memuat ulang semua data.
-          window.location.href = alamatDariKeadaan(
-            { tab: inputTab.value, cari: '', sekolah_id: '' });
-          return;
-        }
-        saringPtk({ tab: inputTab.value, cari: '', sekolah_id: '' }, 'dorong');
-      });
 
       window.addEventListener('popstate', function () {
         const k = keadaanDariAlamat();
