@@ -12,18 +12,19 @@
 
 @section('page-style')
   <style>
-    .ptk-tab-bungkus { overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none;
-      -webkit-mask-image: linear-gradient(to right, black calc(100% - 2rem), transparent);
-      mask-image: linear-gradient(to right, black calc(100% - 2rem), transparent); }
-    .ptk-tab-bungkus::-webkit-scrollbar { display: none; }
     .ptk-tab-bungkus .btn-group { flex-wrap: nowrap; }
     .ptk-tab-bungkus .tab-ptk { white-space: nowrap; }
+    .ptk-cari { max-width: 220px; }
+    .ptk-saring-sekolah { max-width: 260px; }
     .ptk-tabel-bungkus { overflow-x: auto; -webkit-overflow-scrolling: touch; }
     #tabel-ptk td, #tabel-ptk th { vertical-align: middle; }
     .ptk-nama-teks { min-width: 0; overflow-wrap: break-word; word-break: normal; }
     .ptk-petunjuk-geser { display: none; }
     @media (max-width: 767.98px) {
-      .ptk-toolbar .btn-tambah { width: 100%; }
+      /* Cari dan Tambah (ikon saja) sebaris; saringan sekolah
+         Admin turun ke baris sendiri selebar kartu. */
+      .ptk-cari { flex: 1 1 auto; min-width: 0; max-width: none; }
+      .ptk-saring-sekolah { flex: 1 1 100%; max-width: none; order: 3; }
       .ptk-petunjuk-geser { display: block; }
       /* Layar sempit: tabel digeser mendatar (scroll-x) dengan lebar
          kolom tetap yang wajar, bukan dipaksa muat sampai nama
@@ -66,10 +67,11 @@
     </div>
   </div>
 
-  {{-- Toolbar: tab, lalu cari di kiri dan tambah di kanan --}}
-  <div class="card mb-4 ptk-toolbar">
+  {{-- Toolbar tab tersendiri: deretan tombol di layar lebar,
+       dropdown pemilih satu di tampilan mobile --}}
+  <div class="card mb-4">
     <div class="card-body py-3">
-      <div class="ptk-tab-bungkus">
+      <div class="ptk-tab-bungkus d-none d-md-block">
         <div class="btn-group" role="group" aria-label="Tab PTK">
           <a href="{{ route('ptk.index', array_filter(['tab' => 'semua', 'cari' => $cari, 'sekolah_id' => $sekolahTerpilih])) }}"
             data-tab="semua" class="btn tab-ptk {{ $tab === 'semua' ? 'btn-primary' : 'btn-outline-primary' }}">Semua</a>
@@ -83,34 +85,43 @@
             data-tab="tidak_aktif" class="btn tab-ptk {{ $tab === 'tidak_aktif' ? 'btn-primary' : 'btn-outline-primary' }}">Tidak Aktif</a>
         </div>
       </div>
-      <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mt-2">
-        <form method="GET" action="{{ route('ptk.index') }}" class="d-flex flex-wrap gap-2 align-items-center"
-          id="form-saring-ptk">
-          <input type="hidden" name="tab" id="saring-tab" value="{{ $tab }}">
-          <input type="search" name="cari" id="saring-cari" value="{{ $cari }}" class="form-control form-control-sm"
-            style="max-width:220px" placeholder="Cari nama / NIP…" aria-label="Cari nama atau NIP">
-          @if ($isAdmin)
-            <select name="sekolah_id" id="saring-sekolah" class="form-select form-select-sm" style="max-width:260px"
-              aria-label="Saring sekolah">
-              <option value="">Semua Sekolah</option>
-              @foreach ($dataSekolah as $sekolah)
-                <option value="{{ $sekolah->id }}" @selected((string) $sekolahTerpilih === (string) $sekolah->id)>
-                  {{ $sekolah->detailTerbaru->nama_sekolah ?? $sekolah->npsn }} ({{ $sekolah->npsn }})
-                </option>
-              @endforeach
-            </select>
-          @endif
-        </form>
-        <a href="{{ route('ptk.create') }}" id="tambah-ptk" class="btn btn-primary btn-sm btn-tambah">
-          <i class="ri ri-add-line me-1"></i> Tambah PTK
-        </a>
-      </div>
+      <select id="tab-ptk-dropdown" class="form-select d-md-none" aria-label="Tab PTK">
+        <option value="semua" @selected($tab === 'semua')>Semua</option>
+        <option value="guru" @selected($tab === 'guru')>Guru</option>
+        <option value="tendik" @selected($tab === 'tendik')>Tendik</option>
+        <option value="pembina" @selected($tab === 'pembina')>Pembina Ekskul</option>
+        <option value="tidak_aktif" @selected($tab === 'tidak_aktif')>Tidak Aktif</option>
+      </select>
     </div>
   </div>
 
-  {{-- Tabel PTK --}}
+  {{-- Tabel PTK: pencarian dan Tambah PTK di kepala kartu tabel --}}
   <div class="card">
-    <small class="text-muted ptk-petunjuk-geser px-4 pt-3"><i class="ri ri-arrow-left-right-line me-1"></i>Geser tabel ke samping untuk melihat jabatan dan aksi.</small>
+    <div class="d-flex align-items-start flex-wrap gap-2 px-4 pt-3">
+      <form method="GET" action="{{ route('ptk.index') }}"
+        class="d-flex flex-wrap gap-2 align-items-center flex-grow-1" id="form-saring-ptk">
+        <input type="hidden" name="tab" id="saring-tab" value="{{ $tab }}">
+        <input type="search" name="cari" id="saring-cari" value="{{ $cari }}"
+          class="form-control form-control-sm ptk-cari" placeholder="Cari nama / NIP…"
+          aria-label="Cari nama atau NIP">
+        @if ($isAdmin)
+          <select name="sekolah_id" id="saring-sekolah" class="form-select form-select-sm ptk-saring-sekolah"
+            aria-label="Saring sekolah">
+            <option value="">Semua Sekolah</option>
+            @foreach ($dataSekolah as $sekolah)
+              <option value="{{ $sekolah->id }}" @selected((string) $sekolahTerpilih === (string) $sekolah->id)>
+                {{ $sekolah->detailTerbaru->nama_sekolah ?? $sekolah->npsn }} ({{ $sekolah->npsn }})
+              </option>
+            @endforeach
+          </select>
+        @endif
+      </form>
+      <a href="{{ route('ptk.create') }}" id="tambah-ptk" class="btn btn-primary btn-sm flex-shrink-0"
+        title="Tambah PTK" aria-label="Tambah PTK">
+        <i class="ri ri-add-line me-md-1"></i><span class="d-none d-md-inline">Tambah PTK</span>
+      </a>
+    </div>
+    <small class="text-muted ptk-petunjuk-geser px-4 pt-2"><i class="ri ri-arrow-left-right-line me-1"></i>Geser tabel ke samping untuk melihat jabatan dan aksi.</small>
     <div class="ptk-tabel-bungkus mt-3">
       <table class="table table-bordered table-hover mb-0" id="tabel-ptk">
         <thead>
@@ -199,6 +210,7 @@
       const inputTab = document.getElementById('saring-tab');
       const inputCari = document.getElementById('saring-cari');
       const selectSekolah = document.getElementById('saring-sekolah');
+      const dropdownTab = document.getElementById('tab-ptk-dropdown');
       // Sekolah yang datanya sedang termuat (Admin); bila alamat
       // berubah ke sekolah lain, data harus dimuat ulang server.
       const sekolahTermuat = selectSekolah ? selectSekolah.value : '';
@@ -230,6 +242,7 @@
           el.classList.toggle('btn-primary', aktif);
           el.classList.toggle('btn-outline-primary', !aktif);
         });
+        if (dropdownTab) dropdownTab.value = k.tab;
       }
 
       // Saring baris yang sudah termuat: tab dari data-kelompok,
@@ -316,6 +329,15 @@
           saringPtk(k, 'dorong');
         });
       });
+
+      // Tab tampilan mobile berupa dropdown, saringannya sama.
+      if (dropdownTab) {
+        dropdownTab.addEventListener('change', function () {
+          const k = keadaanSekarang();
+          k.tab = dropdownTab.value;
+          saringPtk(k, 'dorong');
+        });
+      }
 
       // Mencari menyaring seketika saat mengetik; Enter tidak
       // memuat ulang halaman, hanya mencatat riwayat.
