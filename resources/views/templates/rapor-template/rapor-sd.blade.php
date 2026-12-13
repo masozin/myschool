@@ -31,8 +31,8 @@
     .ident td { padding: 1px 4px; vertical-align: top; }
     .ident .label { width: 15%; }
     .ident .isi { width: 50%; }
-    .ident .label2 { width: 15%; }
-    .ident .isi2 { width: 20%; }
+    .ident .label2 { width: 17%; white-space: nowrap; }
+    .ident .isi2 { width: 18%; white-space: nowrap; }
     /* Nama dua baris: baris kedua lurus di bawah awal nama,
        bukan di bawah titik dua. */
     .ident .isi { padding-left: 14px; text-indent: -10px; }
@@ -141,7 +141,7 @@
           </tr>
         </table>
 
-        <table class="kotak" style="margin-top:4px">
+        <table class="kotak" style="margin-top:14px">
           <tr><th style="text-align:center">KOKURIKULER</th></tr>
           <tr><td><p class="narasi" style="margin:0">{{ $d['narasiKoku'] ?? '' }}</p></td></tr>
         </table>
