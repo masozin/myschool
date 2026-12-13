@@ -22,6 +22,12 @@ use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
  * tetap masuk, sisanya dilaporkan per nomor baris. Baris yang
  * sama persis dengan data yang sudah ada (atau muncul dua kali
  * di file) dilewati dan dihitung.
+ *
+ * Impor khusus Admin dan menghasilkan agenda UMUM
+ * (sekolah_id kosong); pemeriksaan duplikat pun hanya
+ * terhadap agenda umum, sehingga agenda khusus sekolah yang
+ * kebetulan sama tidak menghalangi — dan tidak pernah
+ * disentuh — oleh impor.
  */
 class KalenderPendidikanImport implements ToCollection
 {
@@ -46,7 +52,7 @@ class KalenderPendidikanImport implements ToCollection
     $this->rentangMulai   = Carbon::create($awal, 7, 1)->format('Y-m-d');
     $this->rentangSelesai = Carbon::create($akhir, 6, 30)->format('Y-m-d');
 
-    KalenderPendidikan::where('tahun_pelajaran', $tahunPelajaran)
+    KalenderPendidikan::umum()->where('tahun_pelajaran', $tahunPelajaran)
       ->get()
       ->each(fn($k) => $this->kunciAda[$this->kunci(
         $k->tanggal_mulai->format('Y-m-d'),
@@ -124,6 +130,7 @@ class KalenderPendidikanImport implements ToCollection
       $this->kunciFile[$kunci] = true;
 
       KalenderPendidikan::create([
+        'sekolah_id'      => null, // impor = agenda umum
         'tahun_pelajaran' => $this->tahunPelajaran,
         'jenis_semester'  => Carbon::parse($mulai)->month >= 7 ? 'Ganjil' : 'Genap',
         'jenis'           => $jenis,

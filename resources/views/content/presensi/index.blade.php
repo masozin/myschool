@@ -558,7 +558,18 @@
         'mulai' => $k->tanggal_mulai->format('Y-m-d'),
         'selesai' => $k->tanggal_selesai->format('Y-m-d'),
         'libur' => (bool) $k->is_libur,
+        'sekolah_id' => $k->sekolah_id ? (int) $k->sekolah_id : null,
       ])->values()) !!};
+      const SEKOLAH_PER_ROMBEL = {!! json_encode($sekolahPerRombel ?? []) !!};
+
+      // Kegiatan yang berlaku untuk rombel terpilih: agenda
+      // umum (sekolah_id kosong) + agenda khusus sekolah
+      // rombel itu. Belum ada rombel terpilih = umum saja.
+      function kegiatanBerlaku() {
+        const sekolahId = SEKOLAH_PER_ROMBEL[filterRombelEl.value] ?? null;
+        return KEGIATAN_SEMESTER.filter(k =>
+          k.sekolah_id === null || (sekolahId !== null && k.sekolah_id === sekolahId));
+      }
       const LIBUR_MINGGUAN = {!! json_encode($liburMingguanPerRombel) !!};
       const SEMESTER_MULAI = '{{ $semester?->tanggal_mulai?->format('Y-m-d') }}';
       const SEMESTER_SELESAI = '{{ $semester?->tanggal_selesai?->format('Y-m-d') }}';
@@ -574,16 +585,22 @@
         return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
       }
 
-      // Himpunan tanggal libur kalender pendidikan (rentang diperluas per hari)
-      const SET_LIBUR = new Set();
-      KEGIATAN_SEMESTER.filter(k => k.libur).forEach(k => {
-        const d = new Date(k.mulai + 'T00:00:00');
-        const akhir = new Date(k.selesai + 'T00:00:00');
-        while (d <= akhir) {
-          SET_LIBUR.add(fmtTgl(d));
-          d.setDate(d.getDate() + 1);
-        }
-      });
+      // Himpunan tanggal libur kalender pendidikan untuk
+      // rombel terpilih (rentang diperluas per hari) —
+      // dihitung ulang tiap render karena cakupannya
+      // mengikuti sekolah rombel yang dipilih.
+      function setLiburBerlaku() {
+        const set = new Set();
+        kegiatanBerlaku().filter(k => k.libur).forEach(k => {
+          const d = new Date(k.mulai + 'T00:00:00');
+          const akhir = new Date(k.selesai + 'T00:00:00');
+          while (d <= akhir) {
+            set.add(fmtTgl(d));
+            d.setDate(d.getDate() + 1);
+          }
+        });
+        return set;
+      }
 
       let bulanTampil = (() => {
         const awal = new Date((filterTanggalEl.value || HARI_INI) + 'T00:00:00');
@@ -593,7 +610,7 @@
       function renderKegiatanBulan(kunciBulan) {
         const awalBulan = kunciBulan + '-01';
         const akhirBulan = fmtTgl(new Date(bulanTampil.getFullYear(), bulanTampil.getMonth() + 1, 0));
-        const daftar = KEGIATAN_SEMESTER.filter(k => k.mulai <= akhirBulan && k.selesai >= awalBulan);
+        const daftar = kegiatanBerlaku().filter(k => k.mulai <= akhirBulan && k.selesai >= awalBulan);
 
         if (daftar.length === 0) {
           daftarKegiatanEl.innerHTML = '<li class="text-muted">Tidak ada kegiatan tercatat pada bulan ini.</li>';
@@ -622,6 +639,7 @@
         });
 
         const dowLibur = LIBUR_MINGGUAN[filterRombelEl.value] ?? [0];
+        const SET_LIBUR = setLiburBerlaku();
         const offsetAwal = new Date(y, m, 1).getDay();
         const jumlahHari = new Date(y, m + 1, 0).getDate();
         const totalSel = Math.ceil((offsetAwal + jumlahHari) / 7) * 7;

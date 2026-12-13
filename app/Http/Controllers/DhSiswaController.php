@@ -96,8 +96,11 @@ class DhSiswaController extends Controller
     $jumlahHari = $akhir->day;
     $tahunPelajaran = $rombel->semester->tahun_pelajaran ?? null;
 
+    // Agenda yang berlaku untuk sekolah pemilik rombel:
+    // umum + khusus sekolah itu.
     $kegiatanData = $tahunPelajaran
-      ? KalenderPendidikan::where('tahun_pelajaran', $tahunPelajaran)
+      ? KalenderPendidikan::untukSekolah((int) $rombel->sekolah_id)
+      ->where('tahun_pelajaran', $tahunPelajaran)
       ->orderBy('tanggal_mulai')
       ->get()
       : collect();

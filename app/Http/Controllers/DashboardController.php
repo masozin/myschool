@@ -68,7 +68,12 @@ class DashboardController extends Controller
 
     // Info hari ini — kaldik & ulang tahun PTK, aturan bersama
     // dengan aplikasi mobile (App\Support\InfoHariIni).
-    $data['kaldikHariIni'] = InfoHariIni::kaldikPada(now());
+    // Agenda umum + agenda khusus sekolah pengguna; Admin
+    // tanpa sekolah melihat agenda umum saja.
+    $data['kaldikHariIni'] = InfoHariIni::kaldikPada(
+      now(),
+      $isAdmin ? null : ($ptk?->sekolah_id ? (int) $ptk->sekolah_id : null)
+    );
     $data['ultahHariIni'] = InfoHariIni::ulangTahunPada(
       now(),
       $isAdmin ? null : $ptk?->sekolah_id

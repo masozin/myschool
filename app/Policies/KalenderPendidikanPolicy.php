@@ -5,50 +5,77 @@ namespace App\Policies;
 use App\Models\KalenderPendidikan;
 use App\Models\User;
 
+/**
+ * Wewenang Kalender Pendidikan (keputusan pemilik
+ * 2026-12-13): agenda umum (sekolah_id kosong) dikelola
+ * Admin dan berlaku semua sekolah; agenda khusus sekolah
+ * dikelola Operator Sekolah sekolah itu sendiri. Admin
+ * melihat dan mengelola semua agenda, termasuk membuat
+ * agenda untuk sekolah tertentu. Peran lain hanya melihat
+ * agenda umum + agenda sekolahnya.
+ */
 class KalenderPendidikanPolicy
 {
-  /**
-   * NOTE: asumsi kamu pakai package Spatie Laravel-Permission (method hasRole()
-   * tersedia di model User lewat trait HasRoles), karena itu yang paling umum
-   * dipakai di starter kit seperti ini. Kalau role management-mu berbeda
-   * (mis. kolom `role` string biasa di tabel users), tinggal ganti baris
-   * `$user->hasRole('Admin')` di bawah jadi `$user->role === 'Admin'`.
-   */
-
-  /**
-   * Semua user yang login boleh melihat daftar kalender pendidikan.
-   */
+  /** Semua user yang login boleh membuka daftar kalender. */
   public function viewAny(User $user): bool
   {
     return true;
   }
 
+  /**
+   * Satu agenda boleh dilihat Admin (semua), atau pengguna
+   * yang sekolahnya sama dengan pemilik agenda, atau siapa
+   * pun bila agenda itu umum.
+   */
   public function view(User $user, KalenderPendidikan $kalenderPendidikan): bool
   {
-    return true;
+    if ($user->hasRole('Admin') || $kalenderPendidikan->sekolah_id === null) {
+      return true;
+    }
+
+    return (int) $kalenderPendidikan->sekolah_id === (int) $user->ptk?->sekolah_id;
   }
 
   /**
-   * Hanya role Admin yang boleh menambah kegiatan baru.
+   * Menambah agenda: Admin (umum atau sekolah mana pun),
+   * atau Operator Sekolah yang terhubung ke satu sekolah
+   * (agenda yang dibuatnya terkunci ke sekolah itu —
+   * ditegakkan di controller, bukan dari kiriman form).
    */
   public function create(User $user): bool
   {
+    return $user->hasRole('Admin')
+      || ($user->hasRole('Operator Sekolah') && $user->ptk?->sekolah_id);
+  }
+
+  /**
+   * Impor Excel menghasilkan agenda umum, jadi tetap
+   * khusus Admin (sama seperti sebelum agenda per sekolah).
+   */
+  public function import(User $user): bool
+  {
     return $user->hasRole('Admin');
   }
 
   /**
-   * Hanya role Admin yang boleh mengubah kegiatan.
+   * Mengubah agenda: Admin semua agenda; Operator Sekolah
+   * hanya agenda khusus sekolahnya sendiri — agenda umum
+   * dan agenda sekolah lain hanya-lihat baginya.
    */
   public function update(User $user, KalenderPendidikan $kalenderPendidikan): bool
   {
-    return $user->hasRole('Admin');
+    if ($user->hasRole('Admin')) {
+      return true;
+    }
+
+    return $user->hasRole('Operator Sekolah')
+      && $kalenderPendidikan->sekolah_id !== null
+      && (int) $kalenderPendidikan->sekolah_id === (int) $user->ptk?->sekolah_id;
   }
 
-  /**
-   * Hanya role Admin yang boleh menghapus kegiatan.
-   */
+  /** Menghapus agenda: aturan yang sama dengan mengubah. */
   public function delete(User $user, KalenderPendidikan $kalenderPendidikan): bool
   {
-    return $user->hasRole('Admin');
+    return $this->update($user, $kalenderPendidikan);
   }
 }

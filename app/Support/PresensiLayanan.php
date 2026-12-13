@@ -95,10 +95,17 @@ class PresensiLayanan
     return $tanggal->gte(now()->startOfDay()->subDays($batas));
   }
 
-  /** Kegiatan Kalender Pendidikan yang membuat tanggal ini libur, bila ada. */
-  public static function liburPada(Carbon $tanggal): ?KalenderPendidikan
+  /**
+   * Kegiatan Kalender Pendidikan yang membuat tanggal ini
+   * libur untuk sekolah tersebut, bila ada: libur umum atau
+   * libur khusus sekolah itu — libur khusus sekolah lain
+   * tidak meliburkan sekolah ini. $sekolahId null = libur
+   * umum saja.
+   */
+  public static function liburPada(Carbon $tanggal, ?int $sekolahId = null): ?KalenderPendidikan
   {
-    return KalenderPendidikan::where('is_libur', true)
+    return KalenderPendidikan::untukSekolah($sekolahId)
+      ->where('is_libur', true)
       ->whereDate('tanggal_mulai', '<=', $tanggal)
       ->whereDate('tanggal_selesai', '>=', $tanggal)
       ->first();

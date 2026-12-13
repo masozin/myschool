@@ -87,8 +87,17 @@ class KalenderPendidikanController extends Controller
    */
   public function index()
   {
+    $user    = Auth::user();
+    $isAdmin = $user->hasRole('Admin');
+    $sekolahSayaId = $user->ptk?->sekolah_id ? (int) $user->ptk->sekolah_id : null;
+
     $dariSemester = Semester::query()->distinct()->pluck('tahun_pelajaran');
-    $dariData     = KalenderPendidikan::query()->distinct()->pluck('tahun_pelajaran');
+    // Tahun dari data mengikuti cakupan yang boleh dilihat:
+    // Admin semua agenda, peran lain umum + sekolahnya.
+    $dariData = ($isAdmin
+      ? KalenderPendidikan::query()
+      : KalenderPendidikan::untukSekolah($sekolahSayaId)
+    )->distinct()->pluck('tahun_pelajaran');
     $jendela      = collect(range(now()->year - 1, now()->year + 2))
       ->map(fn($t) => $t . '/' . ($t + 1));
 
@@ -102,10 +111,32 @@ class KalenderPendidikanController extends Controller
 
     $semesterSesi = Semester::find(session('semester_id'));
 
+    // Daftar sekolah hanya untuk Admin (pilihan cakupan pada
+    // saringan + form tambah/ubah: Umum atau sekolah
+    // tertentu). Operator tidak memilih — agenda yang
+    // dibuatnya terkunci ke sekolahnya sendiri.
+    $daftarSekolah = $isAdmin
+      ? Sekolah::with('detailTerbaru')->orderBy('id')->get()
+        ->map(fn($s) => [
+          'id'   => (int) $s->id,
+          'nama' => $s->detailTerbaru?->nama_sekolah ?? ('NPSN ' . $s->npsn),
+        ])->values()
+      : collect();
+
+    $namaSekolahSaya = $sekolahSayaId
+      ? (Sekolah::with('detailTerbaru')->find($sekolahSayaId)?->detailTerbaru?->nama_sekolah)
+      : null;
+
     return view('content.kalender-pendidikan.index', [
       'daftarTahunPelajaran' => $daftarTahunPelajaran,
       'jenisKegiatan'        => self::JENIS_KEGIATAN,
       'tahunPelajaranSesi'   => $semesterSesi?->tahun_pelajaran,
+      'isAdmin'              => $isAdmin,
+      'daftarSekolah'        => $daftarSekolah,
+      'sekolahSayaId'        => $sekolahSayaId,
+      'namaSekolahSaya'      => $namaSekolahSaya,
+      'bolehTambah'          => $user->can('create', KalenderPendidikan::class),
+      'bolehImpor'           => $user->can('import', KalenderPendidikan::class),
     ]);
   }
 
@@ -114,15 +145,38 @@ class KalenderPendidikanController extends Controller
    */
   public function tabel(Request $request)
   {
-    $query = KalenderPendidikan::orderBy('tanggal_mulai');
+    $user    = Auth::user();
+    $isAdmin = $user->hasRole('Admin');
+
+    // Cakupan yang terlihat: Admin semua agenda (umum +
+    // semua sekolah, lengkap dengan nama sekolahnya); peran
+    // lain agenda umum + agenda sekolahnya sendiri.
+    $query = ($isAdmin
+      ? KalenderPendidikan::query()
+      : KalenderPendidikan::untukSekolah(
+        $user->ptk?->sekolah_id ? (int) $user->ptk->sekolah_id : null
+      )
+    )->with('sekolah.detailTerbaru')->orderBy('tanggal_mulai');
 
     if ($request->filled('tahun_pelajaran')) {
       $query->where('tahun_pelajaran', $request->tahun_pelajaran);
     }
 
-    $data = $query->get()->map(function ($k) {
+    $data = $query->get()->map(function ($k) use ($user, $isAdmin) {
+      $namaSekolah = $k->sekolah_id
+        ? ($k->sekolah?->detailTerbaru?->nama_sekolah ?? ('NPSN ' . ($k->sekolah?->npsn ?? '-')))
+        : null;
+
       return [
         'id'              => $k->id,
+        'sekolah_id'      => $k->sekolah_id ? (int) $k->sekolah_id : null,
+        'nama_sekolah'    => $namaSekolah,
+        // Lencana cakupan: Admin melihat nama sekolah pemilik
+        // agenda khusus; pengguna sekolah melihatnya sebagai
+        // agenda sekolahnya sendiri.
+        'label_cakupan'   => $k->sekolah_id === null
+          ? 'Umum'
+          : ($isAdmin ? $namaSekolah : 'Sekolah Saya'),
         'tahun_pelajaran' => $k->tahun_pelajaran,
         'jenis_semester'  => $k->jenis_semester,
         'jenis'           => $k->jenis,
@@ -132,8 +186,8 @@ class KalenderPendidikanController extends Controller
           : $k->tanggal_mulai->format('Y-m-d'),
         'is_libur'        => (bool) $k->is_libur,
         'kegiatan'        => $k->kegiatan,
-        'can_edit'        => auth()->user()?->can('update', $k) ?? false,
-        'can_delete'      => auth()->user()?->can('delete', $k) ?? false,
+        'can_edit'        => $user?->can('update', $k) ?? false,
+        'can_delete'      => $user?->can('delete', $k) ?? false,
       ];
     });
 
@@ -192,7 +246,8 @@ class KalenderPendidikanController extends Controller
    */
   public function downloadTemplateImport()
   {
-    $this->authorize('create', KalenderPendidikan::class);
+    // Impor menghasilkan agenda umum: khusus Admin.
+    $this->authorize('import', KalenderPendidikan::class);
 
     $spreadsheet = new Spreadsheet();
     $sheet = $spreadsheet->getActiveSheet();
@@ -289,8 +344,9 @@ class KalenderPendidikanController extends Controller
       '3. Tanggal Selesai boleh dikosongkan bila kegiatan hanya satu hari.',
       '4. Jenis harus salah satu dari: ' . implode(', ', self::JENIS_KEGIATAN) . '.',
       '5. Kolom Libur diisi Ya atau Tidak.',
-      '6. Baris yang sama persis dengan data yang sudah ada akan dilewati (tidak diduplikat).',
-      '7. Baris contoh pada lembar pertama boleh dihapus sebelum mengimpor.',
+      '6. Baris yang sama persis dengan agenda umum yang sudah ada akan dilewati (tidak diduplikat).',
+      '7. Hasil impor adalah agenda UMUM (berlaku semua sekolah); agenda khusus sekolah diisi Operator Sekolah lewat halaman Kalender Pendidikan.',
+      '8. Baris contoh pada lembar pertama boleh dihapus sebelum mengimpor.',
     ];
     foreach ($barisPetunjuk as $i => $teks) {
       $petunjuk->setCellValue([1, $i + 1], $teks);
@@ -314,7 +370,8 @@ class KalenderPendidikanController extends Controller
    */
   public function import(Request $request)
   {
-    $this->authorize('create', KalenderPendidikan::class);
+    // Impor menghasilkan agenda umum: khusus Admin.
+    $this->authorize('import', KalenderPendidikan::class);
 
     $request->validate([
       'file_excel'      => 'required|file|mimes:xlsx,xls|max:5120',
@@ -344,12 +401,14 @@ class KalenderPendidikanController extends Controller
   {
     $request->validate([
       'tahun_pelajaran' => ['required', 'string', 'regex:/^\d{4}\/\d{4}$/'],
+      'sekolah_id'      => ['nullable', 'integer', 'exists:tabel_sekolah,id'],
     ]);
 
     $tahunPelajaran = $request->tahun_pelajaran;
     [$tahunAwal, $tahunAkhir] = array_map('intval', explode('/', $tahunPelajaran));
 
-    $data = KalenderPendidikan::where('tahun_pelajaran', $tahunPelajaran)
+    $data = KalenderPendidikan::untukSekolah($this->sekolahCetakId($request))
+      ->where('tahun_pelajaran', $tahunPelajaran)
       ->orderBy('tanggal_mulai')
       ->get();
 
@@ -450,6 +509,7 @@ class KalenderPendidikanController extends Controller
       'tahun_pelajaran' => ['required', 'string', 'regex:/^\d{4}\/\d{4}$/'],
       'libur_mingguan'  => ['nullable', 'string'],
       'tempat'          => ['nullable', 'string', 'max:100'],
+      'sekolah_id'      => ['nullable', 'integer', 'exists:tabel_sekolah,id'],
     ]);
 
     $tahunPelajaran = $request->tahun_pelajaran;
@@ -466,7 +526,10 @@ class KalenderPendidikanController extends Controller
       $liburMingguan = [0]; // fallback aman: Minggu
     }
 
-    $data = KalenderPendidikan::where('tahun_pelajaran', $tahunPelajaran)
+    $sekolahCetakId = $this->sekolahCetakId($request);
+
+    $data = KalenderPendidikan::untukSekolah($sekolahCetakId)
+      ->where('tahun_pelajaran', $tahunPelajaran)
       ->orderBy('tanggal_mulai')
       ->get();
 
@@ -481,8 +544,10 @@ class KalenderPendidikanController extends Controller
     // Kop surat dari susunan bersama KopSekolah:
     // gambar kop potrait bila sekolah mengunggahnya,
     // selain itu kop teks pemerintah (bukan lagi
-    // kotak penanda).
-    $sekolahId = Auth::user()?->ptk?->sekolah_id;
+    // kotak penanda). Sekolah kop mengikuti sekolah yang
+    // kalendernya dicetak (Admin mencetak untuk sekolah
+    // tertentu memakai kop sekolah itu).
+    $sekolahId = $sekolahCetakId ?? Auth::user()?->ptk?->sekolah_id;
 
     $sekolah = Sekolah::with('detailTerbaru')->find($sekolahId);
     $kopSekolah = $sekolah
@@ -671,6 +736,25 @@ class KalenderPendidikanController extends Controller
   }
 
   /**
+   * Sekolah yang agenda khususnya ikut tercetak: pengguna
+   * sekolah selalu sekolahnya sendiri (parameter kiriman
+   * diabaikan); Admin mengikuti pilihan saringan cakupan
+   * (?sekolah_id=) dan tanpa pilihan mencetak agenda umum
+   * saja — agenda semua sekolah tidak dicampur dalam satu
+   * kalender cetak.
+   */
+  private function sekolahCetakId(Request $request): ?int
+  {
+    $user = Auth::user();
+
+    if ($user->hasRole('Admin')) {
+      return $request->filled('sekolah_id') ? (int) $request->sekolah_id : null;
+    }
+
+    return $user->ptk?->sekolah_id ? (int) $user->ptk->sekolah_id : null;
+  }
+
+  /**
    * Validasi request tambah/ubah.
    *
    * `tahun_pelajaran` WAJIB dikirim dari dropdown filter aktif di frontend
@@ -690,7 +774,17 @@ class KalenderPendidikanController extends Controller
       'is_libur'        => 'nullable|boolean',
       'kegiatan'        => 'nullable|string',
       'tahun_pelajaran' => ['required', 'string', 'regex:/^\d{4}\/\d{4}$/'],
+      'sekolah_id'      => ['nullable', 'integer', 'exists:tabel_sekolah,id'],
     ]);
+
+    // Cakupan agenda ditentukan server, bukan kiriman form:
+    // Admin memilih Umum (kosong) atau sekolah tertentu;
+    // Operator Sekolah selalu terkunci ke sekolahnya sendiri
+    // walau form mengirim sekolah_id lain.
+    $user = Auth::user();
+    $validated['sekolah_id'] = $user->hasRole('Admin')
+      ? ($validated['sekolah_id'] ?? null)
+      : (int) $user->ptk->sekolah_id;
 
     $validated['tanggal_selesai'] = $validated['tanggal_selesai'] ?? $validated['tanggal_mulai'];
     $validated['is_libur'] = $request->boolean('is_libur');

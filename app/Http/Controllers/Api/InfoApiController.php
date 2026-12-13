@@ -21,7 +21,7 @@ class InfoApiController extends Controller
     $sekolahId = $ptkSaya?->sekolah_id;
     $hariIni = now();
 
-    $kaldik = InfoHariIni::kaldikPada($hariIni)->map(fn($k) => [
+    $kaldik = InfoHariIni::kaldikPada($hariIni, $sekolahId ? (int) $sekolahId : null)->map(fn($k) => [
       'kegiatan' => $k->kegiatan,
       'jenis' => $k->jenis,
       'is_libur' => (bool) $k->is_libur,

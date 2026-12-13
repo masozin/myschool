@@ -15,10 +15,16 @@ use Illuminate\Support\Collection;
  */
 class InfoHariIni
 {
-  /** Semua kegiatan kalender pendidikan yang mencakup tanggal ini. */
-  public static function kaldikPada(Carbon $tanggal): Collection
+  /**
+   * Semua kegiatan kalender pendidikan yang mencakup tanggal
+   * ini dan berlaku untuk sekolah tersebut: agenda umum +
+   * agenda khusus sekolah itu. $sekolahId null (Admin tanpa
+   * sekolah) = agenda umum saja.
+   */
+  public static function kaldikPada(Carbon $tanggal, ?int $sekolahId = null): Collection
   {
-    return KalenderPendidikan::whereDate('tanggal_mulai', '<=', $tanggal)
+    return KalenderPendidikan::untukSekolah($sekolahId)
+      ->whereDate('tanggal_mulai', '<=', $tanggal)
       ->whereDate('tanggal_selesai', '>=', $tanggal)
       ->orderBy('tanggal_mulai')
       ->get();

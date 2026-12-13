@@ -73,10 +73,12 @@ class WebSekolahController extends Controller
       ->take(8)
       ->get();
 
-    // Agenda terdekat dari kalender pendidikan (kaldik bersifat global,
-    // berlaku untuk semua sekolah di instalasi ini). Yang sedang berjalan
-    // ikut tampil: batasnya tanggal_selesai, bukan tanggal_mulai.
-    $data['agenda'] = KalenderPendidikan::query()
+    // Agenda terdekat dari kalender pendidikan yang berlaku
+    // untuk sekolah pemilik web ini: agenda umum + agenda
+    // khusus sekolah itu (agenda sekolah lain tidak tampil).
+    // Yang sedang berjalan ikut tampil: batasnya
+    // tanggal_selesai, bukan tanggal_mulai.
+    $data['agenda'] = KalenderPendidikan::untukSekolah((int) $web->sekolah_id)
       ->whereDate('tanggal_selesai', '>=', now()->toDateString())
       ->orderBy('tanggal_mulai')
       ->take(5)
@@ -278,7 +280,7 @@ class WebSekolahController extends Controller
     }
 
     // Libur kalender pendidikan menimpa alasan (lebih spesifik).
-    $liburKaldik = KalenderPendidikan::query()
+    $liburKaldik = KalenderPendidikan::untukSekolah((int) $sekolah->id)
       ->where('is_libur', true)
       ->whereDate('tanggal_mulai', '<=', $sekarang->toDateString())
       ->whereDate('tanggal_selesai', '>=', $sekarang->toDateString())

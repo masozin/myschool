@@ -124,7 +124,7 @@ class PresensiApiController extends Controller
       ], 422);
     }
 
-    if ($libur = PresensiLayanan::liburPada($tanggal)) {
+    if ($libur = PresensiLayanan::liburPada($tanggal, (int) $rombel->sekolah_id)) {
       return response()->json([
         'message' => 'Tanggal ini hari libur (' . $libur->kegiatan . '). Presensi tidak dapat diinput.',
       ], 422);
@@ -218,7 +218,7 @@ class PresensiApiController extends Controller
       ], 422);
     }
 
-    if (PresensiLayanan::liburPada($tanggal)) {
+    if (PresensiLayanan::liburPada($tanggal, (int) $rombel->sekolah_id)) {
       return response()->json(['message' => 'Tanggal ini hari libur, presensi tidak dapat disimpan.'], 422);
     }
 

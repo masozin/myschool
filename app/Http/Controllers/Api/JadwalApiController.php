@@ -451,7 +451,7 @@ class JadwalApiController extends Controller
       $nomor = (int) $tanggal->dayOfWeekIso; // 1=Senin .. 7=Minggu
       $nama = $namaHari[$nomor];
 
-      $kaldik = InfoHariIni::kaldikPada($tanggal);
+      $kaldik = InfoHariIni::kaldikPada($tanggal, $sekolah?->id ? (int) $sekolah->id : null);
       $liburKaldik = $kaldik->first(fn($k) => (bool) $k->is_libur);
       $libur = in_array($nama, $liburMingguan, true) || $liburKaldik !== null;
 

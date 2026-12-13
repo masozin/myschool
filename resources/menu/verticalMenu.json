@@ -220,7 +220,8 @@
       "url": "/kalender-pendidikan",
       "icon": "menu-icon icon-base ri ri-calendar-2-line",
       "name": "Kalender Pendidikan",
-      "slug": "Kalender-pendidikan"
+      "slug": "Kalender-pendidikan",
+      "fitur": "kaldik"
     },
     {
       "menuHeader": "eRapor"

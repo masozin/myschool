@@ -94,7 +94,8 @@ class AbsenLayanan
   /**
    * Hari libur pada tanggal ini untuk sekolah tersebut,
    * disaring sama seperti presensi siswa: libur Kalender
-   * Pendidikan (global, tanpa sekolah — pola
+   * Pendidikan yang berlaku untuk sekolah itu (agenda umum
+   * + agenda khusus sekolahnya — pola
    * PresensiLayanan::liburPada) dan hari libur mingguan
    * sekolah dari profil/detail sekolah (libur_mingguan,
    * bawaan Minggu bila belum diatur). Null bila hari kerja.
@@ -103,7 +104,8 @@ class AbsenLayanan
    */
   public static function liburPada(?int $sekolahId, Carbon $tanggal): ?array
   {
-    $kaldik = KalenderPendidikan::where('is_libur', true)
+    $kaldik = KalenderPendidikan::untukSekolah($sekolahId)
+      ->where('is_libur', true)
       ->whereDate('tanggal_mulai', '<=', $tanggal)
       ->whereDate('tanggal_selesai', '>=', $tanggal)
       ->first();
@@ -156,7 +158,8 @@ class AbsenLayanan
       }
     }
 
-    $kaldik = KalenderPendidikan::where('is_libur', true)
+    $kaldik = KalenderPendidikan::untukSekolah($sekolahId)
+      ->where('is_libur', true)
       ->whereDate('tanggal_mulai', '<=', $akhir)
       ->whereDate('tanggal_selesai', '>=', $awal)
       ->get();

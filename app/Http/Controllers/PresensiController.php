@@ -51,16 +51,27 @@ class PresensiController extends Controller
     $semester     = Semester::find(session('semester_id'));
     $batasKoreksi = PresensiPengaturan::batasUntuk($user->ptk?->sekolah_id);
 
-    // Data kalender sebulan pada halaman presensi: seluruh
-    // kegiatan Kalender Pendidikan yang bersinggungan dengan
-    // rentang semester sesi — untuk menandai hari libur pada
-    // kalender dan daftar kegiatan per bulan
+    // Data kalender sebulan pada halaman presensi: kegiatan
+    // Kalender Pendidikan yang bersinggungan dengan rentang
+    // semester sesi DAN berlaku untuk sekolah-sekolah rombel
+    // yang tampil (agenda umum + agenda khusus sekolah itu;
+    // Admin memantau lintas sekolah, jadi agenda khusus semua
+    // sekolah pada daftar rombel ikut terkirim beserta
+    // sekolah_id-nya dan disaring per rombel terpilih di
+    // tampilan) — untuk menandai hari libur pada kalender dan
+    // daftar kegiatan per bulan.
+    $sekolahRombelIds = $rombelList->pluck('sekolah_id')->unique()->values();
     $kegiatanSemester = $semester
-      ? KalenderPendidikan::whereDate('tanggal_mulai', '<=', $semester->tanggal_selesai)
+      ? KalenderPendidikan::where(function ($q) use ($sekolahRombelIds) {
+          $q->whereNull('sekolah_id')
+            ->orWhereIn('sekolah_id', $sekolahRombelIds);
+        })
+        ->whereDate('tanggal_mulai', '<=', $semester->tanggal_selesai)
         ->whereDate('tanggal_selesai', '>=', $semester->tanggal_mulai)
         ->orderBy('tanggal_mulai')
         ->get()
       : collect();
+    $sekolahPerRombel = $rombelList->mapWithKeys(fn($r) => [$r->id => (int) $r->sekolah_id]);
 
     // Libur mingguan per rombel, dari detail sekolah pemilik
     // rombel, sebagai nomor hari (0=Minggu s/d 6=Sabtu).
@@ -85,7 +96,8 @@ class PresensiController extends Controller
       'semester',
       'batasKoreksi',
       'kegiatanSemester',
-      'liburMingguanPerRombel'
+      'liburMingguanPerRombel',
+      'sekolahPerRombel'
     ));
   }
 
@@ -164,11 +176,12 @@ class PresensiController extends Controller
       ], 422);
     }
 
-    // Cek hari libur
-    $libur = KalenderPendidikan::where('is_libur', true)
-      ->whereDate('tanggal_mulai', '<=', $tanggal)
-      ->whereDate('tanggal_selesai', '>=', $tanggal)
-      ->first();
+    $rombel = Rombel::findOrFail($rombelId);
+
+    // Cek hari libur yang berlaku untuk sekolah rombel ini
+    // (umum + khusus sekolahnya; libur khusus sekolah lain
+    // tidak menutup presensi rombel ini)
+    $libur = PresensiLayanan::liburPada($tanggal, (int) $rombel->sekolah_id);
 
     if ($libur) {
       return response()->json([
@@ -176,8 +189,6 @@ class PresensiController extends Controller
         'message' => 'Tanggal ini hari libur (' . $libur->kegiatan . '). Presensi tidak dapat diinput.',
       ], 422);
     }
-
-    $rombel = Rombel::findOrFail($rombelId);
 
     if ((int) $rombel->semester_id !== (int) $semester->id) {
       return response()->json([
@@ -320,19 +331,16 @@ class PresensiController extends Controller
       ], 422);
     }
 
-    $libur = KalenderPendidikan::where('is_libur', true)
-      ->whereDate('tanggal_mulai', '<=', $tanggal)
-      ->whereDate('tanggal_selesai', '>=', $tanggal)
-      ->exists();
+    $rombel = Rombel::findOrFail($request->rombel_id);
 
-    if ($libur) {
+    // Libur yang berlaku untuk sekolah rombel ini saja
+    // (umum + khusus sekolahnya)
+    if (PresensiLayanan::liburPada($tanggal, (int) $rombel->sekolah_id)) {
       return response()->json([
         'success' => false,
         'message' => 'Tanggal ini hari libur, presensi tidak dapat disimpan.',
       ], 422);
     }
-
-    $rombel = Rombel::findOrFail($request->rombel_id);
 
     if ((int) $rombel->semester_id !== (int) $semester->id) {
       return response()->json([
@@ -564,18 +572,25 @@ class PresensiController extends Controller
     }
     $daftarTanggal = $daftarTanggal->unique()->values();
 
+    // Rentang libur kaldik beserta pemiliknya: agenda umum
+    // (sekolah_id kosong) berlaku semua sekolah, agenda
+    // khusus hanya untuk sekolahnya — hari efektif di bawah
+    // dihitung per sekolah, jadi libur khusus sekolah lain
+    // tidak mengurangi hari efektif sekolah ini. Query
+    // dibatasi agenda umum + sekolah-sekolah pada cakupan.
+    $sekolahCakupanIds = $rombelCakupan->pluck('sekolah_id')->unique()->values();
     $rentangLibur = KalenderPendidikan::where('is_libur', true)
+      ->where(function ($q) use ($sekolahCakupanIds) {
+        $q->whereNull('sekolah_id')
+          ->orWhereIn('sekolah_id', $sekolahCakupanIds);
+      })
       ->whereDate('tanggal_mulai', '<=', $hariIni)
       ->get()
       ->map(fn($k) => [
-        Carbon::parse($k->tanggal_mulai)->format('Y-m-d'),
-        Carbon::parse($k->tanggal_selesai)->format('Y-m-d'),
+        'sekolah_id' => $k->sekolah_id ? (int) $k->sekolah_id : null,
+        'mulai'      => Carbon::parse($k->tanggal_mulai)->format('Y-m-d'),
+        'selesai'    => Carbon::parse($k->tanggal_selesai)->format('Y-m-d'),
       ]);
-    $tanggalLibur = array_flip(
-      $daftarTanggal
-        ->filter(fn($tgl) => $rentangLibur->contains(fn($r) => $tgl >= $r[0] && $tgl <= $r[1]))
-        ->all()
-    );
 
     $petaHari = [
       'Minggu' => 0, 'Senin' => 1, 'Selasa' => 2, 'Rabu' => 3,
@@ -589,6 +604,17 @@ class PresensiController extends Controller
         ->map(fn($nama) => $petaHari[$nama] ?? null)
         ->filter(fn($d) => $d !== null)
         ->all();
+
+      $rentangSekolahIni = $rentangLibur->filter(
+        fn($r) => $r['sekolah_id'] === null || $r['sekolah_id'] === (int) $sekolah->id
+      );
+      $tanggalLibur = array_flip(
+        $daftarTanggal
+          ->filter(fn($tgl) => $rentangSekolahIni->contains(
+            fn($r) => $tgl >= $r['mulai'] && $tgl <= $r['selesai']
+          ))
+          ->all()
+      );
 
       $efektifPerSekolah[$sekolah->id] = $daftarTanggal
         ->filter(fn($tgl) => !isset($tanggalLibur[$tgl])

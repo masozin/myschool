@@ -35,6 +35,12 @@
                 <span class="text-muted"><i class="icon-base ri ri-calendar-line me-1"></i>Tahun <span
                     id="info-tahun-aktif">—</span></span>
               </div>
+              <div class="d-flex gap-4 flex-wrap mt-1">
+                <span class="text-muted"><i class="icon-base ri ri-calendar-check-line me-1 text-primary"></i><span
+                    id="info-agenda-bulan-ini">0</span> Agenda Bulan Ini</span>
+                <span class="text-muted"><i class="icon-base ri ri-flag-line me-1 text-danger"></i>Libur Berikutnya:
+                  <span id="info-libur-berikutnya">—</span></span>
+              </div>
             </div>
           </div>
         </div>
@@ -50,6 +56,18 @@
             <i class="ri ri-information-line me-1"></i>
             Tahun sesi login terpilih otomatis. Pilih tahun untuk menambah kegiatan & melihat ringkasannya.
           </small>
+          <small class="text-muted d-block mt-1">
+            <i class="ri ri-school-line me-1"></i>
+            @if ($isAdmin)
+              Agenda <strong>Umum</strong> berlaku semua sekolah; agenda khusus hanya untuk sekolah pemiliknya.
+              Cetak mengikuti saringan cakupan (Semua/Umum = agenda umum saja).
+            @elseif ($sekolahSayaId)
+              Agenda <strong>Umum</strong> berlaku semua sekolah dan hanya dapat diubah Admin;
+              agenda <strong>Sekolah Saya</strong>{{ $namaSekolahSaya ? ' (' . $namaSekolahSaya . ')' : '' }} dikelola Operator Sekolah.
+            @else
+              Menampilkan agenda <strong>Umum</strong> yang berlaku semua sekolah.
+            @endif
+          </small>
         </div>
       </div>
     </div>
@@ -63,12 +81,24 @@
       <div class="d-flex gap-2 flex-wrap align-items-center flex-grow-1">
         <input type="text" id="search-kalender" class="form-control form-control-sm" style="max-width:220px; min-width:150px;"
           placeholder="Cari kegiatan...">
-        <div class="btn-group btn-group-sm" role="group">
-          <button type="button" id="btn-view-tabel" class="btn btn-primary">
-            <i class="ri ri-table-line me-1"></i> Tabel
-          </button>
-          <button type="button" id="btn-view-kalender" class="btn btn-outline-primary">
+        <select id="filter-cakupan" class="form-select form-select-sm" style="max-width:240px; min-width:160px;"
+          title="Saring agenda menurut cakupannya">
+          <option value="">Semua Cakupan</option>
+          <option value="umum">Umum (semua sekolah)</option>
+          @if ($isAdmin)
+            @foreach ($daftarSekolah as $sekolah)
+              <option value="{{ $sekolah['id'] }}">{{ $sekolah['nama'] }}</option>
+            @endforeach
+          @elseif ($sekolahSayaId)
+            <option value="sekolah">Sekolah Saya</option>
+          @endif
+        </select>
+        <div class="btn-group btn-group-sm" role="group" aria-label="Pengalih tampilan">
+          <button type="button" id="btn-view-kalender" class="btn btn-primary">
             <i class="ri ri-calendar-2-line me-1"></i> Kalender
+          </button>
+          <button type="button" id="btn-view-tabel" class="btn btn-outline-primary">
+            <i class="ri ri-table-line me-1"></i> Daftar
           </button>
         </div>
       </div>
@@ -76,7 +106,7 @@
         <button id="btn-download-pdf" type="button" class="btn btn-outline-primary btn-sm">
           <i class="ri ri-file-pdf-2-line me-1"></i> <span class="d-none d-sm-inline-block">Download PDF</span>
         </button>
-        @can('create', App\Models\KalenderPendidikan::class)
+        @can('import', App\Models\KalenderPendidikan::class)
           <button id="btn-import-kalender" type="button" class="btn btn-outline-success btn-sm" data-bs-toggle="modal"
             data-bs-target="#modal-import-kalender">
             <i class="ri ri-file-excel-line me-1"></i> <span class="d-none d-sm-inline-block">Import Excel</span>
@@ -113,7 +143,7 @@
   {{-- =========================================================== --}}
   {{-- VIEW TABEL (input langsung di dalam baris tabel)              --}}
   {{-- =========================================================== --}}
-  <div id="view-tabel-kalender">
+  <div id="view-tabel-kalender" class="d-none">
     <div class="card">
       <div class="table-responsive" style="max-height: 72vh;">
         <table class="table table-hover mb-0 align-middle">
@@ -127,6 +157,7 @@
               <th width="150">Tanggal Selesai</th>
               <th width="190">Jenis</th>
               <th width="100">Semester</th>
+              <th width="170">Cakupan</th>
               <th class="text-center" width="90">Libur</th>
               <th>Kegiatan</th>
               <th class="text-center" width="110">Aksi</th>
@@ -134,7 +165,7 @@
           </thead>
           <tbody id="tbody-kalender">
             <tr>
-              <td colspan="9" class="text-center py-4 text-muted">
+              <td colspan="10" class="text-center py-4 text-muted">
                 <span class="spinner-border spinner-border-sm me-2"></span> Memuat data...
               </td>
             </tr>
@@ -145,20 +176,60 @@
   </div>
 
   {{-- =========================================================== --}}
-  {{-- VIEW KALENDER (mini-kalender 12 bulan sesuai tahun pelajaran) --}}
+  {{-- VIEW KALENDER (kalender bulan besar, tampilan bawaan) --}}
   {{-- =========================================================== --}}
-  <div id="view-kalender-semester" class="d-none">
-
-    <div class="card mb-4">
-      <div class="card-body">
-        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
-          <h5 class="mb-0" id="judul-ringkasan-semester">Kalender Tahun Pelajaran</h5>
-          <div id="legend-kalender" class="d-flex flex-wrap gap-2"></div>
+  <div id="view-kalender-semester">
+    <div class="row g-4">
+      <div class="col-12 col-xl-9">
+        <div class="card h-100">
+          <div class="card-body">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+              <div class="d-flex align-items-center gap-2">
+                <button type="button" id="btn-bulan-sebelumnya" class="btn btn-icon btn-outline-primary btn-sm"
+                  title="Bulan sebelumnya">
+                  <i class="ri ri-arrow-left-s-line"></i>
+                </button>
+                <h5 class="mb-0 text-center" id="judul-bulan-tampil" style="min-width: 11rem;">—</h5>
+                <button type="button" id="btn-bulan-berikutnya" class="btn btn-icon btn-outline-primary btn-sm"
+                  title="Bulan berikutnya">
+                  <i class="ri ri-arrow-right-s-line"></i>
+                </button>
+                <button type="button" id="btn-bulan-ini" class="btn btn-outline-primary btn-sm">Bulan Ini</button>
+              </div>
+              <div id="legend-kalender" class="d-flex flex-wrap gap-2"></div>
+            </div>
+            <div id="kalender-besar">
+              <div class="text-center text-muted py-5">
+                <span class="spinner-border spinner-border-sm me-2"></span> Memuat kalender...
+              </div>
+            </div>
+            <small class="text-muted d-block mt-3">
+              <i class="ri ri-information-line me-1"></i>
+              Klik tanggal untuk melihat agenda hari itu{{ $bolehTambah ? ' atau menambah kegiatan baru' : '' }}.
+            </small>
+          </div>
         </div>
-        <div id="ringkasan-semester"></div>
+      </div>
+      <div class="col-12 col-xl-3">
+        <div class="card mb-4">
+          <div class="card-body">
+            <h6 class="mb-3"><i class="ri ri-time-line me-1 text-primary"></i>Agenda Terdekat</h6>
+            <div id="agenda-terdekat">
+              <div class="text-muted small">Memuat...</div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-body">
+            <h6 class="mb-3"><i class="ri ri-calendar-check-line me-1 text-primary"></i><span
+                id="judul-agenda-bulan">Agenda Bulan Ini</span></h6>
+            <div id="agenda-bulan-tampil">
+              <div class="text-muted small">Memuat...</div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
-
   </div>
 
   {{-- =========================================================== --}}
@@ -175,6 +246,7 @@
           <div class="alert alert-info small mb-3">
             Tahun pelajaran mengikuti filter yang aktif: <strong id="import-info-tahun">—</strong>.
             Semua tanggal di file harus berada dalam rentang tahun itu.
+            Hasil impor adalah agenda <strong>Umum</strong> (berlaku semua sekolah).
           </div>
           <div class="mb-3">
             <a href="{{ route('kalender-pendidikan.import-template') }}" class="btn btn-outline-primary btn-sm">
@@ -199,61 +271,176 @@
   </div>
 
   <style>
-    .ringkasan-grid {
+    .kaldik-grid {
       display: grid;
-      grid-template-columns: repeat(7, 1fr);
-      gap: 3px;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 4px;
     }
 
-    .ringkasan-hari-label {
+    .kaldik-hari-label {
       text-align: center;
-      font-size: .72rem;
+      font-size: .75rem;
       font-weight: 600;
-      color: #8592a3;
-      padding-bottom: 4px;
+      color: var(--bs-secondary-color, #8592a3);
+      padding: .25rem 0;
     }
 
-    .ringkasan-hari {
-      aspect-ratio: 1 / 1;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      border-radius: .375rem;
-      font-size: .78rem;
+    .kaldik-hari-label.akhir-pekan {
+      color: var(--bs-danger, #ff3e1d);
+    }
+
+    .kaldik-sel {
+      min-height: 6.25rem;
+      border: 1px solid var(--bs-border-color, #eceef1);
+      border-radius: .5rem;
+      padding: .35rem .45rem;
       cursor: pointer;
       user-select: none;
+      overflow: hidden;
+      transition: border-color .15s ease, box-shadow .15s ease;
     }
 
-    .ringkasan-hari:not(.ringkasan-hari-kosong):hover {
-      outline: 2px solid var(--bs-primary, #696cff);
-      outline-offset: -2px;
+    .kaldik-sel:hover {
+      border-color: var(--bs-primary, #696cff);
+      box-shadow: 0 0 0 1px var(--bs-primary, #696cff) inset;
     }
 
-    .ringkasan-hari-kosong {
+    .kaldik-sel.kosong {
+      border-color: transparent;
+      background: transparent;
       cursor: default;
-      visibility: hidden;
     }
 
-    .ringkasan-daftar-bulan {
-      margin-top: .75rem;
-      padding-top: .6rem;
-      border-top: 1px solid var(--bs-border-color, #eceef1);
-      min-height: 1px;
+    .kaldik-sel.kosong:hover {
+      box-shadow: none;
     }
 
-    .ringkasan-daftar-item {
-      display: flex;
-      align-items: flex-start;
-      gap: .5rem;
-      margin-top: .4rem;
+    .kaldik-sel.akhir-pekan {
+      background: rgba(var(--bs-danger-rgb, 255, 62, 29), .04);
     }
 
-    .ringkasan-daftar-dot {
-      flex-shrink: 0;
-      width: 8px;
-      height: 8px;
+    .kaldik-sel.hari-ini {
+      border-color: var(--bs-primary, #696cff);
+      box-shadow: 0 0 0 1px var(--bs-primary, #696cff) inset;
+    }
+
+    .kaldik-nomor {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 1.6rem;
+      height: 1.6rem;
+      padding: 0 .3rem;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: .85rem;
+      margin-bottom: .3rem;
+    }
+
+    .kaldik-sel.hari-ini .kaldik-nomor {
+      background: var(--bs-primary, #696cff);
+      color: #fff;
+    }
+
+    .kaldik-sel.akhir-pekan .kaldik-nomor {
+      color: var(--bs-danger, #ff3e1d);
+    }
+
+    .kaldik-sel.hari-ini.akhir-pekan .kaldik-nomor {
+      color: #fff;
+    }
+
+    .kaldik-chip {
+      display: block;
+      font-size: .72rem;
+      line-height: 1.25;
+      padding: .15rem .4rem;
+      border-radius: .375rem;
+      margin-bottom: .25rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .kaldik-chip.libur {
+      font-weight: 600;
+    }
+
+    .kaldik-lainnya {
+      font-size: .72rem;
+      color: var(--bs-secondary-color, #8592a3);
+      padding-left: .4rem;
+    }
+
+    .kaldik-titik {
+      display: none;
+      gap: 3px;
+      padding-left: .2rem;
+    }
+
+    .kaldik-titik span {
+      width: 7px;
+      height: 7px;
       border-radius: 50%;
-      margin-top: .35rem;
+    }
+
+    .kaldik-agenda-item {
+      display: flex;
+      gap: .65rem;
+      padding: .55rem .5rem;
+      border-radius: .5rem;
+      cursor: pointer;
+    }
+
+    .kaldik-agenda-item:hover {
+      background: rgba(var(--bs-primary-rgb, 105, 108, 255), .07);
+    }
+
+    .kaldik-agenda-tanggal {
+      flex-shrink: 0;
+      width: 2.6rem;
+      text-align: center;
+      border: 1px solid var(--bs-border-color, #eceef1);
+      border-radius: .5rem;
+      padding: .25rem 0;
+      line-height: 1.15;
+    }
+
+    .kaldik-agenda-tanggal .tgl {
+      display: block;
+      font-weight: 700;
+      font-size: 1rem;
+    }
+
+    .kaldik-agenda-tanggal .bln {
+      display: block;
+      font-size: .68rem;
+      text-transform: uppercase;
+      color: var(--bs-secondary-color, #8592a3);
+    }
+
+    @media (max-width: 767.98px) {
+      .kaldik-sel {
+        min-height: 3.6rem;
+        padding: .25rem;
+      }
+
+      .kaldik-chip,
+      .kaldik-lainnya {
+        display: none;
+      }
+
+      .kaldik-titik {
+        display: flex;
+        flex-wrap: wrap;
+      }
+
+      .kaldik-nomor {
+        min-width: 1.4rem;
+        height: 1.4rem;
+        font-size: .8rem;
+        margin-bottom: .15rem;
+      }
     }
   </style>
 
@@ -265,6 +452,10 @@
 
       // ── Data statis dari backend ────────────────────────────────────────────
       const DAFTAR_JENIS = @json($jenisKegiatan);
+      const IS_ADMIN = @json($isAdmin);
+      const DAFTAR_SEKOLAH = @json($daftarSekolah);
+      const BOLEH_TAMBAH = @json($bolehTambah);
+      const BOLEH_IMPOR = @json($bolehImpor);
       const NAMA_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September',
         'Oktober', 'November', 'Desember'
       ];
@@ -281,6 +472,26 @@
 
       function warnaJenis(nama) {
         return JENIS_COLOR[nama] || 'secondary';
+      }
+
+      function escapeHtml(teks) {
+        return String(teks ?? '').replace(/[&<>"']/g, c => ({
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          '"': '&quot;',
+          "'": '&#39;'
+        } [c]));
+      }
+
+      // Lencana cakupan agenda: Umum (semua sekolah) atau
+      // khusus sekolah (nama sekolah untuk Admin, Sekolah
+      // Saya untuk pengguna sekolah itu).
+      function badgeCakupan(row) {
+        const label = escapeHtml(row?.label_cakupan || (row?.sekolah_id ? 'Sekolah Saya' : 'Umum'));
+        return row?.sekolah_id ?
+          `<span class="badge bg-label-primary">${label}</span>` :
+          `<span class="badge bg-label-secondary">${label}</span>`;
       }
 
       // Baris ubah dibuat dinamis — flatpickr dipasang tiap selesai
@@ -304,11 +515,17 @@
 
       // ── State ─────────────────────────────────────────────────────────────
       const filterTahun = document.getElementById('filter-tahun');
+      const filterCakupan = document.getElementById('filter-cakupan');
       const tbody = document.getElementById('tbody-kalender');
       const searchInput = document.getElementById('search-kalender');
 
       let allKalender = [];
-      let currentView = 'tabel'; // 'tabel' | 'kalender'
+      let currentView = 'kalender'; // 'kalender' (bawaan) | 'tabel'
+      const hariIni = new Date();
+      let bulanTampil = {
+        tahun: hariIni.getFullYear(),
+        bulan: hariIni.getMonth()
+      };
       let editingRowId = null; // null | 'new' | <id>
       let presetTanggalBaru = null; // dipakai saat tambah baris lewat klik tanggal di kalender
       const selectedIds = new Set(); // id baris tercentang untuk aksi massal
@@ -329,7 +546,7 @@
 
       // ── Load Tabel (plain AJAX) ───────────────────────────────────────────────
       async function loadTabelKalender() {
-        tbody.innerHTML = `<tr><td colspan="9" class="text-center py-4 text-muted">
+        tbody.innerHTML = `<tr><td colspan="10" class="text-center py-4 text-muted">
           <span class="spinner-border spinner-border-sm me-2"></span> Memuat data...</td></tr>`;
 
         try {
@@ -343,22 +560,45 @@
 
           allKalender = json.data || [];
           renderTabel();
-          if (currentView === 'kalender') renderRingkasanSemester();
+          renderKalenderBesar();
         } catch (err) {
-          tbody.innerHTML = `<tr><td colspan="9" class="text-center py-4 text-danger">
+          tbody.innerHTML = `<tr><td colspan="10" class="text-center py-4 text-danger">
             <i class="ri ri-error-warning-line me-1"></i> ${err.message}</td></tr>`;
         }
       }
 
       // Statistik header mengikuti data pada tahun terpilih (bukan
       // seluruh tahun) + legenda jenis yang bisa diklik untuk menyaring
+      function cocokCakupan(r) {
+        const c = filterCakupan.value;
+        if (!c) return true;
+        if (c === 'umum') return !r.sekolah_id;
+        if (c === 'sekolah') return !!r.sekolah_id;
+        return String(r.sekolah_id ?? '') === c;
+      }
+
       function perbaruiStatistikDanLegenda() {
         const tp = filterTahun.value;
-        const dataTp = tp ? allKalender.filter(r => r.tahun_pelajaran === tp) : allKalender;
+        const dataTp = (tp ? allKalender.filter(r => r.tahun_pelajaran === tp) : allKalender)
+          .filter(cocokCakupan);
 
         document.getElementById('info-jumlah-kegiatan').textContent = dataTp.length;
         document.getElementById('info-jumlah-libur').textContent = dataTp.filter(r => r.is_libur).length;
         document.getElementById('info-tahun-aktif').textContent = tp || 'Semua';
+
+        const tglHariIni = tanggalStr(hariIni);
+        const awalBulanIni = tglHariIni.substring(0, 8) + '01';
+        const akhirBulanIni = tanggalStr(new Date(hariIni.getFullYear(), hariIni.getMonth() + 1, 0));
+        document.getElementById('info-agenda-bulan-ini').textContent = dataTp.filter(r =>
+          r.tanggal_mulai.substring(0, 10) <= akhirBulanIni &&
+          (r.tanggal_selesai || r.tanggal_mulai).substring(0, 10) >= awalBulanIni).length;
+
+        const liburBerikutnya = dataTp
+          .filter(r => r.is_libur && (r.tanggal_selesai || r.tanggal_mulai).substring(0, 10) >= tglHariIni)
+          .sort((a, b) => a.tanggal_mulai.localeCompare(b.tanggal_mulai))[0];
+        document.getElementById('info-libur-berikutnya').textContent = liburBerikutnya ?
+          `${formatTanggalSingkat(liburBerikutnya.tanggal_mulai)}${liburBerikutnya.kegiatan ? ' — ' + liburBerikutnya.kegiatan : ''}` :
+          '—';
 
         const q = searchInput.value.toLowerCase().trim();
         document.getElementById('legend-jenis').innerHTML = DAFTAR_JENIS.map(jenis => {
@@ -386,17 +626,28 @@
         return `${dd}/${mm}/${yyyy}`;
       }
 
+      function tanggalStr(d) {
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      }
+
+      function formatTanggalSingkat(tgl) {
+        if (!tgl) return '-';
+        const [yyyy, mm, dd] = tgl.substring(0, 10).split('-').map(Number);
+        return `${dd} ${NAMA_BULAN[mm - 1].substring(0, 3)} ${yyyy}`;
+      }
+
       // ── Filter (search + tahun pelajaran) ────────────────────────────────────
       function dataTerfilter() {
         const q = searchInput.value.toLowerCase().trim();
         const tp = filterTahun.value;
 
-        let filtered = allKalender;
+        let filtered = allKalender.filter(cocokCakupan);
         if (tp) filtered = filtered.filter(r => r.tahun_pelajaran === tp);
         if (q) {
           filtered = filtered.filter(r =>
             r.jenis.toLowerCase().includes(q) ||
-            (r.kegiatan || '').toLowerCase().includes(q)
+            (r.kegiatan || '').toLowerCase().includes(q) ||
+            (r.label_cakupan || '').toLowerCase().includes(q)
           );
         }
         return filtered;
@@ -412,13 +663,19 @@
 
       searchInput.addEventListener('input', function() {
         renderTabel();
-        if (currentView === 'kalender') renderRingkasanSemester();
+        renderKalenderBesar();
       });
 
       filterTahun.addEventListener('change', function() {
         editingRowId = null;
         renderTabel();
-        if (currentView === 'kalender') renderRingkasanSemester();
+        renderKalenderBesar();
+      });
+
+      filterCakupan.addEventListener('change', function() {
+        editingRowId = null;
+        renderTabel();
+        renderKalenderBesar();
       });
 
       // ── Render baris statis vs baris edit/tambah (Tabel) ─────────────────────
@@ -426,6 +683,31 @@
         return DAFTAR_JENIS.map(k =>
           `<option value="${k}" ${k === selected ? 'selected' : ''}>${k}</option>`
         ).join('');
+      }
+
+      // Sel cakupan pada baris tambah/ubah: Admin memilih
+      // Umum atau sekolah tertentu; Operator tidak melihat
+      // pilihan — agendanya terkunci ke sekolahnya sendiri
+      // (server menegakkan hal yang sama).
+      function selCakupanHtml(row) {
+        if (!IS_ADMIN) {
+          return badgeCakupan(row?.id ? row : {
+            sekolah_id: 1,
+            label_cakupan: 'Sekolah Saya'
+          });
+        }
+        // Baris baru mengikuti saringan cakupan sekolah yang
+        // sedang aktif agar hasil simpan tidak langsung
+        // tersembunyi oleh saringannya sendiri.
+        const terpilih = row?.sekolah_id ? String(row.sekolah_id) :
+          (!row && /^\d+$/.test(filterCakupan.value) ? filterCakupan.value : '');
+        const opsiSekolah = DAFTAR_SEKOLAH.map(s =>
+          `<option value="${s.id}" ${String(s.id) === terpilih ? 'selected' : ''}>${escapeHtml(s.nama)}</option>`
+        ).join('');
+        return `<select class="form-select form-select-sm inp-sekolah" title="Cakupan agenda">
+            <option value="" ${terpilih === '' ? 'selected' : ''}>Umum (semua sekolah)</option>
+            ${opsiSekolah}
+          </select>`;
       }
 
       function baseRowHtml(row, nomor) {
@@ -462,8 +744,9 @@
             <td>${formatTanggal(row.tanggal_selesai)}</td>
             <td>${badgeJenis}</td>
             <td>${badgeSemester}</td>
+            <td>${badgeCakupan(row)}</td>
             <td class="text-center">${badgeLibur}</td>
-            <td>${row.kegiatan ?? '-'}</td>
+            <td>${escapeHtml(row.kegiatan ?? '-')}</td>
             <td>${aksi}</td>
           </tr>`;
       }
@@ -488,6 +771,7 @@
               </select>
             </td>
             <td class="text-muted small">otomatis</td>
+            <td>${selCakupanHtml(row)}</td>
             <td class="text-center">
               <div class="form-check form-switch d-flex justify-content-center mb-0">
                 <input class="form-check-input inp-libur" type="checkbox" role="switch" ${row?.is_libur ? 'checked' : ''}>
@@ -514,10 +798,10 @@
         }
 
         if (!data.length && editingRowId !== 'new') {
-          tbody.innerHTML = `<tr><td colspan="9" class="text-center py-5 text-muted">
+          tbody.innerHTML = `<tr><td colspan="10" class="text-center py-5 text-muted">
             <i class="ri ri-calendar-line ri-36px d-block mb-2"></i>
             Belum ada kegiatan pada pilihan ini.<br>
-            <small>Klik <strong>Tambah Kegiatan</strong> untuk input manual, atau <strong>Import Excel</strong> untuk memasukkan banyak kegiatan sekaligus.</small>
+            <small>${BOLEH_TAMBAH ? 'Klik <strong>Tambah Kegiatan</strong> untuk input manual' + (BOLEH_IMPOR ? ', atau <strong>Import Excel</strong> untuk memasukkan banyak kegiatan sekaligus.' : '.') : 'Agenda umum diisi Admin; agenda khusus sekolah diisi Operator Sekolah.'}</small>
             </td></tr>`;
           perbaruiBilahMassal();
           return;
@@ -647,7 +931,7 @@
       function mulaiTambahBaris(tanggal) {
         presetTanggalBaru = tanggal || null;
         editingRowId = 'new';
-        if (currentView !== 'tabel') pindahKeViewTabel();
+        if (currentView !== 'tabel') pindahKeViewTabel(false);
         renderTabel();
       }
 
@@ -773,6 +1057,10 @@
         formData.set('is_libur', isLibur ? '1' : '0');
         formData.set('kegiatan', kegiatan);
         formData.set('tahun_pelajaran', filterTahun.value);
+        // Pilihan cakupan hanya ada untuk Admin; Operator
+        // terkunci sekolahnya di server.
+        const inpSekolah = tr.querySelector('.inp-sekolah');
+        if (inpSekolah) formData.set('sekolah_id', inpSekolah.value);
         if (!isNew) formData.append('_method', 'PUT');
 
         const url = isNew ? '/kalender-pendidikan' : `/kalender-pendidikan/${id}`;
@@ -825,26 +1113,9 @@
         ).join('');
       }
 
-      // Daftar {tahun, bulan(0-11)} dari tanggal mulai s/d tanggal selesai tahun pelajaran
-      function daftarBulanDalamRentang(mulaiStr, selesaiStr) {
-        const bulanList = [];
-        const cursor = new Date(mulaiStr + 'T00:00:00');
-        cursor.setDate(1);
-        const akhir = new Date(selesaiStr + 'T00:00:00');
-        while (cursor <= akhir) {
-          bulanList.push({
-            tahun: cursor.getFullYear(),
-            bulan: cursor.getMonth()
-          });
-          cursor.setMonth(cursor.getMonth() + 1);
-        }
-        return bulanList;
-      }
-
       // Ambil kegiatan yang menyentuh bulan ini, tanggalnya "diclip" ke batas bulan
       // (kalau rentang aslinya melewati bulan lain, di bulan ini cuma tampil
-      // potongan yang ada di bulan ini saja — mis. 28 Jun - 3 Jul akan muncul
-      // sebagai "28-30" di kartu Juni dan "1-3" di kartu Juli).
+      // potongan yang ada di bulan ini saja).
       function kegiatanUntukBulan(tahun, bulanIdx, data) {
         const bulanAwalStr = `${tahun}-${String(bulanIdx + 1).padStart(2, '0')}-01`;
         const hariTerakhir = new Date(tahun, bulanIdx + 1, 0).getDate();
@@ -855,119 +1126,137 @@
           .map(r => {
             const mulaiAsli = r.tanggal_mulai.substring(0, 10);
             const selesaiAsli = (r.tanggal_selesai || r.tanggal_mulai).substring(0, 10);
-
-            // Tidak menyentuh bulan ini sama sekali -> lewati
             if (selesaiAsli < bulanAwalStr || mulaiAsli > bulanAkhirStr) return null;
-
-            const mulaiClip = mulaiAsli < bulanAwalStr ? bulanAwalStr : mulaiAsli;
-            const selesaiClip = selesaiAsli > bulanAkhirStr ? bulanAkhirStr : selesaiAsli;
-
             return {
               ...r,
-              mulaiClip,
-              selesaiClip
+              mulaiClip: mulaiAsli < bulanAwalStr ? bulanAwalStr : mulaiAsli,
+              selesaiClip: selesaiAsli > bulanAkhirStr ? bulanAkhirStr : selesaiAsli
             };
           })
           .filter(Boolean)
           .sort((a, b) => a.mulaiClip.localeCompare(b.mulaiClip));
       }
 
-      function renderDaftarBulanHtml(items) {
-        if (!items.length) {
-          return `<div class="text-center text-muted small mt-2">Belum ada kegiatan</div>`;
-        }
-
-        return items.map(r => {
-          const hariMulai = parseInt(r.mulaiClip.substring(8, 10), 10);
-          const hariSelesai = parseInt(r.selesaiClip.substring(8, 10), 10);
-          const labelTanggal = hariMulai === hariSelesai ? `${hariMulai}` : `${hariMulai}–${hariSelesai}`;
-          const teksKegiatan = r.kegiatan || r.jenis;
-          const kelasTeks = r.is_libur ? 'text-danger' : 'text-body';
-
-          return `
-            <div class="ringkasan-daftar-item">
-              <span class="ringkasan-daftar-dot bg-${warnaJenis(r.jenis)}"></span>
-              <span class="small ${kelasTeks}"><strong>${labelTanggal}</strong> ${teksKegiatan}</span>
-            </div>`;
-        }).join('');
+      // Bulan tampil dijaga tetap di dalam rentang tahun
+      // pelajaran terpilih (bila ada), agar navigasi tidak
+      // keluar dari tahun yang sedang dilihat.
+      function jepitBulanTampil() {
+        const rentang = rentangTahunAktif();
+        if (!rentang) return;
+        const kunci = bulanTampil.tahun * 12 + bulanTampil.bulan;
+        const [ta, ba] = rentang.mulai.split('-').map(Number);
+        const [tb, bb] = rentang.selesai.split('-').map(Number);
+        const kunciAwal = ta * 12 + (ba - 1);
+        const kunciAkhir = tb * 12 + (bb - 1);
+        const terjepit = Math.min(Math.max(kunci, kunciAwal), kunciAkhir);
+        bulanTampil = {
+          tahun: Math.floor(terjepit / 12),
+          bulan: terjepit % 12
+        };
       }
 
-      function buatMiniKalenderHtml(tahun, bulanIdx, data) {
-        const jumlahHari = new Date(tahun, bulanIdx + 1, 0).getDate();
-        const offset = new Date(tahun, bulanIdx, 1).getDay(); // 0=Minggu
-
-        let selHtml = '';
-        for (let i = 0; i < offset; i++) {
-          selHtml += `<div class="ringkasan-hari ringkasan-hari-kosong"></div>`;
-        }
-
-        for (let d = 1; d <= jumlahHari; d++) {
-          const tglStr = `${tahun}-${String(bulanIdx + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-          const eventsHariItu = eventsPadaTanggal(tglStr, data);
-          let kelas = 'ringkasan-hari';
-          let titleAttr = '';
-          if (eventsHariItu.length) {
-            kelas += ` bg-label-${warnaJenis(eventsHariItu[0].jenis)}`;
-            titleAttr = eventsHariItu
-              .map(ev => `${ev.jenis}${ev.kegiatan ? ': ' + ev.kegiatan : ''}`)
-              .join(' | ');
-          }
-          selHtml +=
-            `<div class="${kelas}" data-tgl="${tglStr}" title="${titleAttr.replace(/"/g, '&quot;')}">${d}</div>`;
-        }
-
-        const headerHari = NAMA_HARI.map(h => `<div class="ringkasan-hari-label">${h}</div>`).join('');
-        const daftarBulanIni = kegiatanUntukBulan(tahun, bulanIdx, data);
-        const daftarHtml = renderDaftarBulanHtml(daftarBulanIni);
-
+      function itemAgendaHtml(r) {
+        const mulai = r.tanggal_mulai.substring(0, 10);
+        const selesai = (r.tanggal_selesai || r.tanggal_mulai).substring(0, 10);
+        const [, mm, dd] = mulai.split('-').map(Number);
+        const rentangTeks = mulai === selesai ?
+          formatTanggalSingkat(mulai) :
+          `${formatTanggalSingkat(mulai)} – ${formatTanggalSingkat(selesai)}`;
         return `
-          <div class="col-12 col-md-6 col-lg-4">
-            <div class="card h-100">
-              <div class="card-body">
-                <h6 class="text-center mb-3">${NAMA_BULAN[bulanIdx]} ${tahun}</h6>
-                <div class="ringkasan-grid">${headerHari}${selHtml}</div>
-                <div class="ringkasan-daftar-bulan">${daftarHtml}</div>
+          <div class="kaldik-agenda-item" data-tgl="${mulai}" title="Lihat agenda tanggal ini">
+            <div class="kaldik-agenda-tanggal">
+              <span class="tgl">${dd}</span>
+              <span class="bln">${NAMA_BULAN[mm - 1].substring(0, 3)}</span>
+            </div>
+            <div class="min-w-0">
+              <div class="small fw-semibold ${r.is_libur ? 'text-danger' : ''}">${escapeHtml(r.kegiatan || r.jenis)}</div>
+              <div class="small text-muted">${rentangTeks}${r.is_libur ? ' • Libur' : ''}</div>
+              <div class="mt-1">
+                <span class="badge bg-label-${warnaJenis(r.jenis)}">${r.jenis}</span>
+                ${badgeCakupan(r)}
               </div>
             </div>
           </div>`;
       }
 
-      function renderRingkasanSemester() {
-        const container = document.getElementById('ringkasan-semester');
-        const judulEl = document.getElementById('judul-ringkasan-semester');
-        const rentang = rentangTahunAktif();
+      function renderPanelAgenda(data) {
+        const tglHariIni = tanggalStr(hariIni);
+        const terdekat = data
+          .filter(r => (r.tanggal_selesai || r.tanggal_mulai).substring(0, 10) >= tglHariIni)
+          .sort((a, b) => a.tanggal_mulai.localeCompare(b.tanggal_mulai))
+          .slice(0, 5);
+        document.getElementById('agenda-terdekat').innerHTML = terdekat.length ?
+          terdekat.map(itemAgendaHtml).join('') :
+          '<div class="text-muted small">Tidak ada agenda mendatang pada pilihan ini.</div>';
 
-        renderLegendKalender();
-
-        if (!rentang) {
-          judulEl.textContent = 'Kalender Tahun Pelajaran';
-          container.innerHTML = `<div class="text-center text-muted py-5">
-            <i class="ri ri-calendar-line ri-36px d-block mb-2"></i>
-            Pilih tahun pelajaran pada filter di atas untuk melihat kalender ringkasan.
-          </div>`;
-          return;
-        }
-
-        judulEl.textContent = `Kalender Tahun Pelajaran — ${rentang.label}`;
-
-        const data = dataTerfilter();
-        const bulanList = daftarBulanDalamRentang(rentang.mulai, rentang.selesai);
-
-        container.innerHTML =
-          `<div class="row g-4">${bulanList.map(b => buatMiniKalenderHtml(b.tahun, b.bulan, data)).join('')}</div>`;
+        document.getElementById('judul-agenda-bulan').textContent =
+          `Agenda ${NAMA_BULAN[bulanTampil.bulan]} ${bulanTampil.tahun}`;
+        const bulanIni = kegiatanUntukBulan(bulanTampil.tahun, bulanTampil.bulan, data);
+        document.getElementById('agenda-bulan-tampil').innerHTML = bulanIni.length ?
+          bulanIni.map(itemAgendaHtml).join('') :
+          '<div class="text-muted small">Belum ada agenda pada bulan ini.</div>';
       }
 
-      // Klik tanggal di mini-kalender -> tambah / lihat kegiatan hari itu
-      document.getElementById('ringkasan-semester').addEventListener('click', function(e) {
-        const cell = e.target.closest('.ringkasan-hari[data-tgl]');
+      function renderKalenderBesar() {
+        renderLegendKalender();
+        jepitBulanTampil();
+        const {
+          tahun,
+          bulan
+        } = bulanTampil;
+        document.getElementById('judul-bulan-tampil').textContent = `${NAMA_BULAN[bulan]} ${tahun}`;
+
+        const data = dataTerfilter();
+        renderPanelAgenda(data);
+
+        const jumlahHari = new Date(tahun, bulan + 1, 0).getDate();
+        const offset = new Date(tahun, bulan, 1).getDay(); // 0=Minggu
+        const tglHariIni = tanggalStr(hariIni);
+
+        let selHtml = NAMA_HARI.map((h, i) =>
+          `<div class="kaldik-hari-label ${i === 0 || i === 6 ? 'akhir-pekan' : ''}">${h}</div>`).join('');
+        for (let i = 0; i < offset; i++) {
+          selHtml += '<div class="kaldik-sel kosong"></div>';
+        }
+
+        for (let d = 1; d <= jumlahHari; d++) {
+          const tglStr = `${tahun}-${String(bulan + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+          const hariKe = new Date(tahun, bulan, d).getDay();
+          const events = eventsPadaTanggal(tglStr, data);
+          const kelas = ['kaldik-sel'];
+          if (hariKe === 0 || hariKe === 6) kelas.push('akhir-pekan');
+          if (tglStr === tglHariIni) kelas.push('hari-ini');
+
+          const chips = events.slice(0, 2).map(ev =>
+            `<span class="kaldik-chip bg-label-${warnaJenis(ev.jenis)} ${ev.is_libur ? 'libur' : ''}">${escapeHtml(ev.kegiatan || ev.jenis)}</span>`
+          ).join('');
+          const lainnya = events.length > 2 ?
+            `<div class="kaldik-lainnya">+${events.length - 2} agenda lagi</div>` : '';
+          const titik = events.length ?
+            `<div class="kaldik-titik">${events.slice(0, 4).map(ev => `<span class="bg-${warnaJenis(ev.jenis)}"></span>`).join('')}</div>` :
+            '';
+
+          selHtml += `
+            <div class="${kelas.join(' ')}" data-tgl="${tglStr}">
+              <span class="kaldik-nomor">${d}</span>
+              ${chips}${lainnya}${titik}
+            </div>`;
+        }
+
+        document.getElementById('kalender-besar').innerHTML = `<div class="kaldik-grid">${selHtml}</div>`;
+      }
+
+      // Klik tanggal di kalender / item panel agenda ->
+      // tambah / lihat kegiatan hari itu
+      document.getElementById('view-kalender-semester').addEventListener('click', function(e) {
+        const cell = e.target.closest('.kaldik-sel[data-tgl], .kaldik-agenda-item[data-tgl]');
         if (!cell) return;
 
         const tglKlik = cell.dataset.tgl;
-        const eventsHariItu = eventsPadaTanggal(tglKlik, allKalender);
+        const eventsHariItu = eventsPadaTanggal(tglKlik, allKalender.filter(cocokCakupan));
 
         if (eventsHariItu.length === 0) {
-          if (editingRowId !== null) return;
-          pindahKeViewTabel();
+          if (!BOLEH_TAMBAH || editingRowId !== null) return;
           mulaiTambahBaris(tglKlik);
           return;
         }
@@ -977,9 +1266,10 @@
             <div>
               <div class="fw-semibold">
                 <span class="badge bg-label-${warnaJenis(r.jenis)} me-1">${r.jenis}</span>
+                ${badgeCakupan(r)}
               </div>
               <small class="text-muted">Semester ${r.jenis_semester ?? '-'} ${r.is_libur ? '• Libur' : ''}</small>
-              ${r.kegiatan ? `<div class="small mt-1">${r.kegiatan}</div>` : ''}
+              ${r.kegiatan ? `<div class="small mt-1">${escapeHtml(r.kegiatan)}</div>` : ''}
             </div>
           </div>`).join('');
 
@@ -987,6 +1277,7 @@
           title: formatTanggal(tglKlik),
           html: `<div class="text-start">${listHtml}</div>`,
           showCancelButton: true,
+          showConfirmButton: BOLEH_TAMBAH,
           confirmButtonText: 'Tambah Kegiatan Baru',
           cancelButtonText: 'Tutup',
           customClass: {
@@ -997,30 +1288,71 @@
         }).then(result => {
           if (result.isConfirmed) {
             if (editingRowId !== null) return;
-            pindahKeViewTabel();
             mulaiTambahBaris(tglKlik);
           }
         });
       });
 
-      // ── Toggle Tabel / Kalender ───────────────────────────────────────────────
-      function pindahKeViewTabel() {
+      // ── Pengalih Kalender / Daftar ────────────────────────────────────────────
+      // Bawaan kalender; pilihan terakhir pengguna diingat di
+      // peramban. Perpindahan sesaat untuk mengisi baris baru
+      // tidak menimpa pilihan tersimpan itu.
+      const KUNCI_TAMPILAN = 'kaldik-tampilan';
+
+      function simpanPilihanTampilan(view) {
+        try {
+          localStorage.setItem(KUNCI_TAMPILAN, view);
+        } catch (e) { /* penyimpanan peramban tidak tersedia */ }
+      }
+
+      function pindahKeViewTabel(simpanPilihan = true) {
         currentView = 'tabel';
         document.getElementById('view-tabel-kalender').classList.remove('d-none');
         document.getElementById('view-kalender-semester').classList.add('d-none');
         document.getElementById('btn-view-tabel').classList.replace('btn-outline-primary', 'btn-primary');
         document.getElementById('btn-view-kalender').classList.replace('btn-primary', 'btn-outline-primary');
+        if (simpanPilihan) simpanPilihanTampilan('tabel');
       }
 
-      document.getElementById('btn-view-tabel').addEventListener('click', pindahKeViewTabel);
-
-      document.getElementById('btn-view-kalender').addEventListener('click', function() {
+      function pindahKeViewKalender(simpanPilihan = true) {
         currentView = 'kalender';
         document.getElementById('view-tabel-kalender').classList.add('d-none');
         document.getElementById('view-kalender-semester').classList.remove('d-none');
-        this.classList.replace('btn-outline-primary', 'btn-primary');
+        document.getElementById('btn-view-kalender').classList.replace('btn-outline-primary', 'btn-primary');
         document.getElementById('btn-view-tabel').classList.replace('btn-primary', 'btn-outline-primary');
-        renderRingkasanSemester();
+        if (simpanPilihan) simpanPilihanTampilan('kalender');
+        renderKalenderBesar();
+      }
+
+      document.getElementById('btn-view-tabel').addEventListener('click', function() {
+        pindahKeViewTabel();
+      });
+      document.getElementById('btn-view-kalender').addEventListener('click', function() {
+        pindahKeViewKalender();
+      });
+
+      // ── Navigasi bulan kalender ───────────────────────────────────────────────
+      function geserBulan(delta) {
+        const kunci = bulanTampil.tahun * 12 + bulanTampil.bulan + delta;
+        bulanTampil = {
+          tahun: Math.floor(kunci / 12),
+          bulan: ((kunci % 12) + 12) % 12
+        };
+        renderKalenderBesar();
+      }
+
+      document.getElementById('btn-bulan-sebelumnya').addEventListener('click', function() {
+        geserBulan(-1);
+      });
+      document.getElementById('btn-bulan-berikutnya').addEventListener('click', function() {
+        geserBulan(1);
+      });
+      document.getElementById('btn-bulan-ini').addEventListener('click', function() {
+        bulanTampil = {
+          tahun: hariIni.getFullYear(),
+          bulan: hariIni.getMonth()
+        };
+        renderKalenderBesar();
       });
 
       // ── Download PDF (modal pilihan libur mingguan + model) ──────────────────
@@ -1111,7 +1443,12 @@
         const params = new URLSearchParams({
           tahun_pelajaran: filterTahun.value,
           libur_mingguan: liburMingguanTerpilih.join(','),
-          tempat: tempatTtd
+          tempat: tempatTtd,
+          // Cetak Admin mengikuti saringan cakupan: sekolah
+          // tertentu = umum + agenda sekolah itu; Semua/Umum
+          // = agenda umum saja. Pengguna sekolah selalu
+          // mencetak umum + agenda sekolahnya (server).
+          sekolah_id: IS_ADMIN && /^\d+$/.test(filterCakupan.value) ? filterCakupan.value : ''
         });
         window.location.href = `${rute}?${params.toString()}`;
       });
@@ -1165,7 +1502,7 @@
           const res = await response.json();
           if (!response.ok) throw new Error(res.message || 'Gagal mengimpor file');
 
-          bootstrap.Modal.getInstance(modalImport)?.hide();
+          window.bootstrap?.Modal?.getInstance(modalImport)?.hide();
 
           let html = `<p>${res.message}</p>`;
           if (res.errors && res.errors.length) {
@@ -1189,6 +1526,10 @@
           btn.innerHTML = ikonAsli;
         }
       });
+
+      try {
+        if (localStorage.getItem(KUNCI_TAMPILAN) === 'tabel') pindahKeViewTabel(false);
+      } catch (e) { /* tetap tampilan kalender bawaan */ }
 
       loadTabelKalender();
     });
