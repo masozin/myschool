@@ -224,8 +224,12 @@ class RaporKelasController extends Controller
       }
     }
     $naPerRombel = [];
-    if ($anggotaKeRombel !== []) {
-      foreach (RaporNilaiAkhir::whereIn('anggota_rombel_id', array_keys($anggotaKeRombel))
+    if ($anggotaAktifIds !== []) {
+      // Hanya siswa aktif semester ini yang dihitung di kartu,
+      // sama seperti Status: nilai lama siswa nonaktif dan
+      // baris semester lain tidak ikut menggelembungkan hitungan.
+      foreach (RaporNilaiAkhir::whereIn('anggota_rombel_id', array_keys($anggotaAktifIds))
+        ->where('semester_id', $semester->id)
         ->whereNotNull('nilai_akhir')
         ->selectRaw('anggota_rombel_id, status, count(*) as jml')
         ->groupBy('anggota_rombel_id', 'status')->get() as $row) {
@@ -1564,26 +1568,222 @@ class RaporKelasController extends Controller
   }
 
   /**
+   * Baris nilai akhir kosong yang benar-benar tanggungan
+   * rombel ini, untuk peringatan dialog Finalisasi Berhasil.
+   * Disaring dengan aturan penjaga yang sama seperti
+   * hitungKelengkapan/mapelBelumDikirim: hanya siswa aktif,
+   * semester ini, dan mapel wajib siswa itu — induk payung
+   * agama/seni tidak dihitung, cabang agama hanya yang
+   * seagama dengan siswa, seni hanya cabang terpilih (cabang
+   * ditinggalkan yang tidak menyimpan nilai tidak dihitung).
+   * Tanpa saringan ini peringatan muncul untuk baris
+   * pengecualian (mis. siswa beda agama di mapel agama yang
+   * barisnya sengaja dikosongkan penjaga agama) padahal
+   * finalisasinya bersih dan arahannya mustahil diikuti
+   * (kasus Kelas 6, 2026-12-13).
+   *
+   * @return array<int, array{siswa: string, mapel: string}>
+   */
+  private function barisKosongWajib(Rombel $rombel, $anggota): array
+  {
+    $anggota->loadMissing('siswa.registrasiTerbaru');
+    $anggota = $anggota->filter(function ($a) {
+      $status = $a->siswa?->registrasiTerbaru?->status;
+      return $status === null || $status === 'aktif';
+    })->values();
+    if ($anggota->isEmpty()) {
+      return [];
+    }
+
+    $pengampu = Pengampu::with(['mapping.masterMapel'])
+      ->where('rombel_id', $rombel->id)
+      ->where('semester_id', $rombel->semester_id)
+      ->get();
+    if ($pengampu->isEmpty()) {
+      // Semester migrasi tanpa pengampu tidak punya struktur
+      // mapel wajib; kelengkapannya cukup ada nilai rapor,
+      // jadi baris kosong warisan tidak diperingatkan.
+      return [];
+    }
+
+    // Peta mapel wajib — cermin hitungKelengkapan.
+    $masterBiasa = [];
+    $indukAgama = null;
+    $indukSeniPengampu = null;
+    foreach ($pengampu as $p) {
+      $master = $p->mapping?->masterMapel;
+      if (!$master) {
+        continue;
+      }
+      if (($master->grup_induk ?? null) === 'AGAMA' && $master->indukAgama() && $this->varianAgamaMaster($master) === null) {
+        $indukAgama = $master;
+        continue;
+      }
+      if ($master->indukSeni()) {
+        $indukSeniPengampu = $p;
+        continue;
+      }
+      $masterBiasa[$master->id] = $master;
+    }
+    $cabangAgama = [];
+    if ($indukAgama) {
+      foreach ($indukAgama->cabang as $m) {
+        if ($this->varianAgamaMaster($m) !== null) {
+          $cabangAgama[$m->id] = $m;
+        }
+      }
+      foreach ($masterBiasa as $m) {
+        if (($m->grup_induk ?? null) === 'AGAMA' && $this->varianAgamaMaster($m) !== null) {
+          $cabangAgama[$m->id] = $m;
+        }
+      }
+    }
+    $indukSeniMaster = $indukSeniPengampu?->mapping?->masterMapel;
+    $seniTerpilih = $indukSeniPengampu?->cabangTerpilih;
+
+    // Cabang seni ditinggalkan yang tidak menyimpan nilai
+    // akhir apa pun di rombel ini bukan lagi mapel wajib.
+    if ($indukSeniPengampu) {
+      $terpilihId = $indukSeniPengampu->cabang_terpilih_id;
+      $midSeniLain = collect($masterBiasa)
+        ->filter(fn ($m, $mid) => ($m->grup_induk ?? null) === 'SENI' && $mid !== $terpilihId)
+        ->keys()->all();
+      if ($midSeniLain !== []) {
+        $bernilai = RaporNilaiAkhir::whereIn('anggota_rombel_id', $anggota->pluck('id')->all())
+          ->where('semester_id', $rombel->semester_id)
+          ->whereIn('mapel_master_id', $midSeniLain)
+          ->whereNotNull('nilai_akhir')
+          ->distinct()->pluck('mapel_master_id')->flip()->all();
+        foreach ($midSeniLain as $mid) {
+          if (!isset($bernilai[$mid])) {
+            unset($masterBiasa[$mid]);
+          }
+        }
+      }
+    }
+
+    // Mapel wajib per siswa (id master => master).
+    $wajibPerSiswa = [];
+    $semuaMid = [];
+    foreach ($anggota as $a) {
+      $agamaSiswa = $this->normAgama($a->siswa?->agama ?? null);
+      $wajib = $masterBiasa;
+      if ($indukAgama) {
+        if ($agamaSiswa !== null) {
+          $cabangSiswa = null;
+          foreach ($cabangAgama as $m) {
+            if ($this->varianAgamaMaster($m) === $agamaSiswa) {
+              $cabangSiswa = $m;
+              break;
+            }
+          }
+          $wajib[$cabangSiswa?->id ?? $indukAgama->id] = $cabangSiswa ?? $indukAgama;
+        } elseif ($cabangAgama === []) {
+          $wajib[$indukAgama->id] = $indukAgama;
+        } else {
+          foreach ($cabangAgama as $m) {
+            $wajib[$m->id] = $m;
+          }
+        }
+      }
+      if ($indukSeniPengampu && $indukSeniMaster) {
+        $wajib[$seniTerpilih?->id ?? $indukSeniMaster->id] = $seniTerpilih ?? $indukSeniMaster;
+      }
+      foreach ($wajib as $mid => $master) {
+        $varian = $this->varianAgamaMaster($master);
+        if ($varian !== null && $agamaSiswa !== null && $agamaSiswa !== $varian) {
+          unset($wajib[$mid]); // varian agama lain — bukan kewajiban siswa ini
+        }
+      }
+      $wajibPerSiswa[$a->id] = $wajib;
+      foreach (array_keys($wajib) as $mid) {
+        $semuaMid[$mid] = true;
+      }
+    }
+    if ($semuaMid === []) {
+      return [];
+    }
+
+    $namaSiswa = $anggota->mapWithKeys(
+      fn ($a) => [$a->id => $a->siswa?->nama_siswa ?? ('Siswa #' . $a->id)]
+    )->all();
+    $kosong = [];
+    foreach (RaporNilaiAkhir::whereIn('anggota_rombel_id', $anggota->pluck('id')->all())
+      ->where('semester_id', $rombel->semester_id)
+      ->whereIn('mapel_master_id', array_keys($semuaMid))
+      ->where('status', 'draf')
+      ->whereNull('nilai_akhir')
+      ->get(['anggota_rombel_id', 'mapel_master_id']) as $row) {
+      $master = $wajibPerSiswa[$row->anggota_rombel_id][$row->mapel_master_id] ?? null;
+      if (!$master) {
+        continue;
+      }
+      $kosong[] = [
+        'siswa' => $namaSiswa[$row->anggota_rombel_id],
+        'mapel' => $master->nama,
+      ];
+    }
+
+    return collect($kosong)
+      ->sort(fn ($x, $y) => [$x['siswa'], $x['mapel']] <=> [$y['siswa'], $y['mapel']])
+      ->values()->all();
+  }
+
+  /**
    * Ringkasan mapel terkirim/belum dikirim guru untuk dialog
    * hasil Finalisasi/Buka (SweetAlert, koreksi pemilik
    * 2026-12-13: pesan berhasilnya dialog, bukan toast).
-   * Dihitung dari baris nilai akhir bernilai: mapel terbaca
-   * Dikirim bila semua barisnya berpenanda dikirim_guru_pada.
+   * Dihitung dari baris nilai akhir bernilai milik siswa
+   * aktif yang berhak atas mapelnya — saringan yang sama
+   * seperti mapelBelumDikirim: induk payung dan baris siswa
+   * beda agama tidak dihitung, semester ini saja. Mapel
+   * terbaca Dikirim bila semua baris berhaknya berpenanda
+   * dikirim_guru_pada.
    */
-  private function ringkasanMapelDialog($anggotaIds, int $semesterId): array
+  private function ringkasanMapelDialog(Rombel $rombel, $anggota): array
   {
-    $rows = RaporNilaiAkhir::whereIn('anggota_rombel_id', $anggotaIds)
-      ->where('semester_id', $semesterId)
+    $anggota->loadMissing('siswa.registrasiTerbaru');
+    $anggota = $anggota->filter(function ($a) {
+      $status = $a->siswa?->registrasiTerbaru?->status;
+      return $status === null || $status === 'aktif';
+    })->values();
+    $agamaAnggota = $anggota->mapWithKeys(
+      fn ($a) => [$a->id => $this->normAgama($a->siswa?->agama ?? null)]
+    )->all();
+
+    $rows = $anggota->isEmpty() ? collect() : RaporNilaiAkhir::whereIn('anggota_rombel_id', $anggota->pluck('id')->all())
+      ->where('semester_id', $rombel->semester_id)
       ->whereNotNull('nilai_akhir')
-      ->get(['mapel_master_id', 'dikirim_guru_pada']);
-    $namaMaster = MapelMaster::whereIn('id', $rows->pluck('mapel_master_id')->unique()->all())
-      ->pluck('nama', 'id');
+      ->get(['anggota_rombel_id', 'mapel_master_id', 'status', 'dikirim_guru_pada']);
+    $masterRows = MapelMaster::whereIn('id', $rows->pluck('mapel_master_id')->unique()->all())
+      ->get()->keyBy('id');
     $perMapel = [];
+    $jmlNilai = 0;
+    $jmlDraf = 0;
+    $jmlFinalTanpaPenanda = 0;
+    $jmlFinalBerpenanda = 0;
     foreach ($rows as $row) {
+      $master = $masterRows[$row->mapel_master_id] ?? null;
+      if ($master && $this->masterPayung($master)) {
+        continue;
+      }
+      $varian = $master ? $this->varianAgamaMaster($master) : null;
+      $agamaSiswa = $agamaAnggota[$row->anggota_rombel_id] ?? null;
+      if ($varian !== null && $agamaSiswa !== null && $agamaSiswa !== $varian) {
+        continue;
+      }
       $mid = $row->mapel_master_id;
-      $perMapel[$mid]['nama'] = $namaMaster[$mid] ?? ('Mapel #' . $mid);
+      $perMapel[$mid]['nama'] = $master?->nama ?? ('Mapel #' . $mid);
       $perMapel[$mid]['semua_terkirim'] =
         ($perMapel[$mid]['semua_terkirim'] ?? true) && $row->dikirim_guru_pada !== null;
+      $jmlNilai++;
+      if ($row->status === 'draf') {
+        $jmlDraf++;
+      } elseif ($row->dikirim_guru_pada === null) {
+        $jmlFinalTanpaPenanda++;
+      } else {
+        $jmlFinalBerpenanda++;
+      }
     }
     $daftar = fn (array $nama) => $nama === [] ? '<em>tidak ada</em>'
       : '<strong>' . implode('</strong>, <strong>', array_map(fn ($n) => e($n), $nama)) . '</strong>';
@@ -1592,6 +1792,10 @@ class RaporKelasController extends Controller
       'terkirim' => collect($perMapel)->filter(fn ($m) => $m['semua_terkirim'])->pluck('nama')->sort()->values()->all(),
       'belum' => collect($perMapel)->reject(fn ($m) => $m['semua_terkirim'])->pluck('nama')->sort()->values()->all(),
       'jml_mapel' => count($perMapel),
+      'jml_nilai' => $jmlNilai,
+      'jml_draf' => $jmlDraf,
+      'jml_final_tanpa_penanda' => $jmlFinalTanpaPenanda,
+      'jml_final_berpenanda' => $jmlFinalBerpenanda,
       'daftar' => $daftar,
     ];
   }
@@ -1675,11 +1879,16 @@ class RaporKelasController extends Controller
     $anggotaIds = RombelAnggota::where('rombel_id', $rombel->id)
       ->where('semester_id', $rombel->semester_id)->pluck('id');
 
+    // Ringkasan dialog dihitung sebelum penguncian, atas siswa
+    // aktif yang berhak saja (saringan penjaga yang sama).
+    $ringkas = $this->ringkasanMapelDialog($rombel, $anggota);
+    $jml = $ringkas['jml_draf'];
+
     // Hanya baris draf yang dikunci segel ini; penanda
     // dikirim_guru_* pada baris yang sudah terkirim guru tidak
     // ditimpa, agar Buka Kunci mengembalikan keadaan persis
     // sebelum finalisasi (keputusan pemilik 2026-12-13).
-    $jml = RaporNilaiAkhir::whereIn('anggota_rombel_id', $anggotaIds)
+    RaporNilaiAkhir::whereIn('anggota_rombel_id', $anggotaIds)
       ->where('status', 'draf')
       ->whereNotNull('nilai_akhir')
       ->update([
@@ -1695,21 +1904,29 @@ class RaporKelasController extends Controller
       ['difinalkan_oleh' => Auth::id(), 'difinalkan_pada' => now()]
     );
 
-    $sisaKosong = RaporNilaiAkhir::whereIn('anggota_rombel_id', $anggotaIds)
-      ->where('status', 'draf')
-      ->whereNull('nilai_akhir')
-      ->count();
+    // Baris kosong yang diperingatkan hanya yang benar-benar
+    // tanggungan rombel ini (siswa aktif, semester ini, mapel
+    // wajib siswa itu) dan disebut nama siswa + mapelnya —
+    // baris pengecualian seperti siswa beda agama di mapel
+    // agama tidak lagi memicu peringatan.
+    $sisaKosong = $this->barisKosongWajib($rombel, $anggota);
 
-    $ringkas = $this->ringkasanMapelDialog($anggotaIds, $semester->id);
-    $totalTerkunci = RaporNilaiAkhir::whereIn('anggota_rombel_id', $anggotaIds)
-      ->where('status', 'final')->whereNotNull('nilai_akhir')->count();
     $html = 'Rombel <strong>' . e($rombel->nama_rombel) . '</strong> sudah <strong>FINAL</strong>.<br><br>'
-      . "{$jml} nilai rapor baru dikunci; total <strong>{$totalTerkunci} nilai</strong> dari "
+      . "{$jml} nilai rapor baru dikunci; total <strong>{$ringkas['jml_nilai']} nilai</strong> dari "
       . "<strong>{$ringkas['jml_mapel']} mapel</strong> kini terkunci.<br><br>";
     $html .= 'Semua mapel sudah dikirim guru sebelum finalisasi. '
       . 'Perubahan sesudah ini harus lewat tombol Buka.';
-    if ($sisaKosong > 0) {
-      $html .= "<br><br><strong>Perhatian:</strong> {$sisaKosong} baris nilai masih kosong dan TIDAK ikut dikunci (tetap draf) — lengkapi dulu lewat guru pengampunya, lalu finalisasi lagi.";
+    if ($sisaKosong !== []) {
+      $daftarKosong = implode('', array_map(
+        fn ($k) => '<li><strong>' . e($k['siswa']) . '</strong> — ' . e($k['mapel']) . '</li>',
+        array_slice($sisaKosong, 0, 20)
+      ));
+      if (count($sisaKosong) > 20) {
+        $daftarKosong .= '<li>dan ' . (count($sisaKosong) - 20) . ' baris lainnya</li>';
+      }
+      $html .= '<br><br><strong>Perhatian:</strong> baris nilai berikut masih kosong dan TIDAK ikut dikunci (tetap draf):'
+        . '<ul class="text-start">' . $daftarKosong . '</ul>'
+        . 'Lengkapi dulu lewat guru pengampunya, lalu finalisasi lagi.';
     }
 
     return back()->with('pesan_dialog', [
@@ -1739,9 +1956,14 @@ class RaporKelasController extends Controller
     }
     $anggotaIds = RombelAnggota::where('rombel_id', $rombel->id)
       ->where('semester_id', $rombel->semester_id)->pluck('id');
-    $ringkas = $this->ringkasanMapelDialog($anggotaIds, $semester->id);
+    // Ringkasan dialog dihitung sebelum segel dibuka, atas
+    // siswa aktif yang berhak saja (saringan penjaga yang
+    // sama) — baris pengecualian tidak ikut terhitung.
+    $ringkas = $this->ringkasanMapelDialog($rombel, $this->anggota($rombel));
+    $jml = $ringkas['jml_final_tanpa_penanda'];
+    $tetapTerkirim = $ringkas['jml_final_berpenanda'];
 
-    $jml = RaporNilaiAkhir::whereIn('anggota_rombel_id', $anggotaIds)
+    RaporNilaiAkhir::whereIn('anggota_rombel_id', $anggotaIds)
       ->where('status', 'final')
       ->whereNull('dikirim_guru_pada')
       ->update([
@@ -1749,11 +1971,6 @@ class RaporKelasController extends Controller
         'difinalkan_oleh' => null,
         'difinalkan_pada' => null,
       ]);
-
-    $tetapTerkirim = RaporNilaiAkhir::whereIn('anggota_rombel_id', $anggotaIds)
-      ->where('status', 'final')
-      ->whereNotNull('dikirim_guru_pada')
-      ->count();
 
     // Penanda finalisasi ikut dicabut — guru dapat mengisi dan
     // membatalkan kirimnya lagi seperti sebelum finalisasi.
