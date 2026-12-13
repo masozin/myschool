@@ -12,7 +12,7 @@
   <style>
     * { box-sizing: border-box; }
     @page { size: A4 portrait; margin: 1.4cm 1.6cm 1.4cm 1.6cm; }
-    body { font-family: 'Times New Roman', Times, serif; font-size: 11pt; color: #000; line-height: 1.25; margin: 0; padding: 0; }
+    body { font-family: 'Helvetica', 'Arial', sans-serif; font-size: 10pt; color: #000; line-height: 1.25; margin: 0; padding: 0; }
     .siswa { page-break-after: always; }
     .siswa-terakhir { page-break-after: auto; }
     .halaman2 { page-break-before: always; }
@@ -27,22 +27,22 @@
        melewati dasar wadah (perintah pemilik 2026-12-12). */
     .bawah { position: absolute; bottom: -0.8cm; left: 0; right: 0; }
     table { border-collapse: collapse; width: 100%; }
+    .ident { border-bottom: 0.6pt solid #000; margin-bottom: 10px; }
     .ident td { padding: 1px 4px; vertical-align: top; }
-    .ident .label { width: 17%; }
-    .ident .isi { width: 45%; }
+    .ident .label { width: 15%; }
+    .ident .isi { width: 50%; }
     .ident .label2 { width: 15%; }
-    .ident .isi2 { width: 23%; }
+    .ident .isi2 { width: 20%; }
     /* Nama dua baris: baris kedua lurus di bawah awal nama,
        bukan di bawah titik dua. */
     .ident .isi { padding-left: 14px; text-indent: -10px; }
-    .judul { text-align: center; font-weight: bold; font-size: 12.5pt; margin: 14px 0 10px 0; letter-spacing: 0.4px; }
+    .judul { text-align: center; font-weight: bold; font-size: 12pt; margin: 14px 0 10px 0; letter-spacing: 0.4px; }
     .nilai th, .nilai td { border: 0.6pt solid #000; padding: 4px 6px; vertical-align: top; }
     .nilai th { text-align: center; font-weight: bold; }
-    .nilai .kelompok td { font-weight: bold; border-left: none; border-right: none; }
     .nilai .angka { text-align: center; width: 10%; }
     .nilai .mapel { width: 23%; }
     .nilai .deskripsi { width: 62%; }
-    .nilai td.deskripsi { font-size: 10pt; }
+    .nilai td.deskripsi { font-size: 9.5pt; }
     .nilai .no { text-align: center; width: 5%; }
     .seksi { font-weight: bold; margin: 12px 0 6px 0; }
     .narasi { text-align: justify; margin: 0 0 6px 0; }
@@ -55,7 +55,7 @@
     .ttd td { vertical-align: top; padding: 2px 6px; }
     .tengah { text-align: center; }
     .garis-nama { margin-top: 52px; }
-    .kaki { margin-top: 10px; font-size: 9.5pt; }
+    .kaki { margin-top: 10px; font-size: 9pt; }
     .cap-draf { border: 2.5pt double #c00; color: #c00; text-align: center; font-weight: bold; font-size: 15pt; letter-spacing: 2px; padding: 5px 8px; margin-bottom: 10px; }
     .cap-draf-sub { font-size: 9pt; font-weight: normal; letter-spacing: 0.3px; margin-top: 2px; }
   </style>
@@ -84,8 +84,8 @@
           <td class="label2">Semester</td><td class="isi2">: {{ $d['semesterKe'] }}</td>
         </tr>
         <tr>
-          <td class="label">NPSN</td><td class="isi">: {{ $d['npsn'] }}</td>
-          <td class="label2">Tahun Pelajaran</td><td class="isi2">: {{ $d['tahunPelajaran'] }}</td>
+          <td class="label" style="padding-bottom:7px">NPSN</td><td class="isi" style="padding-bottom:7px">: {{ $d['npsn'] }}</td>
+          <td class="label2" style="padding-bottom:7px">Tahun Pelajaran</td><td class="isi2" style="padding-bottom:7px">: {{ $d['tahunPelajaran'] }}</td>
         </tr>
       </table>
 
@@ -102,9 +102,6 @@
         </thead>
         <tbody>
           @foreach ($d['nilai'] as $kelompok => $baris)
-            @if ($kelompok !== '')
-              <tr class="kelompok"><td colspan="4">{{ $kelompok }}</td></tr>
-            @endif
             @foreach ($baris as $n)
               <tr>
                 <td class="no">{{ $n['nomor'] }}</td>
@@ -139,15 +136,17 @@
             <td class="label2">Semester</td><td class="isi2">: {{ $d['semesterKe'] }}</td>
           </tr>
           <tr>
-            <td class="label">NPSN</td><td class="isi">: {{ $d['npsn'] }}</td>
-            <td class="label2">Tahun Pelajaran</td><td class="isi2">: {{ $d['tahunPelajaran'] }}</td>
+            <td class="label" style="padding-bottom:7px">NPSN</td><td class="isi" style="padding-bottom:7px">: {{ $d['npsn'] }}</td>
+            <td class="label2" style="padding-bottom:7px">Tahun Pelajaran</td><td class="isi2" style="padding-bottom:7px">: {{ $d['tahunPelajaran'] }}</td>
           </tr>
         </table>
 
-        <div class="seksi" style="text-align:center">Kokurikuler</div>
-        <p class="narasi">{{ $d['narasiKoku'] ?? '' }}</p>
+        <table class="kotak" style="margin-top:4px">
+          <tr><th style="text-align:center">KOKURIKULER</th></tr>
+          <tr><td><p class="narasi" style="margin:0">{{ $d['narasiKoku'] ?? '' }}</p></td></tr>
+        </table>
 
-        <table class="ekskul">
+        <table class="ekskul" style="margin-top:14px">
           <thead>
             <tr><th style="width:6%">No</th><th style="width:30%">Ekstrakurikuler</th><th>Keterangan</th></tr>
           </thead>
@@ -165,7 +164,7 @@
           </tbody>
         </table>
 
-        <table class="dua-kolom" style="margin-top:12px">
+        <table class="dua-kolom" style="margin-top:14px">
           <tr>
             <td style="width:48%; padding-right:8px">
               <table class="kotak">
@@ -184,7 +183,7 @@
           </tr>
         </table>
 
-        <div class="seksi">Tanggapan Orang Tua/Wali Murid</div>
+        <div class="seksi" style="margin-top:14px">Tanggapan Orang Tua/Wali Murid</div>
         <div style="border:0.6pt solid #000; height:84px"></div>
 
         @if ($d['kenaikanTeks'])
@@ -229,7 +228,7 @@
       // karena jumlah halamannya berubah-ubah.
       $pdf->page_script('
         $teks = "Halaman $PAGE_NUM dari $PAGE_COUNT";
-        $font = $fontMetrics->getFont("serif");
+        $font = $fontMetrics->getFont("helvetica");
         $lebar = $fontMetrics->getTextWidth($teks, $font, 9);
         $pdf->text(595 - 45 - $lebar, 802, $teks, $font, 9);
       ');
