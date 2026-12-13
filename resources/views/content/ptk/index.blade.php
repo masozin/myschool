@@ -14,15 +14,23 @@
 @section('page-style')
   <style>
     .ptk-kepala { flex-wrap: wrap; gap: .75rem; }
-    .ptk-tab-bungkus { overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+    .ptk-tab-bungkus { overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none;
+      -webkit-mask-image: linear-gradient(to right, black calc(100% - 2rem), transparent);
+      mask-image: linear-gradient(to right, black calc(100% - 2rem), transparent); }
     .ptk-tab-bungkus::-webkit-scrollbar { display: none; }
     .ptk-tab-bungkus .btn-group { flex-wrap: nowrap; }
     .ptk-tab-bungkus .tab-ptk { white-space: nowrap; }
     #tabel-ptk td, #tabel-ptk th { vertical-align: middle; }
     @media (max-width: 767.98px) {
       .ptk-kepala .btn-tambah { width: 100%; }
-      #tabel-ptk .kolom-nomor, #tabel-ptk .kolom-sekolah { display: none; }
-      #tabel-ptk td:nth-child(2) { min-width: 0; }
+      #tabel-ptk .kolom-nomor, #tabel-ptk .kolom-sekolah, #tabel-ptk .kolom-jk { display: none; }
+      #tabel-ptk { width: 100% !important; table-layout: fixed; }
+      #tabel-ptk th, #tabel-ptk td { padding: .5rem .4rem; }
+      #tabel-ptk .kolom-nama { width: 52%; }
+      #tabel-ptk .kolom-jabatan { width: 30%; }
+      #tabel-ptk .kolom-aksi { width: 18%; text-align: right; }
+      #tabel-ptk .badge { white-space: normal; text-align: left; line-height: 1.25; }
+      #tabel-ptk .ptk-aksi { gap: .1rem !important; justify-content: flex-end; }
       .card-datatable .dt-layout-row { flex-wrap: wrap; gap: .5rem; }
       .card-datatable .dt-search { flex: 1 1 100%; }
       .card-datatable .dt-search input { width: 100% !important; }
@@ -61,13 +69,13 @@
         <thead>
           <tr>
             <th class="kolom-nomor">#</th>
-            <th>Nama / NIP</th>
-            <th>JK</th>
-            <th>Jabatan</th>
+            <th class="kolom-nama">Nama / NIP</th>
+            <th class="kolom-jk">JK</th>
+            <th class="kolom-jabatan">Jabatan</th>
             @hasrole('Admin')
               <th class="kolom-sekolah">Sekolah</th>
             @endhasrole
-            <th>Aksi</th>
+            <th class="kolom-aksi">Aksi</th>
           </tr>
         </thead>
       </table>
@@ -133,11 +141,14 @@
       let columns = [{
         data: null
       }, {
-        data: 'nama_ptk'
+        data: 'nama_ptk',
+        className: 'kolom-nama'
       }, {
-        data: 'jenis_kelamin'
+        data: 'jenis_kelamin',
+        className: 'kolom-jk'
       }, {
         data: 'jabatan',
+        className: 'kolom-jabatan',
         render: function(data, type, full) {
           const tambahan = Array.isArray(full.peran_tambahan) ? full.peran_tambahan : [];
           if (type !== 'display') {
@@ -218,13 +229,14 @@
                   const warna = palet[(full.id || 0) % palet.length];
                   avatar = `<span class="flex-shrink-0" style="width:38px;height:38px;border-radius:50%;background:${warna};color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:.85rem">${inisial}</span>`;
                 }
-                return `<div class="d-flex align-items-center gap-2">${avatar}<div><span class="fw-medium">${nama}</span><br><small class="text-muted">${full.nip || '-'}</small></div></div>`;
+                return `<div class="d-flex align-items-center gap-2">${avatar}<div class="text-break"><span class="fw-medium">${nama}</span><br><small class="text-muted">${full.nip || '-'}<span class="d-md-none"> &middot; ${full.jenis_kelamin || '-'}</span></small></div></div>`;
               }
             },
             {
               // Actions
               targets: -1,
               title: 'Aksi',
+              className: 'kolom-aksi',
               searchable: false,
               orderable: false,
               render: function(data, type, full, meta) {
@@ -247,7 +259,7 @@
                 }
 
                 return (
-                  '<div class="d-flex align-items-center gap-4">' +
+                  '<div class="d-flex align-items-center gap-4 ptk-aksi">' +
                   `<a class="btn btn-icon btn-text-secondary btn-sm rounded-pill edit-data" href="{{ url('/ptk') }}/${full['id']}/ubah"><i
         class="icon-base ri ri-edit-box-line icon-22px"></i></a>` +
                   '<button class="btn btn-icon btn-text-secondary btn-sm rounded-pill dropdown-toggle hide-arrow" data-bs-toggle="dropdown"><i class="icon-base ri ri-more-2-line icon-22px"></i></button>' +
