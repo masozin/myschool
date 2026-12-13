@@ -76,6 +76,16 @@ class PtkController extends Controller
     // pelatih dari luar sekolah). Klasifikasi sama dengan rekap
     // Dashboard: Guru mencakup Kepala Sekolah; Tendik jabatan lain.
     $tab = (string) $request->query('tab', 'semua');
+
+    // PTK tidak aktif (tidak_aktif / pensiun) hanya tampil di tab
+    // Tidak Aktif; tab lain hanya PTK aktif, sama seperti definisi
+    // PTK aktif di Dashboard (status = 'aktif').
+    if ($tab === 'tidak_aktif') {
+      $query->where('status', '!=', 'aktif');
+    } else {
+      $query->where('status', 'aktif');
+    }
+
     if ($tab === 'guru') {
       $query->whereIn('jabatan', ['Kepala Sekolah', 'Guru']);
     } elseif ($tab === 'pembina') {

@@ -10,36 +10,64 @@
   @vite(['resources/assets/vendor/libs/cleave-zen/cleave-zen.js', 'resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/datatables-bs5/datatables-bootstrap5.js', 'resources/assets/vendor/libs/select2/select2.js', 'resources/assets/vendor/libs/@form-validation/popular.js', 'resources/assets/vendor/libs/@form-validation/bootstrap5.js', 'resources/assets/vendor/libs/@form-validation/auto-focus.js', 'resources/assets/vendor/libs/flatpickr/flatpickr.js'])
 @endsection
 
+
+@section('page-style')
+  <style>
+    .ptk-kepala { flex-wrap: wrap; gap: .75rem; }
+    .ptk-tab-bungkus { overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+    .ptk-tab-bungkus::-webkit-scrollbar { display: none; }
+    .ptk-tab-bungkus .btn-group { flex-wrap: nowrap; }
+    .ptk-tab-bungkus .tab-ptk { white-space: nowrap; }
+    #tabel-ptk td, #tabel-ptk th { vertical-align: middle; }
+    @media (max-width: 767.98px) {
+      .ptk-kepala .btn-tambah { width: 100%; }
+      #tabel-ptk .kolom-nomor, #tabel-ptk .kolom-sekolah { display: none; }
+      #tabel-ptk td:nth-child(2) { min-width: 0; }
+      .card-datatable .dt-layout-row { flex-wrap: wrap; gap: .5rem; }
+      .card-datatable .dt-search { flex: 1 1 100%; }
+      .card-datatable .dt-search input { width: 100% !important; }
+      .card-datatable .dt-length { flex: 0 0 auto; }
+      .card-datatable .dt-paging { flex-wrap: wrap; justify-content: center; }
+    }
+  </style>
+@endsection
+
 @section('content')
   <div class="card">
-    <div class="card-header border-bottom d-flex justify-content-between align-items-center">
-      <h5 class="card-title mb-0">Manajemen Data PTK</h5>
+    <div class="card-header border-bottom d-flex justify-content-between align-items-center ptk-kepala">
+      <div>
+        <h5 class="card-title mb-1">Manajemen Data PTK</h5>
+        <small class="text-muted">Guru, tenaga kependidikan, dan pembina ekskul.</small>
+      </div>
       <a href="{{ route('ptk.create') }}" id="tambah-ptk" class="btn btn-primary btn-tambah">
-        <i class="ri-add-line me-1"></i> Tambah PTK
+        <i class="ri ri-add-line me-1"></i> Tambah PTK
       </a>
     </div>
     <div class="px-4 pt-3">
-      <div class="btn-group flex-wrap" role="group" aria-label="Tab PTK">
+      <div class="ptk-tab-bungkus">
+      <div class="btn-group" role="group" aria-label="Tab PTK">
         <button type="button" class="btn btn-primary tab-ptk" data-tab="semua">Semua</button>
         <button type="button" class="btn btn-outline-primary tab-ptk" data-tab="guru">Guru</button>
         <button type="button" class="btn btn-outline-primary tab-ptk" data-tab="tendik">Tendik</button>
         <button type="button" class="btn btn-outline-primary tab-ptk" data-tab="pembina">Pembina Ekskul</button>
+        <button type="button" class="btn btn-outline-primary tab-ptk" data-tab="tidak_aktif">Tidak Aktif</button>
       </div>
-      <small class="text-muted ms-2">Tab Guru berisi Kepala Sekolah &amp; Guru. Pembina Ekskul adalah pelatih dari luar sekolah — terpisah dan tidak ikut rekap Guru/Tendik.</small>
+      </div>
+      <small class="text-muted d-block mt-2">Tab Guru berisi Kepala Sekolah &amp; Guru. Pembina Ekskul adalah pelatih dari luar sekolah — terpisah dan tidak ikut rekap Guru/Tendik. PTK tidak aktif dan pensiun hanya tampil di tab Tidak Aktif; aktifkan kembali lewat menu Ubah Status.</small>
     </div>
-    <div class="card-datatable text-nowrap">
+    <div class="card-datatable">
       <table class="datatables-basic table table-bordered hover" id="tabel-ptk"
         data-role-admin="{{ auth()->user()->hasRole('Admin') ? 'true' : 'false' }}">
         <thead>
           <tr>
-            <th>#</th>
+            <th class="kolom-nomor">#</th>
             <th>Nama / NIP</th>
             <th>JK</th>
             <th>Jabatan</th>
             @hasrole('Admin')
-              <th>Sekolah</th>
+              <th class="kolom-sekolah">Sekolah</th>
             @endhasrole
-            <th>Action</th>
+            <th>Aksi</th>
           </tr>
         </thead>
       </table>
@@ -136,6 +164,7 @@
 
       if (isAdmin) {
         columns.push({
+          className: 'kolom-sekolah',
           data: 'sekolah.detail_terbaru.nama_sekolah',
           render: function(data, type, full) {
             // Validasi jika data kosong agar tidak error
@@ -166,6 +195,7 @@
           columns: columns,
           columnDefs: [{
               targets: 0,
+              className: 'kolom-nomor',
               orderable: false,
               searchable: false,
               data: null,
@@ -194,7 +224,7 @@
             {
               // Actions
               targets: -1,
-              title: 'Actions',
+              title: 'Aksi',
               searchable: false,
               orderable: false,
               render: function(data, type, full, meta) {
@@ -240,13 +270,13 @@
               rowClass: 'row m-3 my-0',
               features: [{
                   pageLength: {
-                    menu: [7, 10, 20, 50, 70, 100],
+                    menu: [10, 25, 50, 100],
                     text: '_MENU_'
                   }
                 },
                 {
                   search: {
-                    placeholder: 'Search',
+                    placeholder: 'Cari nama / NIP…',
                     text: '_INPUT_'
                   }
                 }
@@ -265,7 +295,7 @@
             },
             bottomEnd: 'paging'
           },
-          displayLength: 7,
+          displayLength: 25,
           language: {
             paginate: {
               next: '<i class="icon-base ri ri-arrow-right-s-line scaleX-n1-rtl icon-22px"></i>',
@@ -457,7 +487,7 @@
           }
           document.getElementById('status_ptk_tanggal_wrap').style.display =
             pilihan.value === 'aktif' ? 'none' : '';
-          new bootstrap.Modal(document.getElementById('modal-status-ptk')).show();
+          if (window.bootstrap) new bootstrap.Modal(document.getElementById('modal-status-ptk')).show();
         }
 
         const resetBtn = e.target.closest('.reset-password');
@@ -547,7 +577,7 @@
           const data = await res.json();
           if (!res.ok) throw new Error(data.message || 'Gagal mengubah status.');
 
-          bootstrap.Modal.getInstance(document.getElementById('modal-status-ptk'))?.hide();
+          window.bootstrap?.Modal.getInstance(document.getElementById('modal-status-ptk'))?.hide();
           Swal.fire('Berhasil', data.message, 'success');
           window.dtPtk.ajax.reload(null, false);
         } catch (error) {
