@@ -114,7 +114,7 @@
       <div class="card mb-4">
         <div class="card-body">
           @if ($sudahFinalisasi ?? false)
-            <div class="alert alert-danger">Rombel ini sudah <strong>difinalisasi</strong> wali kelas — kisi ini terkunci dan tidak dapat diubah. Minta admin/operator membuka kunci finalisasi di halaman Rapor Kelas bila memang perlu mengubah nilai.</div>
+            <div class="alert alert-danger">Rombel ini sudah <strong>difinalisasi</strong> wali kelas — kisi ini terkunci dan tidak dapat diubah. Minta wali kelas/Admin membuka kunci finalisasi di halaman Rapor Kelas bila memang perlu mengubah nilai.</div>
           @endif
           @php($jmlFinal = collect($akhir)->where('status', 'final')->count())
           @if ($jmlFinal > 0)

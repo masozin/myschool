@@ -95,7 +95,7 @@ class RaporKokuNilaiController extends Controller
    * Peta anggota (id => true) yang rombelnya SUDAH difinalisasi
    * wali kelas — isian kokurikuler mereka terkunci (aturan
    * pemilik 2026-12-03: sesudah finalisasi semua jalur isian
-   * rapor terkunci; Buka Kunci admin/operator membukanya lagi).
+   * rapor terkunci; Buka Kunci wali kelas/Admin membukanya lagi).
    * Kelompok kokurikuler dapat lintas rombel, jadi kuncinya
    * per siswa, bukan per kelompok.
    */
@@ -290,7 +290,7 @@ class RaporKokuNilaiController extends Controller
     $kegiatan = $this->muatKegiatan($kegiatanId);
     $kelompokTarget = $kegiatan->kelompok;
     if ($kelompokTarget && $this->kelompokTerkunciStruktur($kelompokTarget)) {
-      return $this->jawabAjax($request, false, 'Target kegiatan ini tidak bisa diubah: ada rombel anggota kelompoknya yang sudah difinalisasi. Minta admin/operator membuka kunci finalisasi rombel terkait lebih dulu.');
+      return $this->jawabAjax($request, false, 'Target kegiatan ini tidak bisa diubah: ada rombel anggota kelompoknya yang sudah difinalisasi. Minta wali kelas/Admin membuka kunci finalisasi rombel terkait lebih dulu.');
     }
     $dipilih = array_map('intval', (array) $request->input('subdimensi_ids', []));
 

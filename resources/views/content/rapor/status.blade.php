@@ -53,6 +53,9 @@
                     @if ($b['status'] === 'Lengkap, belum final')
                       <span class="badge bg-info">Lengkap, belum final</span>
                     @endif
+                    @if (in_array($b['status'], ['Masih ada penilaian kosong', 'Nilai rapor terbentuk, SA belum lengkap', 'Masih ada penilaian kosong, SA belum lengkap'], true))
+                      <span class="badge bg-label-warning text-wrap text-start">{{ $b['status'] }}</span>
+                    @endif
                     @if ($b['status'] === 'Sedang diisi')
                       <span class="badge bg-warning">Sedang diisi</span>
                     @endif
@@ -65,7 +68,7 @@
             </tbody>
           </table>
         </div>
-        <p class="text-muted mb-0 mt-3">"Kelengkapan Isian" menghitung sel nilai yang sudah terisi dari seluruh sel penilaian sumatif + sumatif akhir, hanya untuk siswa yang berhak atas mapel itu (siswa beda agama tidak dihitung pada varian agama lain). "Nilai Rapor" terbentuk sesudah guru mengisi nilai di halamannya.</p>
+        <p class="text-muted mb-0 mt-3">"Kelengkapan Isian" menghitung sel nilai yang sudah terisi dari seluruh sel penilaian sumatif + sumatif akhir, hanya untuk siswa yang berhak atas mapel itu (siswa beda agama tidak dihitung pada varian agama lain). "Nilai Rapor" terbentuk sesudah guru mengisi nilai di halamannya. Status "Lengkap, belum final" berarti seluruh sel penilaian dan sumatif akhir sudah terisi sehingga nilai siap dikirim guru.</p>
       @endif
     </div>
   </div>

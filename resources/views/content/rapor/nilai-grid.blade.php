@@ -94,7 +94,7 @@
         <div class="alert alert-info mt-3 mb-0 py-2">Bobot dan Konversi dikunci karena pengampu ini sudah dikirim. Batalkan kirim dulu di bagian Kirim Nilai Rapor di bawah bila perlu mengubahnya.</div>
       @endif
       @if ($sudahFinalisasi ?? false)
-        <div class="alert alert-danger mt-3 mb-0 py-2">Rombel ini sudah <strong>difinalisasi</strong> wali kelas — seluruh isian pengampu ini terkunci. Minta admin/operator membuka kunci finalisasi di halaman Rapor Kelas bila memang perlu mengubah nilai.</div>
+        <div class="alert alert-danger mt-3 mb-0 py-2">Rombel ini sudah <strong>difinalisasi</strong> wali kelas — seluruh isian pengampu ini terkunci. Minta wali kelas/Admin membuka kunci finalisasi di halaman Rapor Kelas bila memang perlu mengubah nilai.</div>
       @endif
 
       @if ($penilaians->isEmpty())

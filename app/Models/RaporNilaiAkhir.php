@@ -11,8 +11,9 @@ class RaporNilaiAkhir extends Model
 
   protected $fillable = ['sekolah_id','semester_id','anggota_rombel_id','siswa_id','mapel_master_id','pengampu_id','nilai_akhir','deskripsi',
     'deskripsi_tertinggi',
-    'deskripsi_terendah','tingkat_deskripsi','deskripsi_manual','status','difinalkan_oleh','difinalkan_pada'];
-  protected $casts = ['difinalkan_pada' => 'datetime'];
+    'deskripsi_terendah','tingkat_deskripsi','deskripsi_manual','status','difinalkan_oleh','difinalkan_pada',
+    'dikirim_guru_oleh','dikirim_guru_pada'];
+  protected $casts = ['difinalkan_pada' => 'datetime', 'dikirim_guru_pada' => 'datetime'];
 
   public function mapelMaster(): BelongsTo
   {

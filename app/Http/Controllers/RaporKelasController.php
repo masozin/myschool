@@ -39,6 +39,8 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
  * wali, kenaikan, timpaan ketidakhadiran, dan finalisasi nilai
  * akhir rombelnya. Guru hanya mengakses rombel bimbingannya
  * (rombel.ptk_id = PTK milik akunnya); Admin/Operator semua.
+ * Finalisasi & Buka Kunci hanya wali kelas rombel itu sendiri
+ * atau Admin; Operator Sekolah hanya memantau status final.
  */
 class RaporKelasController extends Controller
 {
@@ -70,6 +72,18 @@ class RaporKelasController extends Controller
     if (!$this->adalahWali($rombel)) {
       abort(403, 'Hanya wali kelas rombel ini yang dapat mengisi dan mengubah datanya.');
     }
+  }
+
+  /**
+   * Keputusan pemilik 2026-12-13: Finalisasi dan Buka Kunci
+   * Finalisasi hanya oleh wali kelas rombel itu sendiri atau
+   * Admin. Operator Sekolah hanya memantau sudah final apa
+   * belum — tidak diberi tombol maupun wewenang keduanya
+   * (kecuali bila ia juga wali kelas rombel itu).
+   */
+  private function bolehKelolaFinalisasi(Rombel $rombel): bool
+  {
+    return Auth::user()->hasRole('Admin') || $this->adalahWali($rombel);
   }
 
   private function semesterAktif(): ?Semester
@@ -228,6 +242,7 @@ class RaporKelasController extends Controller
         'draf' => (int) ($na['draf'] ?? 0),
         'final' => (int) ($na['final'] ?? 0),
         'bisa_isi' => $this->adalahWali($r),
+        'bisa_finalisasi' => $this->bolehKelolaFinalisasi($r),
         'sudah_finalisasi' => isset($finalisasiSet[$r->id]),
         'kelas_akhir' => $this->kelasAkhir($r, $jenjangPerSekolah[$r->sekolah_id] ?? null),
       ];
@@ -491,7 +506,7 @@ class RaporKelasController extends Controller
     $rombel = $this->ambilRombel($rombelId, $semester);
     $this->pastikanWali($rombel);
     if ($this->sudahFinalisasi($rombel)) {
-      return back()->with('error', 'Rombel ini sudah difinalisasi — kehadiran tidak dapat diubah lagi, termasuk lewat impor. Minta Admin/Operator membuka kunci finalisasi lewat Rapor Kelas bila perlu mengubahnya.');
+      return back()->with('error', 'Rombel ini sudah difinalisasi — kehadiran tidak dapat diubah lagi, termasuk lewat impor. Minta wali kelas/Admin membuka kunci finalisasi lewat Rapor Kelas bila perlu mengubahnya.');
     }
     $data = session("impor_hadir_{$rombel->id}");
     if (!$data || empty($data['sel'])) {
@@ -590,7 +605,7 @@ class RaporKelasController extends Controller
     $rombel = $this->ambilRombel($rombelId, $semester);
     $this->pastikanWali($rombel);
     if ($this->sudahFinalisasi($rombel)) {
-      return $this->jawabAjax($request, false, 'Rombel ini sudah difinalisasi — kehadiran, catatan, dan keputusan kenaikan/kelulusan tidak dapat diubah lagi. Minta Admin/Operator membuka kunci finalisasi lewat Rapor Kelas bila perlu mengubahnya.');
+      return $this->jawabAjax($request, false, 'Rombel ini sudah difinalisasi — kehadiran, catatan, dan keputusan kenaikan/kelulusan tidak dapat diubah lagi. Minta wali kelas/Admin membuka kunci finalisasi lewat Rapor Kelas bila perlu mengubahnya.');
     }
     $anggota = $this->anggota($rombel)->keyBy('id');
     $pelengkapLama = RaporPelengkap::whereIn('anggota_rombel_id', $anggota->keys()->all())
@@ -1375,7 +1390,9 @@ class RaporKelasController extends Controller
     $this->pastikanAkses();
     $semester = $this->semesterAktif();
     $rombel = $this->ambilRombel($rombelId, $semester);
-    $this->pastikanWali($rombel);
+    if (!$this->bolehKelolaFinalisasi($rombel)) {
+      abort(403, 'Hanya wali kelas rombel ini atau Admin yang dapat memfinalisasi.');
+    }
 
     // Validasi kelengkapan (perintah pemilik 2026-12-03):
     // finalisasi DITOLAK selama masih ada isian rapor yang
@@ -1420,6 +1437,10 @@ class RaporKelasController extends Controller
     $anggotaIds = RombelAnggota::where('rombel_id', $rombel->id)
       ->where('semester_id', $rombel->semester_id)->pluck('id');
 
+    // Hanya baris draf yang dikunci segel ini; penanda
+    // dikirim_guru_* pada baris yang sudah terkirim guru tidak
+    // ditimpa, agar Buka Kunci mengembalikan keadaan persis
+    // sebelum finalisasi (keputusan pemilik 2026-12-13).
     $jml = RaporNilaiAkhir::whereIn('anggota_rombel_id', $anggotaIds)
       ->where('status', 'draf')
       ->whereNotNull('nilai_akhir')
@@ -1449,25 +1470,40 @@ class RaporKelasController extends Controller
     return back()->with('success', $pesan);
   }
 
-  /** Buka kunci finalisasi — hanya Admin/Operator. */
+  /**
+   * Buka kunci finalisasi — hanya wali kelas rombel itu atau
+   * Admin; Operator hanya memantau. Hanya melepas
+   * segel wali kelas: baris yang belum terkirim guru kembali
+   * draf, baris yang sudah terkirim guru tetap final berlabel
+   * Dikirim dan tetap terkunci (koreksinya lewat Batalkan Kirim
+   * oleh guru itu sendiri). Rombel yang terfinalisasi sebelum
+   * penanda terkirim guru ada tidak punya catatan, jadi semua
+   * barisnya kembali draf seperti perilaku lama.
+   */
   public function bukaKunci(int $rombelId)
   {
     $this->pastikanAkses();
-    if (!Auth::user()->hasAnyRole(['Admin', 'Operator Sekolah'])) {
-      abort(403, 'Hanya Admin/Operator yang dapat membuka kunci finalisasi.');
-    }
     $semester = $this->semesterAktif();
     $rombel = $this->ambilRombel($rombelId, $semester);
+    if (!$this->bolehKelolaFinalisasi($rombel)) {
+      abort(403, 'Hanya wali kelas rombel ini atau Admin yang dapat membuka kunci finalisasi.');
+    }
     $anggotaIds = RombelAnggota::where('rombel_id', $rombel->id)
       ->where('semester_id', $rombel->semester_id)->pluck('id');
 
     $jml = RaporNilaiAkhir::whereIn('anggota_rombel_id', $anggotaIds)
       ->where('status', 'final')
+      ->whereNull('dikirim_guru_pada')
       ->update([
         'status' => 'draf',
         'difinalkan_oleh' => null,
         'difinalkan_pada' => null,
       ]);
+
+    $tetapTerkirim = RaporNilaiAkhir::whereIn('anggota_rombel_id', $anggotaIds)
+      ->where('status', 'final')
+      ->whereNotNull('dikirim_guru_pada')
+      ->count();
 
     // Penanda finalisasi ikut dicabut — guru dapat mengisi dan
     // membatalkan kirimnya lagi seperti sebelum finalisasi.
@@ -1475,6 +1511,11 @@ class RaporKelasController extends Controller
       ->where('semester_id', $rombel->semester_id)
       ->delete();
 
-    return back()->with('success', "Kunci dibuka: {$jml} nilai rapor kembali berstatus draf.");
+    $pesan = "Kunci dibuka: {$jml} nilai rapor kembali berstatus draf.";
+    if ($tetapTerkirim > 0) {
+      $pesan .= " {$tetapTerkirim} nilai yang sudah dikirim guru tetap terkunci berstatus Dikirim — koreksinya lewat Batalkan Kirim oleh guru pengampunya.";
+    }
+
+    return back()->with('success', $pesan);
   }
 }

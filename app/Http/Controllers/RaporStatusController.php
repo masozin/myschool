@@ -156,52 +156,60 @@ class RaporStatusController extends Controller
       ->sortBy(fn ($p) => $p->namaMapelTampil())
       ->values();
 
-    // Hitungan semua pengampu dalam dua query besar
+    // Hitungan semua pengampu dalam query besar
     // (Optimalisasi C, 2026-12-02): sebelumnya dua query
     // terpisah per pengampu. Hanya baris yang BENAR-BENAR
     // terisi yang dihitung (audit kesiapan): baris NA
     // kosong tidak boleh membuat mapel terbaca Lengkap/Final.
+    // Pembilang dihitung per anggota dan hanya atas siswa
+    // AKTIF (2026-12-13): penyebutnya sudah siswa aktif yang
+    // berhak, jadi nilai lama siswa nonaktif/terblokir agama
+    // tidak boleh menutupi kekurangan siswa yang berhak.
+    // Penyaringan terblokir agama dilakukan per pengampu di
+    // loop bawah karena variannya berbeda tiap mapel.
     $pengampuIds = $pengampu->pluck('id')->all();
     $naPerPengampu = [];
     $isiPerPengampu = [];
-    if ($pengampuIds !== []) {
-      foreach (RaporNilaiAkhir::whereIn('pengampu_id', $pengampuIds)
-        ->whereNotNull('nilai_akhir')
-        ->selectRaw('pengampu_id, status, count(*) as jml')
-        ->groupBy('pengampu_id', 'status')->get() as $row) {
-        $naPerPengampu[$row->pengampu_id][$row->status] = (int) $row->jml;
-      }
-      foreach (RaporNilai::whereIn('pengampu_id', $pengampuIds)
-        ->selectRaw('pengampu_id, count(distinct anggota_rombel_id) as jml')
-        ->groupBy('pengampu_id')->get() as $row) {
-        $isiPerPengampu[$row->pengampu_id] = (int) $row->jml;
-      }
-    }
-
-    // Kelengkapan berbasis SEL (menyamai progres Input Nilai,
-    // 2026-12-03): sel = penilaian sumatif + sumatif akhir,
-    // dihitung hanya atas siswa yang berhak atas mapel itu
-    // (siswa beda agama tidak dihitung untuk varian agama lain).
     $penilaianPerPengampu = [];
     $selPerPengampu = [];
     $saSelPerPengampu = [];
-    if ($pengampuIds !== []) {
+    if ($pengampuIds !== [] && $anggotaAktifIds !== []) {
+      foreach (RaporNilaiAkhir::whereIn('pengampu_id', $pengampuIds)
+        ->whereIn('anggota_rombel_id', $anggotaAktifIds)
+        ->whereNotNull('nilai_akhir')
+        ->selectRaw('pengampu_id, anggota_rombel_id, status, count(*) as jml')
+        ->groupBy('pengampu_id', 'anggota_rombel_id', 'status')->get() as $row) {
+        $naPerPengampu[$row->pengampu_id][$row->anggota_rombel_id][$row->status] = (int) $row->jml;
+      }
+      foreach (RaporNilai::whereIn('pengampu_id', $pengampuIds)
+        ->whereIn('anggota_rombel_id', $anggotaAktifIds)
+        ->selectRaw('pengampu_id, anggota_rombel_id')
+        ->groupBy('pengampu_id', 'anggota_rombel_id')->get() as $row) {
+        $isiPerPengampu[$row->pengampu_id][$row->anggota_rombel_id] = true;
+      }
+
+      // Kelengkapan berbasis SEL (menyamai progres Input Nilai,
+      // 2026-12-03): sel = penilaian sumatif + sumatif akhir,
+      // dihitung hanya atas siswa yang berhak atas mapel itu
+      // (siswa beda agama tidak dihitung untuk varian agama lain).
       foreach (RaporPenilaian::whereIn('pengampu_id', $pengampuIds)
         ->selectRaw('pengampu_id, count(*) as jml')
         ->groupBy('pengampu_id')->get() as $row) {
         $penilaianPerPengampu[$row->pengampu_id] = (int) $row->jml;
       }
       foreach (RaporNilai::whereIn('pengampu_id', $pengampuIds)
+        ->whereIn('anggota_rombel_id', $anggotaAktifIds)
         ->where('jenis', 'sumatif')->whereNotNull('penilaian_id')
-        ->selectRaw('pengampu_id, count(*) as jml')
-        ->groupBy('pengampu_id')->get() as $row) {
-        $selPerPengampu[$row->pengampu_id] = (int) $row->jml;
+        ->selectRaw('pengampu_id, anggota_rombel_id, count(*) as jml')
+        ->groupBy('pengampu_id', 'anggota_rombel_id')->get() as $row) {
+        $selPerPengampu[$row->pengampu_id][$row->anggota_rombel_id] = (int) $row->jml;
       }
       foreach (RaporNilai::whereIn('pengampu_id', $pengampuIds)
+        ->whereIn('anggota_rombel_id', $anggotaAktifIds)
         ->where('jenis', 'sumatif_akhir')
-        ->selectRaw('pengampu_id, count(distinct anggota_rombel_id) as jml')
-        ->groupBy('pengampu_id')->get() as $row) {
-        $saSelPerPengampu[$row->pengampu_id] = (int) $row->jml;
+        ->selectRaw('pengampu_id, anggota_rombel_id')
+        ->groupBy('pengampu_id', 'anggota_rombel_id')->get() as $row) {
+        $saSelPerPengampu[$row->pengampu_id][$row->anggota_rombel_id] = true;
       }
     }
     $agamaPerAnggota = RombelAnggota::with('siswa:id,agama')
@@ -210,19 +218,46 @@ class RaporStatusController extends Controller
 
     $baris = [];
     foreach ($pengampu as $p) {
-      $na = $naPerPengampu[$p->id] ?? [];
-      $draf = (int) ($na['draf'] ?? 0);
-      $final = (int) ($na['final'] ?? 0);
-      $sudahIsi = $isiPerPengampu[$p->id] ?? 0;
-
       $varian = $this->varianAgamaMaster($p->mapping?->masterMapel);
-      $terblokir = 0;
+      $terblokirIds = [];
       if ($varian !== null) {
-        foreach ($agamaPerAnggota as $agama) {
+        foreach ($agamaPerAnggota as $anggotaId => $agama) {
           $n = $this->normAgama($agama);
           if ($n !== null && $n !== $varian) {
-            $terblokir++;
+            $terblokirIds[$anggotaId] = true;
           }
+        }
+      }
+      $terblokir = count($terblokirIds);
+
+      // Pembilang hanya dari siswa aktif yang berhak atas
+      // mapel ini — nilai lama siswa terblokir agama tidak
+      // ikut menutupi kekurangan (2026-12-13).
+      $draf = 0;
+      $final = 0;
+      foreach ($naPerPengampu[$p->id] ?? [] as $anggotaId => $naAnggota) {
+        if (isset($terblokirIds[$anggotaId])) {
+          continue;
+        }
+        $draf += (int) ($naAnggota['draf'] ?? 0);
+        $final += (int) ($naAnggota['final'] ?? 0);
+      }
+      $sudahIsi = 0;
+      foreach (array_keys($isiPerPengampu[$p->id] ?? []) as $anggotaId) {
+        if (!isset($terblokirIds[$anggotaId])) {
+          $sudahIsi++;
+        }
+      }
+      $selSumatif = 0;
+      foreach ($selPerPengampu[$p->id] ?? [] as $anggotaId => $jmlSel) {
+        if (!isset($terblokirIds[$anggotaId])) {
+          $selSumatif += (int) $jmlSel;
+        }
+      }
+      $saTerisi = 0;
+      foreach (array_keys($saSelPerPengampu[$p->id] ?? []) as $anggotaId) {
+        if (!isset($terblokirIds[$anggotaId])) {
+          $saTerisi++;
         }
       }
       // Pengampu induk payung (agama/seni) tidak menampung nilai
@@ -250,15 +285,33 @@ class RaporStatusController extends Controller
       // seluruh siswa, jadi membandingkannya ke sana membuat
       // statusnya tidak pernah 'Lengkap'.
       $berhak = max(0, $jumlahSiswa - $terblokir);
-      $selTotal = (($penilaianPerPengampu[$p->id] ?? 0) + 1) * $berhak;
-      $selTerisi = ($selPerPengampu[$p->id] ?? 0) + ($saSelPerPengampu[$p->id] ?? 0);
+      $jmlPenilaian = $penilaianPerPengampu[$p->id] ?? 0;
+      $selTotal = ($jmlPenilaian + 1) * $berhak;
+      $selTerisi = $selSumatif + $saTerisi;
 
+      // Label status menyamai Daftar Input Nilai dan penjaga
+      // Kirim (keputusan pemilik 2026-12-13): 'Lengkap' berarti
+      // siap kirim — NA terbentuk untuk semua siswa berhak DAN
+      // seluruh sel penilaian sumatif terisi DAN sumatif akhir
+      // semua terisi. NA sementara memang terbentuk dari kolom
+      // yang sudah terisi saja, jadi NA penuh tidak cukup
+      // (kasus Bahasa Inggris 145/174 sel terbaca Lengkap).
+      $terisi = $draf + $final;
+      $penilaianLengkap = $jmlPenilaian > 0 && $selSumatif >= $jmlPenilaian * $berhak;
       $status = 'Belum diisi';
       if ($berhak > 0 && $final >= $berhak) {
         $status = 'Final';
-      } elseif ($berhak > 0 && ($draf + $final) >= $berhak) {
+      } elseif ($berhak > 0 && $terisi >= $berhak && $saTerisi >= $berhak && $penilaianLengkap) {
         $status = 'Lengkap, belum final';
-      } elseif (($draf + $final) > 0 || $sudahIsi > 0) {
+      } elseif ($berhak > 0 && $terisi >= $berhak && $jmlPenilaian > 0 && !$penilaianLengkap && $saTerisi < $berhak) {
+        $status = 'Masih ada penilaian kosong, SA belum lengkap';
+      } elseif ($berhak > 0 && $terisi >= $berhak && $jmlPenilaian > 0 && !$penilaianLengkap) {
+        $status = 'Masih ada penilaian kosong';
+      } elseif ($berhak > 0 && $terisi >= $berhak && $saTerisi < $berhak) {
+        $status = 'Nilai rapor terbentuk, SA belum lengkap';
+      } elseif ($berhak > 0 && $terisi >= $berhak) {
+        $status = 'Lengkap, belum final';
+      } elseif ($terisi > 0 || $sudahIsi > 0) {
         $status = 'Sedang diisi';
       }
 
@@ -277,29 +330,34 @@ class RaporStatusController extends Controller
     // Semester lama (mis. hasil Migrasi eRapor) belum tentu punya
     // baris pengampu — susun daftar mapel dari nilai rapor yang ada
     // supaya status tetap terbaca.
-    if ($baris === [] && $anggotaIds->isNotEmpty()) {
+    if ($baris === [] && $anggotaAktifIds !== []) {
+      // Pembilang hanya siswa aktif, menyamai jalur pengampu:
+      // NA lama siswa nonaktif tidak menutupi kekurangan.
+      // Data warisan tidak punya struktur penilaian/sel, jadi
+      // label Lengkap di jalur ini tetap dari NA terbentuk.
       $naRows = RaporNilaiAkhir::with('mapelMaster')
-        ->whereIn('anggota_rombel_id', $anggotaIds)
+        ->whereIn('anggota_rombel_id', $anggotaAktifIds)
         ->where('semester_id', $rombel->semester_id)
         ->whereNotNull('nilai_akhir')
         ->get();
       foreach ($naRows->groupBy('mapel_master_id') as $grup) {
-        $draf = $grup->where('status', 'draf')->count();
-        $final = $grup->where('status', 'final')->count();
         // Penyebutnya siswa berhak seperti jalur pengampu di
         // atas: cabang agama warisan di kelas campuran tidak
         // pernah mencapai jumlah seluruh siswa aktif.
         $varian = $this->varianAgamaMaster($grup->first()->mapelMaster);
-        $terblokir = 0;
+        $terblokirIds = [];
         if ($varian !== null) {
-          foreach ($agamaPerAnggota as $agama) {
+          foreach ($agamaPerAnggota as $anggotaId => $agama) {
             $n = $this->normAgama($agama);
             if ($n !== null && $n !== $varian) {
-              $terblokir++;
+              $terblokirIds[$anggotaId] = true;
             }
           }
         }
-        $berhak = max(0, $jumlahSiswa - $terblokir);
+        $grupBerhak = $grup->reject(fn ($na) => isset($terblokirIds[$na->anggota_rombel_id]));
+        $draf = $grupBerhak->where('status', 'draf')->count();
+        $final = $grupBerhak->where('status', 'final')->count();
+        $berhak = max(0, $jumlahSiswa - count($terblokirIds));
         $status = 'Belum diisi';
         if ($berhak > 0 && $final >= $berhak) {
           $status = 'Final';

@@ -25,7 +25,7 @@
   </div>
 
   @if ($kelompokTerkunci ?? false)
-    <div class="alert alert-danger">Kelompok kegiatan ini terkunci: ada rombel anggotanya yang sudah <strong>difinalisasi</strong> — target tidak dapat diubah. Minta admin/operator membuka kunci finalisasi rombel terkait lebih dulu.</div>
+    <div class="alert alert-danger">Kelompok kegiatan ini terkunci: ada rombel anggotanya yang sudah <strong>difinalisasi</strong> — target tidak dapat diubah. Minta wali kelas/Admin membuka kunci finalisasi rombel terkait lebih dulu.</div>
   @endif
 
   <div class="alert alert-info">

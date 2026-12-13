@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
  * Penanda bahwa satu rombel pada satu semester SUDAH
  * difinalisasi wali kelas lewat Rapor Kelas. Selama penanda
  * belum ada, guru pengampu masih boleh membatalkan kirim
- * nilainya sendiri; Buka Kunci admin/operator menghapus
+ * nilainya sendiri; Buka Kunci wali kelas/Admin menghapus
  * penanda ini.
  */
 class RaporFinalisasiRombel extends Model

@@ -1691,7 +1691,7 @@ class RaporNilaiController extends Controller
       return null;
     }
 
-    return back()->with('error', "Tidak bisa {$aksi}: rombel ini sudah difinalisasi wali kelas sehingga seluruh isian rapornya terkunci. Minta admin/operator membuka kunci finalisasi lebih dulu bila memang perlu mengubahnya.");
+    return back()->with('error', "Tidak bisa {$aksi}: rombel ini sudah difinalisasi wali kelas sehingga seluruh isian rapornya terkunci. Minta wali kelas/Admin membuka kunci finalisasi lebih dulu bila memang perlu mengubahnya.");
   }
 
   public function storePenilaian(Request $request, int $pengampuId)
@@ -2769,7 +2769,7 @@ class RaporNilaiController extends Controller
   {
     $pengampu = $this->muatPengampu($pengampuId);
     if ($this->rombelSudahFinalisasi($pengampu)) {
-      return $this->jawabKirim($request, false, 'Tidak bisa mengirim nilai: rombel ini sudah difinalisasi wali kelas sehingga seluruh isian rapornya terkunci. Minta admin/operator membuka kunci finalisasi lebih dulu bila memang perlu mengubahnya.');
+      return $this->jawabKirim($request, false, 'Tidak bisa mengirim nilai: rombel ini sudah difinalisasi wali kelas sehingga seluruh isian rapornya terkunci. Minta wali kelas/Admin membuka kunci finalisasi lebih dulu bila memang perlu mengubahnya.');
     }
     if ($galat = $this->galatIndukPayung($pengampu)) {
       return $this->jawabKirim($request, false, "Tidak bisa mengirim nilai: {$galat}");
@@ -2839,6 +2839,9 @@ class RaporNilaiController extends Controller
       return $this->jawabKirim($request, false, 'Kirim ditolak — isian belum lengkap: ' . implode('; ', $kurang) . '. Lengkapi dulu, lalu kirim lagi.');
     }
 
+    // Penanda terkirim guru (2026-12-13): dicatat terpisah dari
+    // difinalkan_* agar Buka Kunci Finalisasi hanya melepas
+    // segel wali dan tidak membatalkan Kirim ini.
     $terkirim = RaporNilaiAkhir::where('pengampu_id', $pengampu->id)
       ->where('status', 'draf')
       ->whereNotNull('nilai_akhir')
@@ -2846,6 +2849,8 @@ class RaporNilaiController extends Controller
         'status' => 'final',
         'difinalkan_oleh' => Auth::id(),
         'difinalkan_pada' => now(),
+        'dikirim_guru_oleh' => Auth::id(),
+        'dikirim_guru_pada' => now(),
       ]);
 
     if ($terkirim === 0) {
@@ -2858,6 +2863,16 @@ class RaporNilaiController extends Controller
       return $this->jawabKirim($request, false, 'Belum ada nilai rapor berstatus draf untuk dikirim. Hitung nilai rapor dulu.');
     }
 
+    // Baris yang sudah final sebelum penanda ini ada (mis. hasil
+    // migrasi) ikut menjadi bagian kiriman pengampu ini.
+    RaporNilaiAkhir::where('pengampu_id', $pengampu->id)
+      ->where('status', 'final')
+      ->whereNull('dikirim_guru_pada')
+      ->update([
+        'dikirim_guru_oleh' => Auth::id(),
+        'dikirim_guru_pada' => now(),
+      ]);
+
     return $this->jawabKirim($request, true, "Nilai terkirim & terkunci untuk {$terkirim} siswa. Selama rombel belum difinalisasi wali kelas, kirim ini masih dapat dibatalkan lewat tombol Batalkan Kirim di halaman ini.", ['label' => 'Dikirim', 'kelas' => 'bg-success']);
   }
 
@@ -2866,7 +2881,7 @@ class RaporNilaiController extends Controller
    * sudah dikirim guru masih boleh dibatalkan — FINAL kembali
    * menjadi draf — SELAMA rombel belum difinalisasi wali kelas
    * lewat Rapor Kelas. Sesudah finalisasi, satu-satunya jalan
-   * adalah Buka Kunci oleh admin/operator.
+   * adalah Buka Kunci oleh wali kelas/Admin.
    */
   public function batalKirim(Request $request, int $pengampuId)
   {
@@ -2876,7 +2891,7 @@ class RaporNilaiController extends Controller
       ->where('semester_id', $pengampu->semester_id)
       ->exists();
     if ($sudahFinalisasi) {
-      return $this->jawabKirim($request, false, 'Kirim tidak dapat dibatalkan: rombel ini sudah difinalisasi oleh wali kelas. Minta Admin/Operator membuka kunci finalisasi lewat Rapor Kelas lebih dulu.');
+      return $this->jawabKirim($request, false, 'Kirim tidak dapat dibatalkan: rombel ini sudah difinalisasi oleh wali kelas. Minta wali kelas/Admin membuka kunci finalisasi lewat Rapor Kelas lebih dulu.');
     }
 
     $jml = RaporNilaiAkhir::where('pengampu_id', $pengampu->id)
@@ -2885,6 +2900,8 @@ class RaporNilaiController extends Controller
         'status' => 'draf',
         'difinalkan_oleh' => null,
         'difinalkan_pada' => null,
+        'dikirim_guru_oleh' => null,
+        'dikirim_guru_pada' => null,
       ]);
 
     if ($jml === 0) {

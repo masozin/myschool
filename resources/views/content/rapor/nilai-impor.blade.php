@@ -51,7 +51,7 @@
         <div class="alert alert-warning mt-3 mb-0">Semua nilai rapor pengampu ini sudah <strong>dikirim</strong> (atau terblokir agama) — impor dikunci. Batalkan kirim dulu di halaman Pratinjau (bagian Kirim Nilai Rapor) bila memang perlu mengubah nilai.</div>
       @endif
       @if ($sudahFinalisasi ?? false)
-        <div class="alert alert-danger mt-3 mb-0">Rombel ini sudah <strong>difinalisasi</strong> wali kelas — impor dikunci. Minta admin/operator membuka kunci finalisasi di halaman Rapor Kelas bila memang perlu mengubah nilai.</div>
+        <div class="alert alert-danger mt-3 mb-0">Rombel ini sudah <strong>difinalisasi</strong> wali kelas — impor dikunci. Minta wali kelas/Admin membuka kunci finalisasi di halaman Rapor Kelas bila memang perlu mengubah nilai.</div>
       @endif
       <form method="POST" action="{{ route('rapor.nilai.impor.pratinjau', $pengampu->id) }}" enctype="multipart/form-data" class="mt-3 form-proses">
         @csrf

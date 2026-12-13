@@ -45,7 +45,7 @@
   <div class="d-flex justify-content-between align-items-center mb-2">
     <h4 class="mb-0">Rapor Kelas — {{ $semester ? $semester->semester . ' ' . $semester->tahun_pelajaran : 'Tidak ada semester' }}</h4>
   </div>
-  <p class="text-muted">Ruang kerja wali kelas: pantau status nilai, isi kehadiran, catatan, dan keputusan per rombel, lalu finalisasi. Guru hanya melihat rombel bimbingannya.</p>
+  <p class="text-muted">Ruang kerja wali kelas: pantau status nilai, isi kehadiran, catatan, dan keputusan per rombel, lalu finalisasi. Guru hanya melihat rombel bimbingannya. Operator Sekolah hanya memantau rombel mana yang sudah final.</p>
 
   @if ($rombels->isEmpty())
     <div class="alert alert-info">Tidak ada rombel untuk tampilan ini pada semester aktif.</div>
@@ -64,6 +64,12 @@
               </div>
               @if ($ringkasan[$r->id]['kelas_akhir'] ?? false)
                 <span class="badge bg-label-warning">Kelas Akhir</span>
+              @endif
+              @if ($ringkasan[$r->id]['sudah_finalisasi'] ?? false)
+                <span class="badge bg-success"><i class="ri ri-lock-line me-1"></i>Sudah Final</span>
+              @endif
+              @if (!($ringkasan[$r->id]['sudah_finalisasi'] ?? false))
+                <span class="badge bg-label-secondary">Belum Final</span>
               @endif
             </div>
             <div class="row g-2 text-center">
@@ -102,16 +108,18 @@
               @endif
               <div class="col-6"><a href="{{ route('rapor.kelas.cetak.halaman', $r->id) }}" class="btn btn-outline-secondary btn-sm w-100"><i class="ri ri-printer-line me-1"></i>Cetak</a></div>
               <div class="col-6"><a href="{{ route('rapor.leger.show', $r->id) }}" class="btn btn-outline-secondary btn-sm w-100"><i class="ri ri-table-line me-1"></i>Leger</a></div>
-              @if ($ringkasan[$r->id]['bisa_isi'] ?? false)
+              {{-- Satu tombol berganti tulisan: belum final = Finalisasi, sudah final = Buka.
+                   Hanya wali kelas rombel ini atau Admin; Operator hanya melihat lencana status di atas. --}}
+              @if (($ringkasan[$r->id]['bisa_finalisasi'] ?? false) && !($ringkasan[$r->id]['sudah_finalisasi'] ?? false))
                 <form method="POST" action="{{ route('rapor.kelas.finalisasi', $r->id) }}" class="form-konfirmasi-ajax col-12" data-judul="Finalisasi Rombel" data-pesan="Kunci semua nilai rapor draf rombel ini? Sesudah final, guru tidak bisa mengubahnya lagi." data-tombol="Ya, Finalisasi" data-bahaya="1">
                   @csrf
                   <button type="submit" class="btn btn-success btn-sm w-100"><i class="ri ri-lock-line me-1"></i>Finalisasi</button>
                 </form>
               @endif
-              @if (auth()->user()->hasAnyRole(['Admin', 'Operator Sekolah']))
-                <form method="POST" action="{{ route('rapor.kelas.buka-kunci', $r->id) }}" class="form-konfirmasi-ajax col-12" data-judul="Buka Kunci Finalisasi" data-pesan="Buka kunci finalisasi rombel ini?" data-tombol="Ya, Buka Kunci" data-bahaya="1">
+              @if (($ringkasan[$r->id]['bisa_finalisasi'] ?? false) && ($ringkasan[$r->id]['sudah_finalisasi'] ?? false))
+                <form method="POST" action="{{ route('rapor.kelas.buka-kunci', $r->id) }}" class="form-konfirmasi-ajax col-12" data-judul="Buka Kunci Finalisasi" data-pesan="Buka kunci finalisasi rombel ini? Nilai yang sudah dikirim guru tetap terkunci berstatus Dikirim; hanya yang belum dikirim yang kembali draf." data-tombol="Ya, Buka" data-bahaya="1">
                   @csrf
-                  <button type="submit" class="btn btn-outline-warning btn-sm w-100"><i class="ri ri-lock-unlock-line me-1"></i>Buka Kunci</button>
+                  <button type="submit" class="btn btn-outline-warning btn-sm w-100" title="Buka Kunci Finalisasi"><i class="ri ri-lock-unlock-line me-1"></i>Buka</button>
                 </form>
               @endif
             </div>
