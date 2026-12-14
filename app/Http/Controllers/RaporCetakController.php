@@ -16,6 +16,8 @@ use App\Models\RombelAnggota;
 use App\Models\Semester;
 use App\Models\SiswaRegistrasi;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Dompdf\Dompdf;
+use Dompdf\Options;
 use Illuminate\Support\Facades\Auth;
 
 /**
@@ -309,9 +311,53 @@ class RaporCetakController extends Controller
     ];
   }
 
+  /**
+   * Jumlah halaman rapor SATU siswa, dihitung dengan render
+   * terpisah memakai opsi yang sama persis dengan render
+   * gabungan. Normalnya 2 halaman, tetapi isi yang panjang
+   * (deskripsi capaian/kokurikuler, ekskul banyak) bisa
+   * meluber, jadi batas tiap siswa tidak boleh ditebak tetap
+   * 2. Instance Dompdf dibuat baru tiap siswa karena instance
+   * dompdf tidak boleh dipakai ulang untuk dokumen lain.
+   */
+  private function hitungHalamanSiswa(array $data): int
+  {
+    $options = new Options();
+    $options->set('isPhpEnabled', true);
+    $options->set('isHtml5ParserEnabled', true);
+    $options->set('isRemoteEnabled', false);
+    $options->set('defaultFont', 'serif');
+    $options->set('dpi', 150);
+
+    $dompdf = new Dompdf($options);
+    $dompdf->loadHtml(view('templates.rapor-template.rapor-sd', [
+      'daftar' => [$data],
+      'halamanPerSiswa' => [],
+    ])->render());
+    $dompdf->setPaper('a4', 'portrait');
+    $dompdf->render();
+
+    return max(1, $dompdf->getCanvas()->get_page_count());
+  }
+
   private function buatPdf(array $daftar, string $namaFile)
   {
-    $pdf = Pdf::loadView('templates.rapor-template.rapor-sd', ['daftar' => $daftar])
+    // Nomor halaman per siswa (keputusan pemilik 2026-12-14):
+    // Cetak Semua tidak lagi melanjutkan nomor antar siswa.
+    // Tiap siswa dihitung halamannya dulu, lalu templat
+    // menerjemahkan nomor global dompdf menjadi nomor lokal
+    // siswa itu. Cetak satu siswa tidak berubah sama sekali.
+    $halamanPerSiswa = [];
+    if (count($daftar) > 1) {
+      foreach ($daftar as $data) {
+        $halamanPerSiswa[] = $this->hitungHalamanSiswa($data);
+      }
+    }
+
+    $pdf = Pdf::loadView('templates.rapor-template.rapor-sd', [
+      'daftar' => $daftar,
+      'halamanPerSiswa' => $halamanPerSiswa,
+    ])
       ->setPaper('a4', 'portrait')
       ->setOptions([
         // Nomor halaman ditulis skrip PHP di templat.

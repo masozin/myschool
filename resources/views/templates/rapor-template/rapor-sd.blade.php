@@ -220,14 +220,31 @@
 
     </div>
   @endforeach
-  {{-- Nomor halaman tiap lembar PDF, kanan bawah sejajar kaki. --}}
+  {{-- Nomor halaman tiap lembar PDF, kanan bawah sejajar kaki.
+       Nomornya per siswa: $halamanPerSiswa berisi jumlah
+       halaman tiap siswa berurutan (dihitung controller),
+       nomor global dompdf diterjemahkan menjadi nomor lokal
+       siswa pemilik lembar itu. Kosong (cetak satu siswa)
+       berarti nomor global apa adanya. --}}
   <script type="text/php">
     if (isset($pdf)) {
       // Rata kanan ke tepi margin kanan (1,6cm = 45pt dari
       // tepi kertas A4 595pt): lebar teks dihitung per lembar
       // karena jumlah halamannya berubah-ubah.
       $pdf->page_script('
-        $teks = "Halaman $PAGE_NUM dari $PAGE_COUNT";
+        $batas = {!! json_encode(array_values($halamanPerSiswa ?? [])) !!};
+        $nomor = $PAGE_NUM;
+        $total = $PAGE_COUNT;
+        $awal = 1;
+        foreach ($batas as $jml) {
+          if ($PAGE_NUM >= $awal && $PAGE_NUM < $awal + $jml) {
+            $nomor = $PAGE_NUM - $awal + 1;
+            $total = $jml;
+            break;
+          }
+          $awal += $jml;
+        }
+        $teks = "Halaman $nomor dari $total";
         $font = $fontMetrics->getFont("helvetica");
         $lebar = $fontMetrics->getTextWidth($teks, $font, 9);
         $pdf->text(595 - 45 - $lebar, 802, $teks, $font, 9);
