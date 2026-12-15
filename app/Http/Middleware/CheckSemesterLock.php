@@ -52,6 +52,7 @@ class CheckSemesterLock
     'penyimpanan',
     'ai-pengaturan',
     'absen-pengaturan',
+    'umpan-balik',
     'up',
   ];
 

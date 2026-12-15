@@ -97,6 +97,8 @@ isset($configData['contentLayout']) && $configData['contentLayout'] === 'compact
 
                         @yield('content')
 
+                        @include('_partials.modal-umpan-balik')
+
                     </div>
                     <!-- / Content -->
 

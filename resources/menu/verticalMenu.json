@@ -608,6 +608,15 @@
       ]
     },
     {
+      "url": "/umpan-balik",
+      "icon": "menu-icon icon-base ri ri-chat-smile-2-line",
+      "name": "Umpan Balik Pengguna",
+      "slug": "umpan-balik.index",
+      "roles": [
+        "Admin"
+      ]
+    },
+    {
       "url": "/ai-pengaturan",
       "icon": "menu-icon icon-base ri ri-sparkling-line",
       "name": "Pengaturan AI",

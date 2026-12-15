@@ -55,6 +55,7 @@ use App\Http\Controllers\SklKonfigurasiController;
 use App\Http\Controllers\SklKomponenSubController;
 use App\Http\Controllers\SuratKeluarController;
 use App\Http\Controllers\SuratPindahController;
+use App\Http\Controllers\UmpanBalikController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\ValidasiKelulusan;
 use App\Http\Controllers\WaliKelasController;
@@ -299,6 +300,23 @@ Route::controller(PenyimpananController::class)
     Route::get('/', 'index')->name('index');
     Route::post('/kompres-ulang', 'kompresUlang')->name('kompres-ulang');
     Route::post('/bersihkan-sementara', 'bersihkanSementara')->name('bersihkan-sementara');
+  });
+
+/*
+|--------------------------------------------------------------------------
+| UMPAN BALIK PENGGUNA — modal kritik/saran sesudah login
+| selama pengguna belum pernah mengisi; daftar bacanya
+| khusus Admin. Path 'umpan-balik' dikecualikan dari kunci
+| semester global.
+|--------------------------------------------------------------------------
+*/
+Route::controller(UmpanBalikController::class)
+  ->prefix('umpan-balik')
+  ->name('umpan-balik.')
+  ->middleware(['auth:sanctum'])
+  ->group(function () {
+    Route::post('/', 'simpan')->name('simpan');
+    Route::get('/', 'index')->name('index')->middleware('role:Admin');
   });
 
 /*
