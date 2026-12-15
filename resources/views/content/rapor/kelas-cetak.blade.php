@@ -33,7 +33,7 @@
       @if (!$sudahFinalisasi)
         <div class="alert alert-warning">Rombel ini <strong>belum difinalisasi</strong> — rapor yang dicetak sekarang akan bercap <strong>DRAF — BELUM FINAL</strong> di halaman nilai dan lembar P5. Cap hilang otomatis sesudah wali kelas menekan Finalisasi di Rapor Kelas.</div>
       @endif
-      <p class="text-muted">Cetak per siswa: <strong>Rapor</strong> (isi nilai 2 halaman), <strong>Sampul</strong> (halaman sampul rapor), <strong>Identitas</strong> (biodata peserta didik), dan <strong>P5</strong> (lembar Projek Penguatan Profil Pelajar Pancasila dari migrasi eRapor — hanya bagi siswa yang memiliki datanya). Tombol di kanan atas mencetak semua siswa sekaligus dalam satu berkas.</p>
+      <p class="text-muted">Cetak per siswa: <strong>Rapor</strong> (halaman Identitas Peserta Didik + isi nilai 2 halaman), <strong>Sampul</strong> (halaman sampul rapor), <strong>Identitas</strong> (lembar identitas saja), dan <strong>P5</strong> (lembar Projek Penguatan Profil Pelajar Pancasila dari migrasi eRapor — hanya bagi siswa yang memiliki datanya). Tombol di kanan atas mencetak semua siswa sekaligus dalam satu berkas.</p>
       <div class="table-responsive">
         <table class="table table-sm align-middle">
           <thead>

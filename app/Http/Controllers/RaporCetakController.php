@@ -15,12 +15,14 @@ use App\Models\Rombel;
 use App\Models\RombelAnggota;
 use App\Models\Semester;
 use App\Models\SiswaRegistrasi;
+use App\Support\KopSekolah;
 use App\Support\TeksCetak;
 use App\Support\UrutanMapelRapor;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Dompdf\Dompdf;
 use Dompdf\Options;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Cetak Rapor (eRapor Fase 1C) — PDF A4 dua halaman per siswa
@@ -125,6 +127,18 @@ class RaporCetakController extends Controller
       $nis[$r->siswa_id] ??= $r->nis;
     }
 
+    // Registrasi paling awal di sekolah ini per siswa, untuk
+    // halaman identitas (pendidikan sebelumnya dari
+    // sekolah_asal dan tanggal tanda tangan dari
+    // tanggal_diterima).
+    $registrasiAwal = [];
+    foreach (SiswaRegistrasi::whereIn('siswa_id', $siswaIds)
+      ->where('sekolah_id', $rombel->sekolah_id)
+      ->orderBy('tanggal_diterima')->orderBy('id')
+      ->get(['siswa_id', 'sekolah_asal', 'tanggal_diterima']) as $r) {
+      $registrasiAwal[$r->siswa_id] ??= $r;
+    }
+
     $presensi = [];
     foreach (Presensi::whereIn('siswa_id', $siswaIds)
       ->where('semester_id', $rombel->semester_id)
@@ -134,6 +148,7 @@ class RaporCetakController extends Controller
 
     return [
       'nis' => $nis,
+      'registrasiAwal' => $registrasiAwal,
       'na' => RaporNilaiAkhir::with(['mapelMaster.kelompok', 'pengampu.cabangMaster', 'pengampu.mapping.kelompok', 'pengampu.mapping.masterMapel.kelompok'])
         ->whereIn('anggota_rombel_id', $anggotaIds)
         ->where('status', 'final')
@@ -155,7 +170,7 @@ class RaporCetakController extends Controller
   }
 
   /** Rangkai semua data cetak satu siswa. */
-  private function dataRapor(RombelAnggota $anggota, Rombel $rombel, ?Semester $semester, ?array $massal = null): array
+  private function dataRapor(RombelAnggota $anggota, Rombel $rombel, ?Semester $semester, ?array $massal = null, bool $denganIdentitas = true): array
   {
     $siswa = $anggota->siswa;
     $detail = $rombel->sekolah?->detailTerbaru;
@@ -302,46 +317,163 @@ class RaporCetakController extends Controller
       'waliNip' => $rombel->ptk?->nip,
       'kepsekNama' => $detail?->kepala_sekolah ?? '-',
       'kepsekNip' => $detail?->nip,
+      // Halaman pertama cetak rapor (tanpa nomor); lembar P5
+      // tidak membutuhkannya jadi tidak ikut dihitung.
+      'identitas' => $denganIdentitas
+        ? $this->dataIdentitas($anggota, $rombel, $semester, $massal)
+        : null,
     ];
   }
 
-  /** Data halaman sampul & identitas peserta didik. */
-  private function dataIdentitas(RombelAnggota $anggota, Rombel $rombel, ?Semester $semester): array
+  /** Teks terisi apa adanya, kosong menjadi strip seperti contoh. */
+  private function teksAtauStrip($nilai): string
+  {
+    $teks = trim((string) ($nilai ?? ''));
+
+    return $teks !== '' ? $teks : '-';
+  }
+
+  /** Tanggal Indonesia "18 Juli 2022" dari tanggal/cast apa pun. */
+  private function tanggalIndonesia($tanggal): ?string
+  {
+    if (!$tanggal) {
+      return null;
+    }
+    $t = $tanggal instanceof \DateTimeInterface
+      ? $tanggal
+      : \Illuminate\Support\Carbon::parse($tanggal);
+    $bulan = [1 => 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli',
+      'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+    return $t->format('j') . ' ' . $bulan[(int) $t->format('n')] . ' ' . $t->format('Y');
+  }
+
+  /**
+   * Pas foto siswa sebagai data URI untuk dompdf (render
+   * tanpa akses jarak jauh). Null bila foto belum ada atau
+   * berkasnya hilang — templat menampilkan kotak Foto 3x4.
+   */
+  private function fotoSiswa($siswa): ?string
+  {
+    $path = $siswa?->photo;
+    if (!$path || !Storage::disk('public')->exists($path)) {
+      return null;
+    }
+    // Hanya jpeg/png yang pasti dirender dompdf; format
+    // lain (webp sisa unggahan lama) tampil kotak foto.
+    $mime = match (strtolower(pathinfo($path, PATHINFO_EXTENSION))) {
+      'png' => 'image/png',
+      'jpg', 'jpeg' => 'image/jpeg',
+      default => null,
+    };
+    if ($mime === null) {
+      return null;
+    }
+
+    return 'data:' . $mime . ';base64,' . base64_encode(Storage::disk('public')->get($path));
+  }
+
+  /**
+   * Data halaman sampul & Identitas Peserta Didik (contoh
+   * foto pemilik 2026-12-15). Yang belum ada kolomnya tampil
+   * strip, tidak dikarang: pendidikan sebelumnya memakai
+   * sekolah_asal registrasi awal bila terisi, alamat wali
+   * belum ada kolomnya. Alamat orang tua terurai dari
+   * wilayah alamat siswa (satu-satunya alamat yang
+   * tersimpan); wali yang sama dengan ayah/ibu dianggap
+   * tidak ada wali tersendiri, tampil strip seperti contoh.
+   */
+  private function dataIdentitas(RombelAnggota $anggota, Rombel $rombel, ?Semester $semester, ?array $massal = null): array
   {
     $siswa = $anggota->siswa;
     $detail = $rombel->sekolah?->detailTerbaru;
-    $nis = SiswaRegistrasi::where('siswa_id', $anggota->siswa_id)
-      ->orderByDesc('id')->value('nis');
+    $nis = $massal !== null
+      ? ($massal['nis'][$anggota->siswa_id] ?? null)
+      : SiswaRegistrasi::where('siswa_id', $anggota->siswa_id)
+        ->orderByDesc('id')->value('nis');
+    $registrasiAwal = $massal !== null
+      ? ($massal['registrasiAwal'][$anggota->siswa_id] ?? null)
+      : SiswaRegistrasi::where('siswa_id', $anggota->siswa_id)
+        ->where('sekolah_id', $rombel->sekolah_id)
+        ->orderBy('tanggal_diterima')->orderBy('id')
+        ->first(['sekolah_asal', 'tanggal_diterima']);
 
-    $bulan = [1 => 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli',
-      'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-    $tglLahir = '-';
-    if ($siswa?->tgl_lahir) {
-      $t = $siswa->tgl_lahir;
-      $tglLahir = $t->day . ' ' . $bulan[(int) $t->month] . ' ' . $t->year;
-    }
+    $tempatLahir = $this->teksAtauStrip($siswa?->tempat_lahir);
+    $tanggalLahir = $this->tanggalIndonesia($siswa?->tgl_lahir);
+    $tempatTanggalLahir = $tanggalLahir !== null && $tempatLahir !== '-'
+      ? $tempatLahir . ', ' . $tanggalLahir
+      : ($tanggalLahir ?? $tempatLahir);
+
+    // Alamat peserta didik ringkas (jalan/dusun + desa),
+    // rincian wilayahnya tampil di Alamat Orang Tua.
+    $desa = $siswa?->village ? KopSekolah::judulNamaPublik($siswa->village->name) : null;
+    $alamat = collect([$siswa?->alamat, $desa])
+      ->map(fn ($x) => trim((string) ($x ?? '')))
+      ->filter()
+      ->unique()
+      ->implode(', ');
+
+    $kabupaten = $siswa?->regency
+      ? KopSekolah::judulNamaPublik(preg_replace('/^(KABUPATEN|KOTA)\s+/i', '', $siswa->regency->name))
+      : null;
+
+    $namaWali = trim((string) ($siswa?->nama_wali ?? ''));
+    $waliTersendiri = $namaWali !== ''
+      && strcasecmp($namaWali, trim((string) ($siswa?->nama_ayah ?? ''))) !== 0
+      && strcasecmp($namaWali, trim((string) ($siswa?->nama_ibu ?? ''))) !== 0;
+
+    // Tanda tangan: desa sekolah, tanggal siswa diterima di
+    // sekolah ini (contoh: Totorejo, 18 Juli 2022).
+    $tempatTandaTangan = $detail?->village
+      ? KopSekolah::judulNamaPublik($detail->village->name)
+      : ($detail?->district ? KopSekolah::judulNamaPublik($detail->district->name) : null);
+    $tanggalTandaTangan = $this->tanggalIndonesia($registrasiAwal?->tanggal_diterima);
+    $tempatTanggalTandaTangan = collect([$tempatTandaTangan, $tanggalTandaTangan])
+      ->filter()
+      ->implode(', ');
+
+    // "Kepala SD Negeri 01 Totorejo": nama sekolah huruf
+    // judul dengan singkatan jenjang tetap huruf besar.
+    $namaSekolahJudul = preg_replace(
+      ['/\bSd\b/', '/\bSmp\b/', '/\bSma\b/', '/\bSmk\b/', '/\bMi\b/', '/\bMts\b/', '/\bMa\b/'],
+      ['SD', 'SMP', 'SMA', 'SMK', 'MI', 'MTs', 'MA'],
+      KopSekolah::judulNamaPublik($detail?->nama_sekolah)
+    );
 
     return [
-      'nama' => $siswa?->nama_siswa ?? '-',
-      'nis' => $nis ?? '-',
-      'nisn' => $siswa?->nisn ?? '-',
-      'tempatLahir' => $siswa?->tempat_lahir ?? '-',
-      'tanggalLahir' => $tglLahir,
+      'nama' => $this->teksAtauStrip($siswa?->nama_siswa),
+      'nis' => $this->teksAtauStrip($nis),
+      'nisn' => $this->teksAtauStrip($siswa?->nisn),
+      'tempatLahir' => $tempatLahir,
+      'tanggalLahir' => $tanggalLahir ?? '-',
+      'tempatTanggalLahir' => $tempatTanggalLahir,
       'jenisKelamin' => $siswa?->jenis_kelamin === 'L' ? 'Laki-laki' : ($siswa?->jenis_kelamin === 'P' ? 'Perempuan' : '-'),
-      'agama' => $siswa?->agama ?? '-',
-      'alamat' => $siswa?->alamat ?? '-',
-      'namaAyah' => $siswa?->nama_ayah ?? '-',
-      'pekerjaanAyah' => $siswa?->pekerjaan_ayah ?? '-',
-      'namaIbu' => $siswa?->nama_ibu ?? '-',
-      'pekerjaanIbu' => $siswa?->pekerjaan_ibu ?? '-',
-      'namaWali' => $siswa?->nama_wali ?? '-',
-      'pekerjaanWali' => $siswa?->pekerjaan_wali ?? '-',
-      'noHp' => $siswa?->no_hp ?? '-',
-      'namaSekolah' => $detail?->nama_sekolah ?? '-',
-      'alamatSekolah' => $detail?->alamat_sekolah ?? '-',
-      'npsn' => $rombel->sekolah?->npsn ?? '-',
+      'agama' => $this->teksAtauStrip($siswa?->agama),
+      'pendidikanSebelumnya' => $this->teksAtauStrip($registrasiAwal?->sekolah_asal),
+      'alamat' => $alamat !== '' ? $alamat : '-',
+      'namaAyah' => $this->teksAtauStrip($siswa?->nama_ayah),
+      'pekerjaanAyah' => $this->teksAtauStrip($siswa?->pekerjaan_ayah),
+      'namaIbu' => $this->teksAtauStrip($siswa?->nama_ibu),
+      'pekerjaanIbu' => $this->teksAtauStrip($siswa?->pekerjaan_ibu),
+      'alamatJalan' => $this->teksAtauStrip($siswa?->alamat),
+      'alamatDesa' => $this->teksAtauStrip($desa),
+      'alamatKecamatan' => $this->teksAtauStrip($siswa?->district ? KopSekolah::judulNamaPublik($siswa->district->name) : null),
+      'alamatKabupaten' => $this->teksAtauStrip($kabupaten),
+      'alamatProvinsi' => $this->teksAtauStrip($siswa?->province ? KopSekolah::judulNamaPublik($siswa->province->name) : null),
+      'namaWali' => $waliTersendiri ? $namaWali : '-',
+      'pekerjaanWali' => $waliTersendiri ? $this->teksAtauStrip($siswa?->pekerjaan_wali) : '-',
+      'alamatWali' => '-',
+      'noHp' => $this->teksAtauStrip($siswa?->no_hp),
+      'foto' => $this->fotoSiswa($siswa),
+      'tempatTanggalTandaTangan' => $tempatTanggalTandaTangan !== '' ? $tempatTanggalTandaTangan : '-',
+      'kepalaSekolahLabel' => 'Kepala ' . ($namaSekolahJudul !== '' ? $namaSekolahJudul : '-'),
+      'kepsekNama' => $this->teksAtauStrip($detail?->kepala_sekolah),
+      'kepsekNip' => $this->teksAtauStrip($detail?->nip),
+      'namaSekolah' => $this->teksAtauStrip($detail?->nama_sekolah),
+      'alamatSekolah' => $this->teksAtauStrip($detail?->alamat_sekolah),
+      'npsn' => $this->teksAtauStrip($rombel->sekolah?->npsn),
       'kelas' => $rombel->nama_rombel,
-      'tahunPelajaran' => $semester?->tahun_pelajaran ?? '-',
+      'tahunPelajaran' => $this->teksAtauStrip($semester?->tahun_pelajaran),
     ];
   }
 
@@ -437,7 +569,7 @@ class RaporCetakController extends Controller
    */
   private function anggotaAktif(Rombel $rombel)
   {
-    return RombelAnggota::with(['siswa', 'siswa.registrasiTerbaru'])
+    return RombelAnggota::with(['siswa.village', 'siswa.district', 'siswa.regency', 'siswa.province', 'siswa.registrasiTerbaru'])
       ->where('rombel_id', $rombel->id)
       ->where('semester_id', $rombel->semester_id)
       ->get()
@@ -453,7 +585,7 @@ class RaporCetakController extends Controller
   public function halamanCetak(int $rombelId)
   {
     $this->pastikanAkses();
-    $rombel = Rombel::with(['ptk', 'sekolah.detailTerbaru'])->findOrFail($rombelId);
+    $rombel = Rombel::with(['ptk', 'sekolah.detailTerbaru.village', 'sekolah.detailTerbaru.district'])->findOrFail($rombelId);
     if (!$this->bolehCetak($rombel)) {
       abort(403, 'Anda tidak berhak mencetak rapor rombel ini.');
     }
@@ -494,7 +626,7 @@ class RaporCetakController extends Controller
     if ($peserta->isEmpty()) {
       return [];
     }
-    $dasar = $this->dataRapor($anggota, $rombel, $semester, $massal);
+    $dasar = $this->dataRapor($anggota, $rombel, $semester, $massal, false);
     $lembar = [];
     foreach ($peserta as $i => $p) {
       $baris = [];
@@ -542,7 +674,7 @@ class RaporCetakController extends Controller
   public function cetakP5(int $anggotaId)
   {
     $this->pastikanAkses();
-    $anggota = RombelAnggota::with(['siswa', 'rombel.ptk', 'rombel.sekolah.detailTerbaru'])
+    $anggota = RombelAnggota::with(['siswa.village', 'siswa.district', 'siswa.regency', 'siswa.province', 'rombel.ptk', 'rombel.sekolah.detailTerbaru.village', 'rombel.sekolah.detailTerbaru.district'])
       ->findOrFail($anggotaId);
     $rombel = $anggota->rombel;
     if (!$rombel || !$this->bolehCetak($rombel)) {
@@ -565,7 +697,7 @@ class RaporCetakController extends Controller
   public function cetakP5Rombel(int $rombelId)
   {
     $this->pastikanAkses();
-    $rombel = Rombel::with(['ptk', 'sekolah.detailTerbaru'])->findOrFail($rombelId);
+    $rombel = Rombel::with(['ptk', 'sekolah.detailTerbaru.village', 'sekolah.detailTerbaru.district'])->findOrFail($rombelId);
     if (!$this->bolehCetak($rombel)) {
       abort(403, 'Anda tidak berhak mencetak rapor rombel ini.');
     }
@@ -593,7 +725,7 @@ class RaporCetakController extends Controller
   public function cetakSampul(int $anggotaId)
   {
     $this->pastikanAkses();
-    $anggota = RombelAnggota::with(['siswa', 'rombel.ptk', 'rombel.sekolah.detailTerbaru'])
+    $anggota = RombelAnggota::with(['siswa.village', 'siswa.district', 'siswa.regency', 'siswa.province', 'rombel.ptk', 'rombel.sekolah.detailTerbaru.village', 'rombel.sekolah.detailTerbaru.district'])
       ->findOrFail($anggotaId);
     $rombel = $anggota->rombel;
     if (!$rombel || !$this->bolehCetak($rombel)) {
@@ -612,7 +744,7 @@ class RaporCetakController extends Controller
   public function cetakIdentitas(int $anggotaId)
   {
     $this->pastikanAkses();
-    $anggota = RombelAnggota::with(['siswa', 'rombel.ptk', 'rombel.sekolah.detailTerbaru'])
+    $anggota = RombelAnggota::with(['siswa.village', 'siswa.district', 'siswa.regency', 'siswa.province', 'rombel.ptk', 'rombel.sekolah.detailTerbaru.village', 'rombel.sekolah.detailTerbaru.district'])
       ->findOrFail($anggotaId);
     $rombel = $anggota->rombel;
     if (!$rombel || !$this->bolehCetak($rombel)) {
@@ -630,7 +762,7 @@ class RaporCetakController extends Controller
   public function cetakSiswa(int $anggotaId)
   {
     $this->pastikanAkses();
-    $anggota = RombelAnggota::with(['siswa', 'rombel.ptk', 'rombel.sekolah.detailTerbaru'])
+    $anggota = RombelAnggota::with(['siswa.village', 'siswa.district', 'siswa.regency', 'siswa.province', 'rombel.ptk', 'rombel.sekolah.detailTerbaru.village', 'rombel.sekolah.detailTerbaru.district'])
       ->findOrFail($anggotaId);
     $rombel = $anggota->rombel;
     if (!$rombel || !$this->bolehCetak($rombel)) {
@@ -645,7 +777,7 @@ class RaporCetakController extends Controller
   public function cetakRombel(int $rombelId)
   {
     $this->pastikanAkses();
-    $rombel = Rombel::with(['ptk', 'sekolah.detailTerbaru'])->findOrFail($rombelId);
+    $rombel = Rombel::with(['ptk', 'sekolah.detailTerbaru.village', 'sekolah.detailTerbaru.district'])->findOrFail($rombelId);
     if (!$this->bolehCetak($rombel)) {
       abort(403, 'Anda tidak berhak mencetak rapor rombel ini.');
     }

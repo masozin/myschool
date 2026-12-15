@@ -58,12 +58,19 @@
     .kaki { margin-top: 10px; font-size: 9pt; }
     .cap-draf { border: 2.5pt double #c00; color: #c00; text-align: center; font-weight: bold; font-size: 15pt; letter-spacing: 2px; padding: 5px 8px; margin-bottom: 10px; }
     .cap-draf-sub { font-size: 9pt; font-weight: normal; letter-spacing: 0.3px; margin-top: 2px; }
+    @include('templates.rapor-template.partials.identitas-css')
   </style>
 </head>
 
 <body>
   @foreach ($daftar as $d)
     <div class="{{ $loop->last ? 'siswa-terakhir' : 'siswa' }}">
+
+      {{-- ══════ IDENTITAS PESERTA DIDIK (tanpa nomor) ══════
+           Halaman pertama tiap siswa seperti lembar identitas
+           rapor kertas (contoh foto pemilik 2026-12-15);
+           nomor halaman rapor nilai mulai 1 sesudahnya. --}}
+      @include('templates.rapor-template.partials.identitas-isi', ['d' => $d['identitas'], 'idnTerakhir' => false])
 
       {{-- ══════════ HALAMAN 1 ══════════ --}}
       <div class="halaman">
@@ -220,10 +227,14 @@
   @endforeach
   {{-- Nomor halaman tiap lembar PDF, kanan bawah sejajar kaki.
        Nomornya per siswa: $halamanPerSiswa berisi jumlah
-       halaman tiap siswa berurutan (dihitung controller),
-       nomor global dompdf diterjemahkan menjadi nomor lokal
-       siswa pemilik lembar itu. Kosong (cetak satu siswa)
-       berarti nomor global apa adanya. --}}
+       halaman tiap siswa berurutan (dihitung controller,
+       termasuk lembar identitasnya), nomor global dompdf
+       diterjemahkan menjadi nomor lokal siswa pemilik lembar
+       itu. Lembar pertama tiap siswa adalah Identitas
+       Peserta Didik dan TIDAK bernomor; rapor nilai mulai
+       Halaman 1 sesudahnya, totalnya tanpa lembar identitas.
+       Kosong (cetak satu siswa) berarti seluruh dokumen
+       milik satu siswa itu. --}}
   <script type="text/php">
     if (isset($pdf)) {
       // Rata kanan ke tepi margin kanan (1,6cm = 45pt dari
@@ -231,21 +242,28 @@
       // karena jumlah halamannya berubah-ubah.
       $pdf->page_script('
         $batas = {!! json_encode(array_values($halamanPerSiswa ?? [])) !!};
-        $nomor = $PAGE_NUM;
+        if (empty($batas)) {
+          $batas = [$PAGE_COUNT];
+        }
+        $lokal = $PAGE_NUM;
         $total = $PAGE_COUNT;
         $awal = 1;
         foreach ($batas as $jml) {
           if ($PAGE_NUM >= $awal && $PAGE_NUM < $awal + $jml) {
-            $nomor = $PAGE_NUM - $awal + 1;
+            $lokal = $PAGE_NUM - $awal + 1;
             $total = $jml;
             break;
           }
           $awal += $jml;
         }
-        $teks = "Halaman $nomor dari $total";
-        $font = $fontMetrics->getFont("helvetica");
-        $lebar = $fontMetrics->getTextWidth($teks, $font, 9);
-        $pdf->text(595 - 45 - $lebar, 802, $teks, $font, 9);
+        if ($lokal > 1) {
+          $nomor = $lokal - 1;
+          $totalNilai = max(1, $total - 1);
+          $teks = "Halaman $nomor dari $totalNilai";
+          $font = $fontMetrics->getFont("helvetica");
+          $lebar = $fontMetrics->getTextWidth($teks, $font, 9);
+          $pdf->text(595 - 45 - $lebar, 802, $teks, $font, 9);
+        }
       ');
     }
   </script>
