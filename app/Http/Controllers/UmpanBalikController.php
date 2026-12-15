@@ -2,9 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\FiturHelper;
+use App\Models\Fitur;
 use App\Models\UmpanBalik;
+use App\Models\UmpanBalikFitur;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /**
@@ -12,34 +18,65 @@ use Illuminate\View\View;
  * simpan(): dipanggil AJAX dari modal yang muncul sesudah
  * login selama pengguna belum pernah mengisi; satu baris
  * per pengguna, kiriman ulang memperbarui baris yang sama.
- * index(): daftar umpan balik untuk Admin.
+ * Selain bintang keseluruhan dan kritik/saran, pengguna
+ * menilai fitur yang aktif di sekolahnya (umpan_balik_fitur);
+ * minimal bintang keseluruhan atau satu penilaian fitur.
+ * index(): daftar umpan balik + ringkasan per fitur, Admin.
  */
 class UmpanBalikController extends Controller
 {
   public function simpan(Request $request): JsonResponse
   {
     $data = $request->validate([
-      'penilaian' => ['required', 'integer', 'min:1', 'max:5'],
+      'penilaian' => ['nullable', 'integer', 'min:1', 'max:5'],
       'kritik_saran' => ['nullable', 'string', 'max:2000'],
+      'fitur' => ['nullable', 'array'],
+      'fitur.*' => ['integer', 'min:1', 'max:5'],
     ], [
-      'penilaian.required' => 'Pilih dulu penilaian bintangnya.',
       'penilaian.min' => 'Penilaian bintang tidak valid.',
       'penilaian.max' => 'Penilaian bintang tidak valid.',
       'kritik_saran.max' => 'Kritik/saran maksimal 2000 karakter.',
+      'fitur.*.min' => 'Penilaian fitur tidak valid.',
+      'fitur.*.max' => 'Penilaian fitur tidak valid.',
     ]);
+
+    // Hanya fitur yang aktif untuk sekolah pengguna (Admin:
+    // semua fitur) yang diterima; kode lain diabaikan.
+    $kodeDiizinkan = FiturHelper::semua();
+    $penilaianFitur = collect($data['fitur'] ?? [])
+      ->only($kodeDiizinkan)
+      ->map(fn ($nilai) => (int) $nilai);
+
+    if (empty($data['penilaian']) && $penilaianFitur->isEmpty()) {
+      throw ValidationException::withMessages([
+        'penilaian' => 'Pilih penilaian bintang keseluruhan atau nilai minimal satu fitur.',
+      ]);
+    }
 
     $user = $request->user();
 
-    UmpanBalik::updateOrCreate(
-      ['user_id' => $user->id],
-      [
-        'sekolah_id' => $user->ptk->sekolah_id ?? null,
-        'penilaian' => $data['penilaian'],
-        'kritik_saran' => filled($data['kritik_saran'] ?? null)
-          ? trim($data['kritik_saran'])
-          : null,
-      ]
-    );
+    DB::transaction(function () use ($user, $data, $penilaianFitur) {
+      $umpanBalik = UmpanBalik::updateOrCreate(
+        ['user_id' => $user->id],
+        [
+          'sekolah_id' => $user->ptk->sekolah_id ?? null,
+          'penilaian' => $data['penilaian'] ?? null,
+          'kritik_saran' => filled($data['kritik_saran'] ?? null)
+            ? trim($data['kritik_saran'])
+            : null,
+        ]
+      );
+
+      if (Schema::hasTable('umpan_balik_fitur')) {
+        $umpanBalik->fitur()->delete();
+        foreach ($penilaianFitur as $kode => $nilai) {
+          $umpanBalik->fitur()->create([
+            'kode_fitur' => $kode,
+            'penilaian' => $nilai,
+          ]);
+        }
+      }
+    });
 
     return response()->json([
       'message' => 'Terima kasih, umpan balik Anda sudah kami terima.',
@@ -52,10 +89,35 @@ class UmpanBalikController extends Controller
       ->latest()
       ->paginate(25);
 
+    // Ringkasan per fitur: jumlah penilai dan rata-rata,
+    // urut dari yang paling membantu. Nama tampilan dari
+    // tabel_fitur; fitur yang sudah dihapus tampil kodenya.
+    $ringkasanFitur = collect();
+    if (Schema::hasTable('umpan_balik_fitur')) {
+      $namaFitur = Schema::hasTable('tabel_fitur')
+        ? Fitur::pluck('nama', 'kode')
+        : collect();
+
+      $ringkasanFitur = UmpanBalikFitur::query()
+        ->select('kode_fitur')
+        ->selectRaw('COUNT(*) as jumlah_penilai, AVG(penilaian) as rata_rata')
+        ->groupBy('kode_fitur')
+        ->orderByDesc('rata_rata')
+        ->orderByDesc('jumlah_penilai')
+        ->get()
+        ->map(fn ($baris) => (object) [
+          'kode' => $baris->kode_fitur,
+          'nama' => $namaFitur[$baris->kode_fitur] ?? $baris->kode_fitur,
+          'jumlah_penilai' => (int) $baris->jumlah_penilai,
+          'rata_rata' => (float) $baris->rata_rata,
+        ]);
+    }
+
     return view('content.umpan-balik.index', [
       'daftar' => $daftar,
       'total' => UmpanBalik::count(),
       'rataRata' => UmpanBalik::avg('penilaian'),
+      'ringkasanFitur' => $ringkasanFitur,
     ]);
   }
 }

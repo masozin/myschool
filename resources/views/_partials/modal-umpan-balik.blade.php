@@ -1,7 +1,9 @@
 {{-- Modal kritik/saran: muncul sesudah login selama pengguna
      belum pernah mengisi umpan balik, sekali per sesi login.
      Sesudah mengisi (baris umpan_balik ada) tidak pernah
-     muncul lagi. Ditunda = muncul lagi pada login berikutnya. --}}
+     muncul lagi. Ditunda = muncul lagi pada login berikutnya.
+     Selain bintang keseluruhan, pengguna menilai fitur yang
+     aktif di sekolahnya (Admin: semua fitur). --}}
 @auth
   @php
     $tampilUmpanBalik = !session('umpan_balik_ditampilkan')
@@ -9,6 +11,14 @@
       && !\App\Models\UmpanBalik::where('user_id', auth()->id())->exists();
     if ($tampilUmpanBalik) {
       session(['umpan_balik_ditampilkan' => true]);
+    }
+    $daftarFiturUmpanBalik = collect();
+    if ($tampilUmpanBalik
+      && \Illuminate\Support\Facades\Schema::hasTable('umpan_balik_fitur')
+      && \Illuminate\Support\Facades\Schema::hasTable('tabel_fitur')) {
+      $daftarFiturUmpanBalik = \App\Models\Fitur::whereIn('kode', \App\Helpers\FiturHelper::semua())
+        ->orderBy('nama')
+        ->get(['kode', 'nama']);
     }
   @endphp
 
@@ -18,7 +28,7 @@
 
     <div class="modal fade" id="modalUmpanBalik" tabindex="-1" aria-labelledby="modalUmpanBalikLabel"
       aria-hidden="true">
-      <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
           <div class="modal-header">
             <h5 class="modal-title d-flex align-items-center gap-2" id="modalUmpanBalikLabel">
@@ -34,7 +44,7 @@
             </p>
 
             <div class="mb-3">
-              <label class="form-label d-block">Penilaian kepuasan</label>
+              <label class="form-label d-block mb-1">Penilaian keseluruhan</label>
               <div id="umpanBalikBintang" class="d-flex gap-1" role="radiogroup"
                 aria-label="Penilaian kepuasan 1 sampai 5 bintang">
                 @for ($bintang = 1; $bintang <= 5; $bintang++)
@@ -46,9 +56,42 @@
                 @endfor
               </div>
               <div class="invalid-feedback d-block d-none" id="umpanBalikGalatBintang">
-                Pilih dulu penilaian bintangnya.
+                Pilih penilaian bintang keseluruhan atau nilai minimal satu fitur di bawah.
               </div>
             </div>
+
+            @if ($daftarFiturUmpanBalik->isNotEmpty())
+              <div class="mb-3">
+                <label class="form-label d-block mb-1">
+                  Seberapa membantu fitur-fitur di sekolah Anda?
+                </label>
+                <small class="text-body-secondary d-block mb-2">
+                  Ketuk bintang untuk fitur yang Anda kenal, lewati yang tidak
+                  terpakai. Ketuk bintang yang sama lagi untuk membatalkan.
+                </small>
+                <div class="border rounded px-3">
+                  @foreach ($daftarFiturUmpanBalik as $fiturUmpanBalik)
+                    <div
+                      class="d-flex flex-wrap align-items-center justify-content-between gap-1 py-2 {{ $loop->last ? '' : 'border-bottom' }}">
+                      <span class="fw-medium">{{ $fiturUmpanBalik->nama }}</span>
+                      <span class="d-flex gap-1" role="radiogroup"
+                        aria-label="Penilaian fitur {{ $fiturUmpanBalik->nama }}">
+                        @for ($bintang = 1; $bintang <= 5; $bintang++)
+                          <button type="button"
+                            class="btn btn-icon btn-text-secondary p-1 umpan-balik-fitur-bintang"
+                            data-kode="{{ $fiturUmpanBalik->kode }}"
+                            data-nilai="{{ $bintang }}" role="radio" aria-checked="false"
+                            aria-label="{{ $fiturUmpanBalik->nama }}: {{ $bintang }} bintang"
+                            title="{{ $bintang }} bintang">
+                            <i class="icon-base ri ri-star-line icon-22px"></i>
+                          </button>
+                        @endfor
+                      </span>
+                    </div>
+                  @endforeach
+                </div>
+              </div>
+            @endif
 
             <div class="mb-1">
               <label class="form-label" for="umpanBalikTeks">Kritik / saran</label>
@@ -94,9 +137,43 @@
 
         tombolBintang.forEach(function(tombol) {
           tombol.addEventListener('click', function() {
-            penilaian = parseInt(tombol.dataset.nilai, 10);
+            var nilai = parseInt(tombol.dataset.nilai, 10);
+            // Ketuk bintang yang sama lagi untuk membatalkan.
+            penilaian = penilaian === nilai ? 0 : nilai;
             galatBintang.classList.add('d-none');
             gambarBintang();
+          });
+        });
+
+        var penilaianFitur = {};
+        var tombolBintangFitur = modalEl.querySelectorAll('.umpan-balik-fitur-bintang');
+
+        function gambarBintangFitur(kode) {
+          var terpilih = penilaianFitur[kode] || 0;
+          tombolBintangFitur.forEach(function(tombol) {
+            if (tombol.dataset.kode !== kode) return;
+            var nilai = parseInt(tombol.dataset.nilai, 10);
+            var ikon = tombol.querySelector('i');
+            var aktif = nilai <= terpilih;
+            ikon.classList.toggle('ri-star-fill', aktif);
+            ikon.classList.toggle('ri-star-line', !aktif);
+            ikon.classList.toggle('text-warning', aktif);
+            tombol.setAttribute('aria-checked', nilai === terpilih ? 'true' : 'false');
+          });
+        }
+
+        tombolBintangFitur.forEach(function(tombol) {
+          tombol.addEventListener('click', function() {
+            var kode = tombol.dataset.kode;
+            var nilai = parseInt(tombol.dataset.nilai, 10);
+            // Ketuk bintang yang sama lagi = fitur dilewati.
+            if (penilaianFitur[kode] === nilai) {
+              delete penilaianFitur[kode];
+            } else {
+              penilaianFitur[kode] = nilai;
+            }
+            galatBintang.classList.add('d-none');
+            gambarBintangFitur(kode);
           });
         });
 
@@ -111,8 +188,12 @@
         }
 
         tombolKirim.addEventListener('click', async function() {
-          if (penilaian < 1) {
+          if (penilaian < 1 && Object.keys(penilaianFitur).length === 0) {
             galatBintang.classList.remove('d-none');
+            galatBintang.scrollIntoView({
+              behavior: 'smooth',
+              block: 'center'
+            });
             return;
           }
           galat.classList.add('d-none');
@@ -131,8 +212,9 @@
                 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
               },
               body: JSON.stringify({
-                penilaian: penilaian,
-                kritik_saran: document.getElementById('umpanBalikTeks').value
+                penilaian: penilaian > 0 ? penilaian : null,
+                kritik_saran: document.getElementById('umpanBalikTeks').value,
+                fitur: penilaianFitur
               })
             });
             var hasil = await response.json().catch(function() {

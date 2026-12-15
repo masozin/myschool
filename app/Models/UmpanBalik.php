@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Kritik/saran pengguna aplikasi, satu baris per pengguna.
@@ -33,5 +34,10 @@ class UmpanBalik extends Model
   public function sekolah(): BelongsTo
   {
     return $this->belongsTo(Sekolah::class, 'sekolah_id');
+  }
+
+  public function fitur(): HasMany
+  {
+    return $this->hasMany(UmpanBalikFitur::class, 'umpan_balik_id');
   }
 }

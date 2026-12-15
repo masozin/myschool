@@ -24,6 +24,51 @@
     </div>
   </div>
 
+  <div class="card mb-4">
+    <div class="card-header pb-0">
+      <h5 class="card-title mb-1">Penilaian per Fitur</h5>
+      <small class="text-body-secondary">
+        Seberapa membantu tiap fitur menurut pengguna yang menilainya,
+        urut dari yang paling membantu.
+      </small>
+    </div>
+    <div class="table-responsive text-nowrap">
+      <table class="table table-hover mb-0">
+        <thead>
+          <tr>
+            <th>Fitur</th>
+            <th>Jumlah Penilai</th>
+            <th>Rata-rata Penilaian</th>
+          </tr>
+        </thead>
+        <tbody>
+          @forelse ($ringkasanFitur as $ringkasan)
+            <tr>
+              <td class="fw-medium">{{ $ringkasan->nama }}</td>
+              <td>{{ number_format($ringkasan->jumlah_penilai, 0, ',', '.') }} pengguna</td>
+              <td>
+                <span class="text-warning"
+                  title="{{ number_format($ringkasan->rata_rata, 2, ',', '.') }} dari 5">
+                  @for ($bintang = 1; $bintang <= 5; $bintang++)
+                    <i
+                      class="icon-base ri {{ $bintang <= round($ringkasan->rata_rata) ? 'ri-star-fill' : 'ri-star-line' }}"></i>
+                  @endfor
+                </span>
+                <span class="ms-1">{{ number_format($ringkasan->rata_rata, 2, ',', '.') }}/5</span>
+              </td>
+            </tr>
+          @empty
+            <tr>
+              <td colspan="3" class="text-center text-body-secondary py-4">
+                Belum ada penilaian per fitur yang masuk.
+              </td>
+            </tr>
+          @endforelse
+        </tbody>
+      </table>
+    </div>
+  </div>
+
   <div class="card">
     <div class="table-responsive text-nowrap">
       <table class="table table-hover mb-0">
@@ -45,12 +90,18 @@
               </td>
               <td>{{ $umpanBalik->sekolah->detailTerbaru->nama_sekolah ?? '-' }}</td>
               <td>
-                <span class="text-warning" title="{{ $umpanBalik->penilaian }} dari 5">
-                  @for ($bintang = 1; $bintang <= 5; $bintang++)
-                    <i class="icon-base ri {{ $bintang <= $umpanBalik->penilaian ? 'ri-star-fill' : 'ri-star-line' }}"></i>
-                  @endfor
-                </span>
-                <span class="ms-1">{{ $umpanBalik->penilaian }}/5</span>
+                @if ($umpanBalik->penilaian)
+                  <span class="text-warning" title="{{ $umpanBalik->penilaian }} dari 5">
+                    @for ($bintang = 1; $bintang <= 5; $bintang++)
+                      <i
+                        class="icon-base ri {{ $bintang <= $umpanBalik->penilaian ? 'ri-star-fill' : 'ri-star-line' }}"></i>
+                    @endfor
+                  </span>
+                  <span class="ms-1">{{ $umpanBalik->penilaian }}/5</span>
+                @endif
+                @if (!$umpanBalik->penilaian)
+                  <span class="text-body-secondary">-</span>
+                @endif
               </td>
               <td class="text-wrap">{{ $umpanBalik->kritik_saran ?: '-' }}</td>
               <td>{{ $umpanBalik->created_at->format('d/m/Y H:i') }}</td>
