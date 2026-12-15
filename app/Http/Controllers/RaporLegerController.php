@@ -18,6 +18,7 @@ use App\Models\Rombel;
 use App\Models\RombelAnggota;
 use App\Models\Sekolah;
 use App\Models\Semester;
+use App\Support\UrutanMapelRapor;
 use Illuminate\Support\Facades\Auth;
 use Maatwebsite\Excel\Facades\Excel;
 
@@ -121,7 +122,7 @@ class RaporLegerController extends Controller
       ->sortBy(fn ($a) => $a->siswa?->nama_siswa ?? '')
       ->values();
 
-    $nilai = RaporNilaiAkhir::with(['mapelMaster.kelompok', 'pengampu.cabangMaster'])
+    $nilai = RaporNilaiAkhir::with(['mapelMaster.kelompok', 'pengampu.cabangMaster', 'pengampu.mapping.kelompok', 'pengampu.mapping.masterMapel.kelompok'])
       ->whereIn('anggota_rombel_id', $anggota->pluck('id'))
       ->get();
 
@@ -129,14 +130,24 @@ class RaporLegerController extends Controller
     // ini (perintah pemilik 2026-12-08): kolom leger memakai
     // nama cabangnya, kunci matriksnya tetap id master asal.
     $petaCabang = [];
+    // Kunci urutan dari mapping pengampu per master, cadangan
+    // bila master-nya tidak ada di mapping yang berlaku.
+    $kunciPengampu = [];
     foreach ($nilai as $n) {
       if ($n->pengampu?->cabangMaster) {
         $petaCabang[$n->mapel_master_id] = $n->pengampu->cabangMaster;
       }
+      $mappingPengampu = $n->pengampu?->mapping;
+      if ($mappingPengampu && (int) $mappingPengampu->mapel_master_id === (int) $n->mapel_master_id) {
+        $kunciPengampu[$n->mapel_master_id] ??= UrutanMapelRapor::kunciMapping($mappingPengampu);
+      }
     }
 
     // Kolom mapel: hanya mapel yang punya nilai di rombel ini,
-    // urut kelompok lalu nama.
+    // urut mengikuti Mapping Mapel seperti cetak rapor
+    // (keputusan pemilik 2026-12-15); yang tidak terpetakan
+    // sesudahnya urut kelompok + nama.
+    $petaUrutan = UrutanMapelRapor::peta($rombel);
     $kolom = $nilai->map(fn ($n) => $n->mapelMaster)
       ->filter()->unique('id')
       ->map(function ($m) use ($petaCabang) {
@@ -148,7 +159,13 @@ class RaporLegerController extends Controller
         }
         return $m;
       })
-      ->sortBy(fn ($m) => ($m->kelompok?->urutan ?? 99) . $m->nama)
+      ->sortBy(fn ($m) => UrutanMapelRapor::kunci(
+        $petaUrutan,
+        (int) $m->id,
+        $kunciPengampu[$m->id] ?? null,
+        $m->kelompok?->urutan,
+        $m->nama ?? ''
+      ))
       ->values();
 
     $matriks = [];

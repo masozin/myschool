@@ -15,6 +15,8 @@ use App\Models\Rombel;
 use App\Models\RombelAnggota;
 use App\Models\Semester;
 use App\Models\SiswaRegistrasi;
+use App\Support\TeksCetak;
+use App\Support\UrutanMapelRapor;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Dompdf\Dompdf;
 use Dompdf\Options;
@@ -54,6 +56,14 @@ class RaporCetakController extends Controller
   }
 
   private array $cacheFinalisasi = [];
+
+  private array $cacheUrutanMapel = [];
+
+  /** Peta urutan Mapping Mapel rombel ini, dihitung sekali per rombel. */
+  private function petaUrutanMapel(Rombel $rombel): array
+  {
+    return $this->cacheUrutanMapel[$rombel->id] ??= UrutanMapelRapor::peta($rombel);
+  }
 
   /**
    * Apakah rombel sudah difinalisasi wali kelas (penanda
@@ -124,7 +134,7 @@ class RaporCetakController extends Controller
 
     return [
       'nis' => $nis,
-      'na' => RaporNilaiAkhir::with(['mapelMaster.kelompok', 'pengampu.cabangMaster'])
+      'na' => RaporNilaiAkhir::with(['mapelMaster.kelompok', 'pengampu.cabangMaster', 'pengampu.mapping.kelompok', 'pengampu.mapping.masterMapel.kelompok'])
         ->whereIn('anggota_rombel_id', $anggotaIds)
         ->where('status', 'final')
         ->get()->groupBy('anggota_rombel_id')->all(),
@@ -161,22 +171,37 @@ class RaporCetakController extends Controller
     // Nilai yang masih draf (belum dikirim guru / belum
     // difinalisasi wali kelas) tidak boleh tampil seolah
     // rapor resmi — barisnya tidak diambil sama sekali.
+    // Urutan mapel mengikuti Mapping Mapel rombel ini
+    // (keputusan pemilik 2026-12-15); yang tidak terpetakan
+    // tampil sesudahnya urut kelompok + nama.
+    $petaUrutan = $this->petaUrutanMapel($rombel);
     $nilaiMentah = ($massal !== null
       ? collect($massal['na'][$anggota->id] ?? [])
-      : RaporNilaiAkhir::with(['mapelMaster.kelompok', 'pengampu.cabangMaster'])
+      : RaporNilaiAkhir::with(['mapelMaster.kelompok', 'pengampu.cabangMaster', 'pengampu.mapping.kelompok', 'pengampu.mapping.masterMapel.kelompok'])
         ->where('anggota_rombel_id', $anggota->id)
         ->where('status', 'final')
         ->get())
-      ->sortBy(fn ($n) => ($n->mapelMaster?->kelompok?->urutan ?? 99) . ($n->pengampu?->cabangMaster?->nama ?? $n->mapelMaster?->nama ?? ''))
+      ->sortBy(function ($n) use ($petaUrutan) {
+        $mappingPengampu = $n->pengampu?->mapping;
+
+        return UrutanMapelRapor::kunci(
+          $petaUrutan,
+          $n->mapel_master_id ? (int) $n->mapel_master_id : null,
+          $mappingPengampu && (int) $mappingPengampu->mapel_master_id === (int) $n->mapel_master_id
+            ? UrutanMapelRapor::kunciMapping($mappingPengampu)
+            : null,
+          $n->mapelMaster?->kelompok?->urutan,
+          $n->pengampu?->cabangMaster?->nama ?? $n->mapelMaster?->nama ?? ''
+        );
+      })
       ->values();
-    // Kelompokkan untuk cetak (baris judul kelompok seperti printout),
-    // nomor urut berjalan lintas kelompok.
+    // Daftar datar sesuai urutan di atas (baris judul kelompok
+    // sudah dihapus dari cetak 2026-12-13), nomor urut berjalan.
     $nilai = [];
     $nomor = 0;
     foreach ($nilaiMentah as $n) {
       $nomor++;
-      $kel = $n->mapelMaster?->kelompok?->nama ?? '';
-      $nilai[$kel][] = [
+      $nilai[] = [
         'nomor' => $nomor,
         // Cabang seni pilihan guru menggantikan nama umum
         // master gabungan di rapor (perintah pemilik 2026-12-08).
@@ -192,12 +217,21 @@ class RaporCetakController extends Controller
         ->where('semester_id', $rombel->semester_id)
         ->value('narasi');
 
-    $ekskul = $massal !== null
+    // Ekskul diratakan menjadi array biasa (bukan model)
+    // supaya seluruh teksnya ikut dibersihkan TeksCetak
+    // sebelum dicetak.
+    $ekskul = ($massal !== null
       ? collect($massal['ekskul'][$anggota->id] ?? [])
       : RaporNilaiEkskul::with(['ekskul', 'kelasEkskul'])
         ->where('anggota_rombel_id', $anggota->id)
         ->where('semester_id', $rombel->semester_id)
-        ->get();
+        ->get())
+      ->map(fn ($e) => [
+        'nama' => $e->kelasEkskul?->nama ?? $e->ekskul?->nama ?? '-',
+        'keterangan' => $e->keterangan ?? $e->predikat ?? '',
+      ])
+      ->values()
+      ->all();
 
     $lengkap = $massal !== null
       ? ($massal['pelengkap'][$anggota->id] ?? null)
@@ -342,6 +376,11 @@ class RaporCetakController extends Controller
 
   private function buatPdf(array $daftar, string $namaFile)
   {
+    // Semua teks dibersihkan dari karakter di luar font
+    // inti dompdf (apostrof lengkung Al-Qur’an dsb. tercetak
+    // tanda tanya, laporan pemilik 2026-12-15). Hanya hasil
+    // cetak yang dibersihkan, data tersimpan tidak diubah.
+    $daftar = TeksCetak::rekursif($daftar);
     // Nomor halaman per siswa (keputusan pemilik 2026-12-14):
     // Cetak Semua tidak lagi melanjutkan nomor antar siswa.
     // Tiap siswa dihitung halamannya dulu, lalu templat
@@ -373,6 +412,9 @@ class RaporCetakController extends Controller
 
   private function buatPdfView(string $view, array $daftar, string $namaFile)
   {
+    // Pembersihan teks yang sama untuk sampul, identitas,
+    // dan lembar P5.
+    $daftar = TeksCetak::rekursif($daftar);
     $pdf = Pdf::loadView($view, ['daftar' => $daftar])
       ->setPaper('a4', 'portrait')
       ->setOptions([

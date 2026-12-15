@@ -101,15 +101,13 @@
           </tr>
         </thead>
         <tbody>
-          @foreach ($d['nilai'] as $kelompok => $baris)
-            @foreach ($baris as $n)
-              <tr>
-                <td class="no">{{ $n['nomor'] }}</td>
-                <td>{{ $n['nama'] }}</td>
-                <td class="angka">{{ $n['nilai'] !== null ? (int) round($n['nilai']) : '' }}</td>
-                <td class="deskripsi">{{ $n['deskripsi'] ?? '' }}</td>
-              </tr>
-            @endforeach
+          @foreach ($d['nilai'] as $n)
+            <tr>
+              <td class="no">{{ $n['nomor'] }}</td>
+              <td>{{ $n['nama'] }}</td>
+              <td class="angka">{{ $n['nilai'] !== null ? (int) round($n['nilai']) : '' }}</td>
+              <td class="deskripsi">{{ $n['deskripsi'] ?? '' }}</td>
+            </tr>
           @endforeach
         </tbody>
       </table>
@@ -154,11 +152,11 @@
             @foreach ($d['ekskul'] as $e)
               <tr>
                 <td class="tengah">{{ $loop->iteration }}</td>
-                <td>{{ $e->kelasEkskul?->nama ?? $e->ekskul?->nama ?? '-' }}</td>
-                <td>{{ $e->keterangan ?? $e->predikat ?? '' }}</td>
+                <td>{{ $e['nama'] }}</td>
+                <td>{{ $e['keterangan'] }}</td>
               </tr>
             @endforeach
-            @if ($d['ekskul']->isEmpty())
+            @if (empty($d['ekskul']))
               <tr><td class="tengah">1</td><td></td><td></td></tr>
             @endif
           </tbody>
