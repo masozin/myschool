@@ -5888,6 +5888,167 @@ class KelolaBosController extends Controller
     ]);
   }
 
+  /**
+   * Simpan keterangan grup SIPLah dari klik lencana
+   * SIPLah di BKU: saklar Selesai, nomor VA, dan toko
+   * penerima dalam satu simpan.
+   *
+   * Saklar Selesai berlaku untuk SELURUH grup: status
+   * meta grup ditulis dan penanda selesai semua
+   * penerima grup disamakan dengannya, sehingga status
+   * tampil turunan (semua selesai / sebagian / belum)
+   * selalu mengikuti saklar ini. Memilih toko
+   * menetapkan snapshot penerima jenis toko grup ini
+   * dari induk toko terpilih — snapshot toko yang
+   * sudah ada diperbarui di tempat (tidak digandakan),
+   * penerima orang tidak disentuh; pilihan kosong
+   * melepas snapshot toko. Snapshot baru bernilai
+   * volume 1 x total grup seperti baris bawaan editor
+   * penerima, tanpa potongan pajak (pajak SIPLah
+   * diselesaikan marketplace).
+   *
+   * Wewenang mengikuti pola yang berlaku: status
+   * boleh Admin, Operator Sekolah & Bendahara;
+   * nomor VA dan toko penerima hanya Admin &
+   * Operator Sekolah — untuk Bendahara kedua kunci
+   * itu tidak diterapkan.
+   */
+  public function siplahUbah(Request $request, int $id)
+  {
+    $konteks = $this->konteksGrupPenerima($request, $id);
+    if (!$konteks) {
+      return response()->json(['message' => 'Baris BKU belanja tidak ditemukan di sekolah aktif.'], 404);
+    }
+    ['sekolahId' => $sekolahId, 'kunci' => $kunci, 'grup' => $grupBaris] = $konteks;
+
+    $barisNota = collect($grupBaris)->first(fn($b) => !empty($b->id_kas_nota));
+    $nota = $barisNota
+      ? BosKasNota::where('id_arkas', $barisNota->id_kas_nota)
+        ->where('sekolah_id', $sekolahId)
+        ->where('soft_delete', false)
+        ->first()
+      : null;
+    if (!($nota?->is_beli_di_siplah)) {
+      return response()->json(['message' => 'Grup ini bukan belanja SIPLah.'], 422);
+    }
+
+    $validated = $request->validate([
+      'status' => 'required|in:' . implode(',', BosSpjGrup::STATUS),
+      'nomor_va' => 'nullable|string|max:50',
+      'toko_penerima_id' => 'nullable|integer',
+    ]);
+
+    $bisaTulis = $this->bisaTulisAlias();
+    $selesai = $validated['status'] === 'selesai';
+    $totalGrup = array_sum(array_map(fn($r) => (float) $r->saldo, $grupBaris));
+
+    $indukToko = null;
+    if ($bisaTulis && $request->exists('toko_penerima_id') && !empty($validated['toko_penerima_id'])) {
+      $indukToko = Penerima::where('id', $validated['toko_penerima_id'])
+        ->where('sekolah_id', $sekolahId)
+        ->where('jenis', 'toko')
+        ->first();
+      if (!$indukToko) {
+        return response()->json(['message' => 'Toko penerima tidak ditemukan di daftar toko sekolah ini.'], 422);
+      }
+    }
+
+    $meta = \Illuminate\Support\Facades\DB::transaction(function () use (
+      $request,
+      $validated,
+      $bisaTulis,
+      $selesai,
+      $totalGrup,
+      $indukToko,
+      $sekolahId,
+      $kunci
+    ) {
+      $atribut = ['status' => $validated['status']];
+      if ($bisaTulis && $request->has('nomor_va')) {
+        $nomorVa = trim((string) ($validated['nomor_va'] ?? ''));
+        $atribut['nomor_va'] = $nomorVa === '' ? null : $nomorVa;
+      }
+      $meta = BosSpjGrup::updateOrCreate(
+        ['sekolah_id' => $sekolahId, 'grup_kunci' => $kunci],
+        $atribut
+      );
+
+      if ($bisaTulis && $request->exists('toko_penerima_id')) {
+        $snapshotToko = BosSpjPenerima::where('sekolah_id', $sekolahId)
+          ->where('grup_kunci', $kunci)
+          ->where('jenis', 'toko')
+          ->orderBy('urutan')
+          ->orderBy('id')
+          ->first();
+        if ($indukToko === null) {
+          $snapshotToko?->delete();
+        } elseif ($snapshotToko) {
+          $snapshotToko->update([
+            'penerima_id' => $indukToko->id,
+            'nama' => $indukToko->nama,
+            'npwp' => $indukToko->npwp,
+            'no_rekening' => $indukToko->no_rekening,
+            'nama_bank' => $indukToko->nama_bank,
+          ]);
+        } else {
+          BosSpjPenerima::create([
+            'sekolah_id' => $sekolahId,
+            'grup_kunci' => $kunci,
+            'ptk_id' => null,
+            'penerima_id' => $indukToko->id,
+            'jenis' => 'toko',
+            'nama' => $indukToko->nama,
+            'npwp' => $indukToko->npwp,
+            'no_rekening' => $indukToko->no_rekening,
+            'nama_bank' => $indukToko->nama_bank,
+            'volume' => 1,
+            'satuan' => $totalGrup,
+            'pph_persen' => 0,
+            'ppn_rp' => 0,
+            'pph_rp' => 0,
+            'sspd_rp' => 0,
+            'admin_rp' => 0,
+            'urutan' => $this->urutanBerikutnya($sekolahId, $kunci),
+            'selesai' => $selesai,
+          ]);
+        }
+      }
+
+      // Saklar grup menyamakan penanda selesai semua
+      // penerima grup (termasuk snapshot toko yang baru
+      // ditetapkan di atas).
+      BosSpjPenerima::where('sekolah_id', $sekolahId)
+        ->where('grup_kunci', $kunci)
+        ->update(['selesai' => $selesai]);
+
+      return $meta;
+    });
+
+    $penerimaGrup = BosSpjPenerima::where('sekolah_id', $sekolahId)
+      ->where('grup_kunci', $kunci)
+      ->orderBy('urutan')
+      ->orderBy('id')
+      ->get();
+    $tokoTerpasang = $penerimaGrup->first(fn(BosSpjPenerima $p) => ($p->jenis ?? 'orang') === 'toko');
+    $statusGrup = $this->statusTampilGrup($sekolahId, $kunci);
+
+    return response()->json([
+      'success' => true,
+      'message' => 'Keterangan SIPLah diperbarui.',
+      'status' => $meta->status,
+      'nomor_va' => $meta->nomor_va,
+      'status_tampil' => $statusGrup['status_tampil'],
+      'jumlah_penerima' => $statusGrup['jumlah_penerima'],
+      'jumlah_selesai' => $statusGrup['jumlah_selesai'],
+      'nama_penerima' => $penerimaGrup->pluck('nama')->all(),
+      'toko_penerima' => $tokoTerpasang ? [
+        'id' => $tokoTerpasang->id,
+        'penerima_id' => $tokoTerpasang->penerima_id,
+        'nama' => $tokoTerpasang->nama,
+      ] : null,
+    ]);
+  }
+
   // ── SPJ Grup Manual (gabung / pecah nota) ────────────
   //
   // Pengelompokan manual menimpa pengelompokan bawaan
@@ -6110,6 +6271,32 @@ class KelolaBosController extends Controller
     // selesai penerima bila grup punya penerima.
     $statusGrup = $this->statusTampilGrup($sekolahId, $kunci);
 
+    // Penerima grup untuk modal SIPLah cepat: nama-nama
+    // penerima (menyegarkan kolom Toko/Penerima sesudah
+    // simpan), snapshot toko yang sedang terpasang, dan
+    // daftar induk toko sekolah ini sebagai pilihan.
+    // Daftar toko hanya dikirim untuk grup SIPLah agar
+    // modal isi grup / pecah nota tidak ikut memuatnya.
+    $penerimaGrup = BosSpjPenerima::where('sekolah_id', $sekolahId)
+      ->where('grup_kunci', $kunci)
+      ->orderBy('urutan')
+      ->orderBy('id')
+      ->get();
+    $tokoTerpasang = $penerimaGrup->first(fn(BosSpjPenerima $p) => ($p->jenis ?? 'orang') === 'toko');
+    $siplahGrup = (bool) ($notaGrup?->is_beli_di_siplah ?? false);
+    $daftarToko = $siplahGrup
+      ? Penerima::where('sekolah_id', $sekolahId)
+        ->where('jenis', 'toko')
+        ->orderBy('nama')
+        ->get()
+        ->map(fn(Penerima $p) => [
+          'id' => $p->id,
+          'nama' => $p->nama,
+          'pemilik' => $p->pemilik,
+        ])
+        ->all()
+      : [];
+
     return response()->json([
       'grup' => [
         'kunci' => $kunci,
@@ -6127,6 +6314,14 @@ class KelolaBosController extends Controller
         'status_tampil' => $statusGrup['status_tampil'],
         'jumlah_penerima' => $statusGrup['jumlah_penerima'],
         'jumlah_selesai' => $statusGrup['jumlah_selesai'],
+        'nama_toko_nota' => $notaGrup?->nama_toko,
+        'nama_penerima' => $penerimaGrup->pluck('nama')->all(),
+        'toko_penerima' => $tokoTerpasang ? [
+          'id' => $tokoTerpasang->id,
+          'penerima_id' => $tokoTerpasang->penerima_id,
+          'nama' => $tokoTerpasang->nama,
+        ] : null,
+        'daftar_toko' => $daftarToko,
       ],
       'bisa_tulis' => $this->bisaTulisAlias(),
       'bisa_status' => $this->bisaUbahStatus(),

@@ -589,7 +589,7 @@
                       @if (!empty($b->is_beli_di_siplah))
                         @if ($bisaTulisPenerima || $bisaUbahStatus)
                           <button type="button" class="badge bg-info border-0" data-va-siplah
-                            data-id="{{ $b->id }}" title="{{ $bisaTulisPenerima ? 'Klik untuk mengisi nomor VA' : 'Klik untuk melihat nomor VA' }}">SIPLah</button>
+                            data-id="{{ $b->id }}" title="{{ $bisaTulisPenerima ? 'Klik untuk keterangan SIPLah: nomor VA, toko penerima, status selesai' : 'Klik untuk status selesai dan melihat nomor VA' }}">SIPLah</button>
                         @else
                           <span class="badge bg-info">SIPLah</span>
                         @endif
@@ -612,9 +612,9 @@
                     </div>
                     @if (!empty($b->is_beli_di_siplah))
                       {{-- Grup SIPLah tidak memakai editor penerima:
-                           status diatur lewat modal isi grup (klik
-                           uraian), nomor VA lewat klik lencana
-                           SIPLah atau modal isi grup. --}}
+                           nomor VA, toko penerima, dan saklar
+                           Selesai diatur lewat klik lencana
+                           SIPLah (atau modal isi grup). --}}
                     @else
                       <div class="mt-1">
                         <button type="button" class="btn btn-sm btn-outline-success py-0 px-2"
@@ -749,7 +749,7 @@
                       @if (!empty($b->is_beli_di_siplah))
                         @if ($bisaTulisPenerima || $bisaUbahStatus)
                           <button type="button" class="badge bg-info border-0" data-va-siplah
-                            data-id="{{ $b->id }}" title="{{ $bisaTulisPenerima ? 'Klik untuk mengisi nomor VA' : 'Klik untuk melihat nomor VA' }}">SIPLah</button>
+                            data-id="{{ $b->id }}" title="{{ $bisaTulisPenerima ? 'Klik untuk keterangan SIPLah: nomor VA, toko penerima, status selesai' : 'Klik untuk status selesai dan melihat nomor VA' }}">SIPLah</button>
                         @else
                           <span class="badge bg-info">SIPLah</span>
                         @endif
@@ -772,9 +772,9 @@
                     </div>
                     @if (!empty($b->is_beli_di_siplah))
                       {{-- Baris SIPLah tidak memakai editor penerima:
-                           status diatur lewat modal isi grup (klik
-                           uraian), nomor VA lewat klik lencana
-                           SIPLah atau modal isi grup. --}}
+                           nomor VA, toko penerima, dan saklar
+                           Selesai diatur lewat klik lencana
+                           SIPLah (atau modal isi grup). --}}
                     @else
                       <div class="mt-1">
                         <button type="button" class="btn btn-sm btn-outline-success py-0 px-2"

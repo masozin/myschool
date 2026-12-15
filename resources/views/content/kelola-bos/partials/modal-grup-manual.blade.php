@@ -158,20 +158,20 @@
 </div>
 
 {{--
-  Modal VA SIPLah cepat: dibuka dengan mengklik
-  lencana SIPLah di tabel BKU — peran tulis untuk
-  mengisi nomor VA grup tanpa membuka modal isi
-  grup; Bendahara membukanya dalam mode lihat
-  saja. Status meta grup dibaca segar dari
-  endpoint grup-anggota lalu dikirim apa adanya
-  bersama VA (endpoint meta grup mewajibkan
-  status).
+  Modal keterangan SIPLah cepat: dibuka dengan
+  mengklik lencana SIPLah di tabel BKU — nomor VA,
+  toko penerima, dan saklar Selesai grup dalam satu
+  simpan, tanpa membuka modal isi grup. Peran tulis
+  (Admin / Operator Sekolah) mengisi ketiganya;
+  Bendahara hanya menggerakkan saklar Selesai, VA
+  dan toko tampil lihat saja. Keadaan grup dibaca
+  segar dari endpoint grup-anggota.
 --}}
 <div class="modal fade" id="modal-va-siplah" tabindex="-1">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content">
       <div class="modal-header">
-        <h5 class="modal-title"><i class="ri ri-bank-card-line me-2"></i>Nomor VA SIPLah</h5>
+        <h5 class="modal-title"><i class="ri ri-store-2-line me-2"></i>Keterangan SIPLah</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
       <div class="modal-body">
@@ -184,6 +184,19 @@
         </div>
         <div class="form-text" id="va-siplah-petunjuk">Nomor VA tidak tercatat di data ARKAS — isian manual ini tersimpan
           sebagai keterangan SPJ grup. Kosongkan untuk menghapus nomor VA.</div>
+        <div class="mt-3">
+          <label class="form-label" for="va-siplah-toko">Toko Penerima</label>
+          <select id="va-siplah-toko" class="form-select">
+            <option value="">— Belum dipilih —</option>
+          </select>
+          <div class="form-text" id="va-siplah-toko-petunjuk">Toko terpilih menjadi penerima SPJ grup ini.
+            Kosongkan untuk melepas penerima toko.</div>
+        </div>
+        <div class="form-check form-switch mt-3 mb-0">
+          <input class="form-check-input" type="checkbox" role="switch" id="va-siplah-selesai">
+          <label class="form-check-label" for="va-siplah-selesai">Selesai</label>
+          <div class="form-text">Berlaku untuk seluruh grup ini, termasuk semua penerimanya.</div>
+        </div>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
@@ -785,11 +798,31 @@
     // yang uraiannya diklik (tanpa muat ulang halaman):
     // status menurut status_tampil (Selesai / Selesai
     // Sebagian / Belum Selesai), VA seperti sebelumnya.
-    function segarkanMetaDiBaris(barisId, statusTampil, nomorVa) {
+    function segarkanMetaDiBaris(barisId, statusTampil, nomorVa, namaPenerima) {
       var btn = document.querySelector('[data-grup-anggota][data-id="' + barisId + '"]');
       var tr = btn ? btn.closest('tr') : null;
       var wadah = tr ? tr.querySelector('.meta-grup-baris') : null;
       if (!wadah) return;
+      // Nama penerima (bila dikirim pemanggil, mis.
+      // simpan keterangan SIPLah): kolom Toko/Penerima
+      // menampilkan nama penerima pertama + sisa
+      // jumlahnya, atau nama toko nota bila penerima
+      // sudah tidak ada — sama seperti gambar awal
+      // tabel dan editor penerima.
+      if (Array.isArray(namaPenerima)) {
+        var elNama = tr.querySelector('.nama-tampil-baris');
+        if (elNama) {
+          var namaTokoAsli = elNama.getAttribute('data-nama-toko') || '';
+          if (namaPenerima.length) {
+            elNama.innerHTML = lolosHtml(namaPenerima[0]) +
+              (namaPenerima.length > 1 ?
+                ' <span class="text-muted small">+' + (namaPenerima.length - 1) + ' lainnya</span>' :
+                '');
+          } else {
+            elNama.textContent = namaTokoAsli || '-';
+          }
+        }
+      }
       var lencanaStatus = wadah.querySelector('.lencana-status-grup');
       if (!lencanaStatus) {
         lencanaStatus = document.createElement('span');
@@ -889,47 +922,89 @@
       }
     });
 
-    // VA SIPLah cepat dari lencana SIPLah di tabel:
-    // klik lencana membuka modal VA; keadaan grup
-    // (status meta + VA tersimpan) dibaca segar dari
-    // grup-anggota agar status yang dikirim balik
-    // tidak pernah basi. Peran tulis mengisi VA;
-    // Bendahara (bisa_status tanpa bisa_tulis)
-    // membukanya dalam mode lihat saja.
+    // Keterangan SIPLah cepat dari lencana SIPLah di
+    // tabel: klik lencana membuka modal berisi nomor
+    // VA, pilihan toko penerima, dan saklar Selesai
+    // grup. Keadaan grup dibaca segar dari
+    // grup-anggota. Peran tulis mengisi ketiganya;
+    // Bendahara (bisa_status tanpa bisa_tulis) hanya
+    // menggerakkan saklar Selesai — VA dan toko
+    // tampil lihat saja.
     var vaEditBarisId = null;
-    var vaEditStatus = 'belum';
     var vaBisaTulis = true;
     var vaPetunjukBawaan = $('va-siplah-petunjuk').textContent;
+    var vaTokoPetunjukBawaan = $('va-siplah-toko-petunjuk').textContent;
 
     document.addEventListener('click', async function(e) {
       var btnVa = e.target.closest('[data-va-siplah]');
       if (!btnVa) return;
       vaEditBarisId = parseInt(btnVa.getAttribute('data-id'), 10);
-      vaEditStatus = 'belum';
       vaBisaTulis = true;
       tampilGalat('va-siplah-gagal', '');
       $('va-siplah-info').textContent = 'Memuat…';
       $('va-siplah-input').value = '';
       $('va-siplah-input').readOnly = false;
+      $('va-siplah-toko').innerHTML = '<option value="">— Belum dipilih —</option>';
+      $('va-siplah-toko').disabled = false;
+      $('va-siplah-selesai').checked = false;
+      $('va-siplah-selesai').disabled = false;
       $('va-siplah-simpan').classList.remove('d-none');
       $('va-siplah-petunjuk').textContent = vaPetunjukBawaan;
+      $('va-siplah-toko-petunjuk').textContent = vaTokoPetunjukBawaan;
       bootstrap.Modal.getOrCreateInstance($('modal-va-siplah')).show();
       try {
         var resVa = await kirimGrup(urlDasarGrup + '/' + vaEditBarisId + '/grup-anggota', 'GET');
         var gVa = resVa.grup || {};
         vaEditBarisId = gVa.baris_id || vaEditBarisId;
-        vaEditStatus = gVa.status || 'belum';
         $('va-siplah-input').value = gVa.nomor_va || '';
         $('va-siplah-info').textContent = (gVa.jumlah_baris || 1) + ' baris • total ' +
-          fmtRp(gVa.total || 0);
-        // Mode lihat untuk peran status tanpa tulis
-        // (Bendahara): VA tampil, tidak bisa diubah.
+          fmtRp(gVa.total || 0) +
+          (gVa.nama_toko_nota ? ' • toko pada nota: ' + gVa.nama_toko_nota : '');
+        // Saklar Selesai mengikuti status tampil grup:
+        // menyala hanya bila seluruh grup selesai.
+        $('va-siplah-selesai').checked = (gVa.status_tampil === 'selesai');
+        // Pilihan toko dari daftar induk toko; yang
+        // terpasang terpilih. Bila belum ada snapshot
+        // toko tetapi nama toko nota cocok persis
+        // dengan satu induk toko, induk itu disarankan
+        // terpilih (baru tersimpan saat Simpan).
+        var daftarToko = gVa.daftar_toko || [];
+        var tokoTerpasang = gVa.toko_penerima || null;
+        var terpilih = tokoTerpasang ? String(tokoTerpasang.penerima_id || '') : '';
+        if (!terpilih && gVa.nama_toko_nota) {
+          var cocokNota = daftarToko.filter(function(t) {
+            return (t.nama || '').trim().toLowerCase() ===
+              String(gVa.nama_toko_nota).trim().toLowerCase();
+          });
+          if (cocokNota.length === 1) terpilih = String(cocokNota[0].id);
+        }
+        var opsiToko = '<option value="">— Belum dipilih —</option>';
+        daftarToko.forEach(function(t) {
+          opsiToko += '<option value="' + t.id + '"' +
+            (String(t.id) === terpilih ? ' selected' : '') + '>' +
+            lolosHtml(t.nama || '-') +
+            (t.pemilik ? ' (' + lolosHtml(t.pemilik) + ')' : '') + '</option>';
+        });
+        // Snapshot toko lama yang induknya sudah tidak
+        // ada di daftar tetap ditampilkan sebagai
+        // pilihan terpilih agar tidak hilang diam-diam.
+        if (tokoTerpasang && !terpilih) {
+          opsiToko += '<option value="tersimpan" selected>' + lolosHtml(tokoTerpasang.nama || '-') +
+            ' (tersimpan, tidak ada di daftar toko)</option>';
+        }
+        $('va-siplah-toko').innerHTML = opsiToko;
+        if (!daftarToko.length && !tokoTerpasang) {
+          $('va-siplah-toko-petunjuk').textContent =
+            'Belum ada toko di daftar penerima — tambahkan dulu lewat Daftar Penerima pada baris belanja lain.';
+        }
+        // Mode Bendahara: VA dan toko lihat saja,
+        // saklar Selesai tetap bisa digerakkan.
         vaBisaTulis = !!resVa.bisa_tulis;
         if (!vaBisaTulis) {
           $('va-siplah-input').readOnly = true;
-          $('va-siplah-simpan').classList.add('d-none');
+          $('va-siplah-toko').disabled = true;
           $('va-siplah-petunjuk').textContent =
-            'Mode lihat — nomor VA hanya dapat diisi atau diubah Admin / Operator Sekolah.';
+            'Mode lihat — nomor VA dan toko penerima hanya dapat diisi atau diubah Admin / Operator Sekolah.';
         }
       } catch (errVa) {
         $('va-siplah-info').textContent = '';
@@ -938,20 +1013,44 @@
     });
 
     $('va-siplah-simpan').addEventListener('click', async function() {
-      if (!vaEditBarisId || !vaBisaTulis) return;
+      if (!vaEditBarisId) return;
       var btnSimpanVa = $('va-siplah-simpan');
       tampilGalat('va-siplah-gagal', '');
       btnSimpanVa.disabled = true;
       try {
+        var payloadVa = {
+          status: $('va-siplah-selesai').checked ? 'selesai' : 'belum'
+        };
+        // VA dan toko hanya dikirim peran tulis;
+        // Bendahara mengirim status saja (server pun
+        // mengabaikan kedua kunci itu untuknya).
+        if (vaBisaTulis) {
+          payloadVa.nomor_va = $('va-siplah-input').value.trim() || null;
+          var tokoDipilih = $('va-siplah-toko').value;
+          // 'tersimpan' = snapshot toko lama tanpa
+          // induk: kunci toko tidak dikirim agar
+          // snapshot itu tidak ikut terlepas.
+          if (tokoDipilih !== 'tersimpan') {
+            payloadVa.toko_penerima_id = tokoDipilih ? parseInt(tokoDipilih, 10) : null;
+          }
+        }
         var resSimpanVa = await kirimGrup(
-          urlDasarGrup + '/' + vaEditBarisId + '/penerima-grup', 'PUT', {
-            status: vaEditStatus,
-            nomor_va: $('va-siplah-input').value.trim() || null
-          });
-        segarkanMetaDiBaris(vaEditBarisId, resSimpanVa.status_tampil, resSimpanVa.nomor_va);
+          urlDasarGrup + '/' + vaEditBarisId + '/siplah', 'PUT', payloadVa);
+        segarkanMetaDiBaris(vaEditBarisId, resSimpanVa.status_tampil, resSimpanVa.nomor_va,
+          resSimpanVa.nama_penerima);
         bootstrap.Modal.getOrCreateInstance($('modal-va-siplah')).hide();
+        if (typeof Swal !== 'undefined') {
+          Swal.fire({
+            icon: 'success',
+            title: 'Tersimpan',
+            text: resSimpanVa.message || 'Keterangan SIPLah diperbarui.',
+            timer: 1600,
+            showConfirmButton: false
+          });
+        }
       } catch (errSimpanVa) {
-        tampilGalat('va-siplah-gagal', (errSimpanVa && errSimpanVa.message) || 'Gagal menyimpan nomor VA.');
+        tampilGalat('va-siplah-gagal', (errSimpanVa && errSimpanVa.message) ||
+          'Gagal menyimpan keterangan SIPLah.');
       } finally {
         btnSimpanVa.disabled = false;
       }

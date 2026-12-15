@@ -1382,6 +1382,12 @@ Route::controller(KelolaBosController::class)
     // diterapkan untuknya).
     Route::put('/bku/{id}/penerima-grup', 'penerimaGrupUbah')->name('bku.penerima.grup')
       ->middleware('role:Admin|Operator Sekolah|Bendahara');
+    // Keterangan grup SIPLah dari klik lencana SIPLah:
+    // saklar Selesai + nomor VA + toko penerima satu
+    // simpan. Bendahara ikut boleh memanggil, tetapi
+    // di controller ia dibatasi hanya mengubah status.
+    Route::put('/bku/{id}/siplah', 'siplahUbah')->name('bku.siplah')
+      ->middleware('role:Admin|Operator Sekolah|Bendahara');
     // SPJ Grup Manual — gabung beberapa nota / pecah satu
     // nota menjadi grup SPJ bernama alias (lapisan SPJ,
     // data ARKAS tidak diubah). Isi grup dibaca mengikuti
