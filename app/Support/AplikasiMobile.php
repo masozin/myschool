@@ -75,22 +75,23 @@ class AplikasiMobile
 
   /**
    * Kode QR (data URI PNG) menuju URL unduhan yang sama
-   * dengan tombol, untuk dipindai HP dari layar PC.
-   * Dibuat di server dengan pustaka yang sudah terpasang,
-   * tanpa layanan QR pihak ketiga. null bila gagal dibuat
-   * — kartu tetap tampil dengan tombol unduhnya.
+   * dengan tombol, untuk dipindai HP dari layar PC lewat
+   * modal yang dibuka klik Unduh. Dibuat di server dengan
+   * pustaka yang sudah terpasang, tanpa layanan QR pihak
+   * ketiga. null bila gagal dibuat — klik Unduh di PC tetap
+   * mengunduh langsung seperti di HP.
    */
   public static function qrUnduh(string $url): ?string
   {
     try {
       return Cache::remember(
-        'aplikasi_mobile_qr_' . md5($url),
+        'aplikasi_mobile_qr_besar_' . md5($url),
         now()->addHours(6),
         function () use ($url) {
           $opsi = new QROptions([
             'outputInterface' => QRGdImagePNG::class,
             'eccLevel' => EccLevel::M,
-            'scale' => 5,
+            'scale' => 8,
             'imageTransparent' => false,
             'imageBase64' => true,
           ]);

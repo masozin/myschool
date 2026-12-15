@@ -8,9 +8,7 @@
 @php($kelasKartuMobile = $modeMobile === 'ringkas' ? '' : ($kelasKartu ?? ''))
 @php($urlUnduhMobile = $rilisMobile['url_unduh'] ?? \App\Support\AplikasiMobile::URL_RILIS)
 @php($qrUnduhMobile = \App\Support\AplikasiMobile::qrUnduh($urlUnduhMobile))
-{{-- Tebakan awal dari user-agent agar tampilan tidak berkedip;
-     skrip di bawah menyempurnakannya dengan sentuh + lebar layar. --}}
-@php($hpAwalMobile = (bool) preg_match('/Android|iPhone|iPad|iPod|Mobile/i', (string) request()->userAgent()))
+@php($namaBerkasMobile = basename((string) parse_url($urlUnduhMobile, PHP_URL_PATH)))
 <style>
   .kartu-aplikasi-mobile {
     position: relative;
@@ -119,22 +117,18 @@
     display: block; font-size: 0.8rem; line-height: 1.3;
     color: rgba(255, 255, 255, 0.88);
   }
-  /* Panel QR hanya untuk PC/laptop; di HP tombol unduh langsung. */
-  .kartu-aplikasi-mobile .panel-qr {
-    display: none;
-    flex-direction: column; align-items: center; gap: 0.45rem;
-    padding: 0.7rem 0.8rem;
-    border-radius: 0.9rem;
+  /* Modal QR: muncul saat tombol Unduh diklik dari PC/laptop. */
+  .modal-qr-unduh .kotak-qr {
+    display: inline-block;
+    padding: 0.9rem;
+    border: 1px solid rgba(75, 63, 184, 0.18);
+    border-radius: 1rem;
     background: #fff;
-    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.22);
+    box-shadow: 0 0.5rem 1.25rem rgba(75, 63, 184, 0.14);
   }
-  .kartu-aplikasi-mobile .panel-qr.tampil { display: flex; }
-  .kartu-aplikasi-mobile .panel-qr img {
-    width: 104px; height: 104px; display: block;
-  }
-  .kartu-aplikasi-mobile .panel-qr .keterangan-qr {
-    font-size: 0.72rem; font-weight: 700; line-height: 1.25;
-    text-align: center; color: #4b3fb8; max-width: 118px;
+  .modal-qr-unduh .kotak-qr img {
+    width: 220px; height: 220px; display: block;
+    max-width: 70vw; max-height: 70vw;
   }
   .kartu-aplikasi-mobile-ringkas .tombol-lihat {
     display: inline-flex; align-items: center; gap: 0.15rem;
@@ -191,15 +185,10 @@
         </p>
       </div>
       <a href="{{ $urlUnduhMobile }}"
-        target="_blank" rel="noopener" class="btn btn-unduh btn-lg rounded-pill px-4 flex-shrink-0">
+        target="_blank" rel="noopener"
+        class="btn btn-unduh btn-lg rounded-pill px-4 flex-shrink-0 js-unduh-mobile">
         <i class="ri ri-download-2-line me-1"></i> Unduh untuk Android
       </a>
-      @if ($qrUnduhMobile)
-        <span class="panel-qr flex-shrink-0 {{ $hpAwalMobile ? '' : 'tampil' }}">
-          <img src="{{ $qrUnduhMobile }}" alt="Kode QR unduhan Aplikasi MySchool Mobile">
-          <span class="keterangan-qr">Pindai dengan HP untuk mengunduh</span>
-        </span>
-      @endif
     </div>
 
     <div class="d-flex flex-wrap gap-2 mt-3">
@@ -222,26 +211,85 @@
     </div>
   </div>
 @endif
+@if ($qrUnduhMobile)
+  {{-- Modal QR: dibuka klik Unduh dari PC/laptop, agar APK
+       langsung terunduh di HP yang memindainya. Di HP tombol
+       Unduh tetap mengunduh langsung tanpa modal ini. --}}
+  <div class="modal fade modal-qr-unduh" id="modalQrUnduhMobile" tabindex="-1"
+    aria-labelledby="modalQrUnduhMobileJudul" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0" style="border-radius: 1.1rem;">
+        <div class="modal-body text-center p-4">
+          <button type="button" class="btn-close position-absolute top-0 end-0 m-3"
+            data-bs-dismiss="modal" aria-label="Tutup"></button>
+          <span class="d-inline-flex align-items-center justify-content-center mb-2"
+            style="width: 52px; height: 52px; border-radius: 0.9rem; font-size: 1.5rem; color: #4b3fb8; background: rgba(105, 108, 255, 0.12);">
+            <i class="ri ri-qr-code-line"></i>
+          </span>
+          <h5 class="fw-bold mb-1" id="modalQrUnduhMobileJudul">Unduh Aplikasi MySchool Mobile</h5>
+          <p class="text-muted mb-3">
+            Pindai kode QR ini dengan kamera HP Anda, unduhan aplikasinya
+            langsung mulai di HP tersebut.
+          </p>
+          <span class="kotak-qr">
+            <img src="{{ $qrUnduhMobile }}" alt="Kode QR unduhan Aplikasi MySchool Mobile">
+          </span>
+          @if ($rilisMobile && $rilisMobile['versi'] !== '')
+            <p class="small text-muted mt-3 mb-0">
+              Versi {{ $rilisMobile['versi'] }}@if ($rilisMobile['ukuran_mb']) &bull; {{ number_format($rilisMobile['ukuran_mb'], 1, ',', '.') }} MB @endif
+              @if (str_ends_with(strtolower($namaBerkasMobile), '.apk'))
+                <br>{{ $namaBerkasMobile }}
+              @endif
+            </p>
+          @endif
+          <div class="d-grid gap-2 mt-4">
+            <button type="button" class="btn btn-primary rounded-pill" data-bs-dismiss="modal">
+              <i class="ri ri-smartphone-line me-1"></i> Sudah saya pindai
+            </button>
+            <a href="{{ $urlUnduhMobile }}" target="_blank" rel="noopener" class="small">
+              Tetap unduh di PC ini
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+@endif
 <script>
-  // Panel QR hanya di PC/laptop. Tebakan awal server dari
-  // user-agent disempurnakan di sini: HP mode desktop tetap
-  // terbaca HP dari sentuh kasar + layar sempit, laptop layar
-  // sentuh yang lebar tetap terbaca PC.
+  // Klik Unduh dari PC/laptop membuka modal QR, dari HP
+  // mengunduh langsung. Deteksi gabungan: user-agent mobile,
+  // atau sentuh kasar + layar sempit (HP mode desktop tetap
+  // terbaca HP, laptop layar sentuh yang lebar tetap PC).
+  // Bila QR/modal/bootstrap tidak tersedia, klik dibiarkan
+  // mengunduh langsung agar tidak buntu.
   (function () {
-    function sesuaikanQr() {
+    function apakahHp() {
       var uaHp = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
       var sentuhKasar = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
       var lebar = Math.min(window.innerWidth || 9999, (window.screen && window.screen.width) || 9999);
-      var hp = uaHp || (sentuhKasar && lebar <= 1024);
-      document.querySelectorAll('.kartu-aplikasi-mobile .panel-qr').forEach(function (panel) {
-        panel.classList.toggle('tampil', !hp);
-      });
+      return uaHp || (sentuhKasar && lebar <= 1024);
     }
-    sesuaikanQr();
-    var jeda = null;
-    window.addEventListener('resize', function () {
-      clearTimeout(jeda);
-      jeda = setTimeout(sesuaikanQr, 150);
+    document.querySelectorAll('.kartu-aplikasi-mobile .js-unduh-mobile').forEach(function (tombol) {
+      tombol.addEventListener('click', function (peristiwa) {
+        var modalQr = document.getElementById('modalQrUnduhMobile');
+        if (apakahHp() || !modalQr || typeof bootstrap === 'undefined' || !bootstrap.Modal) {
+          return;
+        }
+        peristiwa.preventDefault();
+        var tampilkanQr = function () {
+          bootstrap.Modal.getOrCreateInstance(modalQr).show();
+        };
+        // Di login kartu berada di dalam modal info: tutup dulu
+        // modal itu, baru tampilkan modal QR sesudahnya.
+        var modalInduk = tombol.closest('.modal');
+        var instansInduk = modalInduk ? bootstrap.Modal.getInstance(modalInduk) : null;
+        if (instansInduk) {
+          modalInduk.addEventListener('hidden.bs.modal', tampilkanQr, { once: true });
+          instansInduk.hide();
+        } else {
+          tampilkanQr();
+        }
+      });
     });
   })();
 </script>
