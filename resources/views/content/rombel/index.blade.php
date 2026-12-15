@@ -188,6 +188,9 @@
         <input type="text" id="search-anggota" class="form-control form-control-sm" style="max-width:220px"
           placeholder="Cari nama siswa...">
         <div class="d-flex gap-2">
+          <button class="btn btn-warning btn-sm d-none" id="btn-pindah-massal">
+            <i class="ri ri-arrow-right-circle-line me-1"></i> Pindah <span id="jumlah-terpilih-pindah">0</span> Terpilih
+          </button>
           <button class="btn btn-danger btn-sm d-none" id="btn-keluarkan-massal">
             <i class="ri ri-user-unfollow-line me-1"></i> Keluarkan <span id="jumlah-terpilih">0</span> Terpilih
           </button>
@@ -335,6 +338,34 @@
           <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
           <button type="button" class="btn btn-primary" id="btn-simpan-anggota">
             <i class="ri ri-save-line me-1"></i> Simpan Terpilih
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {{-- =========================================================== --}}
+  {{-- MODAL: PINDAH ROMBEL (nilai ikut terbawa)                   --}}
+  {{-- =========================================================== --}}
+  <div class="modal fade" id="modal-pindah-rombel" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Pindah Rombel</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <p class="mb-3" id="pindah-ringkasan"></p>
+          <label class="form-label" for="pindah-tujuan">Rombel tujuan</label>
+          <select class="form-select" id="pindah-tujuan"></select>
+          <small class="text-muted d-block mt-2">
+            Nilai rapor semester ini ikut terbawa ke rombel tujuan, tidak hilang.
+          </small>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+          <button type="button" class="btn btn-warning" id="btn-simpan-pindah">
+            <i class="ri ri-arrow-right-circle-line me-1"></i> Pindahkan
           </button>
         </div>
       </div>
@@ -696,8 +727,15 @@
                      title="Detail siswa">
                     <i class="ri ri-eye-line icon-18px"></i>
                   </a>
+                  <button class="btn btn-icon btn-sm btn-text-secondary rounded-pill btn-pindah-anggota"
+                    data-id="${row.id}" data-nama="${escapeHtml(row.siswa.nama_siswa)}"
+                    data-jumlah-nilai="${row.jumlah_nilai || 0}"
+                    title="Pindah rombel (nilai ikut terbawa dan dialihkan ke guru kelas tujuan)">
+                    <i class="ri ri-arrow-right-circle-line icon-18px"></i>
+                  </button>
                   <button class="btn btn-icon btn-sm btn-text-secondary rounded-pill btn-hapus-anggota"
                     data-id="${row.id}" data-nama="${escapeHtml(row.siswa.nama_siswa)}"
+                    data-jumlah-nilai="${row.jumlah_nilai || 0}"
                     title="Keluarkan dari rombel">
                     <i class="ri ri-user-unfollow-line icon-18px"></i>
                   </button>
@@ -719,7 +757,9 @@
       function segarkanTombolMassal() {
         const terpilih = document.querySelectorAll('.check-anggota:checked').length;
         document.getElementById('jumlah-terpilih').textContent = terpilih;
+        document.getElementById('jumlah-terpilih-pindah').textContent = terpilih;
         document.getElementById('btn-keluarkan-massal').classList.toggle('d-none', terpilih === 0);
+        document.getElementById('btn-pindah-massal').classList.toggle('d-none', terpilih === 0);
       }
 
       document.addEventListener('change', function(e) {
@@ -737,9 +777,14 @@
         const ids = [...document.querySelectorAll('.check-anggota:checked')].map(c => c.value);
         if (!ids.length) return;
 
+        const jumlahNilai = allAnggota
+          .filter(r => ids.includes(String(r.id)))
+          .reduce((s, r) => s + (r.jumlah_nilai || 0), 0);
         const konfirmasi = await Swal.fire({
-          title: 'Keluarkan Siswa Terpilih?',
-          text: `${ids.length} siswa akan dikeluarkan dari rombel ini. Catatan keanggotaan mereka di rombel ini akan dihapus.`,
+          title: jumlahNilai ? 'Nilai Rapor Akan Hilang Permanen!' : 'Keluarkan Siswa Terpilih?',
+          text: jumlahNilai ?
+            `${ids.length} siswa terpilih sudah memiliki ${jumlahNilai} nilai rapor semester ini. Mengeluarkannya akan menghapus nilai itu permanen. Bila siswa hanya berpindah kelas, batalkan dan gunakan tombol Pindah agar nilainya ikut terbawa.` :
+            `${ids.length} siswa akan dikeluarkan dari rombel ini. Catatan keanggotaan mereka di rombel ini akan dihapus.`,
           icon: 'warning',
           showCancelButton: true,
           confirmButtonText: 'Ya, Keluarkan!',
@@ -762,7 +807,8 @@
             },
             body: JSON.stringify({
               rombel_id: globalRombelId,
-              anggota_ids: ids
+              anggota_ids: ids,
+              konfirmasi_hapus_nilai: jumlahNilai > 0
             })
           });
           const data = await res.json();
@@ -782,6 +828,101 @@
             title: 'Error',
             text: err.message
           });
+        }
+      });
+
+      // ── Pindah Rombel (nilai ikut terbawa) ───────────────────────────────────
+      let pindahAnggotaIds = [];
+
+      function bukaModalPindah(ids, namaTunggal) {
+        const tujuanLain = allRombel.filter(r => r.id != globalRombelId);
+        if (!tujuanLain.length) {
+          return Swal.fire({
+            icon: 'info',
+            title: 'Tidak Ada Rombel Tujuan',
+            text: 'Belum ada rombel lain pada semester ini untuk tujuan pindah.'
+          });
+        }
+        pindahAnggotaIds = ids;
+        const jumlahNilai = allAnggota
+          .filter(r => ids.includes(String(r.id)))
+          .reduce((s, r) => s + (r.jumlah_nilai || 0), 0);
+        document.getElementById('pindah-ringkasan').textContent =
+          (namaTunggal ? namaTunggal : ids.length + ' siswa terpilih') +
+          ' akan dipindahkan dari rombel ini' +
+          (jumlahNilai ? ' beserta ' + jumlahNilai + ' nilai rapornya, yang dialihkan ke guru kelas tujuan.' : '.');
+        const select = document.getElementById('pindah-tujuan');
+        select.innerHTML = tujuanLain
+          .slice()
+          .sort((a, b) => (a.tingkat - b.tingkat) || a.nama_rombel.localeCompare(b.nama_rombel))
+          .map(r => `<option value="${r.id}">${escapeHtml(r.nama_rombel)} (Tingkat ${r.tingkat})</option>`)
+          .join('');
+        if (window.bootstrap) new bootstrap.Modal(document.getElementById('modal-pindah-rombel')).show();
+      }
+
+      document.getElementById('btn-pindah-massal').addEventListener('click', function() {
+        const ids = [...document.querySelectorAll('.check-anggota:checked')].map(c => c.value);
+        if (ids.length) bukaModalPindah(ids, null);
+      });
+
+      document.getElementById('btn-simpan-pindah').addEventListener('click', async function() {
+        const tujuanId = document.getElementById('pindah-tujuan').value;
+        const tujuanNama = document.getElementById('pindah-tujuan').selectedOptions[0]?.textContent || '';
+        if (!tujuanId || !pindahAnggotaIds.length) return;
+
+        const jumlahNilai = allAnggota
+          .filter(r => pindahAnggotaIds.includes(String(r.id)))
+          .reduce((s, r) => s + (r.jumlah_nilai || 0), 0);
+        const konfirmasi = await Swal.fire({
+          title: 'Pindahkan Siswa?',
+          text: `${pindahAnggotaIds.length} siswa akan dipindahkan ke ${tujuanNama}.` +
+            (jumlahNilai ? ` ${jumlahNilai} nilai rapor ikut terbawa dan dialihkan ke guru kelas tujuan, tidak hilang.` : ''),
+          icon: 'question',
+          showCancelButton: true,
+          confirmButtonText: 'Ya, Pindahkan!',
+          cancelButtonText: 'Batal',
+          customClass: {
+            confirmButton: 'btn btn-warning me-3',
+            cancelButton: 'btn btn-outline-secondary'
+          },
+          buttonsStyling: false
+        });
+        if (!konfirmasi.isConfirmed) return;
+
+        const btn = this;
+        btn.disabled = true;
+        try {
+          const res = await fetch('/anggota-rombel/pindah', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+              Accept: 'application/json'
+            },
+            body: JSON.stringify({
+              rombel_asal_id: globalRombelId,
+              rombel_tujuan_id: tujuanId,
+              anggota_ids: pindahAnggotaIds
+            })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.message || 'Server menjawab ' + res.status + '.');
+          window.bootstrap?.Modal.getInstance(document.getElementById('modal-pindah-rombel'))?.hide();
+          Swal.fire({
+            icon: 'success',
+            title: 'Berhasil',
+            text: data.message
+          });
+          muatAnggota(globalRombelId);
+          loadTabelRombel();
+        } catch (err) {
+          Swal.fire({
+            icon: 'error',
+            title: 'Error',
+            text: err.message
+          });
+        } finally {
+          btn.disabled = false;
         }
       });
 
@@ -1145,12 +1286,21 @@
           }
         }
 
+        // Pindah rombel satu siswa
+        const pindahAnggotaBtn = e.target.closest('.btn-pindah-anggota');
+        if (pindahAnggotaBtn) {
+          bukaModalPindah([pindahAnggotaBtn.dataset.id], pindahAnggotaBtn.dataset.nama);
+        }
+
         // Hapus anggota
         const hapusAnggotaBtn = e.target.closest('.btn-hapus-anggota');
         if (hapusAnggotaBtn) {
+          const jumlahNilai = parseInt(hapusAnggotaBtn.dataset.jumlahNilai || '0', 10);
           const result = await Swal.fire({
-            title: 'Keluarkan Siswa?',
-            html: `${hapusAnggotaBtn.dataset.nama} akan dikeluarkan dari rombel ini. Catatan keanggotaannya di rombel ini akan dihapus.`,
+            title: jumlahNilai ? 'Nilai Rapor Akan Hilang Permanen!' : 'Keluarkan Siswa?',
+            html: jumlahNilai ?
+              `${escapeHtml(hapusAnggotaBtn.dataset.nama)} sudah memiliki ${jumlahNilai} nilai rapor semester ini. Mengeluarkannya akan menghapus nilai itu permanen. Bila siswa hanya berpindah kelas, batalkan dan gunakan tombol Pindah Rombel agar nilainya ikut terbawa.` :
+              `${escapeHtml(hapusAnggotaBtn.dataset.nama)} akan dikeluarkan dari rombel ini. Catatan keanggotaannya di rombel ini akan dihapus.`,
             icon: 'warning',
             showCancelButton: true,
             confirmButtonText: 'Ya, Keluarkan!',
@@ -1171,6 +1321,9 @@
                     'meta[name="csrf-token"]').content,
                   Accept: 'application/json'
                 },
+                body: JSON.stringify({
+                  konfirmasi_hapus_nilai: jumlahNilai > 0
+                })
               });
               const data = await res.json();
               if (res.ok) {

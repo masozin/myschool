@@ -810,6 +810,7 @@ Route::controller(RombelAnggotaController::class)
     Route::get('/{rombel_id}/tersedia', 'listSiswaTersedia')->name('tersedia');
     Route::post('/', 'store')->name('store');
     Route::post('/hapus-massal', 'destroyMassal')->name('hapus-massal');
+    Route::post('/pindah', 'pindah')->name('pindah');
     Route::delete('/{id}', 'destroy')->name('destroy');
   });
 
