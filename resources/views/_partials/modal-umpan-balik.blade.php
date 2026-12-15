@@ -3,7 +3,8 @@
      Sesudah mengisi (baris umpan_balik ada) tidak pernah
      muncul lagi. Ditunda = muncul lagi pada login berikutnya.
      Selain bintang keseluruhan, pengguna menilai fitur yang
-     aktif di sekolahnya (Admin: semua fitur). --}}
+     aktif di sekolahnya (Admin: semua fitur) dan boleh
+     menulis fitur yang diinginkan ada di aplikasi ini. --}}
 @auth
   @php
     $tampilUmpanBalik = !session('umpan_balik_ditampilkan')
@@ -93,10 +94,18 @@
               </div>
             @endif
 
-            <div class="mb-1">
+            <div class="mb-3">
               <label class="form-label" for="umpanBalikTeks">Kritik / saran</label>
               <textarea class="form-control" id="umpanBalikTeks" rows="4" maxlength="2000"
                 placeholder="Tulis kritik atau saran Anda di sini (boleh dikosongkan)"></textarea>
+            </div>
+
+            <div class="mb-1">
+              <label class="form-label" for="umpanBalikFiturDiinginkan">
+                Fitur apa yang ingin Bapak/Ibu ada di aplikasi ini?
+              </label>
+              <textarea class="form-control" id="umpanBalikFiturDiinginkan" rows="3" maxlength="2000"
+                placeholder="Contoh: pengingat jadwal piket, cetak kartu siswa, laporan kehadiran orang tua (boleh dikosongkan)"></textarea>
             </div>
             <div class="alert alert-danger d-none mt-3 mb-0" id="umpanBalikGalat" role="alert"></div>
           </div>
@@ -214,6 +223,7 @@
               body: JSON.stringify({
                 penilaian: penilaian > 0 ? penilaian : null,
                 kritik_saran: document.getElementById('umpanBalikTeks').value,
+                fitur_diinginkan: document.getElementById('umpanBalikFiturDiinginkan').value,
                 fitur: penilaianFitur
               })
             });

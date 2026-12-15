@@ -78,6 +78,7 @@
             <th>Sekolah</th>
             <th>Penilaian</th>
             <th style="min-width: 280px;">Kritik / Saran</th>
+            <th style="min-width: 280px;">Fitur yang Diinginkan</th>
             <th>Tanggal</th>
           </tr>
         </thead>
@@ -104,11 +105,12 @@
                 @endif
               </td>
               <td class="text-wrap">{{ $umpanBalik->kritik_saran ?: '-' }}</td>
+              <td class="text-wrap">{{ $umpanBalik->fitur_diinginkan ?: '-' }}</td>
               <td>{{ $umpanBalik->created_at->format('d/m/Y H:i') }}</td>
             </tr>
           @empty
             <tr>
-              <td colspan="5" class="text-center text-body-secondary py-4">
+              <td colspan="6" class="text-center text-body-secondary py-4">
                 Belum ada umpan balik yang masuk.
               </td>
             </tr>

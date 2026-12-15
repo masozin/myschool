@@ -20,6 +20,7 @@ class UmpanBalik extends Model
     'sekolah_id',
     'penilaian',
     'kritik_saran',
+    'fitur_diinginkan',
   ];
 
   protected $casts = [

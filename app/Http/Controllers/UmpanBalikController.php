@@ -19,8 +19,10 @@ use Illuminate\View\View;
  * login selama pengguna belum pernah mengisi; satu baris
  * per pengguna, kiriman ulang memperbarui baris yang sama.
  * Selain bintang keseluruhan dan kritik/saran, pengguna
- * menilai fitur yang aktif di sekolahnya (umpan_balik_fitur);
- * minimal bintang keseluruhan atau satu penilaian fitur.
+ * menilai fitur yang aktif di sekolahnya (umpan_balik_fitur)
+ * dan boleh menulis fitur yang diinginkan ada di aplikasi
+ * (fitur_diinginkan, boleh kosong); minimal bintang
+ * keseluruhan atau satu penilaian fitur.
  * index(): daftar umpan balik + ringkasan per fitur, Admin.
  */
 class UmpanBalikController extends Controller
@@ -30,12 +32,14 @@ class UmpanBalikController extends Controller
     $data = $request->validate([
       'penilaian' => ['nullable', 'integer', 'min:1', 'max:5'],
       'kritik_saran' => ['nullable', 'string', 'max:2000'],
+      'fitur_diinginkan' => ['nullable', 'string', 'max:2000'],
       'fitur' => ['nullable', 'array'],
       'fitur.*' => ['integer', 'min:1', 'max:5'],
     ], [
       'penilaian.min' => 'Penilaian bintang tidak valid.',
       'penilaian.max' => 'Penilaian bintang tidak valid.',
       'kritik_saran.max' => 'Kritik/saran maksimal 2000 karakter.',
+      'fitur_diinginkan.max' => 'Fitur yang diinginkan maksimal 2000 karakter.',
       'fitur.*.min' => 'Penilaian fitur tidak valid.',
       'fitur.*.max' => 'Penilaian fitur tidak valid.',
     ]);
@@ -56,15 +60,24 @@ class UmpanBalikController extends Controller
     $user = $request->user();
 
     DB::transaction(function () use ($user, $data, $penilaianFitur) {
+      $nilai = [
+        'sekolah_id' => $user->ptk->sekolah_id ?? null,
+        'penilaian' => $data['penilaian'] ?? null,
+        'kritik_saran' => filled($data['kritik_saran'] ?? null)
+          ? trim($data['kritik_saran'])
+          : null,
+      ];
+      // Kolom fitur_diinginkan menyusul lewat migrasi;
+      // sebelum migrasinya jalan, kiriman tetap diterima.
+      if (Schema::hasColumn('umpan_balik', 'fitur_diinginkan')) {
+        $nilai['fitur_diinginkan'] = filled($data['fitur_diinginkan'] ?? null)
+          ? trim($data['fitur_diinginkan'])
+          : null;
+      }
+
       $umpanBalik = UmpanBalik::updateOrCreate(
         ['user_id' => $user->id],
-        [
-          'sekolah_id' => $user->ptk->sekolah_id ?? null,
-          'penilaian' => $data['penilaian'] ?? null,
-          'kritik_saran' => filled($data['kritik_saran'] ?? null)
-            ? trim($data['kritik_saran'])
-            : null,
-        ]
+        $nilai
       );
 
       if (Schema::hasTable('umpan_balik_fitur')) {
