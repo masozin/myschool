@@ -835,14 +835,11 @@
       let pindahAnggotaIds = [];
 
       function bukaModalPindah(ids, namaTunggal) {
-        const tujuanLain = allRombel.filter(r => r.id != globalRombelId);
-        if (!tujuanLain.length) {
-          return Swal.fire({
-            icon: 'info',
-            title: 'Tidak Ada Rombel Tujuan',
-            text: 'Belum ada rombel lain pada semester ini untuk tujuan pindah.'
-          });
-        }
+        // Tujuan hanya rombel lain yang tingkatnya sama dengan
+        // rombel asal (semester + sekolah sama dari daftar ini)
+        const asal = allRombel.find(r => r.id == globalRombelId);
+        const tujuanLain = allRombel.filter(r => r.id != globalRombelId &&
+          asal && Number(r.tingkat) === Number(asal.tingkat));
         pindahAnggotaIds = ids;
         const jumlahNilai = allAnggota
           .filter(r => ids.includes(String(r.id)))
@@ -852,11 +849,20 @@
           ' akan dipindahkan dari rombel ini' +
           (jumlahNilai ? ' beserta ' + jumlahNilai + ' nilai rapornya, yang dialihkan ke guru kelas tujuan.' : '.');
         const select = document.getElementById('pindah-tujuan');
-        select.innerHTML = tujuanLain
-          .slice()
-          .sort((a, b) => (a.tingkat - b.tingkat) || a.nama_rombel.localeCompare(b.nama_rombel))
-          .map(r => `<option value="${r.id}">${escapeHtml(r.nama_rombel)} (Tingkat ${r.tingkat})</option>`)
-          .join('');
+        const btnPindah = document.getElementById('btn-simpan-pindah');
+        if (!tujuanLain.length) {
+          select.innerHTML = '<option value="">Tidak ada rombel tujuan setingkat yang tersedia</option>';
+          select.disabled = true;
+          btnPindah.disabled = true;
+        } else {
+          select.disabled = false;
+          btnPindah.disabled = false;
+          select.innerHTML = tujuanLain
+            .slice()
+            .sort((a, b) => a.nama_rombel.localeCompare(b.nama_rombel))
+            .map(r => `<option value="${r.id}">${escapeHtml(r.nama_rombel)} (Tingkat ${r.tingkat})</option>`)
+            .join('');
+        }
         if (window.bootstrap) new bootstrap.Modal(document.getElementById('modal-pindah-rombel')).show();
       }
 

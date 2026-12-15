@@ -324,6 +324,14 @@ class RombelAnggotaController extends Controller
       ], 422);
     }
 
+    // Tujuan wajib tingkat yang sama: pindah rombel adalah
+    // pindah kelas sejajar, bukan naik/tinggal tingkat
+    if ((int) $tujuan->tingkat !== (int) $asal->tingkat) {
+      return response()->json([
+        'message' => 'Rombel tujuan harus tingkat yang sama dengan rombel asal (tingkat ' . $asal->tingkat . ').'
+      ], 422);
+    }
+
     $anggota = RombelAnggota::where('rombel_id', $asal->id)
       ->whereIn('id', $request->anggota_ids)
       ->get();
