@@ -263,6 +263,7 @@ class SiswaImport implements ToCollection, SkipsEmptyRows, WithMultipleSheets
       'tempat_lahir'   => $val('tempat_lahir'),
       'tgl_lahir'      => $this->parseDate($row['tgl_lahir'] ?? ''),
       'agama'          => $agama,
+      'pendidikan_sebelumnya' => $val('pendidikan_sebelumnya'),
       'alamat'         => $val('alamat'),
       'disabilitas'    => $val('disabilitas') ?? 'Tidak ada',
       'nama_ayah'      => $val('nama_ayah'),
@@ -278,6 +279,7 @@ class SiswaImport implements ToCollection, SkipsEmptyRows, WithMultipleSheets
       'nik_wali'       => $nikWali,
       'tahun_wali'     => $tahunWali,
       'pekerjaan_wali' => $pekerjaanWali,
+      'alamat_wali'    => $val('alamat_wali'),
       'no_hp_wali'     => $noHpWali,
       'status'         => 'aktif',
     ]);

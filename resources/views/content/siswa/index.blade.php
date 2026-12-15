@@ -319,6 +319,22 @@
                         <label for="disabilitas">Disabilitas</label>
                       </div>
                     </div>
+                    <div class="col-sm-6 form-control-validation">
+                      <div class="form-floating form-floating-outline">
+                        <input type="text" name="pendidikan_sebelumnya" id="pendidikan_sebelumnya"
+                          class="form-control" list="pilihan-pendidikan-sebelumnya"
+                          placeholder="TK" maxlength="100" />
+                        <label for="pendidikan_sebelumnya">Pendidikan Sebelumnya</label>
+                        <datalist id="pilihan-pendidikan-sebelumnya">
+                          <option value="TK"></option>
+                          <option value="RA"></option>
+                          <option value="PAUD"></option>
+                          <option value="KB"></option>
+                          <option value="TPA"></option>
+                          <option value="Tidak sekolah"></option>
+                        </datalist>
+                      </div>
+                    </div>
 
                     {{-- Foto --}}
                     <div class="col-12 d-flex justify-content-center mb-2">
@@ -465,6 +481,13 @@
                         <input type="text" name="pekerjaan_wali" id="pekerjaan_wali" class="form-control"
                           placeholder="Pekerjaan" />
                         <label for="pekerjaan_wali">Pekerjaan Wali</label>
+                      </div>
+                    </div>
+                    <div class="col-12 form-control-validation">
+                      <div class="form-floating form-floating-outline">
+                        <input type="text" name="alamat_wali" id="alamat_wali" class="form-control"
+                          placeholder="Alamat wali" />
+                        <label for="alamat_wali">Alamat Wali</label>
                       </div>
                     </div>
                   </div>
@@ -1329,6 +1352,8 @@
             formTambahSiswa.querySelector('[name="village_id"]').value = data.village_id ?? '';
             document.getElementById('alamat-siswa-terpilih').textContent = res.alamat_wilayah || 'Belum dipilih';
             formTambahSiswa.querySelector('[name="disabilitas"]').value = data.disabilitas ?? '';
+            formTambahSiswa.querySelector('[name="pendidikan_sebelumnya"]').value = data.pendidikan_sebelumnya ?? '';
+            formTambahSiswa.querySelector('[name="alamat_wali"]').value = data.alamat_wali ?? '';
 
             // Step 2 – Orang tua
             formTambahSiswa.querySelector('[name="nama_ayah"]').value = data.nama_ayah ?? '';

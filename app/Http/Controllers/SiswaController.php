@@ -312,6 +312,8 @@ class SiswaController extends Controller
       'tgl_lahir'      => 'required|date',
       'nik'            => 'nullable|digits:16|unique:tabel_siswa,nik',
       'agama'          => 'required|string',
+      'pendidikan_sebelumnya' => 'nullable|string|max:100',
+      'alamat_wali'    => 'nullable|string',
       'alamat'         => 'nullable|string',
       'province_id'    => 'nullable|string|max:2',
       'regency_id'     => 'nullable|string|max:5',
@@ -348,18 +350,21 @@ class SiswaController extends Controller
       $nik_wali = $request->nik_ayah;
       $tahun_wali = $request->tahun_ayah;
       $pekerjaan_wali = $request->pekerjaan_ayah;
+      $alamat_wali = $request->alamat;
       $no_hp_wali = $request->no_hp;
     } elseif ($wali_status === 'ibu') {
       $nama_wali = $request->nama_ibu;
       $nik_wali = $request->nik_ibu;
       $tahun_wali = $request->tahun_ibu;
       $pekerjaan_wali = $request->pekerjaan_ibu;
+      $alamat_wali = $request->alamat;
       $no_hp_wali = $request->no_hp;
     } else {
       $nama_wali = $request->nama_wali;
       $nik_wali = $request->nik_wali;
       $tahun_wali = $request->tahun_wali;
       $pekerjaan_wali = $request->pekerjaan_wali;
+      $alamat_wali = $request->alamat_wali;
       $no_hp_wali = $request->no_hp;
     }
 
@@ -378,6 +383,7 @@ class SiswaController extends Controller
         'tgl_lahir'      => $request->tgl_lahir,
         'nik'            => $request->nik,
         'agama'          => $request->agama,
+        'pendidikan_sebelumnya' => $request->pendidikan_sebelumnya,
         'alamat'         => $request->alamat,
         'province_id'    => $request->province_id,
         'regency_id'     => $request->regency_id,
@@ -396,6 +402,7 @@ class SiswaController extends Controller
         'tahun_wali'      => $tahun_wali,
         'nik_wali'        => $nik_wali,
         'pekerjaan_wali'  => $pekerjaan_wali,
+        'alamat_wali'     => $alamat_wali,
         'no_hp_wali'      => $no_hp_wali,
         'photo'           => $photoPath,
         'status'          => 'aktif',
@@ -517,6 +524,8 @@ class SiswaController extends Controller
       'tgl_lahir'     => 'required|date',
       'nik'           => 'nullable|digits:16|unique:tabel_siswa,nik,' . $id,
       'agama'         => 'required|string',
+      'pendidikan_sebelumnya' => 'nullable|string|max:100',
+      'alamat_wali'   => 'nullable|string',
       'alamat'        => 'nullable|string',
       'province_id'   => 'nullable|string|max:2',
       'regency_id'    => 'nullable|string|max:5',
@@ -561,18 +570,21 @@ class SiswaController extends Controller
       $nik_wali = $request->nik_ayah;
       $tahun_wali = $request->tahun_ayah;
       $pekerjaan_wali = $request->pekerjaan_ayah;
+      $alamat_wali = $request->alamat;
       $no_hp_wali = $request->no_hp;
     } elseif ($wali_status === 'ibu') {
       $nama_wali = $request->nama_ibu;
       $nik_wali = $request->nik_ibu;
       $tahun_wali = $request->tahun_ibu;
       $pekerjaan_wali = $request->pekerjaan_ibu;
+      $alamat_wali = $request->alamat;
       $no_hp_wali = $request->no_hp;
     } else {
       $nama_wali = $request->nama_wali;
       $nik_wali = $request->nik_wali;
       $tahun_wali = $request->tahun_wali;
       $pekerjaan_wali = $request->pekerjaan_wali;
+      $alamat_wali = $request->alamat_wali;
       $no_hp_wali = $request->no_hp;
     }
 
@@ -588,6 +600,7 @@ class SiswaController extends Controller
         'tgl_lahir'      => $request->tgl_lahir,
         'nik'            => $request->nik,
         'agama'          => $request->agama,
+        'pendidikan_sebelumnya' => $request->pendidikan_sebelumnya,
         'alamat'         => $request->alamat,
         'province_id'    => $request->province_id,
         'regency_id'     => $request->regency_id,
@@ -606,6 +619,7 @@ class SiswaController extends Controller
         'tahun_wali'      => $tahun_wali,
         'nik_wali'        => $nik_wali,
         'pekerjaan_wali'  => $pekerjaan_wali,
+        'alamat_wali'     => $alamat_wali,
         'no_hp_wali'      => $no_hp_wali,
         'photo'           => $photoPath,
       ]);

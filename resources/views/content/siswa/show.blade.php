@@ -116,6 +116,10 @@
                 <td>{{ $siswa->agama ?? '-' }}</td>
               </tr>
               <tr>
+                <td class="text-muted ps-3">Pendidikan Sebelumnya</td>
+                <td>{{ $siswa->pendidikan_sebelumnya ?? '-' }}</td>
+              </tr>
+              <tr>
                 <td class="text-muted ps-3">Kewarganegaraan</td>
                 <td>{{ $siswa->kewarganegaraan ?? '-' }}</td>
               </tr>
@@ -186,6 +190,14 @@
               <tr>
                 <td class="text-muted ps-3">Nama</td>
                 <td>{{ $siswa->nama_wali ?? '-' }}</td>
+              </tr>
+              <tr>
+                <td class="text-muted ps-3">Pekerjaan</td>
+                <td>{{ $siswa->pekerjaan_wali ?? '-' }}</td>
+              </tr>
+              <tr>
+                <td class="text-muted ps-3">Alamat</td>
+                <td>{{ $siswa->alamat_wali ?? '-' }}</td>
               </tr>
               <tr>
                 <td class="text-muted ps-3">Telepon</td>

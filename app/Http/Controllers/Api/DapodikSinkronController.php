@@ -1056,6 +1056,7 @@ class DapodikSinkronController extends Controller
       'tempat_lahir'   => $this->ambil($pd, ['tempat_lahir']),
       'tgl_lahir'      => $this->tanggalPd($this->ambil($pd, ['tanggal_lahir'])),
       'agama'          => $this->agamaPd($pd),
+      'pendidikan_sebelumnya' => $this->ambil($pd, ['pendidikan_sebelumnya']),
       'alamat'         => $alamat,
       'disabilitas'    => $this->kebutuhanKhususPd($this->ambil($pd, ['kebutuhan_khusus'])),
       'no_hp'          => $this->ambil($pd, ['nomor_hp', 'hp', 'telepon', 'nomor_telepon', 'no_hp']),
@@ -1071,6 +1072,7 @@ class DapodikSinkronController extends Controller
       'nik_wali'       => $this->ambil($pd, ['nik_wali']),
       'tahun_wali'     => $this->tahunPd($this->ambil($pd, ['tahun_lahir_wali'])),
       'pekerjaan_wali' => $this->pekerjaanPd($this->ambil($pd, ['pekerjaan_wali'])),
+      'alamat_wali'    => $this->ambil($pd, ['alamat_wali']),
     ];
   }
 

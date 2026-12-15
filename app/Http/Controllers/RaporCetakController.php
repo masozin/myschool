@@ -375,11 +375,11 @@ class RaporCetakController extends Controller
 
   /**
    * Data halaman sampul & Identitas Peserta Didik (contoh
-   * foto pemilik 2026-12-15). Yang belum ada kolomnya tampil
-   * strip, tidak dikarang: pendidikan sebelumnya memakai
-   * sekolah_asal registrasi awal bila terisi, alamat wali
-   * belum ada kolomnya. Alamat orang tua terurai dari
-   * wilayah alamat siswa (satu-satunya alamat yang
+   * foto pemilik 2026-12-15). Pendidikan sebelumnya dari
+   * kolomnya sendiri, cadangan sekolah_asal registrasi
+   * awal bila kosong; alamat wali dari kolomnya. Alamat
+   * orang tua terurai dari wilayah alamat siswa
+   * (satu-satunya alamat yang
    * tersimpan); wali yang sama dengan ayah/ibu dianggap
    * tidak ada wali tersendiri, tampil strip seperti contoh.
    */
@@ -449,7 +449,7 @@ class RaporCetakController extends Controller
       'tempatTanggalLahir' => $tempatTanggalLahir,
       'jenisKelamin' => $siswa?->jenis_kelamin === 'L' ? 'Laki-laki' : ($siswa?->jenis_kelamin === 'P' ? 'Perempuan' : '-'),
       'agama' => $this->teksAtauStrip($siswa?->agama),
-      'pendidikanSebelumnya' => $this->teksAtauStrip($registrasiAwal?->sekolah_asal),
+      'pendidikanSebelumnya' => $this->teksAtauStrip($siswa?->pendidikan_sebelumnya ?: $registrasiAwal?->sekolah_asal),
       'alamat' => $alamat !== '' ? $alamat : '-',
       'namaAyah' => $this->teksAtauStrip($siswa?->nama_ayah),
       'pekerjaanAyah' => $this->teksAtauStrip($siswa?->pekerjaan_ayah),
@@ -462,7 +462,7 @@ class RaporCetakController extends Controller
       'alamatProvinsi' => $this->teksAtauStrip($siswa?->province ? KopSekolah::judulNamaPublik($siswa->province->name) : null),
       'namaWali' => $waliTersendiri ? $namaWali : '-',
       'pekerjaanWali' => $waliTersendiri ? $this->teksAtauStrip($siswa?->pekerjaan_wali) : '-',
-      'alamatWali' => '-',
+      'alamatWali' => $waliTersendiri ? $this->teksAtauStrip($siswa?->alamat_wali) : '-',
       'noHp' => $this->teksAtauStrip($siswa?->no_hp),
       'foto' => $this->fotoSiswa($siswa),
       'tempatTanggalTandaTangan' => $tempatTanggalTandaTangan !== '' ? $tempatTanggalTandaTangan : '-',
