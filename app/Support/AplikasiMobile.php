@@ -2,6 +2,10 @@
 
 namespace App\Support;
 
+use chillerlan\QRCode\Common\EccLevel;
+use chillerlan\QRCode\Output\QRGdImagePNG;
+use chillerlan\QRCode\QRCode;
+use chillerlan\QRCode\QROptions;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Throwable;
@@ -67,5 +71,35 @@ class AplikasiMobile
     );
 
     return $data;
+  }
+
+  /**
+   * Kode QR (data URI PNG) menuju URL unduhan yang sama
+   * dengan tombol, untuk dipindai HP dari layar PC.
+   * Dibuat di server dengan pustaka yang sudah terpasang,
+   * tanpa layanan QR pihak ketiga. null bila gagal dibuat
+   * — kartu tetap tampil dengan tombol unduhnya.
+   */
+  public static function qrUnduh(string $url): ?string
+  {
+    try {
+      return Cache::remember(
+        'aplikasi_mobile_qr_' . md5($url),
+        now()->addHours(6),
+        function () use ($url) {
+          $opsi = new QROptions([
+            'outputInterface' => QRGdImagePNG::class,
+            'eccLevel' => EccLevel::M,
+            'scale' => 5,
+            'imageTransparent' => false,
+            'imageBase64' => true,
+          ]);
+
+          return (new QRCode($opsi))->render($url);
+        }
+      );
+    } catch (Throwable) {
+      return null;
+    }
   }
 }

@@ -6,6 +6,11 @@
 @php($rilisMobile = \App\Support\AplikasiMobile::rilisTerbaru())
 @php($modeMobile = $mode ?? 'lengkap')
 @php($kelasKartuMobile = $modeMobile === 'ringkas' ? '' : ($kelasKartu ?? ''))
+@php($urlUnduhMobile = $rilisMobile['url_unduh'] ?? \App\Support\AplikasiMobile::URL_RILIS)
+@php($qrUnduhMobile = \App\Support\AplikasiMobile::qrUnduh($urlUnduhMobile))
+{{-- Tebakan awal dari user-agent agar tampilan tidak berkedip;
+     skrip di bawah menyempurnakannya dengan sentuh + lebar layar. --}}
+@php($hpAwalMobile = (bool) preg_match('/Android|iPhone|iPad|iPod|Mobile/i', (string) request()->userAgent()))
 <style>
   .kartu-aplikasi-mobile {
     position: relative;
@@ -114,6 +119,23 @@
     display: block; font-size: 0.8rem; line-height: 1.3;
     color: rgba(255, 255, 255, 0.88);
   }
+  /* Panel QR hanya untuk PC/laptop; di HP tombol unduh langsung. */
+  .kartu-aplikasi-mobile .panel-qr {
+    display: none;
+    flex-direction: column; align-items: center; gap: 0.45rem;
+    padding: 0.7rem 0.8rem;
+    border-radius: 0.9rem;
+    background: #fff;
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.22);
+  }
+  .kartu-aplikasi-mobile .panel-qr.tampil { display: flex; }
+  .kartu-aplikasi-mobile .panel-qr img {
+    width: 104px; height: 104px; display: block;
+  }
+  .kartu-aplikasi-mobile .panel-qr .keterangan-qr {
+    font-size: 0.72rem; font-weight: 700; line-height: 1.25;
+    text-align: center; color: #4b3fb8; max-width: 118px;
+  }
   .kartu-aplikasi-mobile-ringkas .tombol-lihat {
     display: inline-flex; align-items: center; gap: 0.15rem;
     padding: 0.32rem 0.7rem;
@@ -168,10 +190,16 @@
           Semua keperluan guru dalam genggaman, langsung dari HP Android.
         </p>
       </div>
-      <a href="{{ $rilisMobile['url_unduh'] ?? \App\Support\AplikasiMobile::URL_RILIS }}"
+      <a href="{{ $urlUnduhMobile }}"
         target="_blank" rel="noopener" class="btn btn-unduh btn-lg rounded-pill px-4 flex-shrink-0">
         <i class="ri ri-download-2-line me-1"></i> Unduh untuk Android
       </a>
+      @if ($qrUnduhMobile)
+        <span class="panel-qr flex-shrink-0 {{ $hpAwalMobile ? '' : 'tampil' }}">
+          <img src="{{ $qrUnduhMobile }}" alt="Kode QR unduhan Aplikasi MySchool Mobile">
+          <span class="keterangan-qr">Pindai dengan HP untuk mengunduh</span>
+        </span>
+      @endif
     </div>
 
     <div class="d-flex flex-wrap gap-2 mt-3">
@@ -194,3 +222,26 @@
     </div>
   </div>
 @endif
+<script>
+  // Panel QR hanya di PC/laptop. Tebakan awal server dari
+  // user-agent disempurnakan di sini: HP mode desktop tetap
+  // terbaca HP dari sentuh kasar + layar sempit, laptop layar
+  // sentuh yang lebar tetap terbaca PC.
+  (function () {
+    function sesuaikanQr() {
+      var uaHp = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+      var sentuhKasar = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+      var lebar = Math.min(window.innerWidth || 9999, (window.screen && window.screen.width) || 9999);
+      var hp = uaHp || (sentuhKasar && lebar <= 1024);
+      document.querySelectorAll('.kartu-aplikasi-mobile .panel-qr').forEach(function (panel) {
+        panel.classList.toggle('tampil', !hp);
+      });
+    }
+    sesuaikanQr();
+    var jeda = null;
+    window.addEventListener('resize', function () {
+      clearTimeout(jeda);
+      jeda = setTimeout(sesuaikanQr, 150);
+    });
+  })();
+</script>
