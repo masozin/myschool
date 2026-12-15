@@ -13,7 +13,5 @@
               ? 'layouts.blankLayout'
               : ($configData['layout'] === 'front'
                   ? 'layouts.layoutFront'
-                  : ($configData['layout'] === 'learning'
-                      ? 'layouts.learningLayout'
-                      : 'layouts.contentNavbarLayout'))))
+                  : 'layouts.contentNavbarLayout')))
 @endisset

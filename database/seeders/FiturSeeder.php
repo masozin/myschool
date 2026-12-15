@@ -20,7 +20,6 @@ class FiturSeeder extends Seeder
       ['kode' => 'skl',             'nama' => 'SKL',                 'deskripsi' => ''],
       ['kode' => 'skhu',            'nama' => 'SKHU',                'deskripsi' => ''],
       ['kode' => 'dh-siswa',        'nama' => 'Daftar Hadir Siswa',  'deskripsi' => 'Lembah daftar hadir siswa'],
-      ['kode' => 'elearning',       'nama' => 'E-Learning',          'deskripsi' => ''],
       ['kode' => 'modul-ajar',      'nama' => 'Modul Ajar',          'deskripsi' => ''],
       ['kode' => 'presensi',        'nama' => 'Presensi Siswa',      'deskripsi' => ''],
       ['kode' => 'sistem-point',    'nama' => 'Sistem Point',        'deskripsi' => 'Sistem point siswa'],

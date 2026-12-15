@@ -14,10 +14,7 @@ use App\Http\Controllers\KelolaBosController;
 use App\Http\Controllers\KalenderPendidikanController;
 use App\Http\Controllers\KartuPelajarController;
 use App\Http\Controllers\KartuUjianController;
-use App\Http\Controllers\LearningController;
 use App\Http\Controllers\LearningModuleController;
-use App\Http\Controllers\LearningQuizController;
-use App\Http\Controllers\LearningTopicController;
 use App\Http\Controllers\MapelMappingController;
 use App\Http\Controllers\MapelDapodikController;
 use App\Http\Controllers\RaporCetakController;
@@ -1048,50 +1045,6 @@ Route::controller(SkhuController::class)
     Route::post('/kunci', 'kunci')->name('skhu.kunci');
   });
 
-
-
-/*
-|--------------------------------------------------------------------------
-| E-LEARNING
-| (fitur: elearning [asumsi mencakup semua rute di bawah, lihat catatan])
-|--------------------------------------------------------------------------
-*/
-Route::middleware(['fitur:elearning'])->group(function () {
-
-  Route::get('/learning/demo-pernapasan', function () {
-    return view('learning.demo-pernapasan');
-  })->name('learnings.demo-pernapasan');
-
-  // Player Pembelajaran Dinamis berdasarkan ID Topic
-  Route::get('/learning/topic/{id}', [LearningController::class, 'showTopic'])->name('learning.topic.show');
-
-  // Manajemen Topik/Modul Ajar
-  Route::controller(LearningTopicController::class)->group(function () {
-    Route::get('/learning/topics/create', 'create')->name('learning.topics.create');
-    Route::get('/learning/topics', 'index')->name('learning.topics.index');
-    Route::get('/learning/topics/{topic}/edit', 'edit')->name('learning.topics.edit');
-    Route::put('/learning/topics/{topic}', 'updateInfo')->name('learning.topics.updateInfo');
-    Route::delete('/learning/topics/{topic}', 'destroy')->name('learning.topics.destroy');
-    Route::get('/learning/mapel-by-kelas/{kelas}', 'mapelByKelas')->name('learning.mapelByKelas');
-
-    // Simpan info modul dulu sebagai draft (langkah 1)
-    Route::post('/learning/topics/draft', 'storeDraft')->name('learning.topics.storeDraft');
-
-    // CRUD 1 slide (dipakai berulang selama user nambah/edit/hapus slide)
-    Route::post('/learning/topics/{topic}/slides', 'storeSlide')->name('learning.topics.slides.store');
-    Route::put('/learning/topics/{topic}/slides/{slide}', 'updateSlide')->name('learning.topics.slides.update');
-    Route::delete('/learning/topics/{topic}/slides/{slide}', 'destroySlide')->name('learning.topics.slides.destroy');
-
-    // Finalisasi: draft -> published
-    Route::post('/learning/topics/{topic}/publish', 'publish')->name('learning.topics.publish');
-  });
-
-  // Kuis
-  Route::controller(LearningQuizController::class)->group(function () {
-    Route::get('/learning/quiz/{topicId}', 'show')->name('learning.quiz.show');
-    Route::post('/learning/quiz/{quizId}/submit', 'submit')->name('learning.quiz.submit');
-  });
-});
 
 
 /*

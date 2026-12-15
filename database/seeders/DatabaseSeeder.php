@@ -58,7 +58,6 @@ class DatabaseSeeder extends Seeder
       SkhuTemplateSeeder::class,
 
       FiturSeeder::class,
-      LearningSeeder::class,
     ]);
   }
 }
