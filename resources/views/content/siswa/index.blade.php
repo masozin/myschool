@@ -1287,6 +1287,9 @@
         formTambahSiswa.querySelector('input[name="_method"]').value = 'POST';
         document.getElementById('section-wali').classList.add('d-none');
         document.getElementById('preview-photo').src = '/assets/img/avatars/1.png';
+        // Mulai tambah dari keadaan validasi bersih; aturan wajib
+        // isi tetap berjalan saat Next/Simpan ditekan.
+        formTambahSiswa.dispatchEvent(new CustomEvent('siswa:validasi-bersih'));
       }
 
       // Edit siswa
@@ -1421,6 +1424,14 @@
                 tglDiterima._flatpickr.altInput.disabled = isLocked;
               }
             }
+
+            // Pengisian programatis (termasuk setDate flatpickr dengan
+            // triggerChange=false dan kolom terkunci) tidak memicu
+            // validasi ulang. Bersihkan status/pesan lama sesudah
+            // seluruh data terisi agar kolom yang sudah terisi tidak
+            // tetap berlabel wajib diisi; validasi asli tetap berjalan
+            // saat Next/Simpan ditekan.
+            formTambahSiswa.dispatchEvent(new CustomEvent('siswa:validasi-bersih'));
           }
         } catch (error) {
           console.error('Gagal mengambil data:', error);
@@ -2099,6 +2110,14 @@
 
     const fv = [fv1, fv2, fv3];
 
+    // Data edit diisi dari skrip lain secara programatis, jadi
+    // FormValidation tidak tahu nilainya berubah. resetForm(false)
+    // hanya membersihkan status dan pesan galat di ketiga langkah,
+    // tanpa mengosongkan nilai yang baru terisi.
+    formTambahSiswa.addEventListener('siswa:validasi-bersih', function() {
+      fv.forEach(instance => instance?.resetForm(false));
+    });
+
     // ── Submit Step 3 ───────────────────────────────────────────────────────
     fv3.on('core.form.valid', async function() {
       const formData = new FormData(formTambahSiswa);
@@ -2199,18 +2218,25 @@
       formTambahSiswa.querySelectorAll('.flatpickr-date').forEach(el => {
         if (el._flatpickr) el._flatpickr.clear();
       });
-      // Lepas kunci NISN & NIS dari mode edit wali kelas supaya
-      // mode tambah siswa berikutnya bersih.
-      ['nisn', 'nis'].forEach(function(nama) {
+      // Lepas kunci kolom mode edit (NISN, NIS, tingkat, dan
+      // tanggal diterima) supaya mode tambah siswa berikutnya
+      // tidak mewarisi kolom terkunci yang kosong.
+      ['nisn', 'nis', 'tingkat', 'tanggal_diterima'].forEach(function(nama) {
         const el = formTambahSiswa.querySelector(`[name="${nama}"]`);
         if (el) {
           el.readOnly = false;
           el.classList.remove('bg-light');
           el.removeAttribute('title');
+          if (el._flatpickr && el._flatpickr.altInput) {
+            el._flatpickr.altInput.disabled = false;
+          }
         }
       });
-      fv.forEach(instance => instance?.resetForm(true));
+      // Kosongkan Select2 SEBELUM reset validasi: trigger('change')
+      // memvalidasi ulang kolomnya, jadi bila dilakukan sesudah
+      // reset, pesan wajib isi yang baru dibersihkan muncul lagi.
       if ($.fn.select2) $('.select2').val(null).trigger('change');
+      fv.forEach(instance => instance?.resetForm(true));
       validationStepper.to(1);
       document.getElementById('section-wali').classList.add('d-none');
       document.getElementById('preview-photo').src = '/assets/img/avatars/1.png';
