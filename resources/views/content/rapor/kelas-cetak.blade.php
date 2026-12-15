@@ -24,6 +24,9 @@
             <i class="ri ri-printer-line me-1"></i>Cetak Semua P5
           </a>
         @endif
+        <a href="{{ route('rapor.kelas.cetak.penerimaan_pengembalian', $rombel->id) }}" target="_blank" class="btn btn-outline-primary btn-sm">
+          <i class="ri ri-pen-nib-line me-1"></i>Penerimaan &amp; Pengembalian
+        </a>
         <a href="{{ route('rapor.kelas.cetak', $rombel->id) }}" target="_blank" class="btn btn-primary btn-sm">
           <i class="ri ri-printer-line me-1"></i>Cetak Semua Rapor
         </a>
@@ -33,7 +36,7 @@
       @if (!$sudahFinalisasi)
         <div class="alert alert-warning">Rombel ini <strong>belum difinalisasi</strong> — rapor yang dicetak sekarang akan bercap <strong>DRAF — BELUM FINAL</strong> di halaman nilai dan lembar P5. Cap hilang otomatis sesudah wali kelas menekan Finalisasi di Rapor Kelas.</div>
       @endif
-      <p class="text-muted">Cetak per siswa: <strong>Rapor</strong> (halaman Identitas Peserta Didik + isi nilai 2 halaman), <strong>Sampul</strong> (halaman sampul rapor), <strong>Identitas</strong> (lembar identitas saja), dan <strong>P5</strong> (lembar Projek Penguatan Profil Pelajar Pancasila dari migrasi eRapor — hanya bagi siswa yang memiliki datanya). Tombol di kanan atas mencetak semua siswa sekaligus dalam satu berkas.</p>
+      <p class="text-muted">Cetak per siswa: <strong>Rapor</strong> (halaman Identitas Peserta Didik + isi nilai 2 halaman), <strong>Sampul</strong> (halaman sampul rapor), <strong>Identitas</strong> (lembar identitas saja), dan <strong>P5</strong> (lembar Projek Penguatan Profil Pelajar Pancasila dari migrasi eRapor — hanya bagi siswa yang memiliki datanya). Tombol di kanan atas mencetak semua siswa sekaligus dalam satu berkas, dan <strong>Penerimaan &amp; Pengembalian</strong> mencetak lembar tanda tangan orang tua saat menerima dan mengembalikan rapor.</p>
       <div class="table-responsive">
         <table class="table table-sm align-middle">
           <thead>

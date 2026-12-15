@@ -774,6 +774,53 @@ class RaporCetakController extends Controller
     return $this->buatPdf([$data], 'rapor-' . $anggota->id . '.pdf');
   }
 
+  /**
+   * Lembar Penerimaan dan Pengembalian Rapor satu rombel
+   * (permintaan pemilik 2026-12-15): daftar siswa aktif
+   * untuk ditandatangani orang tua saat menerima dan saat
+   * mengembalikan rapor, ditutup titimangsa + tanda tangan
+   * wali kelas. Wewenang sama persis dengan cetak rapor
+   * rombel ini.
+   */
+  public function cetakPenerimaanPengembalian(int $rombelId)
+  {
+    $this->pastikanAkses();
+    $rombel = Rombel::with(['ptk', 'sekolah.detailTerbaru.village', 'sekolah.detailTerbaru.district'])->findOrFail($rombelId);
+    if (!$this->bolehCetak($rombel)) {
+      abort(403, 'Anda tidak berhak mencetak rapor rombel ini.');
+    }
+    $semester = Semester::find($rombel->semester_id) ?? $this->semesterAktif();
+    $detail = $rombel->sekolah?->detailTerbaru;
+
+    // Titimangsa: desa sekolah (cadangan kecamatan),
+    // tanggal cetak hari ini.
+    $tempat = $detail?->village
+      ? KopSekolah::judulNamaPublik($detail->village->name)
+      : ($detail?->district ? KopSekolah::judulNamaPublik($detail->district->name) : null);
+    $titimangsa = collect([$tempat, $this->tanggalIndonesia(now())])
+      ->filter()
+      ->implode(', ');
+
+    $data = [
+      'namaSekolah' => $this->teksAtauStrip($detail?->nama_sekolah),
+      'kelas' => $rombel->nama_rombel,
+      'semester' => $this->teksAtauStrip($semester?->semester),
+      'tahunPelajaran' => $this->teksAtauStrip($semester?->tahun_pelajaran),
+      'siswa' => $this->anggotaAktif($rombel)
+        ->map(fn ($a) => $this->teksAtauStrip($a->siswa?->nama_siswa))
+        ->all(),
+      'titimangsa' => $titimangsa !== '' ? $titimangsa : '-',
+      'waliNama' => $this->namaBergelar($rombel->ptk),
+      'waliNip' => trim((string) ($rombel->ptk?->nip ?? '')),
+    ];
+
+    return $this->buatPdfView(
+      'templates.rapor-template.penerimaan-pengembalian',
+      [$data],
+      'penerimaan-pengembalian-rapor-' . $rombel->id . '.pdf'
+    );
+  }
+
   public function cetakRombel(int $rombelId)
   {
     $this->pastikanAkses();
