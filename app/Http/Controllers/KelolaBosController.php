@@ -33,6 +33,7 @@ use App\Support\KopSekolah;
 use App\Support\Terbilang;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 
@@ -531,7 +532,8 @@ class KelolaBosController extends Controller
         'tampilan' => 'posisi',
         'totalRencana' => 0,
         'statusFilter' => '',
-        'kartu' => ['terjadwal' => 0.0, 'realisasi' => 0.0, 'sisa' => 0.0],
+        'kartu' => ['terjadwal' => 0.0, 'realisasi' => 0.0, 'sisa' => 0.0, 'bisa' => 0.0],
+        'tanpaPasangan' => ['jumlah' => 0.0, 'kelompok' => 0, 'rincian' => []],
         'urut' => 'kegiatan',
         'arah' => 'asc',
         'petaAlias' => [],
@@ -649,26 +651,13 @@ class KelolaBosController extends Controller
       return $q;
     };
 
-    // ── Agregat jadwal & realisasi per baris ──
-    // Jadwal: jumlah bos_rapbs_periode (baris bulanan saja,
-    // id_periode 81–92; baris Triwulan 1–4 diabaikan untuk
-    // tampilan bulanan) milik baris rapbs ini. Tampilan
-    // posisi & belanja menjumlah Januari s.d. bulan potong
-    // otomatis; tampilan rencana hanya bulan pilihannya.
-    // Realisasi: saldo BKU belanja (jenis 4/15/24/35) yang
-    // terhubung ke baris periode milik baris rapbs ini
-    // lewat bos_kas_umum.id_rapbs_periode — jadi realisasi
-    // selalu menempel ke versi tempat BKU diinput di ARKAS.
-    // Setiap pembayaran BKU menempel ke SATU baris periode
-    // bulanan tertentu (jadwal bulan mundur boleh dibayar
-    // terlambat; jadwal bulan depan tidak bisa dibayar
-    // lebih dulu), jadi:
-    //  - posisi & belanja: realisasi adalah seluruh
-    //    pembayaran baris ini, tanggal terakhir sebaris
-    //    penuh (Fase 1.6/1.7).
-    //  - rencana: realisasi & tanggal terakhir hanya dari
-    //    pembayaran yang terhubung ke baris periode bulan
-    //    pilihan (atribusi per bulan, Fase 1.7/1.8).
+    // ── Jadwal & realisasi lintas versi ──
+    // Jadwal dari versi terpilih; realisasi BKU dijumlah
+    // lintas versi dalam tahun+sumber yang sama lalu
+    // dipasangkan berkunci kegiatan+rekening+uraian, karena
+    // pembayaran menempel versi yang aktif saat dicatat.
+    // Baris kembar digabung satu baris tampil. Rincian
+    // definisinya di dataKertasKerjaLintasVersi().
     if ($tampilan === 'rencana') {
       $periodeDari = 80 + $bulan;
       $periodeSampai = 80 + $bulan;
@@ -677,105 +666,28 @@ class KelolaBosController extends Controller
       $periodeSampai = 80 + $bulanPotong;
     }
 
-    $buatSubJadwal = fn() => BosRapbsPeriode::query()
-      ->select('sekolah_id', 'id_rapbs_arkas')
-      ->selectRaw('SUM(jumlah) as jadwal')
-      ->where('soft_delete', false)
-      ->whereBetween('id_periode', [$periodeDari, $periodeSampai])
-      ->groupBy('sekolah_id', 'id_rapbs_arkas');
+    $dataLintas = $this->dataKertasKerjaLintasVersi(
+      $sekolahId,
+      $idsUtama,
+      $periodeDari,
+      $periodeSampai,
+      $request->filled('kegiatan') ? (string) $request->input('kegiatan') : null,
+      $request->filled('cari') ? (string) $request->input('cari') : null,
+      $tampilan === 'rencana'
+    );
+    $totalJumlah = $dataLintas['totalJumlah'];
+    $tanpaPasangan = $dataLintas['tanpaPasangan'];
 
-    $buatSubRealisasi = fn() => BosKasUmum::query()
-      ->from('bos_kas_umum as bku16')
-      ->join('bos_rapbs_periode as per16', function ($j) {
-        $j->on('per16.id_arkas', '=', 'bku16.id_rapbs_periode')
-          ->on('per16.sekolah_id', '=', 'bku16.sekolah_id');
-      })
-      ->select('per16.sekolah_id', 'per16.id_rapbs_arkas')
-      ->selectRaw($tampilan === 'rencana'
-        ? 'SUM(CASE WHEN per16.id_periode = ' . $periodeSampai . ' THEN bku16.saldo ELSE 0 END) as realisasi, MAX(CASE WHEN per16.id_periode = ' . $periodeSampai . ' THEN bku16.tanggal_transaksi END) as realisasi_terakhir'
-        : 'SUM(bku16.saldo) as realisasi, MAX(bku16.tanggal_transaksi) as realisasi_terakhir')
-      ->where('bku16.soft_delete', false)
-      ->whereIn('bku16.id_ref_bku', self::JENIS_BELANJA)
-      ->whereNotNull('bku16.id_rapbs_periode')
-      ->groupBy('per16.sekolah_id', 'per16.id_rapbs_arkas');
-
-    // ── Jadwal tertua yang belum lunas (Fase 1.8) ──
-    // Untuk tampilan belanja: bulan jadwal paling awal
-    // (Januari s.d. bulan potong) yang realisasi per baris
-    // periodenya masih kurang dari jumlah jadwal baris
-    // periode itu. Realisasi per baris periode dihitung
-    // dulu sebagai subquery agar join tidak menggandakan
-    // baris periode.
-    $realisasiPerPeriode = BosKasUmum::query()
-      ->select('sekolah_id', 'id_rapbs_periode')
-      ->selectRaw('SUM(saldo) as real_baris')
-      ->where('soft_delete', false)
-      ->whereIn('id_ref_bku', self::JENIS_BELANJA)
-      ->whereNotNull('id_rapbs_periode')
-      ->groupBy('sekolah_id', 'id_rapbs_periode');
-
-    $buatSubTertua = fn() => BosRapbsPeriode::query()
-      ->from('bos_rapbs_periode as perT')
-      ->leftJoinSub($realisasiPerPeriode, 'reaT', function ($j) {
-        $j->on('reaT.id_rapbs_periode', '=', 'perT.id_arkas')
-          ->on('reaT.sekolah_id', '=', 'perT.sekolah_id');
-      })
-      ->select('perT.sekolah_id', 'perT.id_rapbs_arkas')
-      ->selectRaw('MIN(CASE WHEN COALESCE(reaT.real_baris, 0) < perT.jumlah THEN perT.id_periode END) as tertua_periode')
-      ->where('perT.soft_delete', false)
-      ->whereBetween('perT.id_periode', [81, 80 + $bulanPotong])
-      ->groupBy('perT.sekolah_id', 'perT.id_rapbs_arkas');
-
-    $denganAgg = function ($q) use ($buatSubJadwal, $buatSubRealisasi, $buatSubTertua, $tampilan) {
-      $q = $q
-        ->leftJoinSub($buatSubJadwal(), 'jad', function ($j) {
-          $j->on('jad.id_rapbs_arkas', '=', 'bos_rapbs.id_arkas')
-            ->on('jad.sekolah_id', '=', 'bos_rapbs.sekolah_id');
-        })
-        ->leftJoinSub($buatSubRealisasi(), 'rea', function ($j) {
-          $j->on('rea.id_rapbs_arkas', '=', 'bos_rapbs.id_arkas')
-            ->on('rea.sekolah_id', '=', 'bos_rapbs.sekolah_id');
-        });
-      if ($tampilan === 'belanja') {
-        $q = $q->leftJoinSub($buatSubTertua(), 'ter', function ($j) {
-          $j->on('ter.id_rapbs_arkas', '=', 'bos_rapbs.id_arkas')
-            ->on('ter.sekolah_id', '=', 'bos_rapbs.sekolah_id');
-        });
-      }
-      return $q;
-    };
-
-    // Kelas status per baris dari jadwal & realisasi.
-    $kasusStatus = "CASE
-      WHEN COALESCE(jad.jadwal, 0) > 0 AND COALESCE(rea.realisasi, 0) >= COALESCE(jad.jadwal, 0) THEN 'sudah'
-      WHEN COALESCE(rea.realisasi, 0) > 0 AND COALESCE(rea.realisasi, 0) < COALESCE(jad.jadwal, 0) THEN 'sebagian'
-      WHEN COALESCE(rea.realisasi, 0) = 0 AND COALESCE(jad.jadwal, 0) > 0 THEN 'belum'
-      ELSE 'belum_terjadwal' END";
-
-    $totalJumlah = (float) $saring($dasar(), $idsUtama)->sum('bos_rapbs.jumlah');
-
-    // Kartu ringkasan jadwal/realisasi: cakupan sama dengan
-    // tabel (versi, kegiatan, pencarian) tetapi TANPA
-    // saringan status — status adalah saringan tampilan
-    // atas kolom hitungan ini, bukan cakupan datanya.
-    // Pengecualian Fase 1.8: tampilan belanja memang
-    // DIDEFINISIKAN oleh saringannya (hanya baris bersisa),
-    // jadi kartu mengikuti himpunan yang tampil — kartu
-    // "Bisa Dibelanjakan" adalah sisa himpunan itu. Pada
-    // tampilan rencana kartu hanya menjumlah baris yang
-    // punya jadwal di bulan pilihan (total rencana bulan
-    // itu serta realisasinya).
-    $saringBelanja = 'COALESCE(jad.jadwal, 0) > 0 AND COALESCE(jad.jadwal, 0) - COALESCE(rea.realisasi, 0) > 0';
-    $aggKartu = $denganAgg($saring($dasar(), $idsUtama))
-      ->when($tampilan === 'belanja', fn($x) => $x->whereRaw("({$saringBelanja})"))
-      ->when($tampilan === 'rencana', fn($x) => $x->whereNotNull('jad.jadwal'))
-      ->selectRaw('COALESCE(SUM(jad.jadwal), 0) as terjadwal, COALESCE(SUM(rea.realisasi), 0) as realisasi')
-      ->first();
-    $kartu = [
-      'terjadwal' => (float) ($aggKartu->terjadwal ?? 0),
-      'realisasi' => (float) ($aggKartu->realisasi ?? 0),
-    ];
-    $kartu['sisa'] = $kartu['terjadwal'] - $kartu['realisasi'];
+    // Kartu Terjadwal & Realisasi menjumlah seluruh
+    // cakupan saringan (termasuk realisasi tanpa pasangan
+    // di versi terpilih) agar bisa direkonsiliasi dengan
+    // Total Anggaran dan BKU. Kartu Bisa Dibelanjakan
+    // adalah sisa baris yang belum terpenuhi; Sisa pada
+    // tampilan lain adalah Terjadwal - Realisasi.
+    $kartu = $dataLintas['kartu'];
+    if ($tampilan === 'belanja') {
+      $kartu['sisa'] = $kartu['bisa'];
+    }
 
     // Ringkasan per sumber dana: saringan yang sama kecuali
     // saringan sumber dana itu sendiri.
@@ -801,32 +713,55 @@ class KelolaBosController extends Controller
     $urutKunci = $urut ? $request->input('urut') : 'kegiatan';
     $arah = $this->arah($request);
 
-    $baris = $denganAgg($saring($dasar(), $idsUtama))
-      ->when($tampilan === 'belanja', fn($x) => $x->whereRaw("({$saringBelanja})"))
-      ->when($tampilan === 'rencana', fn($x) => $x->whereNotNull('jad.jadwal'))
-      ->when($statusFilter !== '', fn($x) => $x->whereRaw("({$kasusStatus}) = ?", [$statusFilter]))
-      ->select([
-        'bos_rapbs.*',
-        'bos_anggaran.tahun_anggaran',
-        'bos_anggaran.nama_sumber_dana',
-        'bos_ref_kode.id_kode as kode_kegiatan',
-        'bos_ref_kode.uraian_kode as nama_kegiatan',
-      ])
-      ->selectRaw('bos_ref_rekening.nama_rekening as nama_rekening')
-      ->selectRaw('COALESCE(jad.jadwal, 0) as jadwal, COALESCE(rea.realisasi, 0) as realisasi')
-      ->selectRaw('rea.realisasi_terakhir as realisasi_terakhir')
-      ->selectRaw('COALESCE(jad.jadwal, 0) - COALESCE(rea.realisasi, 0) as sisa')
-      ->selectRaw($kasusStatus . ' as status_kelas')
-      ->when($tampilan === 'belanja', fn($x) => $x->selectRaw('ter.tertua_periode as tertua_periode'))
-      ->when(
-        $tampilan === 'belanja' && !$urut,
-        fn($x) => $x->orderBy('tertua_periode', 'asc')->orderBy('bos_rapbs.uraian', 'asc'),
-        fn($x) => $x->orderBy($urut ?? 'bos_ref_kode.uraian_kode', $urut ? $arah : 'asc')
-      )
-      ->orderBy('bos_rapbs.kode_rekening')
-      ->orderBy('bos_rapbs.urutan')
-      ->paginate(25)
-      ->withQueryString();
+    // Saring tampilan/status dan urutkan kelompok baris
+    // gabungan, lalu paginasi manual 25 per halaman.
+    $barisTampil = $dataLintas['baris']
+      ->when($tampilan === 'belanja', fn($c) => $c->filter(fn($b) => $b->jadwal > 0 && $b->sisa > 0))
+      ->when($tampilan === 'rencana', fn($c) => $c->filter(fn($b) => $b->jadwal_ada))
+      ->when($statusFilter !== '', fn($c) => $c->filter(fn($b) => $b->status_kelas === $statusFilter))
+      ->values()
+      ->all();
+
+    $kolomNilai = [
+      'kegiatan' => fn($b) => $b->nama_kegiatan ?? '',
+      'rekening' => fn($b) => $b->kode_rekening ?? '',
+      'uraian' => fn($b) => $b->uraian ?? '',
+      'volume' => fn($b) => (float) $b->volume,
+      'harga' => fn($b) => (float) $b->harga_satuan,
+      'jumlah' => fn($b) => (float) $b->jumlah,
+      'jadwal' => fn($b) => (float) $b->jadwal,
+      'realisasi' => fn($b) => (float) $b->realisasi,
+      'sisa' => fn($b) => (float) $b->sisa,
+      'tertua' => fn($b) => $b->tertua_periode ?? 999,
+    ];
+    usort($barisTampil, function ($a, $b) use ($tampilan, $urut, $urutKunci, $arah, $kolomNilai) {
+      if ($tampilan === 'belanja' && !$urut) {
+        $banding = (($a->tertua_periode ?? 999) <=> ($b->tertua_periode ?? 999))
+          ?: strcasecmp((string) $a->uraian, (string) $b->uraian);
+      } else {
+        $nilaiA = $kolomNilai[$urutKunci]($a);
+        $nilaiB = $kolomNilai[$urutKunci]($b);
+        $banding = is_string($nilaiA)
+          ? strcasecmp($nilaiA, (string) $nilaiB)
+          : ($nilaiA <=> $nilaiB);
+        if ($arah === 'desc') {
+          $banding = -$banding;
+        }
+      }
+      return $banding
+        ?: strcasecmp((string) $a->kode_rekening, (string) $b->kode_rekening)
+        ?: ((int) $a->urutan <=> (int) $b->urutan)
+        ?: strcasecmp((string) $a->uraian, (string) $b->uraian);
+    });
+
+    $halaman = max(1, $request->integer('page', 1));
+    $baris = new LengthAwarePaginator(
+      array_slice($barisTampil, ($halaman - 1) * 25, 25),
+      count($barisTampil),
+      25,
+      $halaman,
+      ['path' => url('/kelola-bos/kertas-kerja'), 'query' => $request->query()]
+    );
 
     $daftarKegiatan = BosRefKode::query()
       ->whereNotNull('id_ref_kode')
@@ -858,11 +793,424 @@ class KelolaBosController extends Controller
       'totalRencana' => $tampilan === 'rencana' ? $kartu['terjadwal'] : 0,
       'statusFilter' => $statusFilter,
       'kartu' => $kartu,
+      'tanpaPasangan' => $tanpaPasangan,
       'urut' => $urutKunci,
       'arah' => $arah,
       'petaAlias' => $this->petaAlias($sekolahId, $baris->getCollection()->pluck('uraian')),
       'bisaTulisAlias' => $this->bisaTulisAlias(),
     ]);
+  }
+
+  /**
+   * Kunci pasangan baris kertas kerja lintas versi RKAS:
+   * kegiatan + rekening + uraian persis, kunci yang sama
+   * dengan Perbandingan Versi (tanpa normalisasi teks).
+   */
+  private function kunciBarisBos($idRefKode, $kodeRekening, $uraian): string
+  {
+    return json_encode([(string) $idRefKode, (string) $kodeRekening, (string) $uraian]);
+  }
+
+  /**
+   * Baris kertas kerja versi terpilih dengan realisasi BKU
+   * LINTAS VERSI: pembayaran di ARKAS menempel baris periode
+   * versi yang aktif saat belanja dicatat, jadi sesudah RKAS
+   * direvisi realisasi lama tidak lagi menempel baris versi
+   * terpilih dan tabel tampak belum dibelanjakan. Realisasi
+   * karena itu dijumlah dari semua versi dalam sekolah +
+   * tahun + sumber dana yang sama, lalu dipasangkan ke baris
+   * versi terpilih berkunci kegiatan+rekening+uraian.
+   *
+   * Baris kembar (kunci sama persis dalam versi terpilih)
+   * digabung jadi satu baris tampil: jumlah, jadwal,
+   * realisasi, dan sisa dijumlah, diberi penanda
+   * jumlah_baris_gabungan. Angkanya pasti, tidak ada
+   * pembagian realisasi yang dikarang.
+   *
+   * Realisasi yang kuncinya tidak ada di versi terpilih
+   * tidak hilang: dikembalikan sebagai tanpaPasangan dan
+   * tetap ikut kartu Realisasi, supaya kartu bisa
+   * direkonsiliasi dengan BKU.
+   *
+   * Bila satu (tahun, sumber) memilih lebih dari satu versi
+   * sekaligus (pilihan "Semua versi"), penggabungan dan
+   * pemasangan hanya di dalam versi masing-masing, agar
+   * realisasi tidak terhitung berlipat di tiap versi.
+   *
+   * $periodeDari/$periodeSampai: rentang id_periode jadwal
+   * (81-92 = Januari-Desember). Pada tampilan rencana
+   * keduanya bulan pilihan dan realisasi hanya pembayaran
+   * yang menempel jadwal bulan itu; selain itu realisasi
+   * seluruh pembayaran baris berkunci sama.
+   */
+  private function dataKertasKerjaLintasVersi(
+    int $sekolahId,
+    array $idsVersi,
+    int $periodeDari,
+    int $periodeSampai,
+    ?string $kegiatan,
+    ?string $cari,
+    bool $rencana,
+    ?int $periodeBulanIni = null
+  ): array {
+    $kosong = [
+      'baris' => collect(),
+      'totalJumlah' => 0.0,
+      'kartu' => ['terjadwal' => 0.0, 'realisasi' => 0.0, 'sisa' => 0.0, 'bisa' => 0.0],
+      'jadwalBulanIni' => 0.0,
+      'tanpaPasangan' => ['jumlah' => 0.0, 'kelompok' => 0, 'rincian' => []],
+    ];
+    if (!$idsVersi) {
+      return $kosong;
+    }
+
+    $anggaranTerpilih = BosAnggaran::where('sekolah_id', $sekolahId)
+      ->where('soft_delete', false)
+      ->whereIn('id_arkas', $idsVersi)
+      ->get()
+      ->keyBy('id_arkas');
+    if ($anggaranTerpilih->isEmpty()) {
+      return $kosong;
+    }
+
+    // Pasangan (tahun, sumber) cakupan dan banyaknya versi
+    // terpilih per pasangan.
+    $pasangan = [];
+    foreach ($anggaranTerpilih as $a) {
+      $kunciPasangan = (int) $a->tahun_anggaran . '|' . (int) $a->id_ref_sumber_dana;
+      if (!isset($pasangan[$kunciPasangan])) {
+        $pasangan[$kunciPasangan] = [
+          'tahun' => (int) $a->tahun_anggaran,
+          'sumber' => (int) $a->id_ref_sumber_dana,
+          'versi' => 0,
+        ];
+      }
+      $pasangan[$kunciPasangan]['versi']++;
+    }
+    $daftarTahunScope = array_values(array_unique(array_column($pasangan, 'tahun')));
+    $daftarSumberScope = array_values(array_unique(array_column($pasangan, 'sumber')));
+
+    $kunciGrup = function (int $tahun, int $sumber, string $idAnggaran, $idRefKode, $kodeRekening, $uraian) use ($pasangan) {
+      $kunciPasangan = $tahun . '|' . $sumber;
+      $versiPart = ($pasangan[$kunciPasangan]['versi'] ?? 1) > 1 ? $idAnggaran : '';
+      return $kunciPasangan . '|' . $versiPart . '|'
+        . $this->kunciBarisBos($idRefKode, $kodeRekening, $uraian);
+    };
+
+    // Nama kegiatan & rekening untuk saringan pencarian
+    // realisasi (baris versi terpilih mengambilnya lewat join).
+    $petaKegiatan = [];
+    foreach (BosRefKode::whereIn('tahun', $daftarTahunScope)
+      ->whereNotNull('id_ref_kode')
+      ->select('tahun', 'id_ref_kode')
+      ->selectRaw('MIN(id_kode) as id_kode, MIN(uraian_kode) as uraian_kode')
+      ->groupBy('tahun', 'id_ref_kode')
+      ->get() as $rk) {
+      $petaKegiatan[(int) $rk->tahun . '|' . $rk->id_ref_kode] = $rk;
+    }
+    $petaRekening = [];
+    foreach (BosRefRekening::whereIn('tahun', $daftarTahunScope)
+      ->select('tahun', 'kode_rekening', 'nama_rekening')
+      ->get() as $rr) {
+      $petaRekening[(int) $rr->tahun . '|' . $rr->kode_rekening] = $rr->nama_rekening;
+    }
+    $cocokCari = function ($uraian, $kodeRekening, $namaRekening, $namaKegiatan, $kodeKegiatan) use ($cari) {
+      if ($cari === null || $cari === '') {
+        return true;
+      }
+      foreach ([$uraian, $kodeRekening, $namaRekening, $namaKegiatan, $kodeKegiatan] as $teks) {
+        if ($teks !== null && stripos((string) $teks, $cari) !== false) {
+          return true;
+        }
+      }
+      return false;
+    };
+
+    // Baris versi terpilih.
+    $refKodeDistinct = BosRefKode::query()
+      ->select('id_ref_kode', 'tahun')
+      ->selectRaw('MIN(id_kode) as id_kode, MIN(uraian_kode) as uraian_kode')
+      ->groupBy('id_ref_kode', 'tahun');
+    $barisMentah = BosRapbs::query()
+      ->from('bos_rapbs')
+      ->join('bos_anggaran', function ($j) {
+        $j->on('bos_anggaran.id_arkas', '=', 'bos_rapbs.id_anggaran_arkas')
+          ->on('bos_anggaran.sekolah_id', '=', 'bos_rapbs.sekolah_id');
+      })
+      ->leftJoinSub($refKodeDistinct, 'bos_ref_kode', function ($j) {
+        $j->on('bos_ref_kode.id_ref_kode', '=', 'bos_rapbs.id_ref_kode')
+          ->on('bos_ref_kode.tahun', '=', 'bos_rapbs.id_ref_tahun_anggaran');
+      })
+      ->leftJoin('bos_ref_rekening', function ($j) {
+        $j->on('bos_ref_rekening.kode_rekening', '=', 'bos_rapbs.kode_rekening')
+          ->on('bos_ref_rekening.tahun', '=', 'bos_rapbs.id_ref_tahun_anggaran');
+      })
+      ->where('bos_rapbs.sekolah_id', $sekolahId)
+      ->where('bos_rapbs.soft_delete', false)
+      ->whereIn('bos_rapbs.id_anggaran_arkas', $idsVersi)
+      ->when($kegiatan !== null && $kegiatan !== '', fn($x) => $x->where('bos_rapbs.id_ref_kode', $kegiatan))
+      ->when($cari !== null && $cari !== '', function ($x) use ($cari) {
+        $pola = '%' . $cari . '%';
+        $x->where(function ($y) use ($pola) {
+          $y->where('bos_rapbs.uraian', 'like', $pola)
+            ->orWhere('bos_rapbs.kode_rekening', 'like', $pola)
+            ->orWhere('bos_ref_rekening.nama_rekening', 'like', $pola)
+            ->orWhere('bos_ref_kode.uraian_kode', 'like', $pola);
+        });
+      })
+      ->select([
+        'bos_rapbs.*',
+        'bos_anggaran.tahun_anggaran',
+        'bos_anggaran.id_ref_sumber_dana',
+        'bos_anggaran.nama_sumber_dana',
+        'bos_ref_kode.id_kode as kode_kegiatan',
+        'bos_ref_kode.uraian_kode as nama_kegiatan',
+      ])
+      ->selectRaw('bos_ref_rekening.nama_rekening as nama_rekening')
+      ->get();
+
+    // Gabungkan baris kembar.
+    $grup = [];
+    $kunciDariRapbs = [];
+    foreach ($barisMentah as $r) {
+      $kunci = $kunciGrup(
+        (int) $r->tahun_anggaran,
+        (int) $r->id_ref_sumber_dana,
+        (string) $r->id_anggaran_arkas,
+        $r->id_ref_kode,
+        $r->kode_rekening,
+        $r->uraian
+      );
+      $kunciDariRapbs[(string) $r->id_arkas] = $kunci;
+      if (!isset($grup[$kunci])) {
+        $b = clone $r;
+        $b->jumlah = 0.0;
+        $b->volume = 0.0;
+        $b->v1 = null;
+        $b->v2 = null;
+        $b->v3 = null;
+        $b->v4 = null;
+        $b->jadwal = 0.0;
+        $b->jadwal_ada = false;
+        $b->jadwal_bulan_ini = 0.0;
+        $b->realisasi = 0.0;
+        $b->realisasi_terakhir = null;
+        $b->jumlah_baris_gabungan = 0;
+        $b->satuan_campuran = false;
+        $grup[$kunci] = ['baris' => $b, 'satuan' => []];
+      }
+      $b = $grup[$kunci]['baris'];
+      $b->jumlah += (float) $r->jumlah;
+      $b->volume += (float) $r->volume;
+      foreach (['v1', 'v2', 'v3', 'v4'] as $kolomTahap) {
+        if ($r->{$kolomTahap} !== null) {
+          $b->{$kolomTahap} = ($b->{$kolomTahap} ?? 0.0) + (float) $r->{$kolomTahap};
+        }
+      }
+      if ($r->satuan !== null && $r->satuan !== '') {
+        $grup[$kunci]['satuan'][(string) $r->satuan] = true;
+      }
+      if ((int) $r->urutan < (int) $b->urutan) {
+        $b->urutan = $r->urutan;
+      }
+      $b->jumlah_baris_gabungan++;
+    }
+    foreach ($grup as $kunci => $g) {
+      $b = $g['baris'];
+      $daftarSatuan = array_keys($g['satuan']);
+      $b->satuan_campuran = count($daftarSatuan) > 1;
+      $b->satuan = $daftarSatuan ? implode(' / ', $daftarSatuan) : $b->satuan;
+      // Harga gabungan = rata-rata tertimbang volume.
+      if (!$b->satuan_campuran && (float) $b->volume > 0) {
+        $b->harga_satuan = $b->jumlah / (float) $b->volume;
+      }
+    }
+
+    // Jadwal versi terpilih per kelompok dan per bulan.
+    $jadwalBulan = [];
+    if ($kunciDariRapbs && $periodeSampai >= $periodeDari) {
+      $jadwalMentah = BosRapbsPeriode::query()
+        ->where('sekolah_id', $sekolahId)
+        ->where('soft_delete', false)
+        ->whereIn('id_rapbs_arkas', array_keys($kunciDariRapbs))
+        ->whereBetween('id_periode', [$periodeDari, $periodeSampai])
+        ->select('id_rapbs_arkas', 'id_periode')
+        ->selectRaw('SUM(jumlah) as jadwal')
+        ->groupBy('id_rapbs_arkas', 'id_periode')
+        ->get();
+      foreach ($jadwalMentah as $j) {
+        $kunci = $kunciDariRapbs[(string) $j->id_rapbs_arkas] ?? null;
+        if ($kunci === null || !isset($grup[$kunci])) {
+          continue;
+        }
+        $b = $grup[$kunci]['baris'];
+        $b->jadwal += (float) $j->jadwal;
+        $b->jadwal_ada = true;
+        if ($periodeBulanIni !== null && (int) $j->id_periode === $periodeBulanIni) {
+          $b->jadwal_bulan_ini += (float) $j->jadwal;
+        }
+        $jadwalBulan[$kunci][(int) $j->id_periode] =
+          ($jadwalBulan[$kunci][(int) $j->id_periode] ?? 0.0) + (float) $j->jadwal;
+      }
+    }
+
+    // Realisasi BKU lintas versi dalam pasangan cakupan.
+    $realisasiBulan = [];
+    $tanpaPasangan = [];
+    $realisasiMentah = BosKasUmum::query()
+      ->from('bos_kas_umum as bku')
+      ->join('bos_rapbs_periode as per', function ($j) {
+        $j->on('per.id_arkas', '=', 'bku.id_rapbs_periode')
+          ->on('per.sekolah_id', '=', 'bku.sekolah_id');
+      })
+      ->join('bos_rapbs as rp', function ($j) {
+        $j->on('rp.id_arkas', '=', 'per.id_rapbs_arkas')
+          ->on('rp.sekolah_id', '=', 'per.sekolah_id');
+      })
+      ->join('bos_anggaran as ag', function ($j) {
+        $j->on('ag.id_arkas', '=', 'rp.id_anggaran_arkas')
+          ->on('ag.sekolah_id', '=', 'rp.sekolah_id');
+      })
+      ->where('bku.sekolah_id', $sekolahId)
+      ->where('bku.soft_delete', false)
+      ->whereIn('bku.id_ref_bku', self::JENIS_BELANJA)
+      ->whereNotNull('bku.id_rapbs_periode')
+      ->whereIn('ag.tahun_anggaran', $daftarTahunScope)
+      ->whereIn('ag.id_ref_sumber_dana', $daftarSumberScope)
+      ->when($kegiatan !== null && $kegiatan !== '', fn($x) => $x->where('rp.id_ref_kode', $kegiatan))
+      ->select([
+        'ag.tahun_anggaran',
+        'ag.id_ref_sumber_dana',
+        'rp.id_anggaran_arkas',
+        'rp.id_ref_kode',
+        'rp.kode_rekening',
+        'rp.uraian',
+        'per.id_periode',
+      ])
+      ->selectRaw('SUM(bku.saldo) as realisasi, MAX(bku.tanggal_transaksi) as realisasi_terakhir, COUNT(*) as jumlah_bku')
+      ->groupBy(
+        'ag.tahun_anggaran',
+        'ag.id_ref_sumber_dana',
+        'rp.id_anggaran_arkas',
+        'rp.id_ref_kode',
+        'rp.kode_rekening',
+        'rp.uraian',
+        'per.id_periode'
+      )
+      ->get();
+
+    foreach ($realisasiMentah as $rea) {
+      $tahun = (int) $rea->tahun_anggaran;
+      $sumber = (int) $rea->id_ref_sumber_dana;
+      if (!isset($pasangan[$tahun . '|' . $sumber])) {
+        continue;
+      }
+      if ($rencana && (int) $rea->id_periode !== $periodeSampai) {
+        continue;
+      }
+      $refKegiatan = $petaKegiatan[$tahun . '|' . $rea->id_ref_kode] ?? null;
+      $namaRekening = $petaRekening[$tahun . '|' . $rea->kode_rekening] ?? null;
+      if (!$cocokCari(
+        $rea->uraian,
+        $rea->kode_rekening,
+        $namaRekening,
+        $refKegiatan->uraian_kode ?? null,
+        $refKegiatan->id_kode ?? null
+      )) {
+        continue;
+      }
+      $kunci = $kunciGrup(
+        $tahun,
+        $sumber,
+        (string) $rea->id_anggaran_arkas,
+        $rea->id_ref_kode,
+        $rea->kode_rekening,
+        $rea->uraian
+      );
+      if (isset($grup[$kunci])) {
+        $b = $grup[$kunci]['baris'];
+        $b->realisasi += (float) $rea->realisasi;
+        if ($rea->realisasi_terakhir
+          && ($b->realisasi_terakhir === null || $rea->realisasi_terakhir > $b->realisasi_terakhir)) {
+          $b->realisasi_terakhir = $rea->realisasi_terakhir;
+        }
+        $realisasiBulan[$kunci][(int) $rea->id_periode] =
+          ($realisasiBulan[$kunci][(int) $rea->id_periode] ?? 0.0) + (float) $rea->realisasi;
+      } else {
+        if (!isset($tanpaPasangan[$kunci])) {
+          $tanpaPasangan[$kunci] = [
+            'uraian' => $rea->uraian,
+            'kode_rekening' => $rea->kode_rekening,
+            'nama_rekening' => $namaRekening,
+            'kode_kegiatan' => $refKegiatan->id_kode ?? null,
+            'nama_kegiatan' => $refKegiatan->uraian_kode ?? null,
+            'jumlah' => 0.0,
+            'jumlah_bku' => 0,
+          ];
+        }
+        $tanpaPasangan[$kunci]['jumlah'] += (float) $rea->realisasi;
+        $tanpaPasangan[$kunci]['jumlah_bku'] += (int) $rea->jumlah_bku;
+      }
+    }
+
+    // Sisa, status, dan bulan jadwal tertua belum lunas.
+    $totalJumlah = 0.0;
+    $terjadwal = 0.0;
+    $realisasiBerpasangan = 0.0;
+    $bisa = 0.0;
+    $jadwalBulanIni = 0.0;
+    $barisHasil = [];
+    foreach ($grup as $kunci => $g) {
+      $b = $g['baris'];
+      $b->sisa = $b->jadwal - $b->realisasi;
+      $b->status_kelas = match (true) {
+        $b->jadwal > 0 && $b->realisasi >= $b->jadwal => 'sudah',
+        $b->realisasi > 0 && $b->realisasi < $b->jadwal => 'sebagian',
+        $b->realisasi == 0 && $b->jadwal > 0 => 'belum',
+        default => 'belum_terjadwal',
+      };
+      $b->tertua_periode = null;
+      if (!$rencana) {
+        for ($periode = 81; $periode <= $periodeSampai; $periode++) {
+          $jadwalBulanIniGrup = $jadwalBulan[$kunci][$periode] ?? 0.0;
+          $realisasiBulanIniGrup = $realisasiBulan[$kunci][$periode] ?? 0.0;
+          if ($jadwalBulanIniGrup > 0 && $realisasiBulanIniGrup < $jadwalBulanIniGrup) {
+            $b->tertua_periode = $periode;
+            break;
+          }
+        }
+      }
+      $totalJumlah += $b->jumlah;
+      $terjadwal += $b->jadwal;
+      $realisasiBerpasangan += $b->realisasi;
+      $jadwalBulanIni += $b->jadwal_bulan_ini;
+      if ($b->jadwal > 0 && $b->sisa > 0) {
+        $bisa += $b->sisa;
+      }
+      $barisHasil[] = $b;
+    }
+
+    $rincianTanpaPasangan = array_values($tanpaPasangan);
+    usort($rincianTanpaPasangan, fn($a, $b) => $b['jumlah'] <=> $a['jumlah']);
+    $jumlahTanpaPasangan = array_sum(array_column($rincianTanpaPasangan, 'jumlah'));
+    $realisasiTotal = $realisasiBerpasangan + $jumlahTanpaPasangan;
+
+    return [
+      'baris' => collect($barisHasil),
+      'totalJumlah' => $totalJumlah,
+      'kartu' => [
+        'terjadwal' => $terjadwal,
+        'realisasi' => $realisasiTotal,
+        'sisa' => $terjadwal - $realisasiTotal,
+        'bisa' => $bisa,
+      ],
+      'jadwalBulanIni' => $jadwalBulanIni,
+      'tanpaPasangan' => [
+        'jumlah' => $jumlahTanpaPasangan,
+        'kelompok' => count($rincianTanpaPasangan),
+        'rincian' => $rincianTanpaPasangan,
+      ],
+    ];
   }
 
   // ── Perbandingan Versi ───────────────────────────────────
@@ -1719,7 +2067,7 @@ class KelolaBosController extends Controller
    * tidak per sumber dana.
    *  - bisa      : jumlah sisa jadwal baris yang masih bersisa
    *                (kartu "Bisa Dibelanjakan" Kertas Kerja)
-   *  - sudah     : realisasi BKU belanja baris-baris itu
+   *  - sudah     : realisasi BKU belanja lintas versi cakupan itu
    *  - bulanIni  : jadwal bulan titik potong saja
    *  - terjadwal : jadwal kumulatif Januari s.d. bulan titik potong
    */
@@ -1746,6 +2094,7 @@ class KelolaBosController extends Controller
       'bisa' => 0.0,
       'sudah' => 0.0,
       'bulanIni' => 0.0,
+      'tanpaPasangan' => 0.0,
     ];
 
     if ($bulanPotong < 1) {
@@ -1757,51 +2106,29 @@ class KelolaBosController extends Controller
       return $hasil;
     }
 
-    $periodeIni = 80 + $bulanPotong; // id_periode 81–92 = Januari–Desember
-    $jenisBelanja = implode(',', array_map('intval', self::JENIS_BELANJA));
-    $tandaTanya = implode(',', array_fill(0, count($ids), '?'));
+    $periodeIni = 80 + $bulanPotong; // id_periode 81-92 = Januari-Desember
 
-    $sql = <<<SQL
-      SELECT
-        COALESCE(SUM(jad.jadwal), 0) AS terjadwal,
-        COALESCE(SUM(jad.bulan_ini), 0) AS bulan_ini,
-        COALESCE(SUM(rea.realisasi), 0) AS sudah,
-        COALESCE(SUM(CASE
-          WHEN COALESCE(jad.jadwal, 0) > 0 AND COALESCE(jad.jadwal, 0) - COALESCE(rea.realisasi, 0) > 0
-          THEN COALESCE(jad.jadwal, 0) - COALESCE(rea.realisasi, 0)
-          ELSE 0 END), 0) AS bisa
-      FROM bos_rapbs
-      LEFT JOIN (
-        SELECT sekolah_id, id_rapbs_arkas,
-               SUM(jumlah) AS jadwal,
-               SUM(CASE WHEN id_periode = {$periodeIni} THEN jumlah ELSE 0 END) AS bulan_ini
-        FROM bos_rapbs_periode
-        WHERE soft_delete = 0 AND id_periode BETWEEN 81 AND {$periodeIni}
-        GROUP BY sekolah_id, id_rapbs_arkas
-      ) jad ON jad.id_rapbs_arkas = bos_rapbs.id_arkas AND jad.sekolah_id = bos_rapbs.sekolah_id
-      LEFT JOIN (
-        SELECT per16.sekolah_id, per16.id_rapbs_arkas, SUM(bku16.saldo) AS realisasi
-        FROM bos_kas_umum bku16
-        JOIN bos_rapbs_periode per16
-          ON per16.id_arkas = bku16.id_rapbs_periode AND per16.sekolah_id = bku16.sekolah_id
-        WHERE bku16.soft_delete = 0
-          AND bku16.id_ref_bku IN ({$jenisBelanja})
-          AND bku16.id_rapbs_periode IS NOT NULL
-        GROUP BY per16.sekolah_id, per16.id_rapbs_arkas
-      ) rea ON rea.id_rapbs_arkas = bos_rapbs.id_arkas AND rea.sekolah_id = bos_rapbs.sekolah_id
-      WHERE bos_rapbs.sekolah_id = ?
-        AND bos_rapbs.soft_delete = 0
-        AND bos_rapbs.id_anggaran_arkas IN ({$tandaTanya})
-      SQL;
-
-    $agg = \Illuminate\Support\Facades\DB::selectOne($sql, array_merge([$sekolahId], $ids));
+    // Realisasi lintas versi yang sama dengan Kertas Kerja:
+    // pembayaran versi lama dipasangkan ke baris versi
+    // disetujui terakhir berkunci kegiatan+rekening+uraian.
+    $dataLintas = $this->dataKertasKerjaLintasVersi(
+      $sekolahId,
+      $ids,
+      81,
+      $periodeIni,
+      null,
+      null,
+      false,
+      $periodeIni
+    );
 
     return [
       'ada' => true,
-      'terjadwal' => (float) ($agg->terjadwal ?? 0),
-      'bisa' => (float) ($agg->bisa ?? 0),
-      'sudah' => (float) ($agg->sudah ?? 0),
-      'bulanIni' => (float) ($agg->bulan_ini ?? 0),
+      'terjadwal' => $dataLintas['kartu']['terjadwal'],
+      'bisa' => $dataLintas['kartu']['bisa'],
+      'sudah' => $dataLintas['kartu']['realisasi'],
+      'bulanIni' => $dataLintas['jadwalBulanIni'],
+      'tanpaPasangan' => $dataLintas['tanpaPasangan']['jumlah'],
     ] + $hasil;
   }
 

@@ -78,8 +78,8 @@
           : 'Anggaran terjadwal kumulatif dari Januari s.d. ' . ($bulanPotong >= 1 ? $daftarBulan[$bulanPotong] : '—') . ' ' . $tahunAcuan . ' pada versi terpilih.'
               . ($tampilan === 'posisi' ? ' Status membandingkan jadwal Januari s.d. bulan ini dengan seluruh realisasi BKU baris ini — realisasi dapat berasal dari bulan-bulan sebelumnya. Baris yang jadwalnya baru mulai setelah bulan ini berstatus Belum Terjadwal.' : '');
       $ketSisa = $tampilan === 'belanja'
-          ? 'Daftar kerja: hanya baris yang terjadwal s.d. ' . ($bulanPotong >= 1 ? $daftarBulan[$bulanPotong] : '—') . ' ' . $tahunAcuan . ' dan masih punya sisa — termasuk tunggakan bulan-bulan lalu yang belum masuk BKU. Kolom Tertua Belum Lunas menunjukkan bulan jadwal paling awal yang belum lunas pada baris itu.'
-          : 'Selisih antara yang terjadwal/direncanakan dengan realisasi BKU pada versi terpilih.';
+          ? 'Daftar kerja: hanya baris yang terjadwal s.d. ' . ($bulanPotong >= 1 ? $daftarBulan[$bulanPotong] : '—') . ' ' . $tahunAcuan . ' dan masih punya sisa. Realisasi dijumlah lintas versi RKAS dalam tahun dan sumber dana yang sama, dipasangkan berkunci kegiatan, rekening, dan uraian, karena pembayaran menempel versi yang aktif saat dicatat. Kolom Tertua Belum Lunas menunjukkan bulan jadwal paling awal yang belum lunas pada baris itu.'
+          : 'Selisih antara yang terjadwal/direncanakan dengan realisasi BKU lintas versi RKAS dalam tahun dan sumber dana yang sama.';
     @endphp
     <div class="row g-3 mb-4">
       <div class="col-6 col-md-3">
@@ -125,7 +125,7 @@
           <div class="card-body py-3 position-relative">
             <button type="button" class="btn btn-icon btn-sm btn-text-success position-absolute top-0 end-0 mt-1 me-1"
               data-bs-toggle="popover" data-bs-trigger="focus" title="Realisasi BKU"
-              data-bs-content="Realisasi dari BKU, terhubung ke versi tempat BKU diinput (umumnya versi yang aktif saat belanja dicatat) — baris pada versi lain bisa tampak belum terealisasi walau belanjanya sudah dicatat di BKU."><i class="icon-base ri ri-information-line"></i></button>
+              data-bs-content="Realisasi BKU dijumlah lintas versi RKAS dalam tahun dan sumber dana yang sama, lalu dipasangkan ke baris versi terpilih berkunci kegiatan, rekening, dan uraian — pembayaran versi lama tetap terhitung. Kartu ini menjumlah seluruh cakupan saringan, termasuk realisasi yang barisnya tidak ada lagi di versi terpilih."><i class="icon-base ri ri-information-line"></i></button>
             <div class="d-flex align-items-center gap-2">
               <span class="avatar avatar-sm flex-shrink-0"><span class="avatar-initial rounded bg-success text-white"><i class="icon-base ri ri-shopping-cart-line"></i></span></span>
               <div>
@@ -312,6 +312,25 @@
 
     {{-- Tabel --}}
     <div id="kk-tabel">
+    @if (!empty($tanpaPasangan['jumlah']))
+      <div class="alert alert-warning">
+        <div class="fw-semibold"><i class="icon-base ri ri-error-warning-line me-1"></i>
+          Realisasi BKU tanpa pasangan di versi terpilih: Rp {{ number_format($tanpaPasangan['jumlah'], 0, ',', '.') }}
+          ({{ $tanpaPasangan['kelompok'] }} kelompok baris)</div>
+        <div class="small mt-1">Belanja ini tercatat di BKU pada versi RKAS lain, tetapi baris berkunci kegiatan,
+          rekening, dan uraian yang sama tidak ada di versi terpilih, jadi tidak bisa dipasangkan ke baris tabel.
+          Jumlahnya tetap ikut kartu Realisasi BKU agar bisa direkonsiliasi.</div>
+        <ul class="small mb-0 mt-2">
+          @foreach (array_slice($tanpaPasangan['rincian'], 0, 10) as $tp)
+            <li>{{ $tp['uraian'] }} ({{ $tp['kode_rekening'] }}) — Rp {{ number_format($tp['jumlah'], 0, ',', '.') }}
+              dari {{ $tp['jumlah_bku'] }} BKU</li>
+          @endforeach
+        </ul>
+        @if ($tanpaPasangan['kelompok'] > 10)
+          <div class="small mt-1">…dan {{ $tanpaPasangan['kelompok'] - 10 }} kelompok lainnya.</div>
+        @endif
+      </div>
+    @endif
     <div class="card">
       <div class="table-responsive">
         <table class="table table-hover mb-0">
@@ -362,10 +381,28 @@
                       data-alias="{{ $aliasUraian ?? '' }}">
                       <i class="icon-base ri ri-pencil-line"></i></button>
                   @endif
+                  @if (($b->jumlah_baris_gabungan ?? 1) > 1)
+                    <div class="small text-muted mt-1"><span class="badge bg-label-secondary">Gabungan
+                        {{ $b->jumlah_baris_gabungan }} baris</span></div>
+                  @endif
                 </td>
-                <td class="text-end">{{ $b->volume == (int) $b->volume ? (int) $b->volume : $b->volume }}</td>
+                <td class="text-end">
+                  @if (!empty($b->satuan_campuran))
+                    -
+                  @endif
+                  @if (empty($b->satuan_campuran))
+                    {{ $b->volume == (int) $b->volume ? (int) $b->volume : $b->volume }}
+                  @endif
+                </td>
                 <td>{{ $b->satuan }}</td>
-                <td class="text-end">{{ number_format($b->harga_satuan, 0, ',', '.') }}</td>
+                <td class="text-end">
+                  @if (!empty($b->satuan_campuran))
+                    -
+                  @endif
+                  @if (empty($b->satuan_campuran))
+                    {{ number_format($b->harga_satuan, 0, ',', '.') }}
+                  @endif
+                </td>
                 <td class="text-end fw-semibold">{{ number_format($b->jumlah, 0, ',', '.') }}</td>
                 <td class="text-end">{{ number_format($b->jadwal, 0, ',', '.') }}</td>
                 <td class="text-end">{{ number_format($b->realisasi, 0, ',', '.') }}</td>

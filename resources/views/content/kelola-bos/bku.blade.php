@@ -183,7 +183,7 @@
           <div class="card-body py-3 position-relative">
             <button type="button" class="btn btn-icon btn-sm text-dark position-absolute top-0 end-0 mt-1 me-1"
               data-bs-toggle="popover" data-bs-trigger="focus" data-bs-placement="left"
-              title="Bisa Dibelanjakan" data-bs-content="Bisa dibelanjakan = sisa jadwal baris RKAS yang belum terpenuhi realisasinya. Memakai versi RKAS disetujui terakhir, semua sumber dana — sama dengan Kertas Kerja.">
+              title="Bisa Dibelanjakan" data-bs-content="Bisa dibelanjakan = sisa jadwal baris RKAS yang belum terpenuhi realisasinya. Realisasi dijumlah lintas versi RKAS dalam tahun dan sumber dana yang sama, dipasangkan berkunci kegiatan, rekening, dan uraian. Memakai versi RKAS disetujui terakhir, semua sumber dana — sama dengan Kertas Kerja.{{ !empty($kartuAnggaran['tanpaPasangan']) ? ' Ada realisasi tanpa pasangan di versi terpilih sebesar ' . $rp($kartuAnggaran['tanpaPasangan']) . ' yang tetap ikut kartu Sudah Dibelanjakan.' : '' }}">
               <i class="icon-base ri ri-information-line"></i>
             </button>
             <div class="d-flex align-items-center gap-2">
@@ -201,7 +201,7 @@
           <div class="card-body py-3 position-relative">
             <button type="button" class="btn btn-icon btn-sm text-danger position-absolute top-0 end-0 mt-1 me-1"
               data-bs-toggle="popover" data-bs-trigger="focus" data-bs-placement="left"
-              title="Sudah Dibelanjakan" data-bs-content="Sudah dibelanjakan = realisasi BKU belanja sampai posisi ini.">
+              title="Sudah Dibelanjakan" data-bs-content="Sudah dibelanjakan = realisasi BKU belanja lintas versi RKAS dalam tahun dan sumber dana yang sama, termasuk yang barisnya tidak ada lagi di versi terpilih.">
               <i class="icon-base ri ri-information-line"></i>
             </button>
             <div class="d-flex align-items-center gap-2">
