@@ -23,9 +23,14 @@
       width: 297mm;
       height: 210mm;
     }
+    /* Isi diturunkan 2 mm dari bingkai latar atas
+       (padding atas 19,5 -> 21,5 mm, permintaan
+       pemilik 2026-12-17); padding bawah dikurangi
+       2 mm supaya total tetap 1 halaman. Gambar
+       bingkai latar tidak bergerak. */
     .isi {
       position: relative;
-      padding: 19.5mm 26mm 10mm 30mm;
+      padding: 21.5mm 26mm 8mm 30mm;
       text-align: center;
     }
     table.kepala { width: 100%; border-collapse: collapse; }
@@ -161,7 +166,7 @@
     .qr-wrap {
       position: absolute;
       right: 16mm;
-      top: 64mm;
+      top: 66mm;
       width: 27mm;
       text-align: center;
       font-family: Helvetica, Arial, sans-serif;
