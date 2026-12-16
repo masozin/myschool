@@ -12,90 +12,76 @@
       width: 297mm;
       height: 209mm;
       overflow: hidden;
-      background: #fffdf8;
+      background: #ffffff;
       page-break-after: always;
     }
     .piagam.terakhir { page-break-after: auto; }
-    .bingkai-luar {
-      position: absolute; left: 9mm; top: 9mm; right: 9mm; bottom: 9mm;
-      border: 1.6mm solid #b5121b;
+    .latar {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 297mm;
+      height: 210mm;
     }
-    .bingkai-dalam {
-      position: absolute; left: 12.5mm; top: 12.5mm; right: 12.5mm; bottom: 12.5mm;
-      border: 0.35mm solid #d9a441;
-    }
-    .sudut { position: absolute; width: 34mm; height: 34mm; background: #b5121b; }
-    .sudut-kiri-atas { left: 0; top: 0; }
-    .sudut-kanan-bawah { right: 0; bottom: 0; }
-    .sudut-putih { position: absolute; width: 25mm; height: 25mm; background: #fffdf8; }
-    .sudut-putih-kiri-atas { left: 9mm; top: 9mm; }
-    .sudut-putih-kanan-bawah { right: 9mm; bottom: 9mm; }
-    .kotak-hias { position: absolute; width: 13mm; height: 13mm; border: 0.7mm solid #b5121b; }
-    .kotak-hias-1 { left: 15mm; top: 15mm; }
-    .kotak-hias-2 { left: 21mm; top: 21mm; }
-    .kotak-hias-3 { right: 15mm; bottom: 15mm; }
-    .kotak-hias-4 { right: 21mm; bottom: 21mm; }
     .isi {
       position: relative;
-      padding: 17mm 24mm 14mm 24mm;
+      padding: 15mm 26mm 12mm 30mm;
       text-align: center;
     }
     table.kepala { width: 100%; border-collapse: collapse; }
     table.kepala td { vertical-align: middle; }
-    .logo-kiri { width: 15mm; height: 15mm; }
-    .logo-kanan { width: 14mm; height: 14mm; }
+    .logo-kiri { width: 14mm; height: 14mm; }
+    .logo-kanan { width: 13mm; height: 13mm; }
     .nama-sekolah {
       text-align: left;
       font-family: Helvetica, Arial, sans-serif;
-      font-size: 15pt;
+      font-size: 14pt;
       font-weight: bold;
-      letter-spacing: 0.4pt;
-      color: #333333;
-      padding-left: 4mm;
+      letter-spacing: 0.3pt;
+      color: #444444;
+      padding-left: 3.5mm;
     }
     .sub-sekolah {
       text-align: left;
       font-family: Helvetica, Arial, sans-serif;
       font-size: 10pt;
-      color: #555555;
-      padding-left: 4mm;
+      color: #666666;
+      padding-left: 3.5mm;
       padding-top: 1mm;
     }
     .judul {
-      margin-top: 3mm;
-      font-size: 39pt;
-      letter-spacing: 7pt;
+      margin-top: 2mm;
+      font-size: 40pt;
+      letter-spacing: 6pt;
       line-height: 1.05;
       color: #111111;
     }
     .judul-2 {
-      font-size: 19pt;
-      letter-spacing: 8pt;
+      margin-top: 1mm;
+      font-size: 18pt;
+      letter-spacing: 9pt;
       line-height: 1.2;
-      color: #b5121b;
+      color: #c8102e;
     }
-    .garis-hias { margin: 3mm auto 2mm auto; width: 92mm; border-top: 0.35mm solid #b5121b; }
-    .titik-hias {
-      width: 3mm; height: 3mm; margin: -1.7mm auto 0 auto;
-      background: #b5121b; border-radius: 50%;
-    }
+    .pembatas { margin-top: 2.5mm; }
     .diberikan {
-      margin-top: 4mm;
-      font-size: 13pt;
-      letter-spacing: 3.5pt;
+      margin-top: 3.5mm;
+      font-family: Helvetica, Arial, sans-serif;
+      font-size: 12.5pt;
+      letter-spacing: 3pt;
+      color: #333333;
     }
     .nama-siswa {
-      margin-top: 5mm;
+      margin-top: 4.5mm;
       font-family: Helvetica, Arial, sans-serif;
-      font-size: 31pt;
+      font-size: 30pt;
       font-weight: bold;
-      letter-spacing: 0.5pt;
+      letter-spacing: 0.4pt;
       line-height: 1.15;
-      color: #7d0d14;
+      color: #b5121b;
     }
-    .nama-siswa.nama-sedang { font-size: 26pt; }
-    .nama-siswa.nama-kecil { font-size: 21pt; }
-    .garis-nama { margin: 3mm auto 0 auto; width: 205mm; border-top: 0.35mm solid #b5121b; }
+    .nama-siswa.nama-sedang { font-size: 25pt; }
+    .nama-siswa.nama-kecil { font-size: 20pt; }
     .nis {
       margin-top: 3.5mm;
       font-family: Helvetica, Arial, sans-serif;
@@ -104,7 +90,7 @@
     }
     .kalimat {
       margin: 5mm auto 0 auto;
-      width: 202mm;
+      width: 185mm;
       font-family: Helvetica, Arial, sans-serif;
       font-size: 14.5pt;
       line-height: 1.45;
@@ -117,36 +103,27 @@
     }
     table.tanda-tangan {
       width: 100%;
-      margin-top: 5mm;
+      margin-top: 4mm;
       border-collapse: collapse;
       font-family: Helvetica, Arial, sans-serif;
     }
-    table.tanda-tangan td { width: 42%; vertical-align: top; text-align: center; }
-    table.tanda-tangan td.tengah { width: 16%; }
-    .jabatan { font-size: 12.5pt; }
-    .ruang-ttd { height: 19mm; }
+    table.tanda-tangan td { width: 44%; vertical-align: top; text-align: center; }
+    table.tanda-tangan td.tengah { width: 12%; }
+    .jabatan { font-size: 12.5pt; color: #333333; }
+    .ruang-ttd { height: 17mm; }
     .nama-ttd {
       display: inline-block;
-      min-width: 62mm;
+      min-width: 66mm;
       padding-bottom: 1mm;
-      border-bottom: 0.35mm solid #b5121b;
+      border-bottom: 0.4mm solid #c8102e;
       font-size: 13pt;
       font-weight: bold;
     }
     .nip { margin-top: 1.2mm; font-size: 10.5pt; color: #333333; }
-    .medali {
-      width: 19mm; height: 19mm; margin: 0 auto;
-      background: #d9232e; border: 1.4mm solid #f2b8bc; border-radius: 50%;
-      color: #ffffff; font-size: 17pt; line-height: 16mm; text-align: center;
-    }
-    .pita {
-      width: 7mm; height: 13mm; margin: -2mm auto 0 auto;
-      background: #17647a;
-    }
     .qr-wrap {
       position: absolute;
-      right: 19mm;
-      top: 43mm;
+      right: 16mm;
+      top: 64mm;
       width: 27mm;
       text-align: center;
       font-family: Helvetica, Arial, sans-serif;
@@ -159,21 +136,31 @@
 <body>
   @foreach ($daftar as $d)
     <div class="piagam{{ $loop->last ? ' terakhir' : '' }}">
-      <div class="sudut sudut-kiri-atas"></div>
-      <div class="sudut sudut-kanan-bawah"></div>
-      <div class="bingkai-luar"></div>
-      <div class="bingkai-dalam"></div>
-      <div class="sudut-putih sudut-putih-kiri-atas"></div>
-      <div class="sudut-putih sudut-putih-kanan-bawah"></div>
-      <div class="kotak-hias kotak-hias-1"></div>
-      <div class="kotak-hias kotak-hias-2"></div>
-      <div class="kotak-hias kotak-hias-3"></div>
-      <div class="kotak-hias kotak-hias-4"></div>
+      {{-- Bingkai pita merah mengikuti contoh piagam manual pemilik:
+           pita besar sudut kiri-atas dan kanan-bawah berlipatan,
+           garis bingkai tipis ganda, kotak hias tumpang tindih. --}}
+      <svg class="latar" viewBox="0 0 2970 2100" xmlns="http://www.w3.org/2000/svg">
+        <rect x="0" y="0" width="2970" height="2100" fill="#ffffff"/>
+        <polygon points="1485,240 2460,1050 1485,1860 510,1050" fill="none" stroke="#f6f1f1" stroke-width="22"/>
+        <polygon points="1485,470 2180,1050 1485,1630 790,1050" fill="none" stroke="#faf6f6" stroke-width="18"/>
+        <rect x="55" y="55" width="2860" height="1990" fill="none" stroke="#c8102e" stroke-width="5"/>
+        <rect x="135" y="135" width="2700" height="1830" fill="none" stroke="#c8102e" stroke-width="9"/>
+        <polygon points="55,55 225,55 225,820 55,660" fill="#c8102e"/>
+        <polygon points="55,55 1050,55 880,205 55,205" fill="#d9232e"/>
+        <polygon points="55,55 225,205 55,205" fill="#8f0a16" fill-opacity="0.45"/>
+        <polygon points="2915,2045 2745,2045 2745,1280 2915,1440" fill="#c8102e"/>
+        <polygon points="2915,2045 1920,2045 2090,1895 2915,1895" fill="#d9232e"/>
+        <polygon points="2915,2045 2745,1895 2915,1895" fill="#8f0a16" fill-opacity="0.45"/>
+        <rect x="150" y="230" width="130" height="130" fill="none" stroke="#c8102e" stroke-width="9"/>
+        <rect x="220" y="300" width="130" height="130" fill="none" stroke="#c8102e" stroke-width="9"/>
+        <rect x="2690" y="1740" width="130" height="130" fill="none" stroke="#c8102e" stroke-width="9"/>
+        <rect x="2620" y="1670" width="130" height="130" fill="none" stroke="#c8102e" stroke-width="9"/>
+      </svg>
 
       <div class="isi">
         <table class="kepala">
           <tr>
-            <td style="width:17mm">
+            <td style="width:16mm">
               @if ($d['logoKiri'])
                 <img class="logo-kiri" src="{{ $d['logoKiri'] }}">
               @endif
@@ -184,7 +171,7 @@
                 <div class="sub-sekolah">{{ $d['subSekolah'] }}</div>
               @endif
             </td>
-            <td style="width:17mm; text-align:right">
+            <td style="width:16mm; text-align:right">
               @if ($d['logoKanan'])
                 <img class="logo-kanan" src="{{ $d['logoKanan'] }}">
               @endif
@@ -194,11 +181,19 @@
 
         <div class="judul">PIAGAM</div>
         <div class="judul-2">PENGHARGAAN</div>
-        <div class="garis-hias"></div>
-        <div class="titik-hias"></div>
+        <div class="pembatas">
+          <svg width="110mm" height="6mm" viewBox="0 0 1100 60" xmlns="http://www.w3.org/2000/svg">
+            <line x1="60" y1="30" x2="470" y2="30" stroke="#c8102e" stroke-width="4"/>
+            <line x1="630" y1="30" x2="1040" y2="30" stroke="#c8102e" stroke-width="4"/>
+            <polygon points="550,8 578,30 550,52 522,30" fill="none" stroke="#c8102e" stroke-width="4"/>
+            <polygon points="500,18 518,30 500,42 482,30" fill="#c8102e"/>
+            <polygon points="600,18 618,30 600,42 582,30" fill="#c8102e"/>
+            <circle cx="40" cy="30" r="7" fill="#c8102e"/>
+            <circle cx="1060" cy="30" r="7" fill="#c8102e"/>
+          </svg>
+        </div>
         <div class="diberikan">DIBERIKAN KEPADA</div>
         <div class="nama-siswa {{ $d['kelasNama'] }}">{{ $d['nama'] }}</div>
-        <div class="garis-nama"></div>
         <div class="nis">NIS: {{ $d['nis'] }} &nbsp;&nbsp; NISN: {{ $d['nisn'] }}</div>
         <div class="kalimat">{{ $d['kalimat'] }}</div>
         <div class="titimangsa">{{ $d['titimangsa'] }}</div>
@@ -211,10 +206,7 @@
               <span class="nama-ttd">{{ $d['kepsekNama'] }}</span>
               <div class="nip">NIP. {{ $d['kepsekNip'] }}</div>
             </td>
-            <td class="tengah">
-              <div class="medali"></div>
-              <div class="pita"></div>
-            </td>
+            <td class="tengah"></td>
             <td>
               <div class="jabatan">Guru Kelas,</div>
               <div class="ruang-ttd"></div>
