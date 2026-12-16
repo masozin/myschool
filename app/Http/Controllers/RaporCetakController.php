@@ -1173,13 +1173,18 @@ class RaporCetakController extends Controller
     // tingginya) ke nama, cap 18 mm (1,5 kali tinggi ttd)
     // di kiri dengan pusat 7 mm di kiri pusat blok dan
     // dasarnya sejajar dasar nama/NIP, ttd di depan cap.
-    // Di piagam ruang ttd 30 mm (permintaan pemilik
-    // 2026-12-17): tinggi ttd 30 mm (3 cm), lebar
-    // mengikuti rasio dengan batas 70 mm supaya tidak
-    // melebar berlebihan, menumpuk sepertiga tingginya
-    // ke nama; cap 41 mm (4,1 cm) mengikuti rasio,
+    // Di piagam ruang ttd 20 mm (permintaan pemilik
+    // 2026-12-17, ruang 30 mm terasa terlalu tinggi):
+    // tinggi ttd tetap 30 mm (3 cm), lebar mengikuti
+    // rasio dengan batas 70 mm supaya tidak melebar
+    // berlebihan, menumpuk sepertiga tingginya (10 mm)
+    // ke nama sehingga puncaknya tepat di bawah label
+    // jabatan; cap 41 mm (4,1 cm) mengikuti rasio,
     // pusat 18 mm di kiri pusat kolom dan agak naik
-    // (dasarnya 8 mm di bawah dasar ruang ttd). Ukuran
+    // (dasarnya 8 mm di bawah dasar ruang ttd), tegak
+    // tanpa miring supaya kotak pembatasnya tetap
+    // 41 mm — miring -8 derajat kotak pembatas gambar
+    // 41 mm menjadi 46,3 mm di PDF editor. Ukuran
     // eksplisit dari rasio asli supaya dompdf tidak
     // menggambar selebar tetap dengan tinggi bebas.
     [$ttdKsLebar, $ttdKsTinggi] = $this->ukuranGambarMm($pathTtdKs, 70, 30);

@@ -110,13 +110,24 @@
     table.tanda-tangan td { width: 44%; vertical-align: top; text-align: center; }
     table.tanda-tangan td.tengah { width: 12%; }
     .jabatan { position: relative; z-index: 2; font-size: 12.5pt; color: #333333; }
-    .ruang-ttd { position: relative; height: 30mm; }
+    /* Ruang ttd 20 mm: ttd setinggi 30 mm menumpuk
+       10 mm ke nama, jadi puncaknya tepat di bawah
+       label jabatan tanpa celah kosong (ruang 30 mm
+       terasa terlalu tinggi, laporan pemilik
+       2026-12-17). */
+    .ruang-ttd { position: relative; height: 20mm; }
     /* Pola kartu pelajar diskalakan ke piagam: ttd
        setinggi 30 mm di tengah menumpuk sepertiga
        tingginya ke nama dan miring -3 derajat, cap
-       41 mm di kiri menimpa ttd dari belakang, miring
-       -8 derajat, agak transparan, agak naik (dasar
-       8 mm di bawah dasar ruang ttd). Ukuran eksplisit
+       41 mm di kiri menimpa ttd dari belakang, agak
+       transparan, agak naik (dasar 8 mm di bawah
+       dasar ruang ttd). Cap sengaja TIDAK dimiringkan:
+       gambar 41 mm miring -8 derajat kotak
+       pembatasnya 41 x (cos 8 + sin 8) = 46,3 mm
+       sehingga terbaca 46,3 mm di PDF editor walau
+       lingkaran capnya 41 mm (laporan pemilik
+       2026-12-17); tegak membuat ukuran terukur sama
+       dengan ukuran terlihat 4,1 cm. Ukuran eksplisit
        dari pengendali (rasio asli); max-* pengaman. */
     .ttd-ks {
       position: absolute;
@@ -135,7 +146,6 @@
       max-height: 41mm;
       opacity: 0.85;
       z-index: 1;
-      transform: rotate(-8deg);
     }
     .nama-ttd {
       display: inline-block;
