@@ -681,6 +681,7 @@ Route::controller(RaporCetakController::class)
     Route::get('/kelas/{rombelId}/cetak-p5', 'cetakP5Rombel')->name('rapor.kelas.cetak.p5');
     Route::get('/kelas/{rombelId}/halaman-cetak', 'halamanCetak')->name('rapor.kelas.cetak.halaman');
     Route::get('/kelas/{rombelId}/cetak-penerimaan-pengembalian', 'cetakPenerimaanPengembalian')->name('rapor.kelas.cetak.penerimaan_pengembalian');
+    Route::get('/kelas/{rombelId}/cetak-identitas', 'cetakIdentitasRombel')->name('rapor.kelas.cetak.identitas');
     Route::get('/cetak/{anggotaId}', 'cetakSiswa')->name('rapor.cetak.siswa');
     Route::get('/cetak/{anggotaId}/sampul', 'cetakSampul')->name('rapor.cetak.sampul');
     Route::get('/cetak/{anggotaId}/identitas', 'cetakIdentitas')->name('rapor.cetak.identitas');

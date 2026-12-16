@@ -111,15 +111,13 @@ class RaporCetakController extends Controller
   }
 
   /**
-   * Muat massal data cetak SATU rombel sekali jalan
-   * (Optimalisasi B, 2026-12-02): jalur per-siswa di
-   * dataRapor() menelan ±7 query per siswa; untuk cetak
-   * rombel semua ditarik dalam beberapa query besar lalu
-   * dibagikan per anggota lewat bundel ini.
+   * Bagian muat massal yang hanya dibutuhkan halaman
+   * identitas (NIS + registrasi awal), dipisah agar Cetak
+   * Semua Identitas tidak ikut memuat nilai, kokurikuler,
+   * ekskul, dan presensi seluruh rombel.
    */
-  private function muatMassal(Rombel $rombel, $anggota): array
+  private function muatMassalIdentitas(Rombel $rombel, $anggota): array
   {
-    $anggotaIds = $anggota->pluck('id')->all();
     $siswaIds = $anggota->pluck('siswa_id')->all();
 
     $nis = [];
@@ -139,6 +137,22 @@ class RaporCetakController extends Controller
       $registrasiAwal[$r->siswa_id] ??= $r;
     }
 
+    return ['nis' => $nis, 'registrasiAwal' => $registrasiAwal];
+  }
+
+  /**
+   * Muat massal data cetak SATU rombel sekali jalan
+   * (Optimalisasi B, 2026-12-02): jalur per-siswa di
+   * dataRapor() menelan ±7 query per siswa; untuk cetak
+   * rombel semua ditarik dalam beberapa query besar lalu
+   * dibagikan per anggota lewat bundel ini.
+   */
+  private function muatMassal(Rombel $rombel, $anggota): array
+  {
+    $anggotaIds = $anggota->pluck('id')->all();
+    $siswaIds = $anggota->pluck('siswa_id')->all();
+    $identitas = $this->muatMassalIdentitas($rombel, $anggota);
+
     $presensi = [];
     foreach (Presensi::whereIn('siswa_id', $siswaIds)
       ->where('semester_id', $rombel->semester_id)
@@ -147,8 +161,8 @@ class RaporCetakController extends Controller
     }
 
     return [
-      'nis' => $nis,
-      'registrasiAwal' => $registrasiAwal,
+      'nis' => $identitas['nis'],
+      'registrasiAwal' => $identitas['registrasiAwal'],
       'na' => RaporNilaiAkhir::with(['mapelMaster.kelompok', 'pengampu.cabangMaster', 'pengampu.mapping.kelompok', 'pengampu.mapping.masterMapel.kelompok'])
         ->whereIn('anggota_rombel_id', $anggotaIds)
         ->where('status', 'final')
@@ -756,6 +770,40 @@ class RaporCetakController extends Controller
       'templates.rapor-template.identitas',
       [$this->dataIdentitas($anggota, $rombel, $semester)],
       'identitas-' . $anggota->id . '.pdf'
+    );
+  }
+
+  /**
+   * Cetak lembar Identitas Peserta Didik seluruh rombel
+   * dalam satu PDF (permintaan pemilik 2026-12-16): siswa
+   * aktif terurut nama sama dengan daftar cetak, tiap siswa
+   * tepat satu halaman tanpa nomor halaman. Data dimuat
+   * massal khusus identitas; yang tersisa per siswa hanya
+   * membaca berkas fotonya.
+   */
+  public function cetakIdentitasRombel(int $rombelId)
+  {
+    $this->pastikanAkses();
+    $rombel = Rombel::with(['ptk', 'sekolah.detailTerbaru.village', 'sekolah.detailTerbaru.district'])->findOrFail($rombelId);
+    if (!$this->bolehCetak($rombel)) {
+      abort(403, 'Anda tidak berhak mencetak rapor rombel ini.');
+    }
+    $semester = Semester::find($rombel->semester_id) ?? $this->semesterAktif();
+    $anggota = $this->anggotaAktif($rombel);
+    if ($anggota->isEmpty()) {
+      abort(404, 'Tidak ada siswa aktif pada rombel ini.');
+    }
+
+    $massal = $this->muatMassalIdentitas($rombel, $anggota);
+    $daftar = [];
+    foreach ($anggota as $a) {
+      $daftar[] = $this->dataIdentitas($a, $rombel, $semester, $massal);
+    }
+
+    return $this->buatPdfView(
+      'templates.rapor-template.identitas',
+      $daftar,
+      'identitas-rombel-' . $rombel->id . '.pdf'
     );
   }
 
