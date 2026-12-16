@@ -107,7 +107,9 @@ class SuratPindahController extends Controller
           'relasi' => $label,
           'nama' => $nama,
           'pekerjaan' => $siswa->{'pekerjaan_' . $kunci},
-          'alamat' => $siswa->alamat,
+          // Alamat berlabel tanpa jalan yang sama
+          // dengan identitas rapor.
+          'alamat' => $siswa->alamatPesertaDidik(),
         ];
       }
     }
@@ -176,7 +178,7 @@ class SuratPindahController extends Controller
       'pemohon' => 'required|in:ayah,ibu,wali',
       'nama_pemohon' => 'required|string|max:100',
       'pekerjaan_pemohon' => 'nullable|string|max:100',
-      'alamat_pemohon' => 'nullable|string|max:250',
+      'alamat_pemohon' => 'nullable|string|max:500',
       'tujuan_teks' => 'required|string|max:200',
       'alasan' => 'nullable|string|max:250',
       'catatan' => 'nullable|string|max:500',

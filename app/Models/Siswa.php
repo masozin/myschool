@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\KopSekolah;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -102,23 +103,54 @@ class Siswa extends Model
     return $this->belongsTo(Village::class, 'village_id', 'code');
   }
 
-  /** Rantai wilayah saja: "DESA, Kec. X, KABUPATEN, PROVINSI". */
-  public function rantaiAlamat(): string
+  /**
+   * Bagian wilayah berlabel, huruf judul, awalan
+   * KABUPATEN/KOTA dilepas. Bagian kosong dilewati.
+   * Tanpa provinsi: "Desa X, Kec. Y, Z".
+   */
+  private function bagianWilayahAlamat(bool $denganProvinsi): array
   {
+    $kabupaten = $this->regency
+      ? KopSekolah::judulNamaPublik(preg_replace('/^(KABUPATEN|KOTA)\s+/i', '', $this->regency->name))
+      : null;
+
     return collect([
-      $this->village?->name,
-      $this->district ? 'Kec. ' . $this->district->name : null,
-      $this->regency?->name,
-      $this->province?->name,
-    ])->filter()->implode(', ');
+      $this->village ? 'Desa ' . KopSekolah::judulNamaPublik($this->village->name) : null,
+      $this->district ? 'Kec. ' . KopSekolah::judulNamaPublik($this->district->name) : null,
+      $kabupaten,
+      $denganProvinsi && $this->province
+        ? KopSekolah::judulNamaPublik($this->province->name)
+        : null,
+    ])->map(fn($x) => trim((string) ($x ?? '')))
+      ->filter()
+      ->all();
   }
 
-  /** Alamat tampil lengkap: detail teks + rantai wilayah. */
+  /** Rantai wilayah saja: "Desa X, Kec. Y, Z, Provinsi". */
+  public function rantaiAlamat(): string
+  {
+    return implode(', ', $this->bagianWilayahAlamat(true));
+  }
+
+  /**
+   * Alamat peserta didik satu baris untuk cetakan
+   * (keputusan pemilik 2026-12-16): tanpa alamat
+   * jalan, cukup "Desa <desa>", "Kec. <kecamatan>",
+   * nama kabupaten tanpa kata Kabupaten. Contoh:
+   * "Desa Toto Rejo, Kec. Belitang II, Ogan Komering
+   * Ulu Timur". Bagian kosong dilewati. Nilai jalan
+   * tetap tersimpan dan tampil di blok Alamat Orang
+   * Tua per baris serta isian formulir.
+   */
+  public function alamatPesertaDidik(): string
+  {
+    return implode(', ', $this->bagianWilayahAlamat(false));
+  }
+
+  /** Alamat tampil lengkap: alamat peserta didik + provinsi. */
   public function getAlamatLengkapAttribute(): string
   {
-    return collect([$this->alamat, $this->rantaiAlamat()])
-      ->filter(fn($teks) => filled($teks))
-      ->implode(', ');
+    return implode(', ', $this->bagianWilayahAlamat(true));
   }
 
   // Relasi ke SKHU

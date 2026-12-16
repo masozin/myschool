@@ -418,14 +418,13 @@ class RaporCetakController extends Controller
       ? $tempatLahir . ', ' . $tanggalLahir
       : ($tanggalLahir ?? $tempatLahir);
 
-    // Alamat peserta didik ringkas (jalan/dusun + desa),
-    // rincian wilayahnya tampil di Alamat Orang Tua.
+    // Alamat peserta didik berlabel satu baris tanpa
+    // jalan: Desa, Kec., kabupaten tanpa kata Kabupaten
+    // (Siswa::alamatPesertaDidik). Jalan dan rincian
+    // wilayahnya tetap tampil per baris di Alamat
+    // Orang Tua.
     $desa = $siswa?->village ? KopSekolah::judulNamaPublik($siswa->village->name) : null;
-    $alamat = collect([$siswa?->alamat, $desa])
-      ->map(fn ($x) => trim((string) ($x ?? '')))
-      ->filter()
-      ->unique()
-      ->implode(', ');
+    $alamat = $siswa?->alamatPesertaDidik() ?? '';
 
     $kabupaten = $siswa?->regency
       ? KopSekolah::judulNamaPublik(preg_replace('/^(KABUPATEN|KOTA)\s+/i', '', $siswa->regency->name))
