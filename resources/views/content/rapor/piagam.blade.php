@@ -1,0 +1,103 @@
+@extends('layouts/layoutMaster')
+
+@section('title', 'Piagam Penghargaan')
+
+@section('content')
+
+  <div class="mb-3">
+    <a href="{{ route('rapor.kelas.cetak.halaman', $rombel->id) }}" class="btn btn-outline-secondary btn-sm"><i class="ri ri-arrow-left-line me-1"></i>Kembali ke Cetak Rapor</a>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h5 class="card-title mb-0">Piagam Penghargaan — {{ $rombel->nama_rombel }} ({{ $semester?->semester }} {{ $semester?->tahun_pelajaran }})</h5>
+    </div>
+    <div class="card-body">
+      <p class="text-muted">Penerima dihitung dari <strong>jumlah Nilai Akhir final</strong> mata pelajaran yang layak bagi tiap siswa aktif. Periksa dulu sebelum dicetak: penerima tiap peringkat dapat diganti manual dan tanggal piagam dapat diubah. Pilihan manual hanya berlaku pada cetakan ini. Kode QR pada piagam membuka <a href="{{ $urlPublik }}" target="_blank" rel="noopener">halaman publik daftar siswa berprestasi</a> semester ini.</p>
+
+      @if (!$sudahFinalisasi)
+        <div class="alert alert-warning">Rombel ini <strong>belum difinalisasi</strong> wali kelas. Piagam hanya menghitung nilai yang sudah final/terkirim guru; pastikan nilai tidak berubah lagi sebelum piagam dibagikan.</div>
+      @endif
+
+      @if ($pilihan === [])
+        <div class="alert alert-warning mb-0">Belum ada Nilai Akhir final pada rombel ini, jadi penerima piagam belum dapat ditentukan. Piagam tersedia sesudah guru mengirim nilai rapornya.</div>
+      @else
+        <form method="GET" action="{{ route('rapor.kelas.piagam', $rombel->id) }}">
+          <div class="table-responsive">
+            <table class="table table-sm align-middle">
+              <thead>
+                <tr>
+                  <th style="width:8rem">Peringkat</th>
+                  <th>Penerima Piagam</th>
+                  <th style="width:10rem">Jumlah Nilai</th>
+                  <th style="width:10rem">Mapel Terhitung</th>
+                  <th style="width:11rem">Cetak Satuan</th>
+                </tr>
+              </thead>
+              <tbody>
+                @foreach ($pilihan as $r)
+                  <tr>
+                    <td><span class="badge bg-label-primary">Peringkat ke-{{ $r['peringkat'] }}</span></td>
+                    <td>
+                      <select name="peringkat[{{ $r['peringkat'] }}]" class="form-select form-select-sm" onchange="this.form.submit()">
+                        @foreach ($peringkatSemua as $calon)
+                          <option value="{{ $calon['anggota']->id }}" @selected($calon['anggota']->id === $r['anggota']->id)>
+                            {{ $calon['anggota']->siswa?->nama_siswa ?? '-' }} — Jumlah {{ $formatJumlah($calon['jumlah']) }}
+                          </option>
+                        @endforeach
+                      </select>
+                    </td>
+                    <td><strong>{{ $formatJumlah($r['jumlah']) }}</strong></td>
+                    <td>{{ $r['mapel'] }} mapel</td>
+                    <td>
+                      <button type="submit" name="satuan" value="{{ $r['peringkat'] }}" formaction="{{ route('rapor.kelas.piagam.cetak', $rombel->id) }}" formtarget="_blank" class="btn btn-outline-primary btn-sm"><i class="ri ri-award-line me-1"></i>Cetak Piagam</button>
+                    </td>
+                  </tr>
+                @endforeach
+              </tbody>
+            </table>
+          </div>
+
+          <div class="row g-3 align-items-end mt-1">
+            <div class="col-md-3">
+              <label for="tanggal-piagam" class="form-label">Tanggal Piagam</label>
+              <input type="date" id="tanggal-piagam" name="tanggal" value="{{ $tanggal }}" class="form-control" onchange="this.form.submit()">
+              <div class="form-text">Tertulis: {{ $tanggalTeks }}</div>
+            </div>
+            <div class="col-md-9 d-flex flex-wrap gap-2">
+              <button type="submit" class="btn btn-outline-secondary"><i class="ri ri-refresh-line me-1"></i>Perbarui Pratinjau</button>
+              <button type="submit" formaction="{{ route('rapor.kelas.piagam.cetak', $rombel->id) }}" formtarget="_blank" class="btn btn-primary"><i class="ri ri-printer-line me-1"></i>Cetak Semua Piagam (1 PDF)</button>
+            </div>
+          </div>
+        </form>
+
+        <hr>
+        <h6>Urutan Capaian Seluruh Siswa Aktif</h6>
+        <p class="text-muted small">Jumlah yang sama (seri) diurutkan nama. Siswa tanpa Nilai Akhir final berada di bawah dengan jumlah kosong.</p>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle">
+            <thead>
+              <tr>
+                <th style="width:4rem">No</th>
+                <th>Siswa</th>
+                <th style="width:10rem">Jumlah Nilai</th>
+                <th style="width:10rem">Mapel Terhitung</th>
+              </tr>
+            </thead>
+            <tbody>
+              @foreach ($peringkatSemua as $r)
+                <tr>
+                  <td>{{ $loop->iteration }}</td>
+                  <td>{{ $r['anggota']->siswa?->nama_siswa ?? '-' }}</td>
+                  <td>{{ $formatJumlah($r['jumlah']) }}</td>
+                  <td>{{ $r['mapel'] }} mapel</td>
+                </tr>
+              @endforeach
+            </tbody>
+          </table>
+        </div>
+      @endif
+    </div>
+  </div>
+
+@endsection

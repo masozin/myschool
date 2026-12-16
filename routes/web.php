@@ -176,6 +176,8 @@ Route::controller(SekolahProfilController::class)
 Route::controller(WebSekolahController::class)->group(function () {
   Route::get('/sekolah/{slugWeb}', 'tampil')->name('web-sekolah.tampil');
   Route::get('/sekolah/{slugWeb}/berita', 'beritaIndex')->name('web-sekolah.berita.index');
+  Route::get('/sekolah/{slugWeb}/prestasi', 'prestasi')->name('web-sekolah.prestasi');
+  Route::get('/prestasi/{sekolahId}', 'prestasiSekolah')->name('prestasi-publik.sekolah');
   Route::get('/sekolah/{slugWeb}/berita/{slugBerita}', 'beritaTampil')->name('web-sekolah.berita.tampil');
   Route::get('/sekolah/{slugWeb}/galeri/{kegiatan}', 'galeriAlbum')->name('web-sekolah.galeri.album');
   Route::get('/sekolah/{slugWeb}/foto-hero', 'fotoHero')->name('web-sekolah.foto-hero');
@@ -682,6 +684,8 @@ Route::controller(RaporCetakController::class)
     Route::get('/kelas/{rombelId}/halaman-cetak', 'halamanCetak')->name('rapor.kelas.cetak.halaman');
     Route::get('/kelas/{rombelId}/cetak-penerimaan-pengembalian', 'cetakPenerimaanPengembalian')->name('rapor.kelas.cetak.penerimaan_pengembalian');
     Route::get('/kelas/{rombelId}/cetak-identitas', 'cetakIdentitasRombel')->name('rapor.kelas.cetak.identitas');
+    Route::get('/kelas/{rombelId}/piagam', 'halamanPiagam')->name('rapor.kelas.piagam');
+    Route::get('/kelas/{rombelId}/piagam/cetak', 'cetakPiagam')->name('rapor.kelas.piagam.cetak');
     Route::get('/cetak/{anggotaId}', 'cetakSiswa')->name('rapor.cetak.siswa');
     Route::get('/cetak/{anggotaId}/sampul', 'cetakSampul')->name('rapor.cetak.sampul');
     Route::get('/cetak/{anggotaId}/identitas', 'cetakIdentitas')->name('rapor.cetak.identitas');

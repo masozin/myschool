@@ -16,6 +16,7 @@ use App\Models\WebDokumen;
 use App\Models\WebGaleri;
 use App\Models\WebGaleriKegiatan;
 use App\Models\WebSekolah;
+use App\Support\PrestasiRapor;
 use Illuminate\Support\Facades\Storage;
 
 class WebSekolahController extends Controller
@@ -125,6 +126,81 @@ class WebSekolahController extends Controller
       ->paginate(9);
 
     return view('publik.web-sekolah.berita-index', $data);
+  }
+
+
+  // ── Daftar siswa berprestasi (tujuan QR piagam) ───────────────
+  // Apresiasi capaian belajar tiga teratas tiap rombel per
+  // semester, dihitung dari NA final tersimpan
+  // (PrestasiRapor). Hanya nama, kelas, peringkat, dan
+  // jumlah nilai yang tampil — tanpa NISN/data pribadi.
+  public function prestasi(string $slugWeb)
+  {
+    $web = $this->cariWebPublik($slugWeb);
+    abort_if(!$web->sekolah->hasFitur('eraport'), 404);
+    $data = $this->dataSekolah($web);
+    $data += $this->dataPrestasi($web->sekolah);
+
+    return view('publik.web-sekolah.prestasi', $data);
+  }
+
+  /**
+   * Cadangan alamat prestasi per id sekolah untuk sekolah
+   * yang belum mempunyai web publik aktif, supaya QR pada
+   * piagam tetap mempunyai tujuan. Bila web publiknya ada,
+   * alamat slug yang dipakai.
+   */
+  public function prestasiSekolah(int $sekolahId)
+  {
+    $sekolah = Sekolah::with(['detailTerbaru', 'asets', 'webSekolah'])->findOrFail($sekolahId);
+    abort_if(!$sekolah->hasFitur('eraport'), 404);
+    if ($sekolah->webSekolah?->tampilPublik()) {
+      $tujuan = route('web-sekolah.prestasi', $sekolah->webSekolah->slug);
+      if (request()->query() !== []) {
+        $tujuan .= '?' . http_build_query(request()->query());
+      }
+
+      return redirect()->to($tujuan);
+    }
+    $detail = $sekolah->detailTerbaru;
+    $data = [
+      'sekolah' => $sekolah,
+      'detail' => $detail,
+      'namaSekolah' => $detail->nama_sekolah ?? 'Sekolah',
+      'semesterAktif' => Semester::where('is_active', true)->first(),
+      'punyaLogo' => $sekolah->asets->where('tipe', SekolahLogo::TIPE_LOGO_SEKOLAH)->isNotEmpty(),
+      'logoWeb' => $sekolah->asets->where('tipe', SekolahLogo::TIPE_LOGO_SEKOLAH)->first(),
+    ];
+    $data += $this->dataPrestasi($sekolah);
+
+    return view('publik.web-sekolah.prestasi', $data);
+  }
+
+  /** Semester terpilih + tiga teratas tiap rombel sekolah itu. */
+  private function dataPrestasi(Sekolah $sekolah): array
+  {
+    $semesterIds = Rombel::withoutGlobalScopes()
+      ->where('sekolah_id', $sekolah->id)
+      ->distinct()
+      ->pluck('semester_id')
+      ->all();
+    $daftarSemester = Semester::whereIn('id', $semesterIds)->get()
+      ->sortByDesc(fn ($s) => Semester::kunciKronologis($s))
+      ->values();
+
+    $diminta = (int) request()->query('semester_id', 0);
+    $semester = $daftarSemester->firstWhere('id', $diminta)
+      ?? $daftarSemester->firstWhere('is_active', true)
+      ?? $daftarSemester->first();
+
+    return [
+      'daftarSemester' => $daftarSemester,
+      'semesterPrestasi' => $semester,
+      'prestasiRombel' => $semester
+        ? PrestasiRapor::semuaRombel((int) $sekolah->id, (int) $semester->id)
+        : collect(),
+      'formatJumlah' => fn ($j) => PrestasiRapor::formatJumlah($j),
+    ];
   }
 
   // ── Baca satu berita ────────────────────────────────────────────────

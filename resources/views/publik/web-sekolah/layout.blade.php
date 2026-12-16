@@ -503,6 +503,9 @@
           <a href="{{ $diLanding ? '#berita' : route('web-sekolah.tampil', $web->slug) . '#berita' }}">Berita</a>
           <a href="{{ $diLanding ? '#galeri' : route('web-sekolah.tampil', $web->slug) . '#galeri' }}">Galeri</a>
           <a href="{{ $diLanding ? '#jadwal' : route('web-sekolah.tampil', $web->slug) . '#jadwal' }}">Jadwal</a>
+          @if ($sekolah->hasFitur('eraport'))
+            <a href="{{ route('web-sekolah.prestasi', $web->slug) }}">Prestasi</a>
+          @endif
           <a href="{{ $diLanding ? '#dokumen' : route('web-sekolah.tampil', $web->slug) . '#dokumen' }}">Dokumen</a>
           <a href="{{ $diLanding ? '#kontak' : route('web-sekolah.tampil', $web->slug) . '#kontak' }}">Kontak</a>
           @auth
@@ -539,6 +542,9 @@
         <a href="{{ $diLanding ? '#berita' : route('web-sekolah.tampil', $web->slug) . '#berita' }}">Berita</a>
         <a href="{{ $diLanding ? '#galeri' : route('web-sekolah.tampil', $web->slug) . '#galeri' }}">Galeri</a>
         <a href="{{ $diLanding ? '#jadwal' : route('web-sekolah.tampil', $web->slug) . '#jadwal' }}">Jadwal</a>
+        @if ($sekolah->hasFitur('eraport'))
+          <a href="{{ route('web-sekolah.prestasi', $web->slug) }}">Prestasi</a>
+        @endif
         <a href="{{ $diLanding ? '#dokumen' : route('web-sekolah.tampil', $web->slug) . '#dokumen' }}">Dokumen</a>
         <a href="{{ $diLanding ? '#kontak' : route('web-sekolah.tampil', $web->slug) . '#kontak' }}">Kontak</a>
         @auth
@@ -588,6 +594,9 @@
             <ul>
               <li><a href="{{ route('validasi-kelulusan.index') }}">Cek Kelulusan / SKHU</a></li>
               <li><a href="{{ route('web-sekolah.berita.index', $web->slug) }}">Berita Sekolah</a></li>
+              @if ($sekolah->hasFitur('eraport'))
+                <li><a href="{{ route('web-sekolah.prestasi', $web->slug) }}">Siswa Berprestasi</a></li>
+              @endif
               <li><a href="{{ route('login') }}">Portal myschool</a></li>
             </ul>
           </div>

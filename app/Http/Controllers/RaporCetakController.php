@@ -13,14 +13,22 @@ use App\Models\RaporPelengkap;
 use App\Models\RaporPengaturan;
 use App\Models\Rombel;
 use App\Models\RombelAnggota;
+use App\Models\SekolahLogo;
 use App\Models\Semester;
 use App\Models\SiswaRegistrasi;
 use App\Support\KopSekolah;
+use App\Support\PrestasiRapor;
 use App\Support\TeksCetak;
 use App\Support\UrutanMapelRapor;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Dompdf\Dompdf;
 use Dompdf\Options;
+use chillerlan\QRCode\Common\EccLevel;
+use chillerlan\QRCode\Output\QRGdImagePNG;
+use chillerlan\QRCode\QRCode;
+use chillerlan\QRCode\QROptions;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 
@@ -863,6 +871,289 @@ class RaporCetakController extends Controller
       [$data],
       'penerimaan-pengembalian-rapor-' . $rombel->id . '.pdf'
     );
+  }
+
+  /**
+   * Piagam Penghargaan tiga capaian teratas rombel
+   * (permintaan pemilik 2026-12-16, contoh piagam manual
+   * pemilik). Peringkat dihitung dari jumlah NA final yang
+   * layak bagi siswa (PrestasiRapor); pilihan manual wali
+   * kelas hanya berlaku pada cetakan itu, tidak disimpan,
+   * supaya tidak ada tabel baru dan peringkat publik tetap
+   * mengikuti data nilai terakhir. Narasinya apresiasi
+   * capaian belajar, sejalan semangat Kurikulum Merdeka:
+   * peringkat disebut sebagai keterangan prestasi, tanpa
+   * bahasa juara/mengalahkan.
+   */
+  private function rombelPiagam(int $rombelId): Rombel
+  {
+    $this->pastikanAkses();
+    $rombel = Rombel::with([
+      'ptk',
+      'sekolah.detailTerbaru.village',
+      'sekolah.detailTerbaru.district',
+      'sekolah.detailTerbaru.regency',
+      'sekolah.webSekolah',
+      'sekolah.asets',
+    ])->findOrFail($rombelId);
+    if (!$this->bolehCetak($rombel)) {
+      abort(403, 'Anda tidak berhak mencetak piagam rombel ini.');
+    }
+
+    return $rombel;
+  }
+
+  /** URL halaman publik siswa berprestasi semester rombel ini (tujuan QR). */
+  private function urlPrestasiPublik(Rombel $rombel): string
+  {
+    $web = $rombel->sekolah?->webSekolah;
+    if ($web && $web->tampilPublik()) {
+      return route('web-sekolah.prestasi', $web->slug)
+        . '?semester_id=' . $rombel->semester_id;
+    }
+
+    return route('prestasi-publik.sekolah', $rombel->sekolah_id)
+      . '?semester_id=' . $rombel->semester_id;
+  }
+
+  /** QR halaman prestasi sebagai data URI, server-side. */
+  private function qrPrestasi(string $url): ?string
+  {
+    try {
+      $opsi = new QROptions([
+        'outputInterface' => QRGdImagePNG::class,
+        'eccLevel' => EccLevel::M,
+        'scale' => 8,
+        'imageTransparent' => false,
+        'imageBase64' => true,
+      ]);
+
+      return (new QRCode($opsi))->render($url);
+    } catch (\Throwable) {
+      return null;
+    }
+  }
+
+  /** Berkas gambar lokal sebagai data URI untuk dompdf. */
+  private function gambarDataUri(?string $path): ?string
+  {
+    if (!$path || !is_file($path)) {
+      return null;
+    }
+    $mime = match (strtolower(pathinfo($path, PATHINFO_EXTENSION))) {
+      'png' => 'image/png',
+      'jpg', 'jpeg' => 'image/jpeg',
+      default => null,
+    };
+    if ($mime === null) {
+      return null;
+    }
+
+    return 'data:' . $mime . ';base64,' . base64_encode((string) file_get_contents($path));
+  }
+
+  /**
+   * Pilihan penerima piagam peringkat 1-3 dari permintaan,
+   * atau tiga teratas hitungan bila tidak dipilih manual.
+   * Pilihan harus siswa aktif rombel ini dan tidak ganda.
+   *
+   * @return array<int, array{peringkat: int, anggota: RombelAnggota, jumlah: ?float, mapel: int}>
+   */
+  private function pilihanPiagam(Request $request, Rombel $rombel, $peringkatSemua): array
+  {
+    $teratas = $peringkatSemua->filter(fn ($r) => $r['jumlah'] !== null)->take(3)->values();
+    $bawaan = [];
+    foreach ($teratas as $i => $r) {
+      $bawaan[$i + 1] = $r['anggota']->id;
+    }
+
+    $diminta = (array) $request->input('peringkat', []);
+    $pilihanId = [];
+    for ($p = 1; $p <= 3; $p++) {
+      $id = isset($diminta[$p]) && $diminta[$p] !== ''
+        ? (int) $diminta[$p]
+        : ($bawaan[$p] ?? null);
+      if ($id) {
+        $pilihanId[$p] = $id;
+      }
+    }
+    if ($pilihanId === []) {
+      abort(422, 'Belum ada nilai akhir final pada rombel ini, piagam belum dapat dicetak.');
+    }
+    if (count(array_unique($pilihanId)) !== count($pilihanId)) {
+      abort(422, 'Satu siswa tidak dapat menerima dua peringkat sekaligus. Periksa pilihan penerima piagam.');
+    }
+
+    $perAnggota = $peringkatSemua->keyBy(fn ($r) => $r['anggota']->id);
+    $hasil = [];
+    foreach ($pilihanId as $p => $id) {
+      $baris = $perAnggota->get($id);
+      if (!$baris) {
+        abort(422, 'Penerima piagam peringkat ke-' . $p . ' bukan siswa aktif rombel ini.');
+      }
+      $hasil[] = [
+        'peringkat' => $p,
+        'anggota' => $baris['anggota'],
+        'jumlah' => $baris['jumlah'],
+        'mapel' => $baris['mapel'],
+      ];
+    }
+
+    return $hasil;
+  }
+
+  /** Tanggal piagam dari permintaan, cadangan tanggal rapor/hari ini. */
+  private function tanggalPiagam(Request $request, Rombel $rombel): Carbon
+  {
+    $teks = trim((string) $request->input('tanggal', ''));
+    if ($teks !== '') {
+      try {
+        return Carbon::parse($teks)->startOfDay();
+      } catch (\Throwable) {
+        abort(422, 'Tanggal piagam tidak terbaca. Isi tanggal yang sah.');
+      }
+    }
+    $pengaturan = RaporPengaturan::where('sekolah_id', $rombel->sekolah_id)
+      ->where('semester_id', $rombel->semester_id)->first();
+
+    return $pengaturan?->tanggal_rapor
+      ? Carbon::parse($pengaturan->tanggal_rapor)->startOfDay()
+      : now()->startOfDay();
+  }
+
+  /** Halaman pratinjau piagam: tiga teratas, ganti manual, tanggal. */
+  public function halamanPiagam(Request $request, int $rombelId)
+  {
+    $rombel = $this->rombelPiagam($rombelId);
+    $semester = Semester::find($rombel->semester_id) ?? $this->semesterAktif();
+    $peringkatSemua = PrestasiRapor::peringkatRombel($rombel);
+    $pilihan = [];
+    try {
+      $pilihan = $this->pilihanPiagam($request, $rombel, $peringkatSemua);
+    } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+      if ($request->has('peringkat')) {
+        throw $e;
+      }
+      // Belum ada NA final: pratinjau tetap dibuka dengan
+      // peringatan, tombol cetak disembunyikan di tampilan.
+      $pilihan = [];
+    }
+    $tanggal = $this->tanggalPiagam($request, $rombel);
+
+    return view('content.rapor.piagam', [
+      'rombel' => $rombel,
+      'semester' => $semester,
+      'peringkatSemua' => $peringkatSemua,
+      'pilihan' => $pilihan,
+      'tanggal' => $tanggal->format('Y-m-d'),
+      'tanggalTeks' => $this->tanggalIndonesia($tanggal),
+      'urlPublik' => $this->urlPrestasiPublik($rombel),
+      'sudahFinalisasi' => $this->sudahFinalisasi($rombel),
+      'formatJumlah' => fn ($j) => PrestasiRapor::formatJumlah($j),
+    ]);
+  }
+
+  /** Cetak piagam tiga teratas (atau satu peringkat) A4 mendatar. */
+  public function cetakPiagam(Request $request, int $rombelId)
+  {
+    $rombel = $this->rombelPiagam($rombelId);
+    $semester = Semester::find($rombel->semester_id) ?? $this->semesterAktif();
+    $peringkatSemua = PrestasiRapor::peringkatRombel($rombel);
+    $pilihan = $this->pilihanPiagam($request, $rombel, $peringkatSemua);
+
+    $satuan = (int) $request->input('satuan', 0);
+    if ($satuan > 0) {
+      $pilihan = array_values(array_filter(
+        $pilihan,
+        fn ($r) => $r['peringkat'] === $satuan
+      ));
+      if ($pilihan === []) {
+        abort(422, 'Peringkat ke-' . $satuan . ' belum mempunyai penerima piagam.');
+      }
+    }
+
+    $tanggal = $this->tanggalPiagam($request, $rombel);
+    $detail = $rombel->sekolah?->detailTerbaru;
+    $pengaturan = RaporPengaturan::where('sekolah_id', $rombel->sekolah_id)
+      ->where('semester_id', $rombel->semester_id)->first();
+    $tempat = trim((string) ($pengaturan?->tempat ?? ''));
+    if ($tempat === '') {
+      $tempat = $detail?->village
+        ? KopSekolah::judulNamaPublik($detail->village->name)
+        : ($detail?->district ? KopSekolah::judulNamaPublik($detail->district->name) : '');
+    }
+    $titimangsa = collect([$tempat, $this->tanggalIndonesia($tanggal)])
+      ->filter()
+      ->implode(', ');
+
+    $namaSekolah = $this->teksAtauStrip($detail?->nama_sekolah);
+    $subSekolah = collect([
+      $detail?->district ? 'Kec. ' . KopSekolah::judulNamaPublik($detail->district->name) : null,
+      $detail?->regency ? KopSekolah::judulNamaPublik($detail->regency->name) : null,
+    ])->filter()->implode(' ');
+    $kelasLabel = trim((string) $rombel->nama_rombel);
+    if (!preg_match('/^kelas\b/i', $kelasLabel)) {
+      $kelasLabel = 'Kelas ' . $kelasLabel;
+    }
+    $semesterLabel = $this->teksAtauStrip($semester?->semester);
+    $tahunPelajaran = $this->teksAtauStrip($semester?->tahun_pelajaran);
+
+    // Logo kiri logo sekolah bila diunggah, selain itu Tut
+    // Wuri Handayani dari aset public; logo kanan TWH bila
+    // kiri memakai logo sekolah (mengikuti contoh pemilik).
+    $asetLogo = $rombel->sekolah?->asets
+      ?->where('tipe', SekolahLogo::TIPE_LOGO_SEKOLAH)->first();
+    $logoSekolah = $this->gambarDataUri($asetLogo?->absolute_path);
+    $logoTwh = $this->gambarDataUri(public_path('assets/img/logo-twh.png'));
+    $qr = $this->qrPrestasi($this->urlPrestasiPublik($rombel));
+
+    $nisPerSiswa = [];
+    foreach (SiswaRegistrasi::whereIn('siswa_id', collect($pilihan)->map(fn ($r) => $r['anggota']->siswa_id)->all())
+      ->orderByDesc('id')->get(['siswa_id', 'nis']) as $r) {
+      $nisPerSiswa[$r->siswa_id] ??= $r->nis;
+    }
+
+    $daftar = [];
+    foreach ($pilihan as $r) {
+      $siswa = $r['anggota']->siswa;
+      $nama = $this->teksAtauStrip($siswa?->nama_siswa);
+      $jumlahTeks = PrestasiRapor::formatJumlah($r['jumlah']);
+      $daftar[] = [
+        'peringkat' => $r['peringkat'],
+        'nama' => strtoupper($nama),
+        'kelasNama' => mb_strlen($nama) > 34 ? 'nama-kecil' : (mb_strlen($nama) > 26 ? 'nama-sedang' : ''),
+        'nis' => $this->teksAtauStrip($nisPerSiswa[$r['anggota']->siswa_id] ?? null),
+        'nisn' => $this->teksAtauStrip($siswa?->nisn),
+        'kalimat' => 'Sebagai apresiasi atas capaian belajar pada Sumatif Akhir Semester '
+          . $semesterLabel . ' ' . $kelasLabel . ' di ' . $namaSekolah
+          . ' Tahun Pelajaran ' . $tahunPelajaran
+          . ', meraih Peringkat ke-' . $r['peringkat']
+          . ' dengan Jumlah Nilai ' . $jumlahTeks . '.',
+        'namaSekolah' => $namaSekolah,
+        'subSekolah' => $subSekolah,
+        'titimangsa' => $titimangsa !== '' ? $titimangsa : '-',
+        'kepsekNama' => $this->teksAtauStrip($detail?->kepala_sekolah),
+        'kepsekNip' => $this->teksAtauStrip($detail?->nip),
+        'waliNama' => $this->namaBergelar($rombel->ptk),
+        'waliNip' => $this->teksAtauStrip($rombel->ptk?->nip),
+        'logoKiri' => $logoSekolah ?? $logoTwh,
+        'logoKanan' => $logoSekolah ? $logoTwh : null,
+        'qr' => $qr,
+      ];
+    }
+
+    $pdf = Pdf::loadView('templates.rapor-template.piagam', [
+      'daftar' => TeksCetak::rekursif($daftar),
+    ])
+      ->setPaper('a4', 'landscape')
+      ->setOptions([
+        'isHtml5ParserEnabled' => true,
+        'isRemoteEnabled' => false,
+        'defaultFont' => 'serif',
+        'dpi' => 150,
+      ]);
+
+    return $pdf->stream('piagam-' . $rombel->id . '.pdf');
   }
 
   public function cetakRombel(int $rombelId)
