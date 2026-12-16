@@ -28,12 +28,22 @@
        pemilik 2026-12-17); padding bawah dikurangi
        2 mm supaya total tetap 1 halaman. Gambar
        bingkai latar tidak bergerak. */
+    /* Padding kiri/kanan WAJIB sama (28 mm): padding
+       lama 30/26 mm membuat tengah isi di 150,5 mm,
+       bergeser 2 mm ke kanan dari tengah halaman
+       148,5 mm, sehingga judul, pembatas, nama, dan
+       kalimat terasa kurang rata tengah (laporan
+       pemilik 2026-12-17). Lebar isi tetap 241 mm. */
     .isi {
       position: relative;
-      padding: 21.5mm 26mm 8mm 30mm;
+      padding: 21.5mm 28mm 8mm 28mm;
       text-align: center;
     }
-    table.kepala { width: 100%; border-collapse: collapse; }
+    /* Kepala piagam tidak ikut bergeser: lebar dan
+       geseran ini mengembalikan posisinya persis
+       seperti sebelum padding diluruskan
+       (x 30-271 mm). */
+    table.kepala { width: 241mm; margin-left: 2mm; border-collapse: collapse; }
     table.kepala td { vertical-align: middle; }
     .logo-kiri { width: 14mm; height: 14mm; }
     .logo-kanan { width: 13mm; height: 13mm; }
@@ -54,8 +64,13 @@
       padding-left: 3.5mm;
       padding-top: 1mm;
     }
+    /* padding-left sebesar letter-spacing: ruang
+       ekstra sesudah huruf terakhir membuat teks
+       rata tengah bergeser ke kiri setengah
+       letter-spacing; padding ini meniadakannya. */
     .judul {
       margin-top: 0.5mm;
+      padding-left: 6pt;
       font-size: 40pt;
       letter-spacing: 6pt;
       line-height: 1.05;
@@ -63,6 +78,7 @@
     }
     .judul-2 {
       margin-top: 1mm;
+      padding-left: 9pt;
       font-size: 18pt;
       letter-spacing: 9pt;
       line-height: 1.2;
@@ -71,6 +87,7 @@
     .pembatas { margin-top: 2.5mm; }
     .diberikan {
       margin-top: 3.5mm;
+      padding-left: 3pt;
       font-family: Helvetica, Arial, sans-serif;
       font-size: 12.5pt;
       letter-spacing: 3pt;
