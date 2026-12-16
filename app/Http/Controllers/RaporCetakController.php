@@ -1042,6 +1042,12 @@ class RaporCetakController extends Controller
       $pilihan = [];
     }
     $tanggal = $this->tanggalPiagam($request, $rombel);
+    $asetSekolah = $rombel->sekolah?->asets;
+    $adaAset = function (string $tipe) use ($asetSekolah): bool {
+      $path = $asetSekolah?->where('tipe', $tipe)->first()?->absolute_path;
+
+      return $path !== null && is_file($path);
+    };
 
     return view('content.rapor.piagam', [
       'rombel' => $rombel,
@@ -1052,6 +1058,10 @@ class RaporCetakController extends Controller
       'tanggalTeks' => $this->tanggalIndonesia($tanggal),
       'urlPublik' => $this->urlPrestasiPublik($rombel),
       'sudahFinalisasi' => $this->sudahFinalisasi($rombel),
+      'pakaiTtdKs' => $request->boolean('pakai_ttd_ks'),
+      'pakaiCap' => $request->boolean('pakai_cap'),
+      'adaTtdKs' => $adaAset(SekolahLogo::TIPE_TTD_KS),
+      'adaCap' => $adaAset(SekolahLogo::TIPE_STEMPEL),
       'formatJumlah' => fn ($j) => PrestasiRapor::formatJumlah($j),
     ]);
   }
@@ -1120,6 +1130,17 @@ class RaporCetakController extends Controller
     $bingkai = $this->gambarDataUri(public_path('assets/img/piagam-bingkai-merah.png'));
     $pembatas = $this->gambarDataUri(public_path('assets/img/piagam-pembatas.png'));
     $qr = $this->qrPrestasi($this->urlPrestasiPublik($rombel));
+    // Pilihan cetakan ini saja (bawaan mati): tanda tangan
+    // Kepala Sekolah dan cap sekolah dari aset logo sekolah
+    // (tipe ttd_ks dan stempel, diunggah di menu Logo).
+    $ttdKs = $request->boolean('pakai_ttd_ks')
+      ? $this->gambarDataUri($rombel->sekolah?->asets
+          ?->where('tipe', SekolahLogo::TIPE_TTD_KS)->first()?->absolute_path)
+      : null;
+    $capSekolah = $request->boolean('pakai_cap')
+      ? $this->gambarDataUri($rombel->sekolah?->asets
+          ?->where('tipe', SekolahLogo::TIPE_STEMPEL)->first()?->absolute_path)
+      : null;
 
     $nisPerSiswa = [];
     foreach (SiswaRegistrasi::whereIn('siswa_id', collect($pilihan)->map(fn ($r) => $r['anggota']->siswa_id)->all())
@@ -1156,6 +1177,8 @@ class RaporCetakController extends Controller
         'bingkai' => $bingkai,
         'pembatas' => $pembatas,
         'qr' => $qr,
+        'ttdKs' => $ttdKs,
+        'capSekolah' => $capSekolah,
       ];
     }
 

@@ -66,7 +66,20 @@
               <input type="date" id="tanggal-piagam" name="tanggal" value="{{ $tanggal }}" class="form-control" onchange="this.form.submit()">
               <div class="form-text">Tertulis: {{ $tanggalTeks }}</div>
             </div>
-            <div class="col-md-9 d-flex flex-wrap gap-2">
+            <div class="col-md-3">
+              <div class="form-check form-switch mb-2">
+                <input type="checkbox" class="form-check-input" id="pakai-ttd-ks" name="pakai_ttd_ks" value="1" @checked($pakaiTtdKs) @disabled(!$adaTtdKs) onchange="this.form.submit()">
+                <label class="form-check-label" for="pakai-ttd-ks">Tanda tangan Kepala Sekolah</label>
+              </div>
+              <div class="form-check form-switch">
+                <input type="checkbox" class="form-check-input" id="pakai-cap" name="pakai_cap" value="1" @checked($pakaiCap) @disabled(!$adaCap) onchange="this.form.submit()">
+                <label class="form-check-label" for="pakai-cap">Cap sekolah</label>
+              </div>
+              @if (!$adaTtdKs || !$adaCap)
+                <div class="form-text">Gambar yang belum ada diunggah dulu di menu Logo (Tanda Tangan Kepala Sekolah / Stempel Sekolah).</div>
+              @endif
+            </div>
+            <div class="col-md-6 d-flex flex-wrap gap-2">
               <button type="submit" class="btn btn-outline-secondary"><i class="ri ri-refresh-line me-1"></i>Perbarui Pratinjau</button>
               <button type="submit" formaction="{{ route('rapor.kelas.piagam.cetak', $rombel->id) }}" formtarget="_blank" class="btn btn-primary"><i class="ri ri-printer-line me-1"></i>Cetak Semua Piagam (1 PDF)</button>
             </div>

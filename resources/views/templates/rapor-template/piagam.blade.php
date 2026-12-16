@@ -25,7 +25,7 @@
     }
     .isi {
       position: relative;
-      padding: 15mm 26mm 12mm 30mm;
+      padding: 19.5mm 26mm 10mm 30mm;
       text-align: center;
     }
     table.kepala { width: 100%; border-collapse: collapse; }
@@ -50,7 +50,7 @@
       padding-top: 1mm;
     }
     .judul {
-      margin-top: 2mm;
+      margin-top: 0.5mm;
       font-size: 40pt;
       letter-spacing: 6pt;
       line-height: 1.05;
@@ -89,7 +89,7 @@
       color: #333333;
     }
     .kalimat {
-      margin: 5mm auto 0 auto;
+      margin: 4mm auto 0 auto;
       width: 185mm;
       font-family: Helvetica, Arial, sans-serif;
       font-size: 14.5pt;
@@ -97,20 +97,35 @@
       color: #222222;
     }
     .titimangsa {
-      margin-top: 5mm;
+      margin-top: 4mm;
       font-family: Helvetica, Arial, sans-serif;
       font-size: 13pt;
     }
     table.tanda-tangan {
       width: 100%;
-      margin-top: 4mm;
+      margin-top: 3mm;
       border-collapse: collapse;
       font-family: Helvetica, Arial, sans-serif;
     }
     table.tanda-tangan td { width: 44%; vertical-align: top; text-align: center; }
     table.tanda-tangan td.tengah { width: 12%; }
     .jabatan { font-size: 12.5pt; color: #333333; }
-    .ruang-ttd { height: 17mm; }
+    .ruang-ttd { position: relative; height: 16mm; }
+    .ttd-ks {
+      position: absolute;
+      left: 50%;
+      bottom: 0;
+      margin-left: -24mm;
+      width: 48mm;
+    }
+    .cap-sekolah {
+      position: absolute;
+      left: 50%;
+      bottom: -4mm;
+      margin-left: -42mm;
+      width: 34mm;
+      opacity: 0.85;
+    }
     .nama-ttd {
       display: inline-block;
       min-width: 66mm;
@@ -185,7 +200,14 @@
           <tr>
             <td>
               <div class="jabatan">Kepala Sekolah,</div>
-              <div class="ruang-ttd"></div>
+              <div class="ruang-ttd">
+                @if ($d['ttdKs'])
+                  <img class="ttd-ks" src="{{ $d['ttdKs'] }}">
+                @endif
+                @if ($d['capSekolah'])
+                  <img class="cap-sekolah" src="{{ $d['capSekolah'] }}">
+                @endif
+              </div>
               <span class="nama-ttd">{{ $d['kepsekNama'] }}</span>
               <div class="nip">NIP. {{ $d['kepsekNip'] }}</div>
             </td>
