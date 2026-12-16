@@ -3,11 +3,11 @@
 @section('title', 'Piagam Penghargaan')
 
 @section('vendor-style')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/flatpickr/flatpickr.scss'])
+  @vite(['resources/assets/vendor/libs/flatpickr/flatpickr.scss'])
 @endsection
 
 @section('vendor-script')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/flatpickr/flatpickr.js'])
+  @vite(['resources/assets/vendor/libs/flatpickr/flatpickr.js'])
 @endsection
 
 @section('content')
@@ -21,21 +21,22 @@
       <h5 class="card-title mb-0">Piagam Penghargaan — {{ $rombel->nama_rombel }} ({{ $semester?->semester }} {{ $semester?->tahun_pelajaran }})</h5>
     </div>
     <div class="card-body">
-      <p class="text-muted">Penerima dihitung dari <strong>jumlah Nilai Akhir final</strong> mata pelajaran yang layak bagi tiap siswa aktif. Periksa dulu sebelum dicetak: penerima tiap peringkat dapat diganti manual, pilihan cetak dan tanggal piagam dapat diubah, semuanya langsung berlaku pada tombol cetak tanpa memuat ulang halaman. Pilihan manual hanya berlaku pada cetakan ini. Kode QR pada piagam membuka <a href="{{ $urlPublik }}" target="_blank" rel="noopener">halaman publik daftar siswa berprestasi</a> semester ini.</p>
+      <p class="text-muted">Penerima dihitung dari <strong>jumlah Nilai Akhir final</strong> mata pelajaran yang layak bagi tiap siswa aktif. Penerima piagam adalah tiga capaian teratas ini, sama dengan daftar siswa berprestasi di halaman publik. Pilihan cetak dan tanggal piagam dapat diubah dan langsung berlaku pada tombol cetak tanpa memuat ulang halaman. Kode QR pada piagam membuka <a href="{{ $urlPublik }}" target="_blank" rel="noopener">halaman publik daftar siswa berprestasi</a> semester ini.</p>
 
       @if (!$sudahFinalisasi)
         <div class="alert alert-warning">Rombel ini <strong>belum difinalisasi</strong> wali kelas. Piagam hanya menghitung nilai yang sudah final/terkirim guru; pastikan nilai tidak berubah lagi sebelum piagam dibagikan. Daftar rombel ini di halaman publik baru tampil sesudah finalisasi, jadi QR piagam belum menampilkan rombel ini sebelum itu.</div>
       @endif
 
-      @if ($pilihan === [])
+      @if ($teratas === [])
         <div class="alert alert-warning mb-0">Belum ada Nilai Akhir final pada rombel ini, jadi penerima piagam belum dapat ditentukan. Piagam tersedia sesudah guru mengirim nilai rapornya.</div>
       @endif
 
-      @if ($pilihan !== [])
+      @if ($teratas !== [])
         {{-- Formulir ini langsung menuju cetak: mengubah
-             penerima/saklar/background/tanggal tidak memuat
-             ulang halaman, parameter cetak mengikuti pilihan
-             saat tombol cetak ditekan. --}}
+             saklar/background/tanggal tidak memuat ulang
+             halaman, parameter cetak mengikuti pilihan
+             saat tombol cetak ditekan. Penerima selalu
+             tiga teratas, tidak dapat diganti manual. --}}
         <form method="GET" action="{{ route('rapor.kelas.piagam.cetak', $rombel->id) }}" target="_blank">
           <div class="table-responsive">
             <table class="table table-sm align-middle mb-0">
@@ -49,22 +50,12 @@
                 </tr>
               </thead>
               <tbody>
-                @foreach ($pilihan as $r)
+                @foreach ($teratas as $r)
                   <tr>
                     <td><span class="badge bg-label-primary">Peringkat ke-{{ $r['peringkat'] }}</span></td>
-                    <td>
-                      <select name="peringkat[{{ $r['peringkat'] }}]" class="form-select form-select-sm pilihan-penerima" data-peringkat="{{ $r['peringkat'] }}">
-                        @foreach ($peringkatSemua as $calon)
-                          @if ($calon['jumlah'] !== null)
-                            <option value="{{ $calon['anggota']->id }}" data-jumlah="{{ $formatJumlah($calon['jumlah']) }}" data-mapel="{{ $calon['mapel'] }}" @selected($calon['anggota']->id === $r['anggota']->id)>
-                              {{ $calon['anggota']->siswa?->nama_siswa ?? '-' }} — Jumlah {{ $formatJumlah($calon['jumlah']) }}
-                            </option>
-                          @endif
-                        @endforeach
-                      </select>
-                    </td>
-                    <td><strong class="jumlah-penerima">{{ $formatJumlah($r['jumlah']) }}</strong></td>
-                    <td><span class="mapel-penerima">{{ $r['mapel'] }}</span> mapel</td>
+                    <td>{{ $r['anggota']->siswa?->nama_siswa ?? '-' }}</td>
+                    <td><strong>{{ $formatJumlah($r['jumlah']) }}</strong></td>
+                    <td>{{ $r['mapel'] }} mapel</td>
                     <td>
                       <button type="submit" name="satuan" value="{{ $r['peringkat'] }}" class="btn btn-outline-primary btn-sm"><i class="ri ri-award-line me-1"></i>Cetak Piagam</button>
                     </td>
@@ -154,41 +145,6 @@
 @section('page-script')
   <script>
     document.addEventListener('DOMContentLoaded', function () {
-      // Penerima peringkat: tanpa reload. Jumlah dan mapel
-      // mengikuti data pilihan yang sudah ada di halaman;
-      // penerima ganda ditolak dan pilihan dikembalikan.
-      var pilihan = document.querySelectorAll('.pilihan-penerima');
-      pilihan.forEach(function (sel) {
-        sel.dataset.sebelumnya = sel.value;
-        sel.addEventListener('change', function () {
-          var ganda = false;
-          pilihan.forEach(function (lain) {
-            if (lain !== sel && lain.value === sel.value) ganda = true;
-          });
-          if (ganda) {
-            sel.value = sel.dataset.sebelumnya;
-            if (window.Swal) {
-              Swal.fire({
-                icon: 'warning',
-                title: 'Penerima Ganda',
-                text: 'Satu siswa tidak dapat menerima dua peringkat sekaligus. Pilihan dikembalikan seperti semula.',
-                confirmButtonText: 'OK'
-              });
-            }
-            return;
-          }
-          sel.dataset.sebelumnya = sel.value;
-          var opsi = sel.options[sel.selectedIndex];
-          var baris = sel.closest('tr');
-          if (opsi && baris) {
-            var jumlah = baris.querySelector('.jumlah-penerima');
-            var mapel = baris.querySelector('.mapel-penerima');
-            if (jumlah) jumlah.textContent = opsi.dataset.jumlah || '-';
-            if (mapel) mapel.textContent = opsi.dataset.mapel || '0';
-          }
-        });
-      });
-
       // Tanggal piagam dd/mm/yyyy (flatpickr altInput,
       // standar tanggal aplikasi): nilai kirim tetap
       // Y-m-d, keterangan "Tertulis" berubah tanpa reload.

@@ -111,20 +111,21 @@
       font-size: 12pt;
       color: #333333;
     }
-    /* Wadah kalimat diperlebar 185 -> 200 mm (permintaan
-       pemilik 2026-12-17): pada 185 mm baris pertama
-       kalimat Kelas 6 berakhir tepat di kata "Kelas"
-       (184,3 mm pada 14,5 pt) sehingga "6" jatuh ke baris
-       berikut. Pada 200 mm baris pertama menjadi
-       "... Semester Ganjil Kelas 6 di" (193,9 mm), jadi
-       frasa kelasnya utuh sebaris. Wadah tetap rata
-       tengah halaman (x 48,5-248,5 mm); QR mulai di
-       x 254 mm, jadi tidak tertabrak. Pembungkus
-       inline-block/nowrap per frasa dicabut karena membuat
-       baris naik-turun dan jarak antar kata tidak rata. */
+    /* Wadah kalimat 210 mm rata tengah halaman
+       (x 43,5-253,5 mm), pemutusan baris sesudah nama
+       kelas (permintaan pemilik 2026-12-17): baris
+       pertama berakhir pada frasa kelas (188,5 mm pada
+       14,5 pt untuk Kelas 6 Ganjil), baris berikutnya
+       "di <sekolah> Tahun Pelajaran ..., meraih
+       Peringkat ke-... dengan" (189,0 mm) lalu "Jumlah
+       Nilai ..." — tetap 3 baris seperti sebelumnya.
+       Teks terpanjang baris kedua berakhir di
+       x 243 mm, jauh dari QR; QR digeser sedikit ke
+       kanan (right 16 -> 14,5 mm, mulai x 255,5 mm)
+       supaya tepi wadah tidak mepet kotak QR. */
     .kalimat {
       margin: 4mm auto 0 auto;
-      width: 200mm;
+      width: 210mm;
       font-family: Helvetica, Arial, sans-serif;
       font-size: 14.5pt;
       line-height: 1.45;
@@ -194,7 +195,7 @@
     .nip { position: relative; z-index: 2; margin-top: 1.2mm; font-size: 10.5pt; color: #333333; }
     .qr-wrap {
       position: absolute;
-      right: 16mm;
+      right: 14.5mm;
       top: 67mm;
       width: 27mm;
       text-align: center;
@@ -250,7 +251,7 @@
         <div class="diberikan">DIBERIKAN KEPADA</div>
         <div class="nama-siswa {{ $d['kelasNama'] }}">{{ $d['nama'] }}</div>
         <div class="nis">NIS: {{ $d['nis'] }} &nbsp;&nbsp; NISN: {{ $d['nisn'] }}</div>
-        <div class="kalimat">Sebagai apresiasi atas capaian belajar pada Sumatif Akhir Semester {{ $d['semesterLabel'] }} {{ $d['kelasLabel'] }} di {{ $d['namaSekolah'] }} Tahun Pelajaran {{ $d['tahunPelajaran'] }}, meraih Peringkat ke-{{ $d['peringkat'] }} dengan Jumlah Nilai {{ $d['jumlahTeks'] }}.</div>
+        <div class="kalimat">Sebagai apresiasi atas capaian belajar pada Sumatif Akhir Semester {{ $d['semesterLabel'] }} {{ $d['kelasLabel'] }}<br>di {{ $d['namaSekolah'] }} Tahun Pelajaran {{ $d['tahunPelajaran'] }}, meraih Peringkat ke-{{ $d['peringkat'] }} dengan Jumlah Nilai {{ $d['jumlahTeks'] }}.</div>
         <div class="titimangsa">{{ $d['titimangsa'] }}</div>
 
         <table class="tanda-tangan">

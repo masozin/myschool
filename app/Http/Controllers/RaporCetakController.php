@@ -976,52 +976,24 @@ class RaporCetakController extends Controller
   }
 
   /**
-   * Pilihan penerima piagam peringkat 1-3 dari permintaan,
-   * atau tiga teratas hitungan bila tidak dipilih manual.
-   * Pilihan harus siswa aktif rombel ini dan tidak ganda.
+   * Tiga capaian teratas rombel dari Nilai Akhir final.
+   * Penerima piagam selalu tiga teratas ini dan sama
+   * dengan daftar siswa berprestasi halaman publik;
+   * tidak ada penggantian manual (keputusan pemilik
+   * 2026-12-17) supaya piagam dan daftar publik tidak
+   * berbeda. Kosong bila belum ada NA final.
    *
    * @return array<int, array{peringkat: int, anggota: RombelAnggota, jumlah: ?float, mapel: int}>
    */
-  private function pilihanPiagam(Request $request, Rombel $rombel, $peringkatSemua): array
+  private function tigaTeratasPiagam($peringkatSemua): array
   {
-    $teratas = $peringkatSemua->filter(fn ($r) => $r['jumlah'] !== null)->take(3)->values();
-    $bawaan = [];
-    foreach ($teratas as $i => $r) {
-      $bawaan[$i + 1] = $r['anggota']->id;
-    }
-
-    $diminta = (array) $request->input('peringkat', []);
-    $pilihanId = [];
-    for ($p = 1; $p <= 3; $p++) {
-      $id = isset($diminta[$p]) && $diminta[$p] !== ''
-        ? (int) $diminta[$p]
-        : ($bawaan[$p] ?? null);
-      if ($id) {
-        $pilihanId[$p] = $id;
-      }
-    }
-    if ($pilihanId === []) {
-      abort(422, 'Belum ada nilai akhir final pada rombel ini, piagam belum dapat dicetak.');
-    }
-    if (count(array_unique($pilihanId)) !== count($pilihanId)) {
-      abort(422, 'Satu siswa tidak dapat menerima dua peringkat sekaligus. Periksa pilihan penerima piagam.');
-    }
-
-    $perAnggota = $peringkatSemua->keyBy(fn ($r) => $r['anggota']->id);
     $hasil = [];
-    foreach ($pilihanId as $p => $id) {
-      $baris = $perAnggota->get($id);
-      if (!$baris) {
-        abort(422, 'Penerima piagam peringkat ke-' . $p . ' bukan siswa aktif rombel ini.');
-      }
-      if ($baris['jumlah'] === null) {
-        abort(422, 'Penerima piagam peringkat ke-' . $p . ' belum mempunyai Nilai Akhir final, jadi jumlah nilainya belum dapat ditulis pada piagam.');
-      }
+    foreach ($peringkatSemua->filter(fn ($r) => $r['jumlah'] !== null)->take(3)->values() as $i => $r) {
       $hasil[] = [
-        'peringkat' => $p,
-        'anggota' => $baris['anggota'],
-        'jumlah' => $baris['jumlah'],
-        'mapel' => $baris['mapel'],
+        'peringkat' => $i + 1,
+        'anggota' => $r['anggota'],
+        'jumlah' => $r['jumlah'],
+        'mapel' => $r['mapel'],
       ];
     }
 
@@ -1047,23 +1019,16 @@ class RaporCetakController extends Controller
       : now()->startOfDay();
   }
 
-  /** Halaman pratinjau piagam: tiga teratas, ganti manual, tanggal. */
+  /** Halaman pratinjau piagam: daftar tiga teratas, pilihan cetak, tanggal. */
   public function halamanPiagam(Request $request, int $rombelId)
   {
     $rombel = $this->rombelPiagam($rombelId);
     $semester = Semester::find($rombel->semester_id) ?? $this->semesterAktif();
     $peringkatSemua = PrestasiRapor::peringkatRombel($rombel);
-    $pilihan = [];
-    try {
-      $pilihan = $this->pilihanPiagam($request, $rombel, $peringkatSemua);
-    } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
-      if ($request->has('peringkat')) {
-        throw $e;
-      }
-      // Belum ada NA final: pratinjau tetap dibuka dengan
-      // peringatan, tombol cetak disembunyikan di tampilan.
-      $pilihan = [];
-    }
+    // Belum ada NA final: daftar kosong, pratinjau tetap
+    // dibuka dengan peringatan dan tombol cetak
+    // disembunyikan di tampilan.
+    $teratas = $this->tigaTeratasPiagam($peringkatSemua);
     $tanggal = $this->tanggalPiagam($request, $rombel);
     $asetSekolah = $rombel->sekolah?->asets;
     $adaAset = function (string $tipe) use ($asetSekolah): bool {
@@ -1076,7 +1041,7 @@ class RaporCetakController extends Controller
       'rombel' => $rombel,
       'semester' => $semester,
       'peringkatSemua' => $peringkatSemua,
-      'pilihan' => $pilihan,
+      'teratas' => $teratas,
       'tanggal' => $tanggal->format('Y-m-d'),
       'tanggalTeks' => $this->tanggalIndonesia($tanggal),
       'urlPublik' => $this->urlPrestasiPublik($rombel),
@@ -1100,7 +1065,10 @@ class RaporCetakController extends Controller
     $rombel = $this->rombelPiagam($rombelId);
     $semester = Semester::find($rombel->semester_id) ?? $this->semesterAktif();
     $peringkatSemua = PrestasiRapor::peringkatRombel($rombel);
-    $pilihan = $this->pilihanPiagam($request, $rombel, $peringkatSemua);
+    $pilihan = $this->tigaTeratasPiagam($peringkatSemua);
+    if ($pilihan === []) {
+      abort(422, 'Belum ada nilai akhir final pada rombel ini, piagam belum dapat dicetak.');
+    }
 
     $satuan = (int) $request->input('satuan', 0);
     if ($satuan > 0) {
@@ -1230,12 +1198,11 @@ class RaporCetakController extends Controller
         'nis' => $this->teksAtauStrip($nisPerSiswa[$r['anggota']->siswa_id] ?? null),
         'nisn' => $this->teksAtauStrip($siswa?->nisn),
         // Potongan kalimat piagam, disusun templat sebagai
-        // teks mengalir biasa. Frasa "Kelas 6" dijaga utuh
-        // sebaris dengan memperlebar wadah kalimat di
-        // templat (185 -> 200 mm), bukan pembungkus
-        // tak-putus: NBSP dihapus TeksCetak::rekursif dan
-        // pembungkus inline-block membuat baris berantakan
-        // (keputusan pemilik 2026-12-17).
+        // teks mengalir biasa dengan pemutusan baris
+        // sesudah nama kelas dan wadah 210 mm (keputusan
+        // pemilik 2026-12-17). Pembungkus tak-putus tidak
+        // dipakai: NBSP dihapus TeksCetak::rekursif dan
+        // pembungkus inline-block membuat baris berantakan.
         'semesterLabel' => $semesterLabel,
         'kelasLabel' => $kelasLabel,
         'tahunPelajaran' => $tahunPelajaran,
