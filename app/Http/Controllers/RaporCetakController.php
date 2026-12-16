@@ -1101,13 +1101,24 @@ class RaporCetakController extends Controller
     $semesterLabel = $this->teksAtauStrip($semester?->semester);
     $tahunPelajaran = $this->teksAtauStrip($semester?->tahun_pelajaran);
 
-    // Logo kiri logo sekolah bila diunggah, selain itu Tut
-    // Wuri Handayani dari aset public; logo kanan TWH bila
-    // kiri memakai logo sekolah (mengikuti contoh pemilik).
+    // Susunan logo perintah pemilik 2026-12-16: kiri di
+    // samping nama sekolah logo kabupaten (aset yang sama
+    // dengan kop surat), kanan atas logo sekolah dan Tut
+    // Wuri Handayani berdampingan. Bila logo kabupaten
+    // belum diunggah, kiri memakai logo sekolah; bila itu
+    // pun belum ada, TWH saja di kanan.
     $asetLogo = $rombel->sekolah?->asets
       ?->where('tipe', SekolahLogo::TIPE_LOGO_SEKOLAH)->first();
+    $asetKabupaten = $rombel->sekolah?->asets
+      ?->where('tipe', SekolahLogo::TIPE_LOGO_KABUPATEN)->first();
     $logoSekolah = $this->gambarDataUri($asetLogo?->absolute_path);
+    $logoKabupaten = $this->gambarDataUri($asetKabupaten?->absolute_path);
     $logoTwh = $this->gambarDataUri(public_path('assets/img/logo-twh.png'));
+    // Bingkai dan pembatas berupa gambar PNG dari aset
+    // public: SVG inline tidak dirender dompdf di mesin
+    // pemilik (hasil cetak polos, laporan 2026-12-16).
+    $bingkai = $this->gambarDataUri(public_path('assets/img/piagam-bingkai-merah.png'));
+    $pembatas = $this->gambarDataUri(public_path('assets/img/piagam-pembatas.png'));
     $qr = $this->qrPrestasi($this->urlPrestasiPublik($rombel));
 
     $nisPerSiswa = [];
@@ -1139,8 +1150,11 @@ class RaporCetakController extends Controller
         'kepsekNip' => $this->teksAtauStrip($detail?->nip),
         'waliNama' => $this->namaBergelar($rombel->ptk),
         'waliNip' => $this->teksAtauStrip($rombel->ptk?->nip),
-        'logoKiri' => $logoSekolah ?? $logoTwh,
-        'logoKanan' => $logoSekolah ? $logoTwh : null,
+        'logoKiri' => $logoKabupaten ?? $logoSekolah,
+        'logoSekolah' => $logoKabupaten ? $logoSekolah : null,
+        'logoTwh' => $logoTwh,
+        'bingkai' => $bingkai,
+        'pembatas' => $pembatas,
         'qr' => $qr,
       ];
     }

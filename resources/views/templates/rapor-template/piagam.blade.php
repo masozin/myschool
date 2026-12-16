@@ -136,26 +136,12 @@
 <body>
   @foreach ($daftar as $d)
     <div class="piagam{{ $loop->last ? ' terakhir' : '' }}">
-      {{-- Bingkai pita merah mengikuti contoh piagam manual pemilik:
-           pita besar sudut kiri-atas dan kanan-bawah berlipatan,
-           garis bingkai tipis ganda, kotak hias tumpang tindih. --}}
-      <svg class="latar" viewBox="0 0 2970 2100" xmlns="http://www.w3.org/2000/svg">
-        <rect x="0" y="0" width="2970" height="2100" fill="#ffffff"/>
-        <polygon points="1485,240 2460,1050 1485,1860 510,1050" fill="none" stroke="#f6f1f1" stroke-width="22"/>
-        <polygon points="1485,470 2180,1050 1485,1630 790,1050" fill="none" stroke="#faf6f6" stroke-width="18"/>
-        <rect x="55" y="55" width="2860" height="1990" fill="none" stroke="#c8102e" stroke-width="5"/>
-        <rect x="135" y="135" width="2700" height="1830" fill="none" stroke="#c8102e" stroke-width="9"/>
-        <polygon points="55,55 225,55 225,820 55,660" fill="#c8102e"/>
-        <polygon points="55,55 1050,55 880,205 55,205" fill="#d9232e"/>
-        <polygon points="55,55 225,205 55,205" fill="#8f0a16" fill-opacity="0.45"/>
-        <polygon points="2915,2045 2745,2045 2745,1280 2915,1440" fill="#c8102e"/>
-        <polygon points="2915,2045 1920,2045 2090,1895 2915,1895" fill="#d9232e"/>
-        <polygon points="2915,2045 2745,1895 2915,1895" fill="#8f0a16" fill-opacity="0.45"/>
-        <rect x="150" y="230" width="130" height="130" fill="none" stroke="#c8102e" stroke-width="9"/>
-        <rect x="220" y="300" width="130" height="130" fill="none" stroke="#c8102e" stroke-width="9"/>
-        <rect x="2690" y="1740" width="130" height="130" fill="none" stroke="#c8102e" stroke-width="9"/>
-        <rect x="2620" y="1670" width="130" height="130" fill="none" stroke="#c8102e" stroke-width="9"/>
-      </svg>
+      {{-- Bingkai pita merah gambar PNG aset public:
+           SVG inline tidak dirender dompdf di mesin
+           pemilik sehingga hasil cetak polos. --}}
+      @if ($d['bingkai'])
+        <img class="latar" src="{{ $d['bingkai'] }}">
+      @endif
 
       <div class="isi">
         <table class="kepala">
@@ -171,9 +157,12 @@
                 <div class="sub-sekolah">{{ $d['subSekolah'] }}</div>
               @endif
             </td>
-            <td style="width:16mm; text-align:right">
-              @if ($d['logoKanan'])
-                <img class="logo-kanan" src="{{ $d['logoKanan'] }}">
+            <td style="width:32mm; text-align:right">
+              @if ($d['logoSekolah'])
+                <img class="logo-kanan" src="{{ $d['logoSekolah'] }}">
+              @endif
+              @if ($d['logoTwh'])
+                <img class="logo-kanan" src="{{ $d['logoTwh'] }}">
               @endif
             </td>
           </tr>
@@ -182,15 +171,9 @@
         <div class="judul">PIAGAM</div>
         <div class="judul-2">PENGHARGAAN</div>
         <div class="pembatas">
-          <svg width="110mm" height="6mm" viewBox="0 0 1100 60" xmlns="http://www.w3.org/2000/svg">
-            <line x1="60" y1="30" x2="470" y2="30" stroke="#c8102e" stroke-width="4"/>
-            <line x1="630" y1="30" x2="1040" y2="30" stroke="#c8102e" stroke-width="4"/>
-            <polygon points="550,8 578,30 550,52 522,30" fill="none" stroke="#c8102e" stroke-width="4"/>
-            <polygon points="500,18 518,30 500,42 482,30" fill="#c8102e"/>
-            <polygon points="600,18 618,30 600,42 582,30" fill="#c8102e"/>
-            <circle cx="40" cy="30" r="7" fill="#c8102e"/>
-            <circle cx="1060" cy="30" r="7" fill="#c8102e"/>
-          </svg>
+          @if ($d['pembatas'])
+            <img src="{{ $d['pembatas'] }}" style="width:110mm; height:6mm">
+          @endif
         </div>
         <div class="diberikan">DIBERIKAN KEPADA</div>
         <div class="nama-siswa {{ $d['kelasNama'] }}">{{ $d['nama'] }}</div>
