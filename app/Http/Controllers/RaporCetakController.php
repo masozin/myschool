@@ -419,8 +419,9 @@ class RaporCetakController extends Controller
       : ($tanggalLahir ?? $tempatLahir);
 
     // Alamat peserta didik berlabel satu baris tanpa
-    // jalan: Desa, Kec., kabupaten tanpa kata Kabupaten
-    // (Siswa::alamatPesertaDidik). Jalan dan rincian
+    // jalan: Desa, Kec., nama kabupaten apa adanya
+    // dari basis data (Siswa::alamatPesertaDidik).
+    // Jalan dan rincian
     // wilayahnya tetap tampil per baris di Alamat
     // Orang Tua.
     $desa = $siswa?->village ? KopSekolah::judulNamaPublik($siswa->village->name) : null;

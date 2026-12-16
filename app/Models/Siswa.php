@@ -104,14 +104,18 @@ class Siswa extends Model
   }
 
   /**
-   * Bagian wilayah berlabel, huruf judul, awalan
-   * KABUPATEN/KOTA dilepas. Bagian kosong dilewati.
-   * Tanpa provinsi: "Desa X, Kec. Y, Z".
+   * Bagian wilayah berlabel, huruf judul. Nama
+   * kabupaten/kota ditampilkan apa adanya seperti
+   * tersimpan di basis data (Laravolt menyimpannya
+   * mis. "KABUPATEN OGAN KOMERING ULU TIMUR"):
+   * kata Kabupaten/Kota tidak dilepas dan tidak
+   * ditambahkan lagi. Bagian kosong dilewati.
+   * Tanpa provinsi: "Desa X, Kec. Y, Kabupaten Z".
    */
   private function bagianWilayahAlamat(bool $denganProvinsi): array
   {
     $kabupaten = $this->regency
-      ? KopSekolah::judulNamaPublik(preg_replace('/^(KABUPATEN|KOTA)\s+/i', '', $this->regency->name))
+      ? KopSekolah::judulNamaPublik($this->regency->name)
       : null;
 
     return collect([
@@ -136,9 +140,11 @@ class Siswa extends Model
    * Alamat peserta didik satu baris untuk cetakan
    * (keputusan pemilik 2026-12-16): tanpa alamat
    * jalan, cukup "Desa <desa>", "Kec. <kecamatan>",
-   * nama kabupaten tanpa kata Kabupaten. Contoh:
-   * "Desa Toto Rejo, Kec. Belitang II, Ogan Komering
-   * Ulu Timur". Bagian kosong dilewati. Nilai jalan
+   * lalu nama kabupaten apa adanya dari basis data
+   * tanpa menambahkan kata Kabupaten lagi. Contoh:
+   * "Desa Toto Rejo, Kec. Belitang II, Kabupaten Ogan
+   * Komering Ulu Timur". Bagian kosong dilewati.
+   * Nilai jalan
    * tetap tersimpan dan tampil di blok Alamat Orang
    * Tua per baris serta isian formulir.
    */
