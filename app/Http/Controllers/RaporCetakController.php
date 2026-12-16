@@ -1166,15 +1166,25 @@ class RaporCetakController extends Controller
     $capSekolah = $request->boolean('pakai_cap')
       ? $this->gambarDataUri($pathCap)
       : null;
-    // Batas ukuran tampil: tanda tangan muat di ruang ttd
-    // 16 mm di atas nama (maks 42 x 15 mm), cap maks
-    // 32 x 32 mm di sisi kiri area tanda tangan. Ukuran
-    // eksplisit dari rasio asli supaya dompdf tidak
-    // menggambar selebar tetap dengan tinggi bebas.
-    [$ttdKsLebar, $ttdKsTinggi] = $this->ukuranGambarMm($pathTtdKs, 42, 15);
+    // Pola posisi meniru kartu pelajar, ukuran diskalakan
+    // ke ruang ttd piagam yang lebih besar (bukan disamakan
+    // persis): di kartu pelajar blok ttd selebar 26 mm,
+    // gambar ttd setinggi 12 mm menumpuk 4 mm (sepertiga
+    // tingginya) ke nama, cap 18 mm (1,5 kali tinggi ttd)
+    // di kiri dengan pusat 7 mm di kiri pusat blok dan
+    // dasarnya sejajar dasar nama/NIP, ttd di depan cap.
+    // Di piagam ruang ttd 20 mm: ttd maks 54 x 21 mm
+    // menumpuk 7 mm ke nama, cap maks 32 x 32 mm dengan
+    // pusat 18 mm di kiri pusat kolom. Ukuran eksplisit
+    // dari rasio asli supaya dompdf tidak menggambar
+    // selebar tetap dengan tinggi bebas.
+    [$ttdKsLebar, $ttdKsTinggi] = $this->ukuranGambarMm($pathTtdKs, 54, 21);
     [$capLebar, $capTinggi] = $this->ukuranGambarMm($pathCap, 32, 32);
     $ttdKsGeser = number_format(-((float) $ttdKsLebar) / 2, 1, '.', '');
-    $capGeser = number_format(-25 - ((float) $capLebar) / 2, 1, '.', '');
+    // Tumpukan ke nama sepertiga tinggi gambar ttd,
+    // mengikuti margin-bottom negatif kartu pelajar.
+    $ttdKsBawah = number_format(-((float) $ttdKsTinggi) / 3, 1, '.', '');
+    $capGeser = number_format(-18 - ((float) $capLebar) / 2, 1, '.', '');
 
     $nisPerSiswa = [];
     foreach (SiswaRegistrasi::whereIn('siswa_id', collect($pilihan)->map(fn ($r) => $r['anggota']->siswa_id)->all())
@@ -1215,6 +1225,7 @@ class RaporCetakController extends Controller
         'ttdKsLebar' => $ttdKsLebar,
         'ttdKsTinggi' => $ttdKsTinggi,
         'ttdKsGeser' => $ttdKsGeser,
+        'ttdKsBawah' => $ttdKsBawah,
         'capSekolah' => $capSekolah,
         'capLebar' => $capLebar,
         'capTinggi' => $capTinggi,

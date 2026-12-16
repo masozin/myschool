@@ -110,33 +110,43 @@
     table.tanda-tangan td { width: 44%; vertical-align: top; text-align: center; }
     table.tanda-tangan td.tengah { width: 12%; }
     .jabatan { font-size: 12.5pt; color: #333333; }
-    .ruang-ttd { position: relative; height: 16mm; }
-    /* Ukuran eksplisit dari pengendali (rasio asli, muat
-       di ruang ttd); max-* sebagai pengaman tambahan. */
+    .ruang-ttd { position: relative; height: 20mm; }
+    /* Pola kartu pelajar diskalakan ke piagam: ttd di
+       tengah menumpuk sepertiga tingginya ke nama dan
+       miring -3 derajat, cap di kiri menimpa ttd dari
+       belakang, miring -8 derajat, agak transparan,
+       dasarnya sejajar dasar nama/NIP. Ukuran eksplisit
+       dari pengendali (rasio asli); max-* pengaman. */
     .ttd-ks {
       position: absolute;
       left: 50%;
-      bottom: 0.5mm;
-      max-width: 42mm;
-      max-height: 15mm;
+      bottom: -7mm;
+      max-width: 54mm;
+      max-height: 21mm;
+      z-index: 3;
+      transform: rotate(-3deg);
     }
     .cap-sekolah {
       position: absolute;
       left: 50%;
-      bottom: -8mm;
+      bottom: -12mm;
       max-width: 32mm;
       max-height: 32mm;
       opacity: 0.85;
+      z-index: 1;
+      transform: rotate(-8deg);
     }
     .nama-ttd {
       display: inline-block;
+      position: relative;
+      z-index: 2;
       min-width: 66mm;
       padding-bottom: 1mm;
       border-bottom: 0.4mm solid #c8102e;
       font-size: 13pt;
       font-weight: bold;
     }
-    .nip { margin-top: 1.2mm; font-size: 10.5pt; color: #333333; }
+    .nip { position: relative; z-index: 2; margin-top: 1.2mm; font-size: 10.5pt; color: #333333; }
     .qr-wrap {
       position: absolute;
       right: 16mm;
@@ -203,11 +213,11 @@
             <td>
               <div class="jabatan">Kepala Sekolah,</div>
               <div class="ruang-ttd">
-                @if ($d['ttdKs'])
-                  <img class="ttd-ks" src="{{ $d['ttdKs'] }}" style="width:{{ $d['ttdKsLebar'] }}mm; height:{{ $d['ttdKsTinggi'] }}mm; margin-left:{{ $d['ttdKsGeser'] }}mm">
-                @endif
                 @if ($d['capSekolah'])
                   <img class="cap-sekolah" src="{{ $d['capSekolah'] }}" style="width:{{ $d['capLebar'] }}mm; height:{{ $d['capTinggi'] }}mm; margin-left:{{ $d['capGeser'] }}mm">
+                @endif
+                @if ($d['ttdKs'])
+                  <img class="ttd-ks" src="{{ $d['ttdKs'] }}" style="width:{{ $d['ttdKsLebar'] }}mm; height:{{ $d['ttdKsTinggi'] }}mm; margin-left:{{ $d['ttdKsGeser'] }}mm; bottom:{{ $d['ttdKsBawah'] }}mm">
                 @endif
               </div>
               <span class="nama-ttd">{{ $d['kepsekNama'] }}</span>
