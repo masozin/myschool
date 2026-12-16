@@ -953,6 +953,29 @@ class RaporCetakController extends Controller
   }
 
   /**
+   * Ukuran tampil gambar (mm) yang muat di dalam kotak
+   * maksimum dengan rasio asli dipertahankan. Dipakai
+   * tanda tangan KS dan cap piagam: lebar tetap tanpa
+   * batas tinggi membuat gambar berasio tinggi menjulang
+   * menimpa kalimat piagam (laporan pemilik 2026-12-17).
+   * Mengembalikan [lebar, tinggi] terformat satu desimal,
+   * atau kotak maksimumnya bila ukuran gambar tak terbaca.
+   */
+  private function ukuranGambarMm(?string $path, float $maksLebar, float $maksTinggi): array
+  {
+    $ukuran = $path && is_file($path) ? @getimagesize($path) : false;
+    if ($ukuran === false || $ukuran[0] <= 0 || $ukuran[1] <= 0) {
+      return [number_format($maksLebar, 1, '.', ''), number_format($maksTinggi, 1, '.', '')];
+    }
+    $skala = min($maksLebar / $ukuran[0], $maksTinggi / $ukuran[1]);
+
+    return [
+      number_format($ukuran[0] * $skala, 1, '.', ''),
+      number_format($ukuran[1] * $skala, 1, '.', ''),
+    ];
+  }
+
+  /**
    * Pilihan penerima piagam peringkat 1-3 dari permintaan,
    * atau tiga teratas hitungan bila tidak dipilih manual.
    * Pilihan harus siswa aktif rombel ini dan tidak ganda.
@@ -1133,14 +1156,25 @@ class RaporCetakController extends Controller
     // Pilihan cetakan ini saja (bawaan mati): tanda tangan
     // Kepala Sekolah dan cap sekolah dari aset logo sekolah
     // (tipe ttd_ks dan stempel, diunggah di menu Logo).
+    $pathTtdKs = $rombel->sekolah?->asets
+      ?->where('tipe', SekolahLogo::TIPE_TTD_KS)->first()?->absolute_path;
+    $pathCap = $rombel->sekolah?->asets
+      ?->where('tipe', SekolahLogo::TIPE_STEMPEL)->first()?->absolute_path;
     $ttdKs = $request->boolean('pakai_ttd_ks')
-      ? $this->gambarDataUri($rombel->sekolah?->asets
-          ?->where('tipe', SekolahLogo::TIPE_TTD_KS)->first()?->absolute_path)
+      ? $this->gambarDataUri($pathTtdKs)
       : null;
     $capSekolah = $request->boolean('pakai_cap')
-      ? $this->gambarDataUri($rombel->sekolah?->asets
-          ?->where('tipe', SekolahLogo::TIPE_STEMPEL)->first()?->absolute_path)
+      ? $this->gambarDataUri($pathCap)
       : null;
+    // Batas ukuran tampil: tanda tangan muat di ruang ttd
+    // 16 mm di atas nama (maks 42 x 15 mm), cap maks
+    // 32 x 32 mm di sisi kiri area tanda tangan. Ukuran
+    // eksplisit dari rasio asli supaya dompdf tidak
+    // menggambar selebar tetap dengan tinggi bebas.
+    [$ttdKsLebar, $ttdKsTinggi] = $this->ukuranGambarMm($pathTtdKs, 42, 15);
+    [$capLebar, $capTinggi] = $this->ukuranGambarMm($pathCap, 32, 32);
+    $ttdKsGeser = number_format(-((float) $ttdKsLebar) / 2, 1, '.', '');
+    $capGeser = number_format(-25 - ((float) $capLebar) / 2, 1, '.', '');
 
     $nisPerSiswa = [];
     foreach (SiswaRegistrasi::whereIn('siswa_id', collect($pilihan)->map(fn ($r) => $r['anggota']->siswa_id)->all())
@@ -1178,7 +1212,13 @@ class RaporCetakController extends Controller
         'pembatas' => $pembatas,
         'qr' => $qr,
         'ttdKs' => $ttdKs,
+        'ttdKsLebar' => $ttdKsLebar,
+        'ttdKsTinggi' => $ttdKsTinggi,
+        'ttdKsGeser' => $ttdKsGeser,
         'capSekolah' => $capSekolah,
+        'capLebar' => $capLebar,
+        'capTinggi' => $capTinggi,
+        'capGeser' => $capGeser,
       ];
     }
 

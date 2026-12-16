@@ -111,19 +111,21 @@
     table.tanda-tangan td.tengah { width: 12%; }
     .jabatan { font-size: 12.5pt; color: #333333; }
     .ruang-ttd { position: relative; height: 16mm; }
+    /* Ukuran eksplisit dari pengendali (rasio asli, muat
+       di ruang ttd); max-* sebagai pengaman tambahan. */
     .ttd-ks {
       position: absolute;
       left: 50%;
-      bottom: 0;
-      margin-left: -24mm;
-      width: 48mm;
+      bottom: 0.5mm;
+      max-width: 42mm;
+      max-height: 15mm;
     }
     .cap-sekolah {
       position: absolute;
       left: 50%;
-      bottom: -4mm;
-      margin-left: -42mm;
-      width: 34mm;
+      bottom: -8mm;
+      max-width: 32mm;
+      max-height: 32mm;
       opacity: 0.85;
     }
     .nama-ttd {
@@ -202,10 +204,10 @@
               <div class="jabatan">Kepala Sekolah,</div>
               <div class="ruang-ttd">
                 @if ($d['ttdKs'])
-                  <img class="ttd-ks" src="{{ $d['ttdKs'] }}">
+                  <img class="ttd-ks" src="{{ $d['ttdKs'] }}" style="width:{{ $d['ttdKsLebar'] }}mm; height:{{ $d['ttdKsTinggi'] }}mm; margin-left:{{ $d['ttdKsGeser'] }}mm">
                 @endif
                 @if ($d['capSekolah'])
-                  <img class="cap-sekolah" src="{{ $d['capSekolah'] }}">
+                  <img class="cap-sekolah" src="{{ $d['capSekolah'] }}" style="width:{{ $d['capLebar'] }}mm; height:{{ $d['capTinggi'] }}mm; margin-left:{{ $d['capGeser'] }}mm">
                 @endif
               </div>
               <span class="nama-ttd">{{ $d['kepsekNama'] }}</span>
