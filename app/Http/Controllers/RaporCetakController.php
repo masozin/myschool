@@ -991,6 +991,9 @@ class RaporCetakController extends Controller
       if (!$baris) {
         abort(422, 'Penerima piagam peringkat ke-' . $p . ' bukan siswa aktif rombel ini.');
       }
+      if ($baris['jumlah'] === null) {
+        abort(422, 'Penerima piagam peringkat ke-' . $p . ' belum mempunyai Nilai Akhir final, jadi jumlah nilainya belum dapat ditulis pada piagam.');
+      }
       $hasil[] = [
         'peringkat' => $p,
         'anggota' => $baris['anggota'],

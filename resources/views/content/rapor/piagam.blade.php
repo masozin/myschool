@@ -16,7 +16,7 @@
       <p class="text-muted">Penerima dihitung dari <strong>jumlah Nilai Akhir final</strong> mata pelajaran yang layak bagi tiap siswa aktif. Periksa dulu sebelum dicetak: penerima tiap peringkat dapat diganti manual dan tanggal piagam dapat diubah. Pilihan manual hanya berlaku pada cetakan ini. Kode QR pada piagam membuka <a href="{{ $urlPublik }}" target="_blank" rel="noopener">halaman publik daftar siswa berprestasi</a> semester ini.</p>
 
       @if (!$sudahFinalisasi)
-        <div class="alert alert-warning">Rombel ini <strong>belum difinalisasi</strong> wali kelas. Piagam hanya menghitung nilai yang sudah final/terkirim guru; pastikan nilai tidak berubah lagi sebelum piagam dibagikan.</div>
+        <div class="alert alert-warning">Rombel ini <strong>belum difinalisasi</strong> wali kelas. Piagam hanya menghitung nilai yang sudah final/terkirim guru; pastikan nilai tidak berubah lagi sebelum piagam dibagikan. Daftar rombel ini di halaman publik baru tampil sesudah finalisasi, jadi QR piagam belum menampilkan rombel ini sebelum itu.</div>
       @endif
 
       @if ($pilihan === [])
@@ -41,9 +41,11 @@
                     <td>
                       <select name="peringkat[{{ $r['peringkat'] }}]" class="form-select form-select-sm" onchange="this.form.submit()">
                         @foreach ($peringkatSemua as $calon)
-                          <option value="{{ $calon['anggota']->id }}" @selected($calon['anggota']->id === $r['anggota']->id)>
-                            {{ $calon['anggota']->siswa?->nama_siswa ?? '-' }} — Jumlah {{ $formatJumlah($calon['jumlah']) }}
-                          </option>
+                          @if ($calon['jumlah'] !== null)
+                            <option value="{{ $calon['anggota']->id }}" @selected($calon['anggota']->id === $r['anggota']->id)>
+                              {{ $calon['anggota']->siswa?->nama_siswa ?? '-' }} — Jumlah {{ $formatJumlah($calon['jumlah']) }}
+                            </option>
+                          @endif
                         @endforeach
                       </select>
                     </td>
