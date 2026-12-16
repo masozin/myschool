@@ -109,29 +109,30 @@
     }
     table.tanda-tangan td { width: 44%; vertical-align: top; text-align: center; }
     table.tanda-tangan td.tengah { width: 12%; }
-    .jabatan { font-size: 12.5pt; color: #333333; }
-    .ruang-ttd { position: relative; height: 20mm; }
-    /* Pola kartu pelajar diskalakan ke piagam: ttd di
-       tengah menumpuk sepertiga tingginya ke nama dan
-       miring -3 derajat, cap di kiri menimpa ttd dari
-       belakang, miring -8 derajat, agak transparan,
-       dasarnya sejajar dasar nama/NIP. Ukuran eksplisit
+    .jabatan { position: relative; z-index: 2; font-size: 12.5pt; color: #333333; }
+    .ruang-ttd { position: relative; height: 30mm; }
+    /* Pola kartu pelajar diskalakan ke piagam: ttd
+       setinggi 30 mm di tengah menumpuk sepertiga
+       tingginya ke nama dan miring -3 derajat, cap
+       41 mm di kiri menimpa ttd dari belakang, miring
+       -8 derajat, agak transparan, agak naik (dasar
+       8 mm di bawah dasar ruang ttd). Ukuran eksplisit
        dari pengendali (rasio asli); max-* pengaman. */
     .ttd-ks {
       position: absolute;
       left: 50%;
-      bottom: -7mm;
-      max-width: 54mm;
-      max-height: 21mm;
+      bottom: -10mm;
+      max-width: 70mm;
+      max-height: 30mm;
       z-index: 3;
       transform: rotate(-3deg);
     }
     .cap-sekolah {
       position: absolute;
       left: 50%;
-      bottom: -12mm;
-      max-width: 32mm;
-      max-height: 32mm;
+      bottom: -8mm;
+      max-width: 41mm;
+      max-height: 41mm;
       opacity: 0.85;
       z-index: 1;
       transform: rotate(-8deg);

@@ -1173,13 +1173,17 @@ class RaporCetakController extends Controller
     // tingginya) ke nama, cap 18 mm (1,5 kali tinggi ttd)
     // di kiri dengan pusat 7 mm di kiri pusat blok dan
     // dasarnya sejajar dasar nama/NIP, ttd di depan cap.
-    // Di piagam ruang ttd 20 mm: ttd maks 54 x 21 mm
-    // menumpuk 7 mm ke nama, cap maks 32 x 32 mm dengan
-    // pusat 18 mm di kiri pusat kolom. Ukuran eksplisit
-    // dari rasio asli supaya dompdf tidak menggambar
-    // selebar tetap dengan tinggi bebas.
-    [$ttdKsLebar, $ttdKsTinggi] = $this->ukuranGambarMm($pathTtdKs, 54, 21);
-    [$capLebar, $capTinggi] = $this->ukuranGambarMm($pathCap, 32, 32);
+    // Di piagam ruang ttd 30 mm (permintaan pemilik
+    // 2026-12-17): tinggi ttd 30 mm (3 cm), lebar
+    // mengikuti rasio dengan batas 70 mm supaya tidak
+    // melebar berlebihan, menumpuk sepertiga tingginya
+    // ke nama; cap 41 mm (4,1 cm) mengikuti rasio,
+    // pusat 18 mm di kiri pusat kolom dan agak naik
+    // (dasarnya 8 mm di bawah dasar ruang ttd). Ukuran
+    // eksplisit dari rasio asli supaya dompdf tidak
+    // menggambar selebar tetap dengan tinggi bebas.
+    [$ttdKsLebar, $ttdKsTinggi] = $this->ukuranGambarMm($pathTtdKs, 70, 30);
+    [$capLebar, $capTinggi] = $this->ukuranGambarMm($pathCap, 41, 41);
     $ttdKsGeser = number_format(-((float) $ttdKsLebar) / 2, 1, '.', '');
     // Tumpukan ke nama sepertiga tinggi gambar ttd,
     // mengikuti margin-bottom negatif kartu pelajar.
