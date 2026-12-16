@@ -105,10 +105,6 @@
                     @if (!$adaBackground)
                       <div class="form-text mt-2">Background sendiri belum diunggah. Operator mengunggahnya di menu Logo (Background Piagam Penghargaan): bingkai kosong mendatar A4, tengah kosong, tanpa tulisan/logo.</div>
                     @endif
-                    @if ($adaBackground && $backgroundUrl)
-                      <img src="{{ $backgroundUrl }}" alt="Background piagam sekolah" class="img-fluid border rounded mt-2" style="max-width: 220px;">
-                      <div class="form-text">Pratinjau background sekolah. Hasil akhir diperiksa lewat Cetak Piagam satu peringkat sebelum mencetak semua.</div>
-                    @endif
                   </div>
                 </div>
               </div>

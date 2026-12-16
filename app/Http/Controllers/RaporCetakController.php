@@ -1090,8 +1090,6 @@ class RaporCetakController extends Controller
       'backgroundSekolah' => $request->input('background') === 'sekolah'
         && $adaAset(SekolahLogo::TIPE_BACKGROUND_PIAGAM),
       'adaBackground' => $adaAset(SekolahLogo::TIPE_BACKGROUND_PIAGAM),
-      'backgroundUrl' => $asetSekolah
-        ?->where('tipe', SekolahLogo::TIPE_BACKGROUND_PIAGAM)->first()?->url,
       'formatJumlah' => fn ($j) => PrestasiRapor::formatJumlah($j),
     ]);
   }
@@ -1231,11 +1229,14 @@ class RaporCetakController extends Controller
         'kelasNama' => mb_strlen($nama) > 34 ? 'nama-kecil' : (mb_strlen($nama) > 26 ? 'nama-sedang' : ''),
         'nis' => $this->teksAtauStrip($nisPerSiswa[$r['anggota']->siswa_id] ?? null),
         'nisn' => $this->teksAtauStrip($siswa?->nisn),
-        'kalimat' => 'Sebagai apresiasi atas capaian belajar pada Sumatif Akhir Semester '
-          . $semesterLabel . ' ' . $kelasLabel . ' di ' . $namaSekolah
-          . ' Tahun Pelajaran ' . $tahunPelajaran
-          . ', meraih Peringkat ke-' . $r['peringkat']
-          . ' dengan Jumlah Nilai ' . $jumlahTeks . '.',
+        // Frasa pendek diikat spasi tak putus supaya tidak
+        // terpisah baris (permintaan pemilik 2026-12-17:
+        // "Kelas" jangan di baris atas dan "6" di bawah).
+        'kalimat' => 'Sebagai apresiasi atas capaian belajar pada Sumatif Akhir Semester' . "\u{00A0}"
+          . $semesterLabel . ' ' . str_replace(' ', "\u{00A0}", $kelasLabel) . ' di ' . $namaSekolah
+          . ' Tahun' . "\u{00A0}" . 'Pelajaran' . "\u{00A0}" . $tahunPelajaran
+          . ', meraih Peringkat' . "\u{00A0}" . 'ke-' . $r['peringkat']
+          . ' dengan Jumlah' . "\u{00A0}" . 'Nilai' . "\u{00A0}" . $jumlahTeks . '.',
         'namaSekolah' => $namaSekolah,
         'subSekolah' => $subSekolah,
         'titimangsa' => $titimangsa !== '' ? $titimangsa : '-',
