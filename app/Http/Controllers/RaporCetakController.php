@@ -446,13 +446,9 @@ class RaporCetakController extends Controller
       ->filter()
       ->implode(', ');
 
-    // "Kepala SD Negeri 01 Totorejo": nama sekolah huruf
-    // judul dengan singkatan jenjang tetap huruf besar.
-    $namaSekolahJudul = preg_replace(
-      ['/\bSd\b/', '/\bSmp\b/', '/\bSma\b/', '/\bSmk\b/', '/\bMi\b/', '/\bMts\b/', '/\bMa\b/'],
-      ['SD', 'SMP', 'SMA', 'SMK', 'MI', 'MTs', 'MA'],
-      KopSekolah::judulNamaPublik($detail?->nama_sekolah)
-    );
+    // "Kepala SDN 01 TOTO REJO": nama sekolah apa adanya
+    // seperti tersimpan di data, tanpa huruf judul.
+    $namaSekolahTandaTangan = trim((string) ($detail?->nama_sekolah ?? ''));
 
     return [
       'nama' => $this->teksAtauStrip($siswa?->nama_siswa),
@@ -480,7 +476,7 @@ class RaporCetakController extends Controller
       'noHp' => $this->teksAtauStrip($siswa?->no_hp),
       'foto' => $this->fotoSiswa($siswa),
       'tempatTanggalTandaTangan' => $tempatTanggalTandaTangan !== '' ? $tempatTanggalTandaTangan : '-',
-      'kepalaSekolahLabel' => 'Kepala ' . ($namaSekolahJudul !== '' ? $namaSekolahJudul : '-'),
+      'kepalaSekolahLabel' => 'Kepala ' . ($namaSekolahTandaTangan !== '' ? $namaSekolahTandaTangan : '-'),
       'kepsekNama' => $this->teksAtauStrip($detail?->kepala_sekolah),
       'kepsekNip' => $this->teksAtauStrip($detail?->nip),
       'namaSekolah' => $this->teksAtauStrip($detail?->nama_sekolah),
