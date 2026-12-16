@@ -78,6 +78,24 @@
               @if (!$adaTtdKs || !$adaCap)
                 <div class="form-text">Gambar yang belum ada diunggah dulu di menu Logo (Tanda Tangan Kepala Sekolah / Stempel Sekolah).</div>
               @endif
+              <div class="mt-3">
+                <div class="form-label mb-1">Background Piagam</div>
+                <div class="form-check">
+                  <input type="radio" class="form-check-input" id="background-bawaan" name="background" value="bawaan" @checked(!$backgroundSekolah) onchange="this.form.submit()">
+                  <label class="form-check-label" for="background-bawaan">Bingkai bawaan</label>
+                </div>
+                <div class="form-check">
+                  <input type="radio" class="form-check-input" id="background-sekolah" name="background" value="sekolah" @checked($backgroundSekolah) @disabled(!$adaBackground) onchange="this.form.submit()">
+                  <label class="form-check-label" for="background-sekolah">Background sekolah</label>
+                </div>
+                @if (!$adaBackground)
+                  <div class="form-text">Background sendiri belum diunggah. Operator mengunggahnya di menu Logo (Background Piagam Penghargaan): bingkai kosong mendatar A4, tengah kosong, tanpa tulisan/logo.</div>
+                @endif
+                @if ($adaBackground && $backgroundUrl)
+                  <img src="{{ $backgroundUrl }}" alt="Background piagam sekolah" class="img-fluid border rounded mt-2" style="max-width: 260px;">
+                  <div class="form-text">Pratinjau background sekolah. Hasil akhir diperiksa lewat Cetak Piagam satu peringkat sebelum mencetak semua.</div>
+                @endif
+              </div>
             </div>
             <div class="col-md-6 d-flex flex-wrap gap-2">
               <button type="submit" class="btn btn-outline-secondary"><i class="ri ri-refresh-line me-1"></i>Perbarui Pratinjau</button>

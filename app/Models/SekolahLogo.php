@@ -21,6 +21,7 @@ class SekolahLogo extends Model
   const TIPE_KOP_POTRAIT     = 'kop_potrait';
   const TIPE_KOP_LANDSCAPE   = 'kop_landscape';
   const TIPE_KOP_KARTU       = 'kop_kartu';
+  const TIPE_BACKGROUND_PIAGAM = 'background_piagam';
 
   public static array $tipeLabel = [
     self::TIPE_TTD_KS         => 'Tanda Tangan Kepala Sekolah',
@@ -30,6 +31,7 @@ class SekolahLogo extends Model
     self::TIPE_KOP_POTRAIT     => 'Kop Sekolah (Potrait)',
     self::TIPE_KOP_LANDSCAPE   => 'Kop Sekolah (Landscape)',
     self::TIPE_KOP_KARTU       => 'Kop Sekolah (Kartu)',
+    self::TIPE_BACKGROUND_PIAGAM => 'Background Piagam Penghargaan',
   ];
 
   public function sekolah(): BelongsTo

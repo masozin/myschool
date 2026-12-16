@@ -7,6 +7,8 @@ use App\Models\Sekolah;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
+use App\Support\KompresGambar;
 
 class SekolahLogoController extends Controller
 {
@@ -47,6 +49,11 @@ class SekolahLogoController extends Controller
       'keterangan' => 'Format PNG/JPG, ukuran kecil untuk kartu identitas',
       'icon'       => 'icon-base ri ri-bank-card-line',
     ],
+    SekolahLogo::TIPE_BACKGROUND_PIAGAM => [
+      'label'      => 'Background Piagam Penghargaan',
+      'keterangan' => 'Bingkai kosong mendatar A4 (297 x 210 mm): tengah kosong untuk teks, hiasan hanya di tepi, tanpa tulisan/logo agar tidak dobel dengan isi piagam. PNG/JPG maks 5 MB, dikecilkan otomatis.',
+      'icon'       => 'icon-base ri ri-award-line',
+    ],
   ];
 
   // ── Halaman utama aset sekolah ────────────────────────────────────────
@@ -75,8 +82,24 @@ class SekolahLogoController extends Controller
   {
     $request->validate([
       'tipe'  => 'required|in:' . implode(',', array_keys($this->tipeAset)),
-      'file'  => 'required|file|mimes:png,jpg,jpeg|max:2048', // max 2MB
+      // Background piagam A4 boleh sampai 5 MB (dikecilkan di
+      // server); aset lain tetap maks 2 MB.
+      'file'  => 'required|file|mimes:png,jpg,jpeg|max:'
+        . ($request->tipe === SekolahLogo::TIPE_BACKGROUND_PIAGAM ? 5120 : 2048),
     ]);
+
+    if ($request->tipe === SekolahLogo::TIPE_BACKGROUND_PIAGAM) {
+      $ukuran = @getimagesize($request->file('file')->getRealPath());
+      $rasio = $ukuran && $ukuran[1] > 0 ? $ukuran[0] / $ukuran[1] : 0;
+      // A4 mendatar rasionya 297/210 = 1,41; beri kelonggaran
+      // 1,30-1,55, di luar itu (tegak/persegi/terlalu lebar)
+      // bingkainya akan gepeng atau terpotong saat dicetak.
+      if ($rasio < 1.30 || $rasio > 1.55) {
+        throw ValidationException::withMessages([
+          'file' => 'Background piagam harus mendatar mendekati A4 (297 x 210 mm). Gambar tegak atau persegi tidak dapat dipakai.',
+        ]);
+      }
+    }
 
     $user      = Auth::user();
     $sekolahId = $user->ptk->sekolah_id;
@@ -91,11 +114,12 @@ class SekolahLogoController extends Controller
       Storage::disk('public')->delete($asetLama->path_file);
     }
 
-    // Simpan file baru
-    $path = $request->file('file')->store(
-      "logo/{$sekolahId}/{$tipe}",
-      'public'
-    );
+    // Simpan file baru. Background piagam dikecilkan ke
+    // lebar cetak 1754 px (150 dpi A4 mendatar) supaya PDF
+    // piagam tidak membengkak; aset lain apa adanya.
+    $path = $tipe === SekolahLogo::TIPE_BACKGROUND_PIAGAM
+      ? KompresGambar::simpan($request->file('file'), "logo/{$sekolahId}/{$tipe}", 1754, 85)
+      : $request->file('file')->store("logo/{$sekolahId}/{$tipe}", 'public');
 
     // Upsert record
     $aset = SekolahLogo::updateOrCreate(

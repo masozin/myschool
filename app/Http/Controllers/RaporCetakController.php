@@ -1085,6 +1085,13 @@ class RaporCetakController extends Controller
       'pakaiCap' => $request->boolean('pakai_cap'),
       'adaTtdKs' => $adaAset(SekolahLogo::TIPE_TTD_KS),
       'adaCap' => $adaAset(SekolahLogo::TIPE_STEMPEL),
+      // Background piagam buatan sekolah (menu Logo): pilihan
+      // hanya untuk cetakan ini, bawaan bingkai merah bawaan.
+      'backgroundSekolah' => $request->input('background') === 'sekolah'
+        && $adaAset(SekolahLogo::TIPE_BACKGROUND_PIAGAM),
+      'adaBackground' => $adaAset(SekolahLogo::TIPE_BACKGROUND_PIAGAM),
+      'backgroundUrl' => $asetSekolah
+        ?->where('tipe', SekolahLogo::TIPE_BACKGROUND_PIAGAM)->first()?->url,
       'formatJumlah' => fn ($j) => PrestasiRapor::formatJumlah($j),
     ]);
   }
@@ -1150,7 +1157,19 @@ class RaporCetakController extends Controller
     // Bingkai dan pembatas berupa gambar PNG dari aset
     // public: SVG inline tidak dirender dompdf di mesin
     // pemilik (hasil cetak polos, laporan 2026-12-16).
-    $bingkai = $this->gambarDataUri(public_path('assets/img/piagam-bingkai-merah.png'));
+    // Background sendiri hanya mengganti bingkainya; isi
+    // dan posisi teks tetap. Dipilih di pratinjau untuk
+    // cetakan ini saja.
+    if ($request->input('background') === 'sekolah') {
+      $pathBackground = $rombel->sekolah?->asets
+        ?->where('tipe', SekolahLogo::TIPE_BACKGROUND_PIAGAM)->first()?->absolute_path;
+      $bingkai = $this->gambarDataUri($pathBackground);
+      if ($bingkai === null) {
+        abort(422, 'Background piagam sekolah belum diunggah. Unggah dulu di menu Logo, atau pilih Bingkai bawaan.');
+      }
+    } else {
+      $bingkai = $this->gambarDataUri(public_path('assets/img/piagam-bingkai-merah.png'));
+    }
     $pembatas = $this->gambarDataUri(public_path('assets/img/piagam-pembatas.png'));
     $qr = $this->qrPrestasi($this->urlPrestasiPublik($rombel));
     // Pilihan cetakan ini saja (bawaan mati): tanda tangan

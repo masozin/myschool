@@ -138,6 +138,7 @@
         kop_potrait: 5,
         kop_landscape: 9,
         kop_kartu: 6,
+        background_piagam: 297 / 210,
       };
 
       let cropper = null;
@@ -165,16 +166,43 @@
 
           tipeAktif = this.dataset.tipe;
 
+          // Background piagam wajib mendatar mendekati A4;
+          // periksa sebelum crop supaya gambar tegak/persegi
+          // ditolak dengan pesan jelas (server memeriksa lagi).
+          if (tipeAktif === 'background_piagam') {
+            const urlCek = URL.createObjectURL(file);
+            const imgCek = new Image();
+            imgCek.onload = () => {
+              const rasio = imgCek.naturalWidth / imgCek.naturalHeight;
+              URL.revokeObjectURL(urlCek);
+              if (rasio < 1.30 || rasio > 1.55) {
+                Swal.fire({
+                  icon: 'warning',
+                  title: 'Background harus mendatar A4',
+                  text: 'Gunakan bingkai kosong mendatar 297 x 210 mm, tengahnya kosong untuk teks dan tanpa tulisan/logo.'
+                });
+                return;
+              }
+              bukaCrop(file);
+            };
+            imgCek.src = urlCek;
+            this.value = '';
+            return;
+          }
+
+          bukaCrop(file);
+          this.value = '';
+        });
+
+        function bukaCrop(file) {
+
           const reader = new FileReader();
           reader.onload = (e) => {
             cropImageEl.src = e.target.result;
             modalCrop.show();
           };
           reader.readAsDataURL(file);
-
-          // reset input agar bisa pilih file yang sama lagi nanti
-          this.value = '';
-        });
+        }
       });
 
       // Init cropper setiap modal dibuka
@@ -203,11 +231,12 @@
         cropper.getCroppedCanvas().toBlob(async (blob) => {
           if (!blob) return;
 
-          if (blob.size > 2 * 1024 * 1024) {
+          const batasBlob = tipeAktif === 'background_piagam' ? 5 : 2;
+          if (blob.size > batasBlob * 1024 * 1024) {
             Swal.fire({
               icon: 'warning',
               title: 'File terlalu besar',
-              text: 'Maksimal 2MB setelah crop.'
+              text: `Maksimal ${batasBlob}MB setelah crop.`
             });
             return;
           }
