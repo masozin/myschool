@@ -23,10 +23,11 @@
       width: 297mm;
       height: 210mm;
     }
-    /* Isi diturunkan 2 mm dari bingkai latar atas
-       (padding atas 19,5 -> 21,5 mm, permintaan
-       pemilik 2026-12-17); padding bawah dikurangi
-       2 mm supaya total tetap 1 halaman. Gambar
+    /* Isi diturunkan dari bingkai latar atas:
+       padding atas 19,5 -> 21,5 mm lalu 22,5 mm
+       (permintaan pemilik 2026-12-17, turun 2 mm
+       kemudian 1 mm lagi); padding bawah dikurangi
+       sebanding supaya total tetap 1 halaman. Gambar
        bingkai latar tidak bergerak. */
     /* Padding kiri/kanan WAJIB sama (28 mm): padding
        lama 30/26 mm membuat tengah isi di 150,5 mm,
@@ -36,7 +37,7 @@
        pemilik 2026-12-17). Lebar isi tetap 241 mm. */
     .isi {
       position: relative;
-      padding: 21.5mm 28mm 8mm 28mm;
+      padding: 22.5mm 28mm 7mm 28mm;
       text-align: center;
     }
     /* Kepala piagam tidak ikut bergeser: lebar dan
@@ -183,7 +184,7 @@
     .qr-wrap {
       position: absolute;
       right: 16mm;
-      top: 66mm;
+      top: 67mm;
       width: 27mm;
       text-align: center;
       font-family: Helvetica, Arial, sans-serif;
