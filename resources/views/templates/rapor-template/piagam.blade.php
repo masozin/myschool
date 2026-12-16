@@ -119,6 +119,17 @@
       line-height: 1.45;
       color: #222222;
     }
+    /* Frasa pendek kalimat (Kelas 6, Peringkat ke-1, dan
+       sejenisnya) dibungkus kotak tak-putus: inline-block
+       diperlakukan dompdf sebagai satu kesatuan pada baris,
+       jadi frasanya berpindah utuh ke baris berikut dan
+       tidak terpisah. NBSP tidak dipakai karena TeksCetak
+       mengubahnya menjadi spasi biasa. */
+    .kalimat .ikat {
+      display: inline-block;
+      white-space: nowrap;
+      vertical-align: baseline;
+    }
     .titimangsa {
       margin-top: 4mm;
       font-family: Helvetica, Arial, sans-serif;
@@ -239,7 +250,7 @@
         <div class="diberikan">DIBERIKAN KEPADA</div>
         <div class="nama-siswa {{ $d['kelasNama'] }}">{{ $d['nama'] }}</div>
         <div class="nis">NIS: {{ $d['nis'] }} &nbsp;&nbsp; NISN: {{ $d['nisn'] }}</div>
-        <div class="kalimat">{{ $d['kalimat'] }}</div>
+        <div class="kalimat">Sebagai apresiasi atas capaian belajar pada Sumatif Akhir <span class="ikat">Semester {{ $d['semesterLabel'] }}</span> <span class="ikat">{{ $d['kelasLabel'] }}</span> di {{ $d['namaSekolah'] }} <span class="ikat">Tahun Pelajaran {{ $d['tahunPelajaran'] }},</span> meraih <span class="ikat">Peringkat ke-{{ $d['peringkat'] }}</span> dengan <span class="ikat">Jumlah Nilai {{ $d['jumlahTeks'] }}.</span></div>
         <div class="titimangsa">{{ $d['titimangsa'] }}</div>
 
         <table class="tanda-tangan">

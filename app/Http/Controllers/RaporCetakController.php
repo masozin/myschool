@@ -1229,14 +1229,18 @@ class RaporCetakController extends Controller
         'kelasNama' => mb_strlen($nama) > 34 ? 'nama-kecil' : (mb_strlen($nama) > 26 ? 'nama-sedang' : ''),
         'nis' => $this->teksAtauStrip($nisPerSiswa[$r['anggota']->siswa_id] ?? null),
         'nisn' => $this->teksAtauStrip($siswa?->nisn),
-        // Frasa pendek diikat spasi tak putus supaya tidak
-        // terpisah baris (permintaan pemilik 2026-12-17:
-        // "Kelas" jangan di baris atas dan "6" di bawah).
-        'kalimat' => 'Sebagai apresiasi atas capaian belajar pada Sumatif Akhir Semester' . "\u{00A0}"
-          . $semesterLabel . ' ' . str_replace(' ', "\u{00A0}", $kelasLabel) . ' di ' . $namaSekolah
-          . ' Tahun' . "\u{00A0}" . 'Pelajaran' . "\u{00A0}" . $tahunPelajaran
-          . ', meraih Peringkat' . "\u{00A0}" . 'ke-' . $r['peringkat']
-          . ' dengan Jumlah' . "\u{00A0}" . 'Nilai' . "\u{00A0}" . $jumlahTeks . '.',
+        // Potongan kalimat piagam; frasa pendeknya dibungkus
+        // elemen tak-putus di templat supaya tidak terpisah
+        // baris (permintaan pemilik 2026-12-17: "Kelas"
+        // jangan di baris atas dan "6" di bawah). Cara lama
+        // memakai spasi tak putus (NBSP) gagal karena
+        // TeksCetak::rekursif di bawah mengubah NBSP menjadi
+        // spasi biasa sebelum templat dirender, jadi
+        // pengikatnya hilang dan frasa tetap bisa putus.
+        'semesterLabel' => $semesterLabel,
+        'kelasLabel' => $kelasLabel,
+        'tahunPelajaran' => $tahunPelajaran,
+        'jumlahTeks' => $jumlahTeks,
         'namaSekolah' => $namaSekolah,
         'subSekolah' => $subSekolah,
         'titimangsa' => $titimangsa !== '' ? $titimangsa : '-',
