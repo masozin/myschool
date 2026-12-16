@@ -111,24 +111,24 @@
       font-size: 12pt;
       color: #333333;
     }
+    /* Wadah kalimat diperlebar 185 -> 200 mm (permintaan
+       pemilik 2026-12-17): pada 185 mm baris pertama
+       kalimat Kelas 6 berakhir tepat di kata "Kelas"
+       (184,3 mm pada 14,5 pt) sehingga "6" jatuh ke baris
+       berikut. Pada 200 mm baris pertama menjadi
+       "... Semester Ganjil Kelas 6 di" (193,9 mm), jadi
+       frasa kelasnya utuh sebaris. Wadah tetap rata
+       tengah halaman (x 48,5-248,5 mm); QR mulai di
+       x 254 mm, jadi tidak tertabrak. Pembungkus
+       inline-block/nowrap per frasa dicabut karena membuat
+       baris naik-turun dan jarak antar kata tidak rata. */
     .kalimat {
       margin: 4mm auto 0 auto;
-      width: 185mm;
+      width: 200mm;
       font-family: Helvetica, Arial, sans-serif;
       font-size: 14.5pt;
       line-height: 1.45;
       color: #222222;
-    }
-    /* Frasa pendek kalimat (Kelas 6, Peringkat ke-1, dan
-       sejenisnya) dibungkus kotak tak-putus: inline-block
-       diperlakukan dompdf sebagai satu kesatuan pada baris,
-       jadi frasanya berpindah utuh ke baris berikut dan
-       tidak terpisah. NBSP tidak dipakai karena TeksCetak
-       mengubahnya menjadi spasi biasa. */
-    .kalimat .ikat {
-      display: inline-block;
-      white-space: nowrap;
-      vertical-align: baseline;
     }
     .titimangsa {
       margin-top: 4mm;
@@ -250,7 +250,7 @@
         <div class="diberikan">DIBERIKAN KEPADA</div>
         <div class="nama-siswa {{ $d['kelasNama'] }}">{{ $d['nama'] }}</div>
         <div class="nis">NIS: {{ $d['nis'] }} &nbsp;&nbsp; NISN: {{ $d['nisn'] }}</div>
-        <div class="kalimat">Sebagai apresiasi atas capaian belajar pada Sumatif Akhir <span class="ikat">Semester {{ $d['semesterLabel'] }}</span> <span class="ikat">{{ $d['kelasLabel'] }}</span> di {{ $d['namaSekolah'] }} <span class="ikat">Tahun Pelajaran {{ $d['tahunPelajaran'] }},</span> meraih <span class="ikat">Peringkat ke-{{ $d['peringkat'] }}</span> dengan <span class="ikat">Jumlah Nilai {{ $d['jumlahTeks'] }}.</span></div>
+        <div class="kalimat">Sebagai apresiasi atas capaian belajar pada Sumatif Akhir Semester {{ $d['semesterLabel'] }} {{ $d['kelasLabel'] }} di {{ $d['namaSekolah'] }} Tahun Pelajaran {{ $d['tahunPelajaran'] }}, meraih Peringkat ke-{{ $d['peringkat'] }} dengan Jumlah Nilai {{ $d['jumlahTeks'] }}.</div>
         <div class="titimangsa">{{ $d['titimangsa'] }}</div>
 
         <table class="tanda-tangan">

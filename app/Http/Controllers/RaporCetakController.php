@@ -1229,14 +1229,13 @@ class RaporCetakController extends Controller
         'kelasNama' => mb_strlen($nama) > 34 ? 'nama-kecil' : (mb_strlen($nama) > 26 ? 'nama-sedang' : ''),
         'nis' => $this->teksAtauStrip($nisPerSiswa[$r['anggota']->siswa_id] ?? null),
         'nisn' => $this->teksAtauStrip($siswa?->nisn),
-        // Potongan kalimat piagam; frasa pendeknya dibungkus
-        // elemen tak-putus di templat supaya tidak terpisah
-        // baris (permintaan pemilik 2026-12-17: "Kelas"
-        // jangan di baris atas dan "6" di bawah). Cara lama
-        // memakai spasi tak putus (NBSP) gagal karena
-        // TeksCetak::rekursif di bawah mengubah NBSP menjadi
-        // spasi biasa sebelum templat dirender, jadi
-        // pengikatnya hilang dan frasa tetap bisa putus.
+        // Potongan kalimat piagam, disusun templat sebagai
+        // teks mengalir biasa. Frasa "Kelas 6" dijaga utuh
+        // sebaris dengan memperlebar wadah kalimat di
+        // templat (185 -> 200 mm), bukan pembungkus
+        // tak-putus: NBSP dihapus TeksCetak::rekursif dan
+        // pembungkus inline-block membuat baris berantakan
+        // (keputusan pemilik 2026-12-17).
         'semesterLabel' => $semesterLabel,
         'kelasLabel' => $kelasLabel,
         'tahunPelajaran' => $tahunPelajaran,
