@@ -10,6 +10,110 @@
   @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js'])
 @endsection
 
+@section('page-style')
+  <style>
+    /* Penanda proses AJAX BKU: bilah progres tipis di
+       atas halaman (semua pemuatan AJAX) + lapisan
+       spinner halus di atas tabel (pemuatan daftar). */
+    #bku-progres {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 3px;
+      z-index: 2000;
+      overflow: hidden;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .2s ease;
+    }
+
+    #bku-progres::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 40%;
+      height: 100%;
+      border-radius: 0 3px 3px 0;
+      background: var(--bs-primary);
+      transform: translateX(-100%);
+    }
+
+    #bku-progres.aktif {
+      opacity: 1;
+    }
+
+    #bku-progres.aktif::before {
+      animation: bku-progres-jalan 1.1s ease-in-out infinite;
+    }
+
+    @keyframes bku-progres-jalan {
+      0% {
+        transform: translateX(-100%);
+      }
+
+      55% {
+        transform: translateX(160%);
+      }
+
+      100% {
+        transform: translateX(260%);
+      }
+    }
+
+    #bku-ringkasan {
+      transition: opacity .2s ease;
+    }
+
+    #bku-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: var(--bs-border-radius);
+      background: rgba(var(--bs-body-bg-rgb), .55);
+      -webkit-backdrop-filter: blur(2px);
+      backdrop-filter: blur(2px);
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity .2s ease, visibility .2s ease;
+    }
+
+    #bku-overlay.aktif {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    #bku-overlay .bku-overlay-kotak {
+      display: flex;
+      align-items: center;
+      gap: .75rem;
+      padding: .75rem 1.25rem;
+      border-radius: var(--bs-border-radius);
+      background: var(--bs-body-bg);
+      box-shadow: var(--bs-box-shadow);
+      font-weight: 500;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #bku-progres,
+      #bku-ringkasan,
+      #bku-overlay {
+        transition: none;
+      }
+
+      #bku-progres.aktif::before {
+        animation: none;
+        width: 100%;
+        transform: none;
+      }
+    }
+  </style>
+@endsection
+
 @section('content')
 
   {{-- Pemilih konteks sekolah untuk Admin --}}
@@ -45,6 +149,7 @@
     <div class="alert alert-warning">Pilih sekolah dulu lewat pemilih di atas — data BOS mengikuti sekolah yang
       dipilih.</div>
   @else
+    <div id="bku-progres" aria-hidden="true"></div>
     <div id="bku-ringkasan">
     {{-- Kepala halaman --}}
     <div class="card mb-4">
@@ -252,10 +357,22 @@
           </div>
           <div class="col-6 col-md-2">
             <div class="form-floating form-floating-outline">
+              <select name="tahap" id="saring-tahap" class="form-select">
+                <option value="">Semua tahap</option>
+                <option value="1" {{ ($tahapTerpilih ?? null) === 1 ? 'selected' : '' }}>Tahap 1</option>
+                <option value="2" {{ ($tahapTerpilih ?? null) === 2 ? 'selected' : '' }}>Tahap 2</option>
+              </select>
+              <label for="saring-tahap">Tahap</label>
+            </div>
+          </div>
+          <div class="col-6 col-md-2">
+            <div class="form-floating form-floating-outline">
               <select name="bulan" id="saring-bulan" class="form-select">
-                <option value="">Semua bulan</option>
+                <option value="">{{ ($tahapTerpilih ?? null) ? 'Semua bulan Tahap ' . $tahapTerpilih : 'Semua bulan' }}</option>
                 @foreach (['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'] as $i => $namaBulan)
-                  <option value="{{ $i + 1 }}" {{ (int) request('bulan') === $i + 1 ? 'selected' : '' }}>{{ $namaBulan }}</option>
+                  @if (!($tahapTerpilih ?? null) || ($tahapTerpilih === 1 && $i < 6) || ($tahapTerpilih === 2 && $i >= 6))
+                    <option value="{{ $i + 1 }}" {{ ($bulanTerpilih ?? null) === $i + 1 ? 'selected' : '' }}>{{ $namaBulan }}</option>
+                  @endif
                 @endforeach
               </select>
               <label for="saring-bulan">Bulan</label>
@@ -274,7 +391,7 @@
               <label for="saring-sumber">Sumber Dana</label>
             </div>
           </div>
-          <div class="col-12 col-md-6">
+          <div class="col-12 col-md-4">
             <div class="form-floating form-floating-outline">
               <input type="text" name="cari" id="saring-cari" class="form-control" value="{{ request('cari') }}"
                 placeholder="Uraian, no bukti, nama toko…">
@@ -394,6 +511,7 @@
     @endif
 
     {{-- Tabel --}}
+    <div class="position-relative">
     <div id="bku-tabel">
     <div class="card">
       <div class="table-responsive">
@@ -822,6 +940,13 @@
       </div>
     </div>
     </div>
+    <div id="bku-overlay" role="status" aria-live="polite" aria-hidden="true">
+      <div class="bku-overlay-kotak">
+        <span class="spinner-border text-primary" aria-hidden="true"></span>
+        <span>Memuat data BKU&hellip;</span>
+      </div>
+    </div>
+    </div>
 
     @include('content.kelola-bos.partials.modal-penerima')
 
@@ -854,10 +979,15 @@
       }
 
       function urlDariForm() {
-        var data = new FormData(form);
+        // Dibaca manual, bukan FormData: kontrol yang
+        // dinonaktifkan selama proses AJAX tidak ikut
+        // FormData, padahal antrean pencarian harus
+        // tetap membawa pilihan saringan yang sama.
         var params = new URLSearchParams();
-        data.forEach(function(nilai, kunci) {
-          if (nilai !== null && String(nilai).trim() !== '') params.set(kunci, nilai);
+        Array.prototype.forEach.call(form.elements, function(el) {
+          if (!el.name || el.type === 'button' || el.type === 'submit') return;
+          if ((el.type === 'checkbox' || el.type === 'radio') && !el.checked) return;
+          if (el.value !== null && String(el.value).trim() !== '') params.set(el.name, el.value);
         });
         if (!params.has('sekolah_id')) {
           var sid = sekolahIdAktif();
@@ -865,6 +995,67 @@
         }
         var qs = params.toString();
         return form.action + (qs ? '?' + qs : '');
+      }
+
+      // Penanda proses AJAX: bilah progres di atas
+      // halaman untuk SEMUA pemuatan AJAX di halaman
+      // BKU (termasuk simpan modal, lewat
+      // window.bkuMulaiProses), ditambah lapisan
+      // spinner di atas tabel untuk pemuatan daftar.
+      // Ditampilkan sesudah jeda singkat agar muatan
+      // yang sangat cepat tidak berkedip, dan selalu
+      // hilang saat selesai maupun gagal.
+      var bilahProgres = document.getElementById('bku-progres');
+      var lapisanTabel = document.getElementById('bku-overlay');
+      var prosesAktif = 0;
+      var prosesTabelAktif = 0;
+      var timerProses = null;
+
+      function segarkanPenandaProses() {
+        if (bilahProgres) bilahProgres.classList.toggle('aktif', prosesAktif > 0);
+        if (lapisanTabel) {
+          lapisanTabel.classList.toggle('aktif', prosesTabelAktif > 0);
+          lapisanTabel.setAttribute('aria-hidden', prosesTabelAktif > 0 ? 'false' : 'true');
+        }
+      }
+
+      function mulaiProses(untukTabel) {
+        prosesAktif++;
+        if (untukTabel) prosesTabelAktif++;
+        if (prosesAktif === 1 && prosesTabelAktif <= 1) {
+          clearTimeout(timerProses);
+          timerProses = setTimeout(segarkanPenandaProses, 150);
+        } else if (prosesAktif > 1) {
+          segarkanPenandaProses();
+        }
+        var selesai = false;
+        return function() {
+          if (selesai) return;
+          selesai = true;
+          prosesAktif = Math.max(0, prosesAktif - 1);
+          if (untukTabel) prosesTabelAktif = Math.max(0, prosesTabelAktif - 1);
+          if (prosesAktif === 0) clearTimeout(timerProses);
+          segarkanPenandaProses();
+        };
+      }
+      window.bkuMulaiProses = function() { return mulaiProses(false); };
+
+      // Selama daftar dimuat, pilihan saringan dan
+      // tombol-tombolnya dinonaktifkan agar tidak
+      // diklik ganda; kotak pencarian tetap hidup
+      // supaya mengetik tidak terputus (muatannya
+      // mengantre). Tabel tertutup lapisan spinner,
+      // jadi tautan urut/halaman dan centang baris
+      // juga tidak bisa diklik.
+      function kunciSaringan(kunci) {
+        form.querySelectorAll('select, button').forEach(function(el) {
+          el.disabled = kunci;
+        });
+        form.querySelectorAll('a.btn').forEach(function(el) {
+          el.classList.toggle('disabled', kunci);
+          if (kunci) el.setAttribute('aria-disabled', 'true');
+          else el.removeAttribute('aria-disabled');
+        });
       }
 
       var sedangMuat = false;
@@ -877,10 +1068,15 @@
           return;
         }
         sedangMuat = true;
-        wadahRingkasan.style.opacity = '0.5';
-        wadahTabel.style.opacity = '0.5';
+        var selesaiProses = mulaiProses(true);
+        kunciSaringan(true);
+        wadahRingkasan.style.opacity = '0.55';
+        wadahTabel.setAttribute('aria-busy', 'true');
         fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
-          .then(function(res) { return res.text(); })
+          .then(function(res) {
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return res.text();
+          })
           .then(function(html) {
             var dok = new DOMParser().parseFromString(html, 'text/html');
             var ringkasanBaru = dok.getElementById('bku-ringkasan');
@@ -902,21 +1098,64 @@
             document.dispatchEvent(new CustomEvent('bku:tabel-dimuat'));
           })
           .catch(function() {
+            // Gagal memuat lewat AJAX: buka alamat yang
+            // sama secara penuh agar pesan galat aslinya
+            // yang tampil, bukan daftar kosong.
             location.href = url;
           })
           .finally(function() {
-            wadahRingkasan.style.opacity = '';
-            wadahTabel.style.opacity = '';
             sedangMuat = false;
             if (antreanUrl) {
               var berikut = antreanUrl;
               antreanUrl = null;
               muat(berikut.url, berikut.dorong);
+            } else {
+              kunciSaringan(false);
+              wadahRingkasan.style.opacity = '';
+              wadahTabel.removeAttribute('aria-busy');
             }
+            selesaiProses();
           });
       }
 
+      var selTahap = document.getElementById('saring-tahap');
+      var selBulan = document.getElementById('saring-bulan');
+      var namaBulanSaring = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus',
+        'September', 'Oktober', 'November', 'Desember'
+      ];
+
+      // Pilihan bulan hanya bulan-bulan tahap terpilih
+      // (tahap 1: Januari–Juni, tahap 2: Juli–
+      // Desember); bulan terpilih yang berada di luar
+      // tahap baru direset ke "Semua bulan tahap itu".
+      function segarkanPilihanBulan() {
+        if (!selTahap || !selBulan) return;
+        var tahap = parseInt(selTahap.value, 10);
+        var bulanKini = parseInt(selBulan.value, 10);
+        var awal = tahap === 1 ? 1 : (tahap === 2 ? 7 : 1);
+        var akhir = tahap === 1 ? 6 : (tahap === 2 ? 12 : 12);
+        selBulan.innerHTML = '';
+        var semua = document.createElement('option');
+        semua.value = '';
+        semua.textContent = tahap ? 'Semua bulan Tahap ' + tahap : 'Semua bulan';
+        selBulan.appendChild(semua);
+        for (var b = awal; b <= akhir; b++) {
+          var pilihan = document.createElement('option');
+          pilihan.value = String(b);
+          pilihan.textContent = namaBulanSaring[b - 1];
+          selBulan.appendChild(pilihan);
+        }
+        selBulan.value = (bulanKini >= awal && bulanKini <= akhir) ? String(bulanKini) : '';
+      }
+      if (selTahap) {
+        selTahap.addEventListener('change', function() {
+          segarkanPilihanBulan();
+          muat(urlDariForm());
+        });
+      }
+
       form.querySelectorAll('select').forEach(function(sel) {
+        if (sel === selTahap) return;
         sel.addEventListener('change', function() {
           muat(urlDariForm());
         });
@@ -939,16 +1178,26 @@
       });
 
       wadahTabel.addEventListener('click', function(e) {
-        var tautan = e.target.closest ? e.target.closest('.pagination a') : null;
-        if (!tautan) return;
+        if (!e.target.closest) return;
+        var tautanHalaman = e.target.closest('.pagination a');
+        var tautanUrut = e.target.closest('thead a');
+        if (!tautanHalaman && !tautanUrut) return;
         e.preventDefault();
-        var halaman = new URL(tautan.href, location.href).searchParams.get('page');
         var u = new URL(urlDariForm(), location.href);
-        var kini = new URLSearchParams(location.search);
-        ['urut', 'dir'].forEach(function(k) {
-          if (kini.get(k)) u.searchParams.set(k, kini.get(k));
-        });
-        if (halaman) u.searchParams.set('page', halaman);
+        if (tautanUrut) {
+          var paramUrut = new URL(tautanUrut.href, location.href).searchParams;
+          ['urut', 'dir'].forEach(function(k) {
+            if (paramUrut.get(k)) u.searchParams.set(k, paramUrut.get(k));
+          });
+          u.searchParams.delete('page');
+        } else {
+          var kini = new URLSearchParams(location.search);
+          ['urut', 'dir'].forEach(function(k) {
+            if (kini.get(k)) u.searchParams.set(k, kini.get(k));
+          });
+          var halaman = new URL(tautanHalaman.href, location.href).searchParams.get('page');
+          if (halaman) u.searchParams.set('page', halaman);
+        }
         muat(u.toString());
       });
 
@@ -960,7 +1209,7 @@
       if (modalKwitansi) {
         var wadahTahap = document.getElementById('pilihan-tahap-kwitansi');
         var wadahBulan = document.getElementById('pilihan-bulan-kwitansi');
-        var selTahap = document.getElementById('kwitansi-tahap');
+        var selTahapKwitansi = document.getElementById('kwitansi-tahap');
         var selBulanKwitansi = document.getElementById('kwitansi-bulan');
 
         function segarkanPilihanKwitansi() {
@@ -994,15 +1243,23 @@
             var elLabel = document.getElementById('label-cetak-massal');
             if (elLabel && pemicu.getAttribute('data-label')) elLabel.textContent = pemicu.getAttribute('data-label');
           }
-          // Bawaan mengikuti saringan bulan halaman: bila
-          // halaman sedang menyaring satu bulan, modal
-          // mulai dari mode Per bulan dengan bulan itu.
+          // Bawaan mengikuti saringan halaman: satu
+          // bulan terpilih = mode Per bulan; tahap
+          // terpilih tanpa bulan = mode Per tahap;
+          // selain itu Semua (sesuai saringan halaman,
+          // termasuk tahap+bulan bila keduanya dipilih
+          // lewat mode Semua).
           var bulanHalaman = document.getElementById('saring-bulan');
+          var tahapHalaman = document.getElementById('saring-tahap');
           var radioSemua = document.getElementById('cakupan-semua');
+          var radioTahap = document.getElementById('cakupan-tahap');
           var radioBulan = document.getElementById('cakupan-bulan');
           if (bulanHalaman && bulanHalaman.value && radioBulan && selBulanKwitansi) {
             radioBulan.checked = true;
             selBulanKwitansi.value = bulanHalaman.value;
+          } else if (tahapHalaman && tahapHalaman.value && radioTahap && selTahapKwitansi) {
+            radioTahap.checked = true;
+            selTahapKwitansi.value = tahapHalaman.value;
           } else if (radioSemua) {
             radioSemua.checked = true;
           }
@@ -1015,15 +1272,15 @@
           var params = new URL(urlDariForm(), location.href).searchParams;
           var mode = modalKwitansi.querySelector('input[name="cakupan-kwitansi"]:checked');
           var nilai = mode ? mode.value : 'semua';
-          params.delete('tahap');
           if (nilai === 'tahap') {
-            params.set('tahap', selTahap ? selTahap.value : '1');
+            params.set('tahap', selTahapKwitansi ? selTahapKwitansi.value : '1');
             params.delete('bulan');
           } else if (nilai === 'bulan') {
             params.set('bulan', selBulanKwitansi ? selBulanKwitansi.value : '1');
-          } else {
-            params.delete('bulan');
+            params.delete('tahap');
           }
+          // Mode Semua: tahap dan bulan saringan
+          // halaman dipertahankan apa adanya.
           var qs = params.toString();
           return dasar + (qs ? '?' + qs : '');
         }
@@ -1091,6 +1348,8 @@
           // jadi navigasi penuh, bukan muatan AJAX —
           // muatan AJAX menghormati pilihan formulir apa
           // adanya dan tidak menerapkan bawaan itu.
+          mulaiProses(true);
+          kunciSaringan(true);
           var sid = sekolahIdAktif();
           location.href = form.action + (sid ? '?sekolah_id=' + encodeURIComponent(sid) : '');
         });

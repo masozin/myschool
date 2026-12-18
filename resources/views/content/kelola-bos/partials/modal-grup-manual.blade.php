@@ -321,6 +321,8 @@
     }
 
     async function kirimGrup(url, method, payload) {
+      var selesaiProses = window.bkuMulaiProses ? window.bkuMulaiProses() : null;
+      try {
       var res = await fetch(url, {
         method: method,
         headers: {
@@ -343,6 +345,9 @@
         throw new Error(pesan);
       }
       return json;
+      } finally {
+        if (selesaiProses) selesaiProses();
+      }
     }
 
     function tampilGalat(idEl, pesan) {

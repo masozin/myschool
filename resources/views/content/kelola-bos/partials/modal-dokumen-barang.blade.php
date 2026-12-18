@@ -108,6 +108,7 @@
     }
 
     function muatStatus() {
+      var selesaiProses = window.bkuMulaiProses ? window.bkuMulaiProses() : null;
       fetch(urlDasar + '/' + idGrup + '/nomor-status', {
           headers: {
             'Accept': 'application/json'
@@ -129,6 +130,9 @@
           tampilIsian('pesanan');
           tampilIsian('bast');
           segarkanTautan();
+        })
+        .finally(function() {
+          if (selesaiProses) selesaiProses();
         });
     }
 
@@ -151,6 +155,7 @@
         var inpG = document.querySelector('[data-nomor-dokumen="' + jenisG + '"]');
         if (!inpG) return;
         gen.disabled = true;
+        var selesaiProsesGen = window.bkuMulaiProses ? window.bkuMulaiProses() : null;
         fetch(urlDasar + '/' + idGrup + '/nomor-berikutnya?jenis=' + jenisG, {
             headers: {
               'Accept': 'application/json'
@@ -176,6 +181,7 @@
           .catch(function() {})
           .finally(function() {
             gen.disabled = false;
+            if (selesaiProsesGen) selesaiProsesGen();
           });
         return;
       }
@@ -187,6 +193,7 @@
         if (!inpT || !inpT.value) return;
         if (!window.confirm('Terbitkan nomor resmi untuk dokumen ini? Nomor tersimpan di daftar Surat Keluar dan tidak bisa diganti lagi.')) return;
         terp.disabled = true;
+        var selesaiProsesTerp = window.bkuMulaiProses ? window.bkuMulaiProses() : null;
         fetch(urlDasar + '/' + idGrup + '/nomor-terapkan', {
             method: 'POST',
             headers: {
@@ -230,6 +237,7 @@
           .catch(function() {})
           .finally(function() {
             terp.disabled = false;
+            if (selesaiProsesTerp) selesaiProsesTerp();
           });
       }
     });

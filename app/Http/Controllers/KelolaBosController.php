@@ -2182,6 +2182,48 @@ class KelolaBosController extends Controller
 
   // ── BKU ──────────────────────────────────────────────────
 
+  /**
+   * Tahap & bulan saringan BKU ternormalisasi:
+   * tahap hanya 1/2 (I = Januari–Juni, II =
+   * Juli–Desember, pengertian yang sama dengan
+   * SPJ BOS), bulan hanya 1–12, dan bulan di luar
+   * tahap terpilih direset (diabaikan) agar daftar
+   * tidak kosong karena kombinasi yang mustahil.
+   *
+   * @return array{0: ?int, 1: ?int} [tahap, bulan]
+   */
+  private function tahapBulanSaringan(Request $request): array
+  {
+    $tahap = in_array($request->integer('tahap'), [1, 2], true)
+      ? $request->integer('tahap')
+      : null;
+    $bulan = $request->integer('bulan');
+    $bulan = $bulan >= 1 && $bulan <= 12 ? $bulan : null;
+    if ($tahap !== null && $bulan !== null) {
+      $awal = $tahap === 1 ? 1 : 7;
+      if ($bulan < $awal || $bulan > $awal + 5) {
+        $bulan = null;
+      }
+    }
+
+    return [$tahap, $bulan];
+  }
+
+  /** Terapkan saringan tahap + bulan ke query BKU. */
+  private function saringTahapBulan($q, ?int $tahap, ?int $bulan)
+  {
+    if ($tahap !== null) {
+      $awal = $tahap === 1 ? 1 : 7;
+      $q->whereMonth('bos_kas_umum.tanggal_transaksi', '>=', $awal)
+        ->whereMonth('bos_kas_umum.tanggal_transaksi', '<=', $awal + 5);
+    }
+    if ($bulan !== null) {
+      $q->whereMonth('bos_kas_umum.tanggal_transaksi', $bulan);
+    }
+
+    return $q;
+  }
+
   public function bku(Request $request)
   {
     $konteks = $this->konteksUmum($request);
@@ -2211,6 +2253,8 @@ class KelolaBosController extends Controller
         'barisTampil' => [],
         'pajakGrup' => [],
         'tahunTerpilih' => null,
+        'tahapTerpilih' => null,
+        'bulanTerpilih' => null,
       ]);
     }
 
@@ -2223,7 +2267,7 @@ class KelolaBosController extends Controller
     // Digabung ke request agar pilihan bulan tampil
     // di formulir dan terbawa tautan halaman.
     if (!$request->ajax()
-      && !$request->hasAny(['bulan', 'tahun', 'sumber_dana', 'cari', 'urut', 'dir', 'page'])) {
+      && !$request->hasAny(['bulan', 'tahap', 'tahun', 'sumber_dana', 'cari', 'urut', 'dir', 'page'])) {
       $request->merge(['bulan' => (int) now()->format('n')]);
     }
 
@@ -2270,9 +2314,12 @@ class KelolaBosController extends Controller
       ? ($request->integer('sumber_dana') > 0 ? $request->integer('sumber_dana') : null)
       : $this->sumberBawaan($kelompok, $tahunAnggaran);
 
-    $saring = function ($q) use ($request, $tahunEfektif, $sekolahId, $sumberTerpilih) {
-      $q->when($tahunEfektif !== null, fn($x) => $x->whereYear('bos_kas_umum.tanggal_transaksi', $tahunEfektif))
-        ->when($request->filled('bulan'), fn($x) => $x->whereMonth('bos_kas_umum.tanggal_transaksi', $request->integer('bulan')))
+    [$tahapTerpilih, $bulanTerpilih] = $this->tahapBulanSaringan($request);
+
+    $saring = function ($q) use ($request, $tahunEfektif, $sekolahId, $sumberTerpilih, $tahapTerpilih, $bulanTerpilih) {
+      $q->when($tahunEfektif !== null, fn($x) => $x->whereYear('bos_kas_umum.tanggal_transaksi', $tahunEfektif));
+      $this->saringTahapBulan($q, $tahapTerpilih, $bulanTerpilih);
+      $q
         // Tabel BKU adalah daftar kerja SPJ: hanya
         // transaksi belanja yang tampil — baris lain
         // (terima dana, saldo awal, pajak, tarik
@@ -2332,16 +2379,13 @@ class KelolaBosController extends Controller
     // jenis/rekening/pencarian). Saat "Semua tahun" dipilih, kartu dana
     // memakai tahun terbaru karena saldo awal dicatat per tahun.
     $tahunDana = $tahunEfektif ?? ($daftarTahun[0] ?? null);
-    $kartuDana = $this->hitungKartuDana(
-      $sekolahId,
-      $tahunDana,
-      $request->filled('bulan') ? $request->integer('bulan') : null
-    );
-    $kartuAnggaran = $this->hitungKartuAnggaran(
-      $sekolahId,
-      $tahunEfektif,
-      $request->filled('bulan') ? $request->integer('bulan') : null
-    );
+    // Posisi kartu mengikuti saringan waktu: bulan
+    // terpilih = akhir bulan itu; tahap tanpa bulan
+    // = akhir tahap itu (Juni/Desember); tanpa
+    // keduanya = posisi terakhir seperti sebelumnya.
+    $bulanPosisi = $bulanTerpilih ?? ($tahapTerpilih !== null ? $tahapTerpilih * 6 : null);
+    $kartuDana = $this->hitungKartuDana($sekolahId, $tahunDana, $bulanPosisi);
+    $kartuAnggaran = $this->hitungKartuAnggaran($sekolahId, $tahunEfektif, $bulanPosisi);
 
     $kolomUrut = [
       'tanggal' => 'bos_kas_umum.tanggal_transaksi',
@@ -2672,6 +2716,8 @@ class KelolaBosController extends Controller
       'kartuAnggaran' => $kartuAnggaran,
       'daftarTahun' => $daftarTahun,
       'tahunTerpilih' => $tahunEfektif,
+      'tahapTerpilih' => $tahapTerpilih,
+      'bulanTerpilih' => $bulanTerpilih,
       'urut' => $urutKunci,
       'arah' => $arah,
       'petaAlias' => $this->petaAlias($sekolahId, $baris->getCollection()->pluck('uraian')),
@@ -3979,16 +4025,13 @@ class KelolaBosController extends Controller
 
     $saring = function ($q) use ($request, $tahunEfektif, $sekolahId, $sumberMassal) {
       $q->when($tahunEfektif !== null, fn($x) => $x->whereYear('bos_kas_umum.tanggal_transaksi', $tahunEfektif))
-        ->when($request->filled('tahap'), function ($x) use ($request) {
-          // Tahap BOS: I = Januari–Juni, II = Juli–Desember
-          // (pengertian yang sama dengan halaman SPJ BOS).
-          // Dipilih lewat modal Cetak Kwitansi di halaman
-          // BKU; bila tahap diisi, saringan bulan diabaikan.
-          $tahapDua = $request->integer('tahap') === 2;
-          $x->whereMonth('bos_kas_umum.tanggal_transaksi', '>=', $tahapDua ? 7 : 1)
-            ->whereMonth('bos_kas_umum.tanggal_transaksi', '<=', $tahapDua ? 12 : 6);
+        ->when(true, function ($x) use ($request) {
+          // Tahap + bulan di dalam tahap itu sama-sama
+          // berlaku (saringan halaman BKU / modal
+          // cakupan); bulan di luar tahap direset.
+          [$tahapSaring, $bulanSaring] = $this->tahapBulanSaringan($request);
+          $this->saringTahapBulan($x, $tahapSaring, $bulanSaring);
         })
-        ->when($request->filled('bulan') && !$request->filled('tahap'), fn($x) => $x->whereMonth('bos_kas_umum.tanggal_transaksi', $request->integer('bulan')))
         ->when($sumberMassal !== null, function ($x) use ($sekolahId, $sumberMassal) {
           $x->whereIn('bos_kas_umum.id_anggaran_arkas', function ($sub) use ($sekolahId, $sumberMassal) {
             $sub->select('id_arkas')->from('bos_anggaran')
@@ -4403,12 +4446,10 @@ class KelolaBosController extends Controller
 
     $saring = function ($q) use ($request, $tahunEfektif, $sekolahId, $sumberTerpilih) {
       $q->when($tahunEfektif !== null, fn($x) => $x->whereYear('bos_kas_umum.tanggal_transaksi', $tahunEfektif))
-        ->when($request->filled('tahap'), function ($x) use ($request) {
-          $tahapDua = (int) $request->input('tahap') === 2;
-          $x->whereMonth('bos_kas_umum.tanggal_transaksi', '>=', $tahapDua ? 7 : 1)
-            ->whereMonth('bos_kas_umum.tanggal_transaksi', '<=', $tahapDua ? 12 : 6);
+        ->when(true, function ($x) use ($request) {
+          [$tahapSaring, $bulanSaring] = $this->tahapBulanSaringan($request);
+          $this->saringTahapBulan($x, $tahapSaring, $bulanSaring);
         })
-        ->when($request->filled('bulan') && !$request->filled('tahap'), fn($x) => $x->whereMonth('bos_kas_umum.tanggal_transaksi', $request->integer('bulan')))
         ->whereIn('bos_kas_umum.id_ref_bku', self::JENIS_BELANJA)
         ->when($sumberTerpilih !== null, function ($x) use ($sekolahId, $sumberTerpilih) {
           $x->whereIn('bos_kas_umum.id_anggaran_arkas', function ($sub) use ($sekolahId, $sumberTerpilih) {
