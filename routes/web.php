@@ -1397,6 +1397,21 @@ Route::controller(KelolaBosController::class)
     // di controller ia dibatasi hanya mengubah status.
     Route::put('/bku/{id}/siplah', 'siplahUbah')->name('bku.siplah')
       ->middleware('role:Admin|Operator Sekolah|Bendahara');
+    // Bukti lampiran grup BKU (foto nota, bukti
+    // transfer, foto barang, PDF): daftar & buka
+    // berkas mengikuti akses baca BKU; unggah & hapus
+    // hanya Admin, Operator Sekolah & Bendahara —
+    // Kepala Sekolah hanya melihat. Berkas disimpan
+    // di disk privat dan dibuka lewat rute lihat
+    // dengan pemeriksaan sekolah aktif.
+    Route::get('/bku/{id}/bukti', 'buktiData')->name('bku.bukti.data')
+      ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
+    Route::post('/bku/{id}/bukti', 'buktiUnggah')->name('bku.bukti.unggah')
+      ->middleware('role:Admin|Operator Sekolah|Bendahara');
+    Route::get('/bku/bukti/{buktiId}/lihat', 'buktiLihat')->name('bku.bukti.lihat')
+      ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
+    Route::delete('/bku/{id}/bukti/{buktiId}', 'buktiHapus')->name('bku.bukti.hapus')
+      ->middleware('role:Admin|Operator Sekolah|Bendahara');
     // SPJ Grup Manual — gabung beberapa nota / pecah satu
     // nota menjadi grup SPJ bernama alias (lapisan SPJ,
     // data ARKAS tidak diubah). Isi grup dibaca mengikuti

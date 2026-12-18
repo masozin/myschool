@@ -19,6 +19,7 @@ use App\Models\BosRefKode;
 use App\Models\BosRefRekening;
 use App\Models\BosSinkronLog;
 use App\Models\BosSinkronToken;
+use App\Models\BosSpjBukti;
 use App\Models\BosSpjGrup;
 use App\Models\BosSpjGrupAnggota;
 use App\Models\BosSpjGrupManual;
@@ -30,12 +31,14 @@ use App\Models\Ptk;
 use App\Models\RombelAnggota;
 use App\Models\Sekolah;
 use App\Models\SekolahLogo;
+use App\Support\KompresGambar;
 use App\Support\KopSekolah;
 use App\Support\Terbilang;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 /**
@@ -98,6 +101,19 @@ class KelolaBosController extends Controller
   private const DANA_TUNAI = [9 => 1, 12 => 1, 4 => -1];
   private const DANA_BANK = [8 => 1, 2 => 1, 6 => 1, 7 => -1, 3 => -1, 15 => -1];
   private const JENIS_PAJAK = 10;
+
+  /**
+   * Lampiran bukti per grup BKU: paling banyak 10 berkas.
+   * Yang tersimpan di hosting satu berkas maks 1 MB
+   * (MAKS_SIMPAN_BUKTI_KB). Foto JPG/PNG diterima sampai
+   * 10 MB (MAKS_TERIMA_FOTO_BUKTI_KB, sama seperti unggah
+   * foto siswa/PTK) lalu dikecilkan otomatis sampai
+   * tersimpan maks 1 MB; PDF diterima apa adanya maks
+   * 1 MB.
+   */
+  private const MAKS_BUKTI_PER_GRUP = 10;
+  private const MAKS_SIMPAN_BUKTI_KB = 1024;
+  private const MAKS_TERIMA_FOTO_BUKTI_KB = 10240;
   /** Jenis yang dikenal tetapi tidak memengaruhi saldo kas (pajak terima/setor). */
   private const DANA_DIABAIKAN = [10, 11];
 
@@ -2247,6 +2263,7 @@ class KelolaBosController extends Controller
         'bisaTulisPenerima' => false,
         'bisaUbahStatus' => false,
         'jumlahPenerima' => [],
+        'jumlahBukti' => [],
         'namaPenerima' => [],
         'metaGrup' => [],
         'kunciPerBaris' => [],
@@ -2471,6 +2488,22 @@ class KelolaBosController extends Controller
         ->pluck('jml', 'grup_kunci');
       foreach ($kunciPerBaris as $barisId => $kunci) {
         $jumlahPenerima[$barisId] = (int) ($hitung[$kunci] ?? 0);
+      }
+    }
+
+    // Jumlah berkas bukti lampiran per baris belanja —
+    // pola yang sama: satu query hitung berkelompok
+    // menurut kunci grup, dipetakan ke id baris, untuk
+    // tanda Bukti di kolom Toko/Penerima.
+    $jumlahBukti = [];
+    if ($kunciPerBaris) {
+      $hitungBukti = BosSpjBukti::where('sekolah_id', $sekolahId)
+        ->whereIn('grup_kunci', array_unique(array_values($kunciPerBaris)))
+        ->selectRaw('grup_kunci, COUNT(*) as jml')
+        ->groupBy('grup_kunci')
+        ->pluck('jml', 'grup_kunci');
+      foreach ($kunciPerBaris as $barisId => $kunci) {
+        $jumlahBukti[$barisId] = (int) ($hitungBukti[$kunci] ?? 0);
       }
     }
 
@@ -2726,6 +2759,7 @@ class KelolaBosController extends Controller
       'bisaTulisPenerima' => $this->bisaTulisAlias(),
       'bisaUbahStatus' => $this->bisaUbahStatus(),
       'jumlahPenerima' => $jumlahPenerima,
+      'jumlahBukti' => $jumlahBukti,
       'namaPenerima' => $namaPenerima,
       'metaGrup' => $metaGrup,
       'kunciPerBaris' => $kunciPerBaris,
@@ -6647,6 +6681,265 @@ class KelolaBosController extends Controller
     ]);
   }
 
+  // ── Bukti lampiran grup BKU ────────────────────────
+  //
+  // Satu grup transaksi boleh melampirkan banyak berkas
+  // bukti (foto nota, bukti transfer, foto barang, PDF),
+  // paling banyak MAKS_BUKTI_PER_GRUP berkas. Yang
+  // tersimpan satu berkas maks 1 MB: foto diterima sampai
+  // 10 MB lalu dikecilkan otomatis sebelum disimpan
+  // (foto HP umumnya 4–10 MB), PDF disimpan apa adanya
+  // maks 1 MB. Berkas disimpan
+  // di disk privat (storage/app/private/bukti-bku/...)
+  // dan hanya dibuka lewat buktiLihat() berlogin dengan
+  // pemeriksaan sekolah aktif — orang luar dan sekolah
+  // lain tidak bisa membukanya. Unggah/hapus hanya
+  // Admin, Operator Sekolah & Bendahara (rute +
+  // pemeriksaan di sini); Kepala Sekolah hanya melihat.
+
+  /** Bentuk array satu berkas bukti untuk respons JSON modal. */
+  private function buktiKeArray(BosSpjBukti $bukti): array
+  {
+    return [
+      'id' => $bukti->id,
+      'nama_asli' => $bukti->nama_asli,
+      'mime' => $bukti->mime,
+      'ukuran' => (int) $bukti->ukuran,
+      'diunggah_pada' => $bukti->created_at?->format('d-m-Y H:i'),
+      'url_lihat' => route('kelola-bos.bku.bukti.lihat', $bukti->id),
+    ];
+  }
+
+  /** Daftar bukti satu grup, urut unggah. */
+  private function daftarBuktiGrup(int $sekolahId, string $kunci): array
+  {
+    return BosSpjBukti::where('sekolah_id', $sekolahId)
+      ->where('grup_kunci', $kunci)
+      ->orderBy('id')
+      ->get()
+      ->map(fn(BosSpjBukti $bukti) => $this->buktiKeArray($bukti))
+      ->all();
+  }
+
+  /** Data modal bukti: ringkasan grup + daftar berkasnya. */
+  public function buktiData(Request $request, int $id)
+  {
+    $konteks = $this->konteksGrupPenerima($request, $id);
+    if (!$konteks) {
+      return response()->json(['message' => 'Baris BKU belanja tidak ditemukan di sekolah aktif.'], 404);
+    }
+    ['sekolahId' => $sekolahId, 'baris' => $baris, 'kunci' => $kunci, 'grup' => $grup] = $konteks;
+
+    $ringkas = $this->dataKwitansi($sekolahId, $grup, 0);
+
+    return response()->json([
+      'grup' => [
+        'kunci' => $kunci,
+        'baris_id' => $baris->id,
+        'no_bukti' => $ringkas['no_bukti'],
+        'uraian' => $ringkas['uraian'],
+        'tanggal' => $ringkas['tanggal'],
+        'total' => $ringkas['total'],
+      ],
+      'bukti' => $this->daftarBuktiGrup($sekolahId, $kunci),
+      'maks_berkas' => self::MAKS_BUKTI_PER_GRUP,
+      'bisa_kelola' => $this->bisaUbahStatus(),
+    ]);
+  }
+
+  /** Unggah satu/lebih berkas bukti ke grup baris BKU ini. */
+  public function buktiUnggah(Request $request, int $id)
+  {
+    if (!$this->bisaUbahStatus()) {
+      return response()->json(['message' => 'Anda tidak berhak mengunggah bukti.'], 403);
+    }
+
+    $konteks = $this->konteksGrupPenerima($request, $id);
+    if (!$konteks) {
+      return response()->json(['message' => 'Baris BKU belanja tidak ditemukan di sekolah aktif.'], 404);
+    }
+    ['sekolahId' => $sekolahId, 'kunci' => $kunci] = $konteks;
+
+    // Ukuran tidak divalidasi di sini: batasnya beda
+    // antara foto (diterima maks 10 MB, dikecilkan sampai
+    // tersimpan maks 1 MB) dan PDF (maks 1 MB apa
+    // adanya), dan penolakannya harus menyebut nama
+    // berkasnya — diperiksa manual di bawah.
+    $request->validate([
+      'berkas' => ['required', 'array', 'min:1'],
+      'berkas.*' => [
+        'file',
+        'mimes:jpg,jpeg,png,pdf',
+      ],
+    ], [
+      'berkas.required' => 'Pilih dulu berkas buktinya.',
+      'berkas.*.mimes' => 'Berkas bukti harus foto JPG/PNG atau PDF.',
+    ]);
+
+    $berkas = $request->file('berkas');
+    $sudahAda = BosSpjBukti::where('sekolah_id', $sekolahId)
+      ->where('grup_kunci', $kunci)
+      ->count();
+    if ($sudahAda + count($berkas) > self::MAKS_BUKTI_PER_GRUP) {
+      return response()->json([
+        'message' => 'Satu grup paling banyak ' . self::MAKS_BUKTI_PER_GRUP
+          . ' berkas bukti. Grup ini sudah punya ' . $sudahAda
+          . ' berkas, jadi hanya bisa ditambah '
+          . max(0, self::MAKS_BUKTI_PER_GRUP - $sudahAda) . ' lagi.',
+      ], 422);
+    }
+
+    // Proses dan periksa SEMUA berkas dulu sebelum
+    // menyimpan satu pun, supaya penolakan satu berkas
+    // tidak meninggalkan unggahan sebagian.
+    $maksSimpan = self::MAKS_SIMPAN_BUKTI_KB * 1024;
+    $maksTerimaFoto = self::MAKS_TERIMA_FOTO_BUKTI_KB * 1024;
+    $siapSimpan = [];
+    foreach ($berkas as $file) {
+      $namaAsli = $file->getClientOriginalName();
+      $mime = (string) $file->getMimeType();
+      $ukuranAsli = (int) $file->getSize();
+      $isi = null;
+      $ekstensi = strtolower($file->getClientOriginalExtension());
+
+      if ($mime === 'application/pdf') {
+        // PDF disimpan apa adanya, maks 1 MB.
+        if ($ukuranAsli > $maksSimpan) {
+          return response()->json([
+            'message' => '"' . $namaAsli . '" terlalu besar. PDF paling besar 1 MB. '
+              . 'Kecilkan dulu berkasnya, lalu unggah lagi.',
+          ], 422);
+        }
+      } elseif (str_starts_with($mime, 'image/')) {
+        // Foto diterima sampai 10 MB (foto HP umumnya
+        // 4–10 MB), lalu dikecilkan otomatis memakai
+        // kompresor yang sama dengan foto siswa/PTK
+        // sampai hasil tersimpan maks 1 MB.
+        if ($ukuranAsli > $maksTerimaFoto) {
+          return response()->json([
+            'message' => '"' . $namaAsli . '" terlalu besar. Foto paling besar 10 MB. '
+              . 'Kecilkan dulu berkasnya, lalu unggah lagi.',
+          ], 422);
+        }
+
+        $hasil = null;
+        foreach ([[1600, 82], [1280, 75], [1024, 70]] as [$maksSisi, $kualitas]) {
+          $coba = KompresGambar::kompresBerkas($file->getRealPath(), $maksSisi, $kualitas);
+          if ($coba === null) {
+            break;
+          }
+          if (strlen($coba[0]) <= $maksSimpan) {
+            $hasil = $coba;
+            break;
+          }
+        }
+
+        if ($hasil !== null && !($ukuranAsli <= $maksSimpan && strlen($hasil[0]) >= $ukuranAsli)) {
+          // Hasil kecil dipakai, kecuali foto asli sudah
+          // maks 1 MB dan hasil kompresnya tidak lebih
+          // kecil — yang asli disimpan apa adanya.
+          [$isi, $ekstensi] = $hasil;
+          $mime = 'image/jpeg';
+        } elseif ($ukuranAsli > $maksSimpan) {
+          // Tetap di atas 1 MB sesudah dicoba lebih kuat,
+          // atau GD gagal memproses foto besar ini.
+          return response()->json([
+            'message' => '"' . $namaAsli . '" tidak bisa dikecilkan sampai 1 MB. '
+              . 'Kecilkan dulu berkasnya, lalu unggah lagi.',
+          ], 422);
+        }
+      } else {
+        return response()->json([
+          'message' => '"' . $namaAsli . '" harus foto JPG/PNG atau PDF.',
+        ], 422);
+      }
+
+      $siapSimpan[] = [
+        'file' => $file,
+        'nama_asli' => $namaAsli,
+        'isi' => $isi,
+        'ekstensi' => $ekstensi,
+        'mime' => $mime,
+        'ukuran' => $isi !== null ? strlen($isi) : $ukuranAsli,
+      ];
+    }
+
+    foreach ($siapSimpan as $siap) {
+      $namaSimpan = Str::uuid()->toString() . '.' . $siap['ekstensi'];
+      $folder = 'bukti-bku/' . $sekolahId;
+      if ($siap['isi'] !== null) {
+        $path = $folder . '/' . $namaSimpan;
+        Storage::disk('local')->put($path, $siap['isi']);
+      } else {
+        $path = $siap['file']->storeAs($folder, $namaSimpan, 'local');
+      }
+
+      BosSpjBukti::create([
+        'sekolah_id' => $sekolahId,
+        'grup_kunci' => $kunci,
+        'nama_asli' => $siap['nama_asli'],
+        'path' => $path,
+        'mime' => $siap['mime'],
+        'ukuran' => $siap['ukuran'],
+        'diunggah_oleh' => Auth::id(),
+      ]);
+    }
+
+    return response()->json([
+      'success' => true,
+      'message' => count($berkas) . ' berkas bukti terunggah.',
+      'bukti' => $this->daftarBuktiGrup($sekolahId, $kunci),
+    ]);
+  }
+
+  /**
+   * Buka satu berkas bukti di peramban. Hanya pengguna
+   * berlogin yang sekolah aktifnya sama dengan sekolah
+   * pemilik bukti (Admin mengikuti sekolah terpilihnya,
+   * sama seperti halaman BKU).
+   */
+  public function buktiLihat(Request $request, int $buktiId)
+  {
+    $sekolahId = $this->sekolahKonteksIdNullable();
+    $bukti = $sekolahId
+      ? BosSpjBukti::where('sekolah_id', $sekolahId)->find($buktiId)
+      : null;
+    abort_unless($bukti, 404);
+    abort_unless(Storage::disk('local')->exists($bukti->path), 404);
+
+    return Storage::disk('local')->response($bukti->path, $bukti->nama_asli);
+  }
+
+  /** Hapus satu berkas bukti (berkas + catatannya). */
+  public function buktiHapus(Request $request, int $id, int $buktiId)
+  {
+    if (!$this->bisaUbahStatus()) {
+      return response()->json(['message' => 'Anda tidak berhak menghapus bukti.'], 403);
+    }
+
+    $konteks = $this->konteksGrupPenerima($request, $id);
+    if (!$konteks) {
+      return response()->json(['message' => 'Baris BKU belanja tidak ditemukan di sekolah aktif.'], 404);
+    }
+    ['sekolahId' => $sekolahId, 'kunci' => $kunci] = $konteks;
+
+    $bukti = BosSpjBukti::where('sekolah_id', $sekolahId)
+      ->where('grup_kunci', $kunci)
+      ->find($buktiId);
+    if (!$bukti) {
+      return response()->json(['message' => 'Berkas bukti tidak ditemukan pada grup ini.'], 404);
+    }
+
+    Storage::disk('local')->delete($bukti->path);
+    $bukti->delete();
+
+    return response()->json([
+      'success' => true,
+      'message' => 'Berkas bukti dihapus.',
+      'bukti' => $this->daftarBuktiGrup($sekolahId, $kunci),
+    ]);
+  }
+
   /**
    * Gabung beberapa grup transaksi BKU menjadi satu grup
    * manual bernama alias. Seluruh anggota tiap grup yang
@@ -6759,6 +7052,14 @@ class KelolaBosController extends Controller
           $p->save();
         }
       }
+
+      // Bukti lampiran grup-grup asal ikut pindah ke
+      // grup gabungan agar tidak hilang. Jumlahnya bisa
+      // melewati batas unggah bila asal-usulnya banyak;
+      // unggah baru ditolak sampai jumlahnya turun.
+      BosSpjBukti::where('sekolah_id', $sekolahId)
+        ->whereIn('grup_kunci', array_keys($grupSumber))
+        ->update(['grup_kunci' => $kunciBaru]);
 
       // Meta digabung menurut aturan di docblock method.
       $metas = BosSpjGrup::where('sekolah_id', $sekolahId)
@@ -6925,6 +7226,9 @@ class KelolaBosController extends Controller
         BosSpjGrup::where('sekolah_id', $sekolahId)
           ->where('grup_kunci', $kunciSumber)
           ->update(['grup_kunci' => $kunciPewaris]);
+        BosSpjBukti::where('sekolah_id', $sekolahId)
+          ->where('grup_kunci', $kunciSumber)
+          ->update(['grup_kunci' => $kunciPewaris]);
       }
 
       // Grup manual sumber dibubarkan — keanggotaannya
@@ -7002,6 +7306,12 @@ class KelolaBosController extends Controller
           $metaManual->save();
         }
       }
+
+      // Bukti lampiran ikut pindah ke grup target,
+      // sama seperti penerima di atas.
+      BosSpjBukti::where('sekolah_id', $sekolahId)
+        ->where('grup_kunci', $kunci)
+        ->update(['grup_kunci' => $target]);
 
       BosSpjGrupAnggota::where('sekolah_id', $sekolahId)
         ->where('grup_manual_id', $grupManualId)

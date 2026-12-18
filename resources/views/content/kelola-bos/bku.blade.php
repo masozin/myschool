@@ -728,6 +728,18 @@
                         <span class="small text-muted lencana-va-grup">VA: {{ $metaBaris['nomor_va'] }}</span>
                       @endif
                     </div>
+                    <div class="mt-1">
+                      <button type="button" class="btn btn-sm py-0 px-2 {{ ($jumlahBukti[$b->id] ?? 0) > 0 ? 'btn-outline-primary' : 'btn-outline-secondary' }}"
+                        title="Bukti lampiran grup ini (foto nota, bukti transfer, foto barang, PDF)" data-bukti-baris data-id="{{ $b->id }}">
+                        <i class="icon-base ri ri-attachment-line me-1"></i>Bukti
+                        @if (($jumlahBukti[$b->id] ?? 0) > 0)
+                          <span class="badge rounded-pill bg-primary lencana-bukti"
+                            style="font-size: .6rem; vertical-align: super;">{{ $jumlahBukti[$b->id] }}</span>
+                        @else
+                          <span class="small text-muted lencana-bukti-belum">belum ada</span>
+                        @endif
+                      </button>
+                    </div>
                     @if (!empty($b->is_beli_di_siplah))
                       {{-- Grup SIPLah tidak memakai editor penerima:
                            nomor VA, toko penerima, dan saklar
@@ -888,6 +900,18 @@
                         <span class="small text-muted lencana-va-grup">VA: {{ $metaBaris['nomor_va'] }}</span>
                       @endif
                     </div>
+                    <div class="mt-1">
+                      <button type="button" class="btn btn-sm py-0 px-2 {{ ($jumlahBukti[$b->id] ?? 0) > 0 ? 'btn-outline-primary' : 'btn-outline-secondary' }}"
+                        title="Bukti lampiran grup ini (foto nota, bukti transfer, foto barang, PDF)" data-bukti-baris data-id="{{ $b->id }}">
+                        <i class="icon-base ri ri-attachment-line me-1"></i>Bukti
+                        @if (($jumlahBukti[$b->id] ?? 0) > 0)
+                          <span class="badge rounded-pill bg-primary lencana-bukti"
+                            style="font-size: .6rem; vertical-align: super;">{{ $jumlahBukti[$b->id] }}</span>
+                        @else
+                          <span class="small text-muted lencana-bukti-belum">belum ada</span>
+                        @endif
+                      </button>
+                    </div>
                     @if (!empty($b->is_beli_di_siplah))
                       {{-- Baris SIPLah tidak memakai editor penerima:
                            nomor VA, toko penerima, dan saklar
@@ -953,6 +977,8 @@
     @include('content.kelola-bos.partials.modal-grup-manual')
 
     @include('content.kelola-bos.partials.modal-dokumen-barang')
+
+    @include('content.kelola-bos.partials.modal-bukti')
 
   <script>
     (function() {
