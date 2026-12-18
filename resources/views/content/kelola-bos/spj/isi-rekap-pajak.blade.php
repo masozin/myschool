@@ -16,10 +16,11 @@
     <tr>
       <th style="width: 6%;">No</th>
       <th>Uraian</th>
-      <th style="width: 17%;">Pengeluaran</th>
-      <th style="width: 14%;">SSPD</th>
-      <th style="width: 14%;">PPh</th>
-      <th style="width: 14%;">PPN</th>
+      <th style="width: 15%;">Pengeluaran</th>
+      <th style="width: 12%;">SSPD</th>
+      <th style="width: 12%;">PPh</th>
+      <th style="width: 12%;">PPN</th>
+      <th style="width: 16%;">Keterangan</th>
     </tr>
   </thead>
   <tbody>
@@ -31,10 +32,11 @@
         <td class="kanan">{{ $rp($g['sspd']) }}</td>
         <td class="kanan">{{ $rp($g['pph']) }}</td>
         <td class="kanan">{{ $rp($g['ppn']) }}</td>
+        <td class="tengah">{{ $g['keterangan_siplah'] ?? '' }}</td>
       </tr>
     @empty
       <tr>
-        <td colspan="6" class="tengah">Tidak ada belanja kena pajak pada tahap ini.</td>
+        <td colspan="7" class="tengah">Tidak ada belanja kena pajak pada tahap ini.</td>
       </tr>
     @endforelse
     <tr class="tebal">
@@ -43,6 +45,7 @@
       <td class="kanan">{{ $rp($t['sspd']) }}</td>
       <td class="kanan">{{ $rp($t['pph']) }}</td>
       <td class="kanan">{{ $rp($t['ppn']) }}</td>
+      <td></td>
     </tr>
   </tbody>
 </table>

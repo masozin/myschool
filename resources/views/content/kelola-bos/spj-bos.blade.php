@@ -251,6 +251,11 @@
                 <div class="fw-semibold">{{ $info[0] }}</div>
                 <div class="text-muted small">{{ $info[1] }}</div>
               </div>
+              @if (in_array($jenis, ['kib-b', 'kib-e', 'rekap-kib', 'rekap-pajak'], true))
+                <a href="{{ url('/kelola-bos/spj-bos/excel/' . $jenis) . '?' . http_build_query($paramCetak) }}"
+                  class="btn btn-outline-success btn-sm">
+                  <i class="icon-base ri ri-file-excel-2-line me-1"></i>Unduh Excel</a>
+              @endif
               <a href="{{ $urlCetak($jenis) }}" target="_blank" class="btn btn-outline-primary btn-sm">
                 <i class="icon-base ri ri-printer-line me-1"></i>Cetak PDF</a>
             </div>

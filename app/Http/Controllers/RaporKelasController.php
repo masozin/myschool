@@ -26,6 +26,7 @@ use App\Models\RombelAnggota;
 use App\Models\Sekolah;
 use App\Models\Semester;
 use App\Support\GeminiAi;
+use App\Support\PrestasiRapor;
 use App\Support\TeksCapaian;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -1903,6 +1904,14 @@ class RaporKelasController extends Controller
       ['rombel_id' => $rombel->id, 'semester_id' => $rombel->semester_id],
       ['difinalkan_oleh' => Auth::id(), 'difinalkan_pada' => now()]
     );
+
+    // Potret tiga capaian teratas disimpan sekarang juga
+    // (keputusan pemilik 2026-12-18): daftar publik dan
+    // penerima piagam membaca potret ini, jadi siswa yang
+    // kemudian lulus/keluar atau pindah rombel tidak
+    // mengubah daftar yang sudah terbit. Finalisasi ulang
+    // sesudah Buka Kunci mengganti potretnya.
+    PrestasiRapor::simpanPotret($rombel);
 
     // Baris kosong yang diperingatkan hanya yang benar-benar
     // tanggungan rombel ini (siswa aktif, semester ini, mapel

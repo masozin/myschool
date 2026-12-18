@@ -2,11 +2,15 @@
 
 namespace App\Support;
 
+use App\Models\Pengampu;
 use App\Models\RaporFinalisasiRombel;
 use App\Models\RaporNilaiAkhir;
+use App\Models\RaporPrestasiPotret;
 use App\Models\Rombel;
 use App\Models\RombelAnggota;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Peringkat capaian belajar per rombel untuk Piagam
@@ -20,10 +24,20 @@ use Illuminate\Support\Collection;
  * agama/seni tidak dihitung (nilainya tinggal di cabang),
  * cabang agama lain tidak dihitung untuk siswa yang
  * agamanya terbaca, dan satu master hanya dihitung sekali
- * per siswa walaupun barisnya ganda. Siswa nonaktif tidak
- * ikut. Seri diurutkan nama supaya hasilnya stabil;
- * jumlahnya selalu ditampilkan agar wali kelas dapat
- * menilai dan mengganti pilihan secara manual saat cetak.
+ * per siswa walaupun barisnya ganda. Satu grup cabang
+ * (seni/agama) juga hanya dihitung sekali per siswa
+ * (audit 2026-12-17): dua cabang seni atau dua varian
+ * agama yang sama-sama final tidak menggandakan jumlah.
+ * Siswa nonaktif tidak ikut. Seri diurutkan nama supaya
+ * hasilnya stabil; jumlahnya selalu ditampilkan agar wali
+ * kelas dapat menilai.
+ *
+ * Sesudah wali kelas memfinalisasi, tiga teratas disimpan
+ * sebagai potret (rapor_prestasi_potret, keputusan pemilik
+ * 2026-12-18): daftar publik dan penerima piagam memakai
+ * potret itu, jadi siswa yang kemudian lulus/keluar atau
+ * pindah rombel tidak mengubah daftar yang sudah terbit.
+ * Finalisasi ulang sesudah Buka Kunci memperbarui potret.
  */
 class PrestasiRapor
 {
@@ -104,8 +118,33 @@ class PrestasiRapor
       fn ($a) => [$a->id => self::normAgama($a->siswa?->agama ?? null)]
     )->all();
 
-    $perAnggotaMaster = [];
-    $rows = RaporNilaiAkhir::with('mapelMaster')
+    // Cabang seni terpilih dan master ber-pengampu di rombel
+    // ini, untuk memilih satu cabang yang berlaku bila dua
+    // cabang satu grup sama-sama final (audit 2026-12-17).
+    // Urutan pilihan mengikuti aturan kelayakan yang sudah
+    // ada: varian agama sesuai agama siswa, cabang seni
+    // terpilih pengampu induk (cabang_terpilih_id, pola
+    // pemeriksaan kelengkapan Rapor Kelas), lalu master yang
+    // benar-benar ber-pengampu di rombel ini. Nilai yang
+    // lebih besar tidak pernah jadi penentu.
+    $cabangSeniTerpilih = [];
+    $masterBerpengampu = [];
+    $pengampuRombel = Pengampu::with('mapping.masterMapel')
+      ->where('rombel_id', $rombel->id)
+      ->where('semester_id', $rombel->semester_id)
+      ->get();
+    foreach ($pengampuRombel as $p) {
+      $masterPengampu = $p->mapping?->masterMapel;
+      if ($masterPengampu) {
+        $masterBerpengampu[(int) $masterPengampu->id] = true;
+        if ($masterPengampu->indukSeni() && $p->cabang_terpilih_id) {
+          $cabangSeniTerpilih[(int) $p->cabang_terpilih_id] = true;
+        }
+      }
+    }
+
+    $perAnggotaKunci = [];
+    $rows = RaporNilaiAkhir::with(['mapelMaster', 'pengampu.cabangMaster'])
       ->whereIn('anggota_rombel_id', $anggota->pluck('id')->all())
       ->where('semester_id', $rombel->semester_id)
       ->where('status', 'final')
@@ -115,24 +154,70 @@ class PrestasiRapor
 
     foreach ($rows as $row) {
       $master = $row->mapelMaster;
-      if (self::masterPayung($master)) {
+      if ($master === null) {
         continue;
       }
-      $varian = self::varianAgamaMaster($master);
+      // Nilai lama di pengampu gabungan seni tercatat pada
+      // master induk dan tercetak bernama cabangnya (label
+      // cabang_master_id): baris itu dihitung sebagai cabang
+      // seni tersebut, bukan dibuang sebagai induk payung.
+      // Induk payung lain (agama netral, seni tanpa label
+      // cabang) tetap tidak dihitung.
+      $masterEfektif = $master;
+      if (self::masterPayung($master)) {
+        $labelCabang = $row->pengampu?->cabangMaster;
+        if (($master->grup_induk ?? null) !== 'SENI'
+          || $labelCabang === null
+          || ($labelCabang->grup_induk ?? null) !== 'SENI') {
+          continue;
+        }
+        $masterEfektif = $labelCabang;
+      }
+      $varian = self::varianAgamaMaster($masterEfektif);
       $agamaSiswa = $agamaAnggota[$row->anggota_rombel_id] ?? null;
       if ($varian !== null && $agamaSiswa !== null && $agamaSiswa !== $varian) {
         continue;
       }
-      // Satu master satu nilai: baris ganda tidak menggandakan
-      // jumlah; baris terakhir yang berlaku.
-      $perAnggotaMaster[$row->anggota_rombel_id][$row->mapel_master_id] = (float) $row->nilai_akhir;
+      $grup = $masterEfektif->grup_induk ?? null;
+      // Satu grup cabang satu nilai: dua cabang seni atau
+      // dua varian agama tidak menggandakan jumlah. Mapel
+      // biasa tetap satu master satu nilai.
+      $kunci = in_array($grup, ['SENI', 'AGAMA'], true)
+        ? 'grup:' . $grup
+        : 'master:' . $masterEfektif->id;
+      $prioritas = 0;
+      if ($varian !== null && $agamaSiswa !== null && $agamaSiswa === $varian) {
+        $prioritas += 8;
+      }
+      if (isset($cabangSeniTerpilih[(int) $masterEfektif->id])) {
+        $prioritas += 4;
+      }
+      if (isset($masterBerpengampu[(int) $masterEfektif->id])
+        || (int) ($row->pengampu?->rombel_id ?? 0) === (int) $rombel->id) {
+        $prioritas += 2;
+      }
+      if ((int) ($row->pengampu?->cabang_master_id ?? 0) === (int) $masterEfektif->id) {
+        $prioritas += 1;
+      }
+      $lama = $perAnggotaKunci[$row->anggota_rombel_id][$kunci] ?? null;
+      // Prioritas lebih tinggi menang; seri prioritas baris
+      // terakhir yang berlaku, seperti baris ganda sebelumnya.
+      if ($lama === null
+        || $prioritas > $lama['prioritas']
+        || ($prioritas === $lama['prioritas'] && (int) $row->id > $lama['row_id'])) {
+        $perAnggotaKunci[$row->anggota_rombel_id][$kunci] = [
+          'nilai' => (float) $row->nilai_akhir,
+          'prioritas' => $prioritas,
+          'row_id' => (int) $row->id,
+        ];
+      }
     }
 
     $hasil = [];
-    foreach ($perAnggotaMaster as $anggotaId => $perMaster) {
+    foreach ($perAnggotaKunci as $anggotaId => $perKunci) {
       $hasil[$anggotaId] = [
-        'jumlah' => array_sum($perMaster),
-        'mapel' => count($perMaster),
+        'jumlah' => array_sum(array_column($perKunci, 'nilai')),
+        'mapel' => count($perKunci),
       ];
     }
 
@@ -182,6 +267,138 @@ class PrestasiRapor
   }
 
   /**
+   * Bentuk seragam penerima piagam/daftar publik, dari
+   * hitungan langsung maupun potret: peringkat, siswa,
+   * nama (potret menyimpan nama saat finalisasi), jumlah,
+   * mapel terhitung, dan anggota rombel bila masih ada.
+   *
+   * @return array{peringkat: int, siswa_id: ?int, nama: string, nama_rombel: ?string, jumlah: ?float, mapel: int, anggota: ?RombelAnggota}
+   */
+  private static function barisTeratas(int $peringkat, ?int $siswaId, string $nama, ?string $namaRombel, ?float $jumlah, int $mapel, ?RombelAnggota $anggota): array
+  {
+    return [
+      'peringkat' => $peringkat,
+      'siswa_id' => $siswaId,
+      'nama' => $nama,
+      'nama_rombel' => $namaRombel,
+      'jumlah' => $jumlah,
+      'mapel' => $mapel,
+      'anggota' => $anggota,
+    ];
+  }
+
+  /**
+   * Simpan potret tiga teratas rombel saat finalisasi
+   * (keputusan pemilik 2026-12-18). Potret lama rombel +
+   * semester yang sama diganti seluruhnya, jadi finalisasi
+   * ulang sesudah Buka Kunci memperbarui daftar. Tabel
+   * belum termigrasi: dilewati diam-diam supaya finalisasi
+   * tidak gagal sebelum migrasi berjalan; daftar publik
+   * sementara mengikuti hitungan langsung.
+   */
+  public static function simpanPotret(Rombel $rombel): void
+  {
+    if (!Schema::hasTable('rapor_prestasi_potret')) {
+      return;
+    }
+    $teratas = self::tigaTeratas($rombel);
+    DB::transaction(function () use ($rombel, $teratas) {
+      RaporPrestasiPotret::where('rombel_id', $rombel->id)
+        ->where('semester_id', $rombel->semester_id)
+        ->delete();
+      foreach ($teratas->values() as $i => $r) {
+        RaporPrestasiPotret::create([
+          'sekolah_id' => $rombel->sekolah_id,
+          'semester_id' => $rombel->semester_id,
+          'rombel_id' => $rombel->id,
+          'siswa_id' => $r['anggota']->siswa_id,
+          'peringkat' => $i + 1,
+          'nama_siswa' => (string) ($r['anggota']->siswa?->nama_siswa ?? '-'),
+          'nama_rombel' => $rombel->nama_rombel,
+          'jumlah' => $r['jumlah'],
+          'mapel' => $r['mapel'],
+          'difinalkan_pada' => now(),
+        ]);
+      }
+    });
+  }
+
+  /** Potret tersimpan rombel ini, urut peringkat. Kosong bila belum ada/tabel belum ada. */
+  public static function potretRombel(Rombel $rombel): Collection
+  {
+    if (!Schema::hasTable('rapor_prestasi_potret')) {
+      return collect();
+    }
+    $potret = RaporPrestasiPotret::where('rombel_id', $rombel->id)
+      ->where('semester_id', $rombel->semester_id)
+      ->orderBy('peringkat')
+      ->get();
+    if ($potret->isEmpty()) {
+      return collect();
+    }
+    // Anggota dicari hanya untuk data pelengkap piagam
+    // (NISN); nama dan jumlah selalu dari potret, jadi
+    // siswa lulus/keluar/pindah tidak mengubah daftar.
+    $anggotaPerSiswa = RombelAnggota::with('siswa')
+      ->where('rombel_id', $rombel->id)
+      ->where('semester_id', $rombel->semester_id)
+      ->whereIn('siswa_id', $potret->pluck('siswa_id')->filter()->all())
+      ->get()
+      ->keyBy('siswa_id');
+
+    return $potret->map(fn ($p) => self::barisTeratas(
+      (int) $p->peringkat,
+      $p->siswa_id !== null ? (int) $p->siswa_id : null,
+      (string) $p->nama_siswa,
+      $p->nama_rombel,
+      (float) $p->jumlah,
+      (int) $p->mapel,
+      $p->siswa_id !== null ? ($anggotaPerSiswa[$p->siswa_id] ?? null) : null
+    ))->values();
+  }
+
+  /**
+   * Tiga teratas rombel yang sudah difinalisasi, dari
+   * potret. Rombel yang final sebelum potret ada dibuatkan
+   * potretnya dari data saat pertama kali dibutuhkan,
+   * supaya daftar yang sudah tampil tidak hilang dan sejak
+   * itu tidak berubah lagi. Tabel belum termigrasi:
+   * hitungan langsung seperti sebelumnya.
+   */
+  public static function teratasFinal(Rombel $rombel): Collection
+  {
+    $potret = self::potretRombel($rombel);
+    if ($potret->isNotEmpty()) {
+      return $potret;
+    }
+    $langsung = self::tigaTeratas($rombel)->values()
+      ->map(fn ($r, $i) => self::barisTeratas(
+        $i + 1,
+        $r['anggota']->siswa_id !== null ? (int) $r['anggota']->siswa_id : null,
+        (string) ($r['anggota']->siswa?->nama_siswa ?? '-'),
+        $rombel->nama_rombel,
+        $r['jumlah'],
+        (int) $r['mapel'],
+        $r['anggota']
+      ));
+    if ($langsung->isNotEmpty() && Schema::hasTable('rapor_prestasi_potret')) {
+      try {
+        self::simpanPotret($rombel);
+        $potret = self::potretRombel($rombel);
+        if ($potret->isNotEmpty()) {
+          return $potret;
+        }
+      } catch (\Throwable) {
+        // Dua permintaan bersamaan membuat potret yang sama:
+        // yang kalah memakai hitungan langsung kali ini,
+        // permintaan berikutnya membaca potret pemenang.
+      }
+    }
+
+    return $langsung;
+  }
+
+  /**
    * Tiga teratas tiap rombel satu sekolah pada satu
    * semester, untuk halaman publik. Hanya rombel yang
    * sudah difinalisasi wali kelas yang ditampilkan:
@@ -189,9 +406,12 @@ class PrestasiRapor
    * terkirim guru, jadi peringkat dan jumlahnya masih
    * berubah dan tidak boleh mendahului pembagian rapor.
    * Pratinjau piagam internal tetap dapat dibuka sebelum
-   * finalisasi (dengan peringatan), halaman publik tidak.
+   * finalisasi (dengan peringatan, cetaknya diblokir),
+   * halaman publik tidak. Isi daftar berasal dari potret
+   * finalisasi, jadi siswa lulus/keluar/pindah sesudahnya
+   * tidak mengubah daftar yang sudah terbit.
    *
-   * @return Collection<int, array{rombel: Rombel, teratas: Collection}>
+   * @return Collection<int, array{rombel: Rombel, namaRombel: string, teratas: Collection}>
    */
   public static function semuaRombel(int $sekolahId, int $semesterId): Collection
   {
@@ -214,10 +434,15 @@ class PrestasiRapor
       ->values();
 
     return $rombels
-      ->map(fn ($rombel) => [
-        'rombel' => $rombel,
-        'teratas' => self::tigaTeratas($rombel),
-      ])
+      ->map(function ($rombel) {
+        $teratas = self::teratasFinal($rombel);
+
+        return [
+          'rombel' => $rombel,
+          'namaRombel' => $teratas->first()['nama_rombel'] ?? $rombel->nama_rombel,
+          'teratas' => $teratas,
+        ];
+      })
       ->filter(fn ($r) => $r['teratas']->isNotEmpty())
       ->values();
   }

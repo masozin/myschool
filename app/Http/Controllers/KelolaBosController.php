@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Exports\BkuExport;
+use App\Exports\SpjDokumenExport;
 use App\Exports\SpjDocxExporter;
 use Maatwebsite\Excel\Facades\Excel;
 use App\Models\BosAnggaran;
@@ -5048,12 +5049,22 @@ class KelolaBosController extends Controller
     $petaManual = $this->petaGrupManual($sekolahId, $belanja->pluck('id')->all());
     $grup = [];
     $notaKunci = [];
+    // Nota per grup + baris tanpa nota, untuk tanda
+    // SIPLah: grup ditandai SIPLah bila notanya beli di
+    // SIPLah; grup campuran (sebagian nota SIPLah,
+    // sebagian bukan / tanpa nota) ditandai
+    // 'SIPLah (sebagian)' apa adanya.
+    $grupNota = [];
+    $grupTanpaNota = [];
     foreach ($belanja as $b) {
       $kunci = $this->kunciGrupKwitansi($b, $petaManual);
-      $grup[$kunci] ??= ['uraian' => $b->uraian, 'pengeluaran' => 0.0, 'sspd' => 0.0, 'pph' => 0.0, 'ppn' => 0.0];
+      $grup[$kunci] ??= ['uraian' => $b->uraian, 'pengeluaran' => 0.0, 'sspd' => 0.0, 'pph' => 0.0, 'ppn' => 0.0, 'keterangan_siplah' => ''];
       $grup[$kunci]['pengeluaran'] += (float) $b->saldo;
       if (!empty($b->id_kas_nota)) {
         $notaKunci[$b->id_kas_nota] = $kunci;
+        $grupNota[$kunci][$b->id_kas_nota] = true;
+      } else {
+        $grupTanpaNota[$kunci] = true;
       }
     }
     // Uraian tampil grup mengikuti rantai nama SPJ:
@@ -5088,6 +5099,24 @@ class KelolaBosController extends Controller
         }
         $kolom = $p->is_sspd ? 'sspd' : ($p->is_ppn ? 'ppn' : 'pph');
         $grup[$kunci][$kolom] += (float) $p->saldo;
+      }
+    }
+    if ($notaKunci) {
+      $notaSiplah = BosKasNota::where('sekolah_id', $sekolahId)
+        ->where('soft_delete', false)
+        ->whereIn('id_arkas', array_keys($notaKunci))
+        ->where('is_beli_di_siplah', true)
+        ->pluck('id_arkas')
+        ->flip()
+        ->all();
+      foreach ($grup as $kunci => $g) {
+        $notaIds = array_keys($grupNota[$kunci] ?? []);
+        $jmlSiplah = count(array_filter($notaIds, fn($id) => isset($notaSiplah[$id])));
+        if ($jmlSiplah === 0) {
+          continue;
+        }
+        $campuran = $jmlSiplah < count($notaIds) || !empty($grupTanpaNota[$kunci]);
+        $grup[$kunci]['keterangan_siplah'] = $campuran ? 'SIPLah (sebagian)' : 'SIPLah';
       }
     }
     $baris = array_values(array_filter(
@@ -5634,6 +5663,207 @@ class KelolaBosController extends Controller
       'dokumen' => $dokumen,
     ])->setPaper('a4', in_array($jenis, $landscape, true) ? 'landscape' : 'portrait')
       ->stream('spj-bos-' . $jenis . '-tahap-' . $data['tahap_romawi'] . '-' . $data['tahun'] . '.pdf');
+  }
+
+  /**
+   * Unduh Excel dokumen SPJ BOS (Rekap Pajak, KIB B,
+   * KIB E, Rekap KIB) dari data yang sama dengan
+   * dokumen cetaknya — satu sheet per dokumen, angka
+   * tetap angka Excel. Kewenangan mengikuti rute
+   * cetak SPJ BOS.
+   */
+  public function unduhSpjExcel(Request $request, string $jenis)
+  {
+    if (!in_array($jenis, ['kib-b', 'kib-e', 'rekap-kib', 'rekap-pajak'], true)) {
+      abort(404);
+    }
+    $k = $this->konteksSpjBos($request);
+    if (!$k || $k['tahun'] === null) {
+      abort(404);
+    }
+    $d = $this->dataSpjBos($k);
+    $namaSekolah = $d['detail']->nama_sekolah ?? '';
+    $kecamatan = $d['detail']?->district?->name ?? '';
+    $asal = str_contains(strtolower($d['nama_sumber']), 'reguler')
+      ? 'BOSP'
+      : strtoupper($d['nama_sumber']);
+    $ttdKepala = [
+      'Mengetahui,',
+      'Kepala Sekolah',
+      '',
+      '',
+      $d['ttd']['kepala']['nama'] ?? '',
+      'NIP. ' . ($d['ttd']['kepala']['nip'] ?? '-'),
+    ];
+    $ttdPengurus = [
+      $d['tempat'] . ', ' . $d['tanggal_laporan'],
+      'Pengurus Barang',
+      '',
+      '',
+      $d['pengurus_barang']['nama'] ?? '',
+      'NIP. ' . ($d['pengurus_barang']['nip'] ?? '-'),
+    ];
+
+    if ($jenis === 'rekap-pajak') {
+      $t = $d['pajak_rekap']['total'];
+      $jumlahPajak = $t['sspd'] + $t['pph'] + $t['ppn'];
+      $rows = [];
+      foreach ($d['pajak_rekap']['baris'] as $i => $g) {
+        $rows[] = [
+          $i + 1,
+          $g['uraian'],
+          (float) $g['pengeluaran'],
+          (float) $g['sspd'],
+          (float) $g['pph'],
+          (float) $g['ppn'],
+          $g['keterangan_siplah'] ?? '',
+        ];
+      }
+      if (!$rows) {
+        $rows[] = ['', 'Tidak ada belanja kena pajak pada tahap ini.', '', '', '', '', ''];
+      }
+      $rows[] = [
+        '',
+        'JUMLAH',
+        (float) $t['pengeluaran'],
+        (float) $t['sspd'],
+        (float) $t['pph'],
+        (float) $t['ppn'],
+        '',
+      ];
+      $sheet = [
+        'nama' => 'Rekap Pajak',
+        'judul' => [
+          'REKAP PAJAK',
+          strtoupper($namaSekolah),
+          'Tahap ' . $d['tahap_romawi'] . ' (' . $d['label_periode'] . ') Tahun Anggaran ' . $d['tahun'],
+          'Jumlah Pajak : Rp ' . number_format($jumlahPajak, 0, ',', '.'),
+        ],
+        'headings' => ['No', 'Uraian', 'Pengeluaran', 'SSPD', 'PPh', 'PPN', 'Keterangan'],
+        'rows' => $rows,
+        'widths' => [6, 62, 18, 16, 16, 16, 20],
+        'tengah' => [0, 6],
+        'uang' => [2, 3, 4, 5],
+        'bungkus' => [1],
+        'tebalBaris' => [count($rows) - 1],
+        'ttdKiri' => ['', 'Mengetahui,', 'Kepala Sekolah', '', '', $d['ttd']['kepala']['nama'] ?? '', 'NIP. ' . ($d['ttd']['kepala']['nip'] ?? '-')],
+        'ttdKanan' => [$d['tempat'] . ', ' . $d['tanggal_laporan'], 'Bendahara', '', '', '', $d['ttd']['bendahara']['nama'] ?? '', 'NIP. ' . ($d['ttd']['bendahara']['nip'] ?? '-')],
+        'orientasi' => 'portrait',
+      ];
+      $namaFile = 'rekap-pajak-tahap-' . $d['tahap_romawi'] . '-' . $d['tahun'] . '.xlsx';
+    } elseif ($jenis === 'rekap-kib') {
+      $jumlah = $d['kib']['total_b'] + $d['kib']['total_e'];
+      $sheet = [
+        'nama' => 'Rekap KIB',
+        'judul' => [
+          'REKAP KIB B DAN KIB E',
+          'TAHAP ' . $d['tahap_romawi'],
+          'TAHUN ANGGARAN ' . $d['tahun'],
+        ],
+        'headings' => ['NO', 'KECAMATAN', 'NAMA SEKOLAH', 'KIB B', 'KIB E', 'JUMLAH'],
+        'rows' => [
+          [1, $kecamatan, $namaSekolah, (float) $d['kib']['total_b'], (float) $d['kib']['total_e'], (float) $jumlah],
+          ['', '', 'JUMLAH', (float) $d['kib']['total_b'], (float) $d['kib']['total_e'], (float) $jumlah],
+        ],
+        'widths' => [6, 24, 42, 20, 20, 20],
+        'tengah' => [0],
+        'uang' => [3, 4, 5],
+        'bungkus' => [1, 2],
+        'tebalBaris' => [1],
+        'catatan' => $d['kib']['total_lain'] > 0
+          ? 'Catatan: terdapat belanja modal lain di luar KIB B dan KIB E (mis. gedung, jalan, atau tanah) sebesar Rp '
+            . number_format($d['kib']['total_lain'], 0, ',', '.') . ' yang tidak termasuk rekap ini.'
+          : null,
+        'ttdKiri' => ['', 'Mengetahui,', 'Kepala Sekolah', '', '', $d['ttd']['kepala']['nama'] ?? '', 'NIP. ' . ($d['ttd']['kepala']['nip'] ?? '-')],
+        'ttdKanan' => array_merge([$d['tempat'] . ', ' . $d['tanggal_laporan']], array_slice($ttdPengurus, 1)),
+        'orientasi' => 'portrait',
+      ];
+      $namaFile = 'rekap-kib-tahap-' . $d['tahap_romawi'] . '-' . $d['tahun'] . '.xlsx';
+    } else {
+      $kelas = $jenis === 'kib-b' ? 'b' : 'e';
+      $items = $d['kib'][$kelas];
+      $total = $d['kib']['total_' . $kelas];
+      $rows = [];
+      foreach ($items as $i => $item) {
+        $rows[] = $jenis === 'kib-b'
+          ? [
+            $i + 1,
+            $kecamatan,
+            $namaSekolah,
+            $item['kode_barang'],
+            $item['nama'],
+            '',
+            '',
+            '',
+            '',
+            (int) $item['tahun'],
+            $asal,
+            (float) $item['volume'],
+            (float) $item['harga_satuan'],
+            (float) $item['total'],
+            '',
+          ]
+          : [
+            $i + 1,
+            $kecamatan,
+            $namaSekolah,
+            $item['nama_rekening'],
+            $item['kode_barang'],
+            '',
+            $item['nama'],
+            '',
+            '',
+            $asal,
+            (int) $item['tahun'],
+            (float) $item['volume'],
+            (float) $item['harga_satuan'],
+            (float) $item['total'],
+            '',
+          ];
+      }
+      if (!$rows) {
+        $rows[] = array_merge(
+          ['', '', $jenis === 'kib-b'
+            ? 'Tidak ada belanja peralatan dan mesin pada tahap ini.'
+            : 'Tidak ada belanja buku/aset tetap lainnya pada tahap ini.'],
+          array_fill(0, 12, '')
+        );
+      }
+      $barisJumlah = array_fill(0, 15, '');
+      $barisJumlah[0] = 'JUMLAH';
+      $barisJumlah[13] = (float) $total;
+      $rows[] = $barisJumlah;
+      $barisSeluruhnya = array_fill(0, 15, '');
+      $barisSeluruhnya[0] = 'JUMLAH SELURUHNYA';
+      $barisSeluruhnya[13] = (float) $total;
+      $rows[] = $barisSeluruhnya;
+      $sheet = [
+        'nama' => $jenis === 'kib-b' ? 'KIB B' : 'KIB E',
+        'judul' => [
+          'Sumber Dana : ' . $d['nama_sumber'],
+          ($jenis === 'kib-b' ? 'KIB B (Peralatan dan Mesin)' : 'KIB E (Buku)')
+            . ' Tahap ' . $d['tahap_romawi'] . ' TAHUN ANGGARAN ' . $d['tahun'],
+          $namaSekolah,
+        ],
+        'headings' => $jenis === 'kib-b'
+          ? ['No', 'Kecamatan', 'Nama Sekolah', 'Kode Barang', 'Jenis Barang / Nama Barang', 'Nomor Register', 'Merk/ Type', 'Ukuran/ CC', 'Bahan', 'Tahun Pembelian', 'Asal usul', 'Volume/ Jumlah', 'Harga Satuan', 'Total Harga', 'Keterangan']
+          : ['No', 'Kecamatan', 'Nama Sekolah', 'Jenis Barang / Nama Barang', 'Kode Barang', 'Nomor Register', 'Judul Buku', 'Pengarang', 'Spesifikasi', 'Asal usul', 'Tahun Pembelian', 'Volume/ Jumlah', 'Harga Satuan', 'Total Harga', 'Keterangan'],
+        'rows' => $rows,
+        'widths' => [6, 18, 30, 14, 34, 14, 14, 12, 12, 12, 12, 12, 16, 18, 16],
+        'tengah' => $jenis === 'kib-b' ? [0, 3, 9, 10, 11] : [0, 4, 9, 10, 11],
+        'uang' => [12, 13],
+        'desimal' => [11],
+        'bungkus' => [1, 2, 4, 6],
+        'tebalBaris' => [count($rows) - 2, count($rows) - 1],
+        'ttdKiri' => $ttdKepala,
+        'ttdKanan' => $ttdPengurus,
+        'orientasi' => 'landscape',
+        'judulKiri' => [0],
+      ];
+      $namaFile = $jenis . '-tahap-' . $d['tahap_romawi'] . '-' . $d['tahun'] . '.xlsx';
+    }
+
+    return Excel::download(new SpjDokumenExport([$sheet]), $namaFile);
   }
 
   public function penerimaData(Request $request, int $id)

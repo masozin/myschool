@@ -1343,6 +1343,10 @@ Route::controller(KelolaBosController::class)
       ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
     Route::get('/spj-bos/cetak/{jenis}', 'cetakSpjDokumen')->name('spj-bos.cetak')
       ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
+    // Unduh Excel Rekap Pajak & KIB — data sama dengan
+    // dokumen cetaknya, kewenangan sama.
+    Route::get('/spj-bos/excel/{jenis}', 'unduhSpjExcel')->name('spj-bos.excel')
+      ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
     // Pratinjau nomor surat berikutnya (penomoran surat
     // keluar sekolah) untuk isian nomor dokumen SPJ.
     Route::get('/spj-bos/nomor-berikutnya', 'spjNomorBerikutnya')->name('spj-bos.nomor')

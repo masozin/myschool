@@ -131,12 +131,13 @@ class WebSekolahController extends Controller
 
   // ── Daftar siswa berprestasi (tujuan QR piagam) ───────────────
   // Apresiasi capaian belajar tiga teratas tiap rombel per
-  // semester, dihitung dari NA final tersimpan
+  // semester, dari potret finalisasi NA final tersimpan
   // (PrestasiRapor). Hanya rombel yang sudah difinalisasi
   // wali kelas yang tampil, supaya daftar publik tidak
-  // mendahului pembagian rapor. Hanya nama, kelas,
-  // peringkat, dan jumlah nilai yang tampil — tanpa
-  // NISN/data pribadi.
+  // mendahului pembagian rapor, dan potretnya membuat
+  // daftar tidak berubah sesudah siswa lulus/keluar atau
+  // pindah rombel. Hanya nama, kelas, peringkat, dan
+  // jumlah nilai yang tampil — tanpa NISN/data pribadi.
   public function prestasi(string $slugWeb)
   {
     $web = $this->cariWebPublik($slugWeb);

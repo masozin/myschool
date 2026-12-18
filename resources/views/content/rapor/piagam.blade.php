@@ -24,11 +24,15 @@
       <p class="text-muted">Penerima dihitung dari <strong>jumlah Nilai Akhir final</strong> mata pelajaran yang layak bagi tiap siswa aktif. Penerima piagam adalah tiga capaian teratas ini, sama dengan daftar siswa berprestasi di halaman publik. Pilihan cetak dan tanggal piagam dapat diubah dan langsung berlaku pada tombol cetak tanpa memuat ulang halaman. Kode QR pada piagam membuka <a href="{{ $urlPublik }}" target="_blank" rel="noopener">halaman publik daftar siswa berprestasi</a> semester ini.</p>
 
       @if (!$sudahFinalisasi)
-        <div class="alert alert-warning">Rombel ini <strong>belum difinalisasi</strong> wali kelas. Piagam hanya menghitung nilai yang sudah final/terkirim guru; pastikan nilai tidak berubah lagi sebelum piagam dibagikan. Daftar rombel ini di halaman publik baru tampil sesudah finalisasi, jadi QR piagam belum menampilkan rombel ini sebelum itu.</div>
+        <div class="alert alert-warning">Rombel ini <strong>belum difinalisasi</strong> wali kelas, jadi piagam <strong>belum dapat dicetak</strong>. Daftar di bawah perkiraan sementara dari nilai yang sudah terkirim guru dan peringkatnya masih dapat berubah. Finalisasi dulu di Rapor Kelas; sesudah itu penerima piagam sama dengan daftar siswa berprestasi di halaman publik dan tombol cetak aktif.</div>
+      @endif
+
+      @if (!$adaBingkaiBawaan)
+        <div class="alert alert-danger">Berkas bingkai bawaan piagam hilang (<code>public/assets/img/piagam-bingkai-merah.png</code> / <code>piagam-pembatas.png</code>). Cetak dengan Bingkai bawaan akan ditolak supaya piagam tidak polos; pasang paket pembaruan terbaru atau salin berkas itu ke folder tersebut.</div>
       @endif
 
       @if ($teratas === [])
-        <div class="alert alert-warning mb-0">Belum ada Nilai Akhir final pada rombel ini, jadi penerima piagam belum dapat ditentukan. Piagam tersedia sesudah guru mengirim nilai rapornya.</div>
+        <div class="alert alert-warning mb-0">Belum ada Nilai Akhir final pada rombel ini, jadi penerima piagam belum dapat ditentukan. Piagam tersedia sesudah semua guru mengirim nilai dan wali kelas memfinalisasi rombel ini.</div>
       @endif
 
       @if ($teratas !== [])
@@ -53,11 +57,11 @@
                 @foreach ($teratas as $r)
                   <tr>
                     <td><span class="badge bg-label-primary">Peringkat ke-{{ $r['peringkat'] }}</span></td>
-                    <td>{{ $r['anggota']->siswa?->nama_siswa ?? '-' }}</td>
+                    <td>{{ $r['nama'] }}</td>
                     <td><strong>{{ $formatJumlah($r['jumlah']) }}</strong></td>
                     <td>{{ $r['mapel'] }} mapel</td>
                     <td>
-                      <button type="submit" name="satuan" value="{{ $r['peringkat'] }}" class="btn btn-outline-primary btn-sm"><i class="ri ri-award-line me-1"></i>Cetak Piagam</button>
+                      <button type="submit" name="satuan" value="{{ $r['peringkat'] }}" class="btn btn-outline-primary btn-sm" @disabled(!$sudahFinalisasi) title="{{ $sudahFinalisasi ? 'Cetak piagam peringkat ini' : 'Finalisasi dulu di Rapor Kelas' }}"><i class="ri ri-award-line me-1"></i>Cetak Piagam</button>
                     </td>
                   </tr>
                 @endforeach
@@ -105,7 +109,7 @@
                 <label class="form-label"><i class="ri ri-calendar-line me-1"></i>Tanggal Piagam</label>
                 <input type="text" id="tanggal-piagam" name="tanggal" value="{{ $tanggal }}" class="form-control flatpickr-date" autocomplete="off">
                 <div class="form-text mb-3" id="tanggal-tertulis">Tertulis: {{ $tanggalTeks }}</div>
-                <button type="submit" class="btn btn-primary w-100 mt-auto pt-2"><i class="ri ri-printer-line me-1"></i>Cetak Semua Piagam (1 PDF)</button>
+                <button type="submit" class="btn btn-primary w-100 mt-auto pt-2" @disabled(!$sudahFinalisasi) title="{{ $sudahFinalisasi ? 'Cetak tiga piagam dalam satu PDF' : 'Finalisasi dulu di Rapor Kelas' }}"><i class="ri ri-printer-line me-1"></i>Cetak Semua Piagam (1 PDF)</button>
               </div>
             </div>
           </div>

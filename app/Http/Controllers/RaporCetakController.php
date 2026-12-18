@@ -15,6 +15,7 @@ use App\Models\Rombel;
 use App\Models\RombelAnggota;
 use App\Models\SekolahLogo;
 use App\Models\Semester;
+use App\Models\Siswa;
 use App\Models\SiswaRegistrasi;
 use App\Support\KopSekolah;
 use App\Support\PrestasiRapor;
@@ -877,13 +878,16 @@ class RaporCetakController extends Controller
    * Piagam Penghargaan tiga capaian teratas rombel
    * (permintaan pemilik 2026-12-16, contoh piagam manual
    * pemilik). Peringkat dihitung dari jumlah NA final yang
-   * layak bagi siswa (PrestasiRapor); pilihan manual wali
-   * kelas hanya berlaku pada cetakan itu, tidak disimpan,
-   * supaya tidak ada tabel baru dan peringkat publik tetap
-   * mengikuti data nilai terakhir. Narasinya apresiasi
-   * capaian belajar, sejalan semangat Kurikulum Merdeka:
-   * peringkat disebut sebagai keterangan prestasi, tanpa
-   * bahasa juara/mengalahkan.
+   * layak bagi siswa (PrestasiRapor) dan penerima selalu
+   * tiga teratas, sama dengan daftar publik. Cetak hanya
+   * sesudah wali kelas memfinalisasi (audit 2026-12-17):
+   * sebelum itu peringkat masih dapat berubah dan QR
+   * menunjuk halaman publik yang belum menampilkan rombel
+   * ini. Penerima dibaca dari potret finalisasi, jadi
+   * siswa lulus/keluar/pindah tidak mengubahnya. Narasinya
+   * apresiasi capaian belajar, sejalan semangat Kurikulum
+   * Merdeka: peringkat disebut sebagai keterangan
+   * prestasi, tanpa bahasa juara/mengalahkan.
    */
   private function rombelPiagam(int $rombelId): Rombel
   {
@@ -976,14 +980,17 @@ class RaporCetakController extends Controller
   }
 
   /**
-   * Tiga capaian teratas rombel dari Nilai Akhir final.
-   * Penerima piagam selalu tiga teratas ini dan sama
-   * dengan daftar siswa berprestasi halaman publik;
-   * tidak ada penggantian manual (keputusan pemilik
-   * 2026-12-17) supaya piagam dan daftar publik tidak
-   * berbeda. Kosong bila belum ada NA final.
+   * Tiga capaian teratas rombel dari Nilai Akhir final,
+   * untuk pratinjau sebelum finalisasi (cetaknya diblokir
+   * sampai final). Penerima piagam selalu tiga teratas
+   * dan sama dengan daftar siswa berprestasi halaman
+   * publik; tidak ada penggantian manual (keputusan
+   * pemilik 2026-12-17) supaya piagam dan daftar publik
+   * tidak berbeda. Sesudah finalisasi penerima dibaca
+   * dari potret (PrestasiRapor::teratasFinal). Kosong
+   * bila belum ada NA final.
    *
-   * @return array<int, array{peringkat: int, anggota: RombelAnggota, jumlah: ?float, mapel: int}>
+   * @return array<int, array{peringkat: int, siswa_id: ?int, nama: string, jumlah: ?float, mapel: int, anggota: ?RombelAnggota}>
    */
   private function tigaTeratasPiagam($peringkatSemua): array
   {
@@ -991,9 +998,11 @@ class RaporCetakController extends Controller
     foreach ($peringkatSemua->filter(fn ($r) => $r['jumlah'] !== null)->take(3)->values() as $i => $r) {
       $hasil[] = [
         'peringkat' => $i + 1,
-        'anggota' => $r['anggota'],
+        'siswa_id' => $r['anggota']->siswa_id !== null ? (int) $r['anggota']->siswa_id : null,
+        'nama' => (string) ($r['anggota']->siswa?->nama_siswa ?? '-'),
         'jumlah' => $r['jumlah'],
         'mapel' => $r['mapel'],
+        'anggota' => $r['anggota'],
       ];
     }
 
@@ -1025,10 +1034,16 @@ class RaporCetakController extends Controller
     $rombel = $this->rombelPiagam($rombelId);
     $semester = Semester::find($rombel->semester_id) ?? $this->semesterAktif();
     $peringkatSemua = PrestasiRapor::peringkatRombel($rombel);
-    // Belum ada NA final: daftar kosong, pratinjau tetap
-    // dibuka dengan peringatan dan tombol cetak
-    // disembunyikan di tampilan.
-    $teratas = $this->tigaTeratasPiagam($peringkatSemua);
+    $sudahFinalisasi = $this->sudahFinalisasi($rombel);
+    // Sesudah finalisasi penerima dibaca dari potret
+    // finalisasi (sama dengan daftar publik, tidak berubah
+    // oleh siswa lulus/keluar/pindah); sebelum finalisasi
+    // daftar ini perkiraan dari nilai terkirim guru dan
+    // tombol cetak nonaktif. Belum ada NA final: daftar
+    // kosong, pratinjau tetap dibuka dengan peringatan.
+    $teratas = $sudahFinalisasi
+      ? PrestasiRapor::teratasFinal($rombel)->all()
+      : $this->tigaTeratasPiagam($peringkatSemua);
     $tanggal = $this->tanggalPiagam($request, $rombel);
     $asetSekolah = $rombel->sekolah?->asets;
     $adaAset = function (string $tipe) use ($asetSekolah): bool {
@@ -1045,7 +1060,12 @@ class RaporCetakController extends Controller
       'tanggal' => $tanggal->format('Y-m-d'),
       'tanggalTeks' => $this->tanggalIndonesia($tanggal),
       'urlPublik' => $this->urlPrestasiPublik($rombel),
-      'sudahFinalisasi' => $this->sudahFinalisasi($rombel),
+      'sudahFinalisasi' => $sudahFinalisasi,
+      // Berkas bingkai bawaan hilang tidak boleh diam-diam
+      // polos (audit 2026-12-17): pratinjau memperingatkan
+      // dan server menolak cetak menyebut berkasnya.
+      'adaBingkaiBawaan' => is_file(public_path('assets/img/piagam-bingkai-merah.png'))
+        && is_file(public_path('assets/img/piagam-pembatas.png')),
       'pakaiTtdKs' => $request->boolean('pakai_ttd_ks'),
       'pakaiCap' => $request->boolean('pakai_cap'),
       'adaTtdKs' => $adaAset(SekolahLogo::TIPE_TTD_KS),
@@ -1064,8 +1084,18 @@ class RaporCetakController extends Controller
   {
     $rombel = $this->rombelPiagam($rombelId);
     $semester = Semester::find($rombel->semester_id) ?? $this->semesterAktif();
-    $peringkatSemua = PrestasiRapor::peringkatRombel($rombel);
-    $pilihan = $this->tigaTeratasPiagam($peringkatSemua);
+    // Cetak diblokir sebelum finalisasi wali kelas (audit
+    // 2026-12-17): peringkat saat itu dihitung dari mapel
+    // yang baru sebagian terkirim guru sehingga penerimanya
+    // bisa salah, dan QR menunjuk halaman publik yang belum
+    // menampilkan rombel ini.
+    if (!$this->sudahFinalisasi($rombel)) {
+      abort(422, 'Rombel ini belum difinalisasi wali kelas, jadi piagam belum dapat dicetak. Finalisasi dulu di Rapor Kelas, baru cetak piagamnya.');
+    }
+    // Penerima dari potret finalisasi: sama dengan daftar
+    // publik dan tidak berubah oleh siswa lulus/keluar/
+    // pindah sesudah finalisasi.
+    $pilihan = PrestasiRapor::teratasFinal($rombel)->all();
     if ($pilihan === []) {
       abort(422, 'Belum ada nilai akhir final pada rombel ini, piagam belum dapat dicetak.');
     }
@@ -1135,8 +1165,14 @@ class RaporCetakController extends Controller
       }
     } else {
       $bingkai = $this->gambarDataUri(public_path('assets/img/piagam-bingkai-merah.png'));
+      if ($bingkai === null) {
+        abort(422, 'Berkas bingkai bawaan piagam hilang (public/assets/img/piagam-bingkai-merah.png), jadi piagam tidak dicetak polos. Pasang paket pembaruan terbaru atau salin berkas itu ke folder tersebut, lalu cetak lagi.');
+      }
     }
     $pembatas = $this->gambarDataUri(public_path('assets/img/piagam-pembatas.png'));
+    if ($pembatas === null) {
+      abort(422, 'Berkas pembatas piagam hilang (public/assets/img/piagam-pembatas.png), jadi piagam tidak dicetak tanpa pembatasnya. Pasang paket pembaruan terbaru atau salin berkas itu ke folder tersebut, lalu cetak lagi.');
+    }
     $qr = $this->qrPrestasi($this->urlPrestasiPublik($rombel));
     // Pilihan cetakan ini saja (bawaan mati): tanda tangan
     // Kepala Sekolah dan cap sekolah dari aset logo sekolah
@@ -1145,12 +1181,24 @@ class RaporCetakController extends Controller
       ?->where('tipe', SekolahLogo::TIPE_TTD_KS)->first()?->absolute_path;
     $pathCap = $rombel->sekolah?->asets
       ?->where('tipe', SekolahLogo::TIPE_STEMPEL)->first()?->absolute_path;
-    $ttdKs = $request->boolean('pakai_ttd_ks')
-      ? $this->gambarDataUri($pathTtdKs)
-      : null;
-    $capSekolah = $request->boolean('pakai_cap')
-      ? $this->gambarDataUri($pathCap)
-      : null;
+    // Saklar menyala tetapi berkasnya hilang: tolak tegas
+    // menyebut berkasnya, sama seperti background sekolah,
+    // jangan diam-diam mencetak tanpa tanda tangan/cap
+    // (audit 2026-12-17).
+    $ttdKs = null;
+    if ($request->boolean('pakai_ttd_ks')) {
+      $ttdKs = $this->gambarDataUri($pathTtdKs);
+      if ($ttdKs === null) {
+        abort(422, 'Tanda tangan Kepala Sekolah dipilih tetapi berkas gambarnya hilang. Unggah ulang di menu Logo (Tanda Tangan Kepala Sekolah), atau matikan saklarnya.');
+      }
+    }
+    $capSekolah = null;
+    if ($request->boolean('pakai_cap')) {
+      $capSekolah = $this->gambarDataUri($pathCap);
+      if ($capSekolah === null) {
+        abort(422, 'Cap sekolah dipilih tetapi berkas gambarnya hilang. Unggah ulang di menu Logo (Stempel Sekolah), atau matikan saklarnya.');
+      }
+    }
     // Pola posisi meniru kartu pelajar, ukuran diskalakan
     // ke ruang ttd piagam yang lebih besar (bukan disamakan
     // persis): di kartu pelajar blok ttd selebar 26 mm,
@@ -1180,23 +1228,26 @@ class RaporCetakController extends Controller
     $ttdKsBawah = number_format(-((float) $ttdKsTinggi) / 3, 1, '.', '');
     $capGeser = number_format(-18 - ((float) $capLebar) / 2, 1, '.', '');
 
+    $siswaIds = collect($pilihan)->pluck('siswa_id')->filter()->all();
     $nisPerSiswa = [];
-    foreach (SiswaRegistrasi::whereIn('siswa_id', collect($pilihan)->map(fn ($r) => $r['anggota']->siswa_id)->all())
+    foreach (SiswaRegistrasi::whereIn('siswa_id', $siswaIds)
       ->orderByDesc('id')->get(['siswa_id', 'nis']) as $r) {
       $nisPerSiswa[$r->siswa_id] ??= $r->nis;
     }
+    $nisnPerSiswa = Siswa::whereIn('id', $siswaIds)->pluck('nisn', 'id')->all();
 
     $daftar = [];
     foreach ($pilihan as $r) {
-      $siswa = $r['anggota']->siswa;
-      $nama = $this->teksAtauStrip($siswa?->nama_siswa);
+      // Nama dari potret finalisasi, bukan data siswa
+      // terkini, supaya sama dengan daftar publik.
+      $nama = $this->teksAtauStrip($r['nama']);
       $jumlahTeks = PrestasiRapor::formatJumlah($r['jumlah']);
       $daftar[] = [
         'peringkat' => $r['peringkat'],
         'nama' => strtoupper($nama),
         'kelasNama' => mb_strlen($nama) > 34 ? 'nama-kecil' : (mb_strlen($nama) > 26 ? 'nama-sedang' : ''),
-        'nis' => $this->teksAtauStrip($nisPerSiswa[$r['anggota']->siswa_id] ?? null),
-        'nisn' => $this->teksAtauStrip($siswa?->nisn),
+        'nis' => $this->teksAtauStrip($r['siswa_id'] !== null ? ($nisPerSiswa[$r['siswa_id']] ?? null) : null),
+        'nisn' => $this->teksAtauStrip($r['siswa_id'] !== null ? ($nisnPerSiswa[$r['siswa_id']] ?? null) : null),
         // Potongan kalimat piagam, disusun templat sebagai
         // teks mengalir biasa dengan pemutusan baris
         // sesudah nama kelas dan wadah 210 mm (keputusan

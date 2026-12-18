@@ -58,13 +58,13 @@
         <div class="ws-prestasi-grid">
           @foreach ($prestasiRombel as $kelompok)
             <article class="ws-prestasi-kartu" data-reveal>
-              <h3>{{ $kelompok['rombel']->nama_rombel }}</h3>
+              <h3>{{ $kelompok['namaRombel'] }}</h3>
               @foreach ($kelompok['teratas'] as $r)
                 <div class="ws-prestasi-baris">
-                  <span class="ws-prestasi-nomor">{{ $loop->iteration }}</span>
+                  <span class="ws-prestasi-nomor">{{ $r['peringkat'] }}</span>
                   <span>
-                    <span class="ws-prestasi-nama">{{ $r['anggota']->siswa?->nama_siswa ?? '-' }}</span>
-                    <span class="ws-prestasi-rinci" style="display:block">Peringkat ke-{{ $loop->iteration }} &middot; {{ $kelompok['rombel']->nama_rombel }}</span>
+                    <span class="ws-prestasi-nama">{{ $r['nama'] }}</span>
+                    <span class="ws-prestasi-rinci" style="display:block">Peringkat ke-{{ $r['peringkat'] }} &middot; {{ $kelompok['namaRombel'] }}</span>
                   </span>
                   <span class="ws-prestasi-jumlah">
                     <strong>{{ $formatJumlah($r['jumlah']) }}</strong>
