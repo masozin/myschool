@@ -358,7 +358,7 @@
                 <th>{!! $kepala('tertua', 'Tertua Belum Lunas') !!}</th>
               @endif
               <th>{{ $tampilan === 'rencana' ? 'Status Belanja' : 'Status BKU' }}</th>
-              <th>Rincian Tahap</th>
+              <th title="Angka bulan: volume terjadwal bulan itu pada versi RKAS terpilih, mis. 10: 5 berarti bulan 10 volume 5">Rincian Bulan</th>
             </tr>
           </thead>
           <tbody>
@@ -440,16 +440,7 @@
                     </div>
                   @endif
                 </td>
-                <td class="small text-muted">
-                  @php $tahap = collect([1 => $b->v1, 2 => $b->v2, 3 => $b->v3, 4 => $b->v4])->filter(fn($v) => $v !== null); @endphp
-                  @if ($tahap->isEmpty())
-                    -
-                  @else
-                    @foreach ($tahap as $t => $v)
-                      T{{ $t }}: {{ $v == (int) $v ? (int) $v : $v }}{{ !$loop->last ? ' · ' : '' }}
-                    @endforeach
-                  @endif
-                </td>
+                <td class="small text-muted">{{ $b->rincian_bulan }}</td>
               </tr>
             @empty
               <tr>

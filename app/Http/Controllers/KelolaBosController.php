@@ -987,10 +987,6 @@ class KelolaBosController extends Controller
         $b = clone $r;
         $b->jumlah = 0.0;
         $b->volume = 0.0;
-        $b->v1 = null;
-        $b->v2 = null;
-        $b->v3 = null;
-        $b->v4 = null;
         $b->jadwal = 0.0;
         $b->jadwal_ada = false;
         $b->jadwal_bulan_ini = 0.0;
@@ -1003,11 +999,6 @@ class KelolaBosController extends Controller
       $b = $grup[$kunci]['baris'];
       $b->jumlah += (float) $r->jumlah;
       $b->volume += (float) $r->volume;
-      foreach (['v1', 'v2', 'v3', 'v4'] as $kolomTahap) {
-        if ($r->{$kolomTahap} !== null) {
-          $b->{$kolomTahap} = ($b->{$kolomTahap} ?? 0.0) + (float) $r->{$kolomTahap};
-        }
-      }
       if ($r->satuan !== null && $r->satuan !== '') {
         $grup[$kunci]['satuan'][(string) $r->satuan] = true;
       }
@@ -1028,13 +1019,22 @@ class KelolaBosController extends Controller
     }
 
     // Jadwal versi terpilih per kelompok dan per bulan.
+    // Query setahun penuh (81-92) supaya kolom Rincian Bulan
+    // menampilkan semua bulan terjadwal baris itu di semua
+    // tampilan, termasuk bulan di luar rentang tampilan
+    // (mis. saringan Oktober pada Rencana Bulanan); akumulasi
+    // jadwal dan jadwal_ada tetap hanya rentang tampilan.
+    // Kolom v1-v4 bos_rapbs tidak dipakai: ARKAS hanya
+    // mengisi v1 dengan volume total, v2-v4 selalu kosong,
+    // sehingga rincian tahap lama selalu tampil T1.
     $jadwalBulan = [];
-    if ($kunciDariRapbs && $periodeSampai >= $periodeDari) {
+    $rincianBulanRupiah = [];
+    if ($kunciDariRapbs) {
       $jadwalMentah = BosRapbsPeriode::query()
         ->where('sekolah_id', $sekolahId)
         ->where('soft_delete', false)
         ->whereIn('id_rapbs_arkas', array_keys($kunciDariRapbs))
-        ->whereBetween('id_periode', [$periodeDari, $periodeSampai])
+        ->whereBetween('id_periode', [81, 92])
         ->select('id_rapbs_arkas', 'id_periode')
         ->selectRaw('SUM(jumlah) as jadwal')
         ->groupBy('id_rapbs_arkas', 'id_periode')
@@ -1044,14 +1044,20 @@ class KelolaBosController extends Controller
         if ($kunci === null || !isset($grup[$kunci])) {
           continue;
         }
+        $periode = (int) $j->id_periode;
+        $rincianBulanRupiah[$kunci][$periode] =
+          ($rincianBulanRupiah[$kunci][$periode] ?? 0.0) + (float) $j->jadwal;
+        if ($periode < $periodeDari || $periode > $periodeSampai) {
+          continue;
+        }
         $b = $grup[$kunci]['baris'];
         $b->jadwal += (float) $j->jadwal;
         $b->jadwal_ada = true;
-        if ($periodeBulanIni !== null && (int) $j->id_periode === $periodeBulanIni) {
+        if ($periodeBulanIni !== null && $periode === $periodeBulanIni) {
           $b->jadwal_bulan_ini += (float) $j->jadwal;
         }
-        $jadwalBulan[$kunci][(int) $j->id_periode] =
-          ($jadwalBulan[$kunci][(int) $j->id_periode] ?? 0.0) + (float) $j->jadwal;
+        $jadwalBulan[$kunci][$periode] =
+          ($jadwalBulan[$kunci][$periode] ?? 0.0) + (float) $j->jadwal;
       }
     }
 
@@ -1180,6 +1186,47 @@ class KelolaBosController extends Controller
             break;
           }
         }
+      }
+      // Rincian Bulan: angka bulan terjadwal urut 1-12
+      // (bentuk "1: 5 · 10: 5" = bulan: volume),
+      // dengan volume bulan itu (rupiah jadwal dibagi harga
+      // satuan). Volume hanya ditampilkan bila bersih untuk
+      // semua bulan baris ini (hasil bagi pas sampai dua
+      // desimal, satuan tidak campuran, harga satuan ada);
+      // bila tidak, semua bulan baris ini tampil rupiahnya
+      // apa adanya agar tidak mengarang volume. Baris tanpa
+      // jadwal tampil "-".
+      $b->rincian_bulan = '-';
+      $perBulan = array_filter(
+        $rincianBulanRupiah[$kunci] ?? [],
+        fn($rupiah) => $rupiah != 0.0
+      );
+      if ($perBulan) {
+        ksort($perBulan);
+        $harga = (float) $b->harga_satuan;
+        $volumeBersih = empty($b->satuan_campuran) && $harga > 0;
+        if ($volumeBersih) {
+          foreach ($perBulan as $rupiah) {
+            $volumeBulan = $rupiah / $harga;
+            if (abs($volumeBulan - round($volumeBulan, 2)) > 0.000001) {
+              $volumeBersih = false;
+              break;
+            }
+          }
+        }
+        $potongan = [];
+        foreach ($perBulan as $periode => $rupiah) {
+          if ($volumeBersih) {
+            $volumeBulan = round($rupiah / $harga, 2);
+            $angka = $volumeBulan == (int) $volumeBulan
+              ? (string) (int) $volumeBulan
+              : rtrim(rtrim(number_format($volumeBulan, 2, ',', '.'), '0'), ',');
+          } else {
+            $angka = 'Rp' . number_format($rupiah, 0, ',', '.');
+          }
+          $potongan[] = ($periode - 80) . ': ' . $angka;
+        }
+        $b->rincian_bulan = implode(' · ', $potongan);
       }
       $totalJumlah += $b->jumlah;
       $terjadwal += $b->jadwal;
