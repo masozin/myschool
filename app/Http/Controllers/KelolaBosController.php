@@ -105,11 +105,12 @@ class KelolaBosController extends Controller
   /**
    * Lampiran bukti per grup BKU: paling banyak 10 berkas.
    * Yang tersimpan di hosting satu berkas maks 1 MB
-   * (MAKS_SIMPAN_BUKTI_KB). Foto JPG/PNG diterima sampai
-   * 10 MB (MAKS_TERIMA_FOTO_BUKTI_KB, sama seperti unggah
-   * foto siswa/PTK) lalu dikecilkan otomatis sampai
-   * tersimpan maks 1 MB; PDF diterima apa adanya maks
-   * 1 MB.
+   * (MAKS_SIMPAN_BUKTI_KB). Foto JPG/PNG dikecilkan
+   * JavaScript sebelum dikirim; yang datang ke server
+   * diterima sampai 10 MB (MAKS_TERIMA_FOTO_BUKTI_KB,
+   * sama seperti unggah foto siswa/PTK) dan dikecilkan
+   * lagi di sini sebagai pengaman sampai tersimpan maks
+   * 1 MB; PDF diterima apa adanya maks 1 MB.
    */
   private const MAKS_BUKTI_PER_GRUP = 10;
   private const MAKS_SIMPAN_BUKTI_KB = 1024;
@@ -6686,10 +6687,12 @@ class KelolaBosController extends Controller
   // Satu grup transaksi boleh melampirkan banyak berkas
   // bukti (foto nota, bukti transfer, foto barang, PDF),
   // paling banyak MAKS_BUKTI_PER_GRUP berkas. Yang
-  // tersimpan satu berkas maks 1 MB: foto diterima sampai
-  // 10 MB lalu dikecilkan otomatis sebelum disimpan
-  // (foto HP umumnya 4–10 MB), PDF disimpan apa adanya
-  // maks 1 MB. Berkas disimpan
+  // tersimpan satu berkas maks 1 MB: foto dikecilkan
+  // JavaScript sebelum dikirim, dan yang datang masih
+  // di atas 1 MB (JavaScript gagal/browser lama)
+  // dikecilkan lagi di sini sebagai pengaman — diterima
+  // sampai 10 MB karena foto HP umumnya 4–10 MB. PDF
+  // disimpan apa adanya maks 1 MB. Berkas disimpan
   // di disk privat (storage/app/private/bukti-bku/...)
   // dan hanya dibuka lewat buktiLihat() berlogin dengan
   // pemeriksaan sekolah aktif — orang luar dan sekolah
@@ -6811,10 +6814,12 @@ class KelolaBosController extends Controller
           ], 422);
         }
       } elseif (str_starts_with($mime, 'image/')) {
-        // Foto diterima sampai 10 MB (foto HP umumnya
-        // 4–10 MB), lalu dikecilkan otomatis memakai
-        // kompresor yang sama dengan foto siswa/PTK
-        // sampai hasil tersimpan maks 1 MB.
+        // Pengaman server: foto yang datang masih di
+        // atas 1 MB (JavaScript gagal mengecilkan atau
+        // browser lama) diterima sampai 10 MB, lalu
+        // dikecilkan memakai kompresor yang sama dengan
+        // foto siswa/PTK sampai hasil tersimpan maks
+        // 1 MB. Batas tersimpan tidak boleh jebol.
         if ($ukuranAsli > $maksTerimaFoto) {
           return response()->json([
             'message' => '"' . $namaAsli . '" terlalu besar. Foto paling besar 10 MB. '

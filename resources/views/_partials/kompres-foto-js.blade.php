@@ -7,6 +7,12 @@
   atribut data-maks="1600" (sisi terpanjang hasil, piksel), lalu
   @include partial ini SEKALI di halaman itu.
 
+  Cara kedua (unggah lewat fetch, mis. modal bukti BKU): panggil
+  window.kompresFotoKeUkuran(berkas, maksUkuranBita) — foto
+  dikecilkan bertingkat (1600/0,82, 1280/0,75, 1024/0,70) sampai
+  hasilnya maks maksUkuranBita. Bila pengecilan gagal, berkas asli
+  dikembalikan apa adanya agar server yang menangani.
+
   Ini lapisan pertama saja — server tetap memvalidasi & mengompresi
   ulang lewat App\Support\KompresGambar sebagai pengaman (browser lama,
   JS gagal, orientasi EXIF, berkas yang lolos dari jalur lain).
@@ -41,35 +47,87 @@
       });
     }
 
+    // Gambar hasil muatGambar ke kanvas bersisi terpanjang maks
+    // lalu jadikan blob JPEG. Latar putih agar PNG transparan
+    // tidak jadi hitam. Bitmap TIDAK ditutup di sini — pemanggil
+    // boleh menggambar berkali-kali (tingkat berikutnya).
+    function gambarKeBlob(hasil, maks, kualitas) {
+      const lebar = hasil.lebar || hasil.gambar.width;
+      const tinggi = hasil.tinggi || hasil.gambar.height;
+      const skala = Math.min(1, maks / Math.max(lebar, tinggi));
+      const kanvas = document.createElement('canvas');
+      kanvas.width = Math.max(1, Math.round(lebar * skala));
+      kanvas.height = Math.max(1, Math.round(tinggi * skala));
+      const ctx = kanvas.getContext('2d');
+      if (!ctx) return Promise.resolve(null);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, kanvas.width, kanvas.height);
+      ctx.drawImage(hasil.gambar, 0, 0, kanvas.width, kanvas.height);
+      return new Promise(function(resolve) {
+        kanvas.toBlob(function(blob) { resolve(blob || null); }, 'image/jpeg', kualitas);
+      });
+    }
+
+    function berkasDariBlob(berkas, blob) {
+      // Nama asal dipertahankan, ekstensinya jadi .jpg karena
+      // hasil kompres selalu JPEG.
+      const namaBaru = berkas.name.replace(/\.[^.]+$/, '') + '.jpg';
+      return new File([blob], namaBaru, { type: 'image/jpeg', lastModified: berkas.lastModified });
+    }
+
     function kompresSatu(berkas, maks) {
       return muatGambar(berkas).then(function(hasil) {
         const lebar = hasil.lebar || hasil.gambar.width;
         const tinggi = hasil.tinggi || hasil.gambar.height;
         const url = hasil.url || null;
-        const selesai = function(hasilAkhir) { if (url) URL.revokeObjectURL(url); return hasilAkhir; };
+        const selesai = function(hasilAkhir) {
+          if (hasil.gambar.close) hasil.gambar.close();
+          if (url) URL.revokeObjectURL(url);
+          return hasilAkhir;
+        };
 
         // Sudah cukup kecil & dimensinya pas: kirim apa adanya.
         if (Math.max(lebar, tinggi) <= maks && berkas.size <= 2500000 && berkas.type === 'image/jpeg') {
           return selesai(berkas);
         }
-        const skala = Math.min(1, maks / Math.max(lebar, tinggi));
-        const kanvas = document.createElement('canvas');
-        kanvas.width = Math.max(1, Math.round(lebar * skala));
-        kanvas.height = Math.max(1, Math.round(tinggi * skala));
-        const ctx = kanvas.getContext('2d');
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, kanvas.width, kanvas.height);
-        ctx.drawImage(hasil.gambar, 0, 0, kanvas.width, kanvas.height);
-        if (hasil.gambar.close) hasil.gambar.close();
-        return new Promise(function(resolve) {
-          kanvas.toBlob(function(blob) {
-            if (!blob || blob.size >= berkas.size) { resolve(selesai(berkas)); return; }
-            const namaBaru = berkas.name.replace(/\.[^.]+$/, '') + '.jpg';
-            resolve(selesai(new File([blob], namaBaru, { type: 'image/jpeg' })));
-          }, 'image/jpeg', 0.82);
+        return gambarKeBlob(hasil, maks, 0.82).then(function(blob) {
+          if (!blob || blob.size >= berkas.size) return selesai(berkas);
+          return selesai(berkasDariBlob(berkas, blob));
         });
       }).catch(function() { return berkas; });
     }
+
+    // Kecilkan foto bertingkat sampai hasilnya maks maksUkuran
+    // bita (tingkat yang sama dengan pengaman server). Sudah
+    // kecil dan dimensinya pas: berkas asli apa adanya. Hasil
+    // tingkat terakhir masih di atas maksUkuran: hasil terkecil
+    // tetap dikirim bila lebih kecil dari aslinya, server yang
+    // mengecilkan lagi. Gagal di langkah mana pun: berkas asli
+    // dikembalikan, unggahan tidak hilang karena kompres gagal.
+    window.kompresFotoKeUkuran = function(berkas, maksUkuran) {
+      return muatGambar(berkas).then(async function(hasil) {
+        const lebar = hasil.lebar || hasil.gambar.width;
+        const tinggi = hasil.tinggi || hasil.gambar.height;
+        const url = hasil.url || null;
+        try {
+          if (Math.max(lebar, tinggi) <= 1600 && berkas.size <= maksUkuran) {
+            return berkas;
+          }
+          let terkecil = null;
+          const tingkat = [[1600, 0.82], [1280, 0.75], [1024, 0.70]];
+          for (const [maksSisi, kualitas] of tingkat) {
+            const blob = await gambarKeBlob(hasil, maksSisi, kualitas);
+            if (blob && (!terkecil || blob.size < terkecil.size)) terkecil = blob;
+            if (terkecil && terkecil.size <= maksUkuran) break;
+          }
+          if (!terkecil || terkecil.size >= berkas.size) return berkas;
+          return berkasDariBlob(berkas, terkecil);
+        } finally {
+          if (hasil.gambar.close) hasil.gambar.close();
+          if (url) URL.revokeObjectURL(url);
+        }
+      }).catch(function() { return berkas; });
+    };
 
     document.querySelectorAll('input.kompres-foto').forEach(function(input) {
       input.addEventListener('change', async function() {

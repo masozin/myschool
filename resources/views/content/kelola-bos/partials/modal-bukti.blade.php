@@ -2,11 +2,14 @@
      satu grup transaksi (foto nota, bukti transfer, foto
      barang, PDF), unggah banyak berkas sekaligus, buka,
      dan hapus. Paling banyak 10 berkas per grup. Foto
-     diterima sampai 10 MB lalu dikecilkan otomatis di
-     server sampai tersimpan maks 1 MB; PDF maks 1 MB
-     apa adanya. Unggah/hapus hanya Admin, Operator Sekolah
-     & Bendahara (bisa_kelola dari server); Kepala
-     Sekolah hanya melihat. --}}
+     dikecilkan otomatis di JavaScript sebelum dikirim
+     (bertahap sampai maks 1 MB); server tetap memeriksa
+     ukuran akhir dan mengecilkan lagi sebagai pengaman
+     bila foto yang datang masih di atas 1 MB, jadi yang
+     tersimpan tetap maks 1 MB. PDF tidak disentuh
+     JavaScript, maks 1 MB apa adanya. Unggah/hapus hanya
+     Admin, Operator Sekolah & Bendahara (bisa_kelola
+     dari server); Kepala Sekolah hanya melihat. --}}
 <div class="modal fade" id="modal-bukti" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-lg modal-dialog-scrollable">
     <div class="modal-content">
@@ -28,8 +31,8 @@
               <i class="icon-base ri ri-upload-2-line me-1"></i>Unggah
             </button>
           </div>
-          <div class="form-text">Foto JPG/PNG atau PDF, satu grup paling banyak 10 berkas. Foto besar
-            dikecilkan otomatis, hasil tersimpan paling besar 1 MB. PDF paling besar 1 MB.</div>
+          <div class="form-text">Foto JPG/PNG atau PDF, satu grup paling banyak 10 berkas. Foto
+            dikecilkan otomatis sebelum dikirim, hasil tersimpan paling besar 1 MB. PDF paling besar 1 MB.</div>
         </div>
       </div>
       <div class="modal-footer">
@@ -38,6 +41,8 @@
     </div>
   </div>
 </div>
+
+@include('_partials.kompres-foto-js')
 
 <script>
   (function() {
@@ -240,40 +245,64 @@
         Swal.fire('Belum ada berkas', 'Pilih dulu berkas buktinya.', 'warning');
         return;
       }
-      // Periksa ukuran di sini juga agar penolakannya
-      // seketika dan menyebut berkas yang kebesaran;
-      // server tetap memeriksa ulang. PDF paling besar
-      // 1 MB apa adanya; foto diterima sampai 10 MB
-      // untuk dikecilkan server sampai tersimpan paling
-      // besar 1 MB, jadi foto 1–10 MB lolos dari sini.
-      for (var i = 0; i < masukan.files.length; i++) {
-        var berkasPilih = masukan.files[i];
-        var namaKecil = berkasPilih.name.toLowerCase();
-        var pdf = berkasPilih.type === 'application/pdf' || namaKecil.endsWith('.pdf');
-        var foto = berkasPilih.type.indexOf('image/') === 0 ||
-          /\.(jpe?g|png)$/.test(namaKecil);
-        if (pdf && berkasPilih.size > 1024 * 1024) {
+      // PDF tidak disentuh JavaScript: periksa ukurannya
+      // di sini agar penolakannya seketika dan menyebut
+      // berkas yang kebesaran; server tetap memeriksa
+      // ulang. Foto dikecilkan dulu di sini sebelum
+      // dikirim, jadi ukuran aslinya tidak ditolak di
+      // muka — foto HP di atas 10 MB pun dicoba
+      // dikecilkan dulu.
+      var maksSimpan = 1024 * 1024;
+      var maksTerimaFoto = 10 * 1024 * 1024;
+      var daftarPilih = Array.prototype.slice.call(masukan.files);
+      for (var i = 0; i < daftarPilih.length; i++) {
+        var berkasPilih = daftarPilih[i];
+        var pdf = berkasPilih.type === 'application/pdf' ||
+          berkasPilih.name.toLowerCase().endsWith('.pdf');
+        if (pdf && berkasPilih.size > maksSimpan) {
           Swal.fire('Berkas terlalu besar',
             '"' + berkasPilih.name + '" ukurannya ' + fmtUkuran(berkasPilih.size) +
             '. PDF paling besar 1 MB. Kecilkan dulu berkasnya, lalu unggah lagi.',
             'warning');
           return;
         }
-        if (foto && berkasPilih.size > 10 * 1024 * 1024) {
-          Swal.fire('Berkas terlalu besar',
-            '"' + berkasPilih.name + '" ukurannya ' + fmtUkuran(berkasPilih.size) +
-            '. Foto paling besar 10 MB. Kecilkan dulu berkasnya, lalu unggah lagi.',
-            'warning');
-          return;
-        }
       }
-      var isi = new FormData();
-      for (var j = 0; j < masukan.files.length; j++) {
-        isi.append('berkas[]', masukan.files[j]);
-      }
+
       var tombol = $('btn-bukti-unggah');
+      var labelTombol = tombol.innerHTML;
+      // Penanda proses tampil sejak mengecilkan foto,
+      // bukan hanya saat mengirim (kirim() menambah
+      // penandanya sendiri, hitungannya berlapis).
+      var selesaiProses = window.bkuMulaiProses ? window.bkuMulaiProses() : null;
       tombol.disabled = true;
+      masukan.disabled = true;
+      tombol.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" ' +
+        'aria-hidden="true"></span>Mengecilkan &amp; mengunggah&hellip;';
       try {
+        var isi = new FormData();
+        for (var j = 0; j < daftarPilih.length; j++) {
+          var berkasKirim = daftarPilih[j];
+          var namaKecil = berkasKirim.name.toLowerCase();
+          var foto = berkasKirim.type.indexOf('image/') === 0 ||
+            /\.(jpe?g|png)$/.test(namaKecil);
+          if (foto && window.kompresFotoKeUkuran) {
+            // Gagal mengecilkan tidak menggagalkan
+            // unggahan: berkas asli dikirim apa adanya
+            // dan server yang mengecilkan sebagai
+            // pengaman, selama di bawah 10 MB.
+            berkasKirim = await window.kompresFotoKeUkuran(berkasKirim, maksSimpan)
+              .catch(function() {
+                return daftarPilih[j];
+              });
+          }
+          if (foto && berkasKirim.size > maksTerimaFoto) {
+            throw new Error('"' + daftarPilih[j].name + '" ukurannya ' +
+              fmtUkuran(daftarPilih[j].size) +
+              ' dan tidak bisa dikecilkan otomatis. Foto paling besar 10 MB. ' +
+              'Kecilkan dulu berkasnya, lalu unggah lagi.');
+          }
+          isi.append('berkas[]', berkasKirim);
+        }
         var data = await kirim('/kelola-bos/bku/' + barisId + '/bukti', 'POST', isi);
         masukan.value = '';
         gambarDaftar(data.bukti || []);
@@ -288,6 +317,9 @@
         gagal(err);
       } finally {
         tombol.disabled = false;
+        masukan.disabled = false;
+        tombol.innerHTML = labelTombol;
+        if (selesaiProses) selesaiProses();
       }
     });
   })();
