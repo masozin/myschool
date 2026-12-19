@@ -40,6 +40,70 @@ class KompresGambar
     return $path;
   }
 
+  /**
+   * Simpan sebagai PNG dengan latar transparan dipertahankan
+   * (logo/stempel/tanda tangan), diperkecil bertingkat sampai
+   * hasilnya maks $maksBita. Mengembalikan path, atau null
+   * bila tidak bisa diproses / hasil terkecil pun masih di
+   * atas batas — pemanggil yang menolak dengan pesan jelas.
+   */
+  public static function simpanPng(UploadedFile $file, string $folder, int $maksSisi = 1754, int $maksBita = 2097152): ?string
+  {
+    if (!extension_loaded('gd')) {
+      return null;
+    }
+    $pathAsli = $file->getRealPath();
+    $info = $pathAsli ? @getimagesize($pathAsli) : false;
+    if (!$pathAsli || $info === false) {
+      return null;
+    }
+    $sumber = match ($info[2]) {
+      IMAGETYPE_JPEG => @imagecreatefromjpeg($pathAsli),
+      IMAGETYPE_PNG => @imagecreatefrompng($pathAsli),
+      IMAGETYPE_WEBP => function_exists('imagecreatefromwebp') ? @imagecreatefromwebp($pathAsli) : false,
+      default => false,
+    };
+    if (!$sumber) {
+      return null;
+    }
+    $lebar = imagesx($sumber);
+    $tinggi = imagesy($sumber);
+    $terkecil = null;
+    foreach ([$maksSisi, 1400, 1100, 900, 700, 512] as $sisi) {
+      if ($sisi > $maksSisi) {
+        continue;
+      }
+      $skala = min(1.0, $sisi / max($lebar, $tinggi));
+      $kanvas = imagecreatetruecolor(max(1, (int) round($lebar * $skala)), max(1, (int) round($tinggi * $skala)));
+      imagealphablending($kanvas, false);
+      imagesavealpha($kanvas, true);
+      $transparan = imagecolorallocatealpha($kanvas, 0, 0, 0, 127);
+      imagefill($kanvas, 0, 0, $transparan);
+      imagecopyresampled($kanvas, $sumber, 0, 0, 0, 0, imagesx($kanvas), imagesy($kanvas), $lebar, $tinggi);
+      ob_start();
+      imagepng($kanvas, null, 9);
+      $hasil = ob_get_clean();
+      imagedestroy($kanvas);
+      if ($hasil === false || $hasil === '') {
+        continue;
+      }
+      if ($terkecil === null || strlen($hasil) < strlen($terkecil)) {
+        $terkecil = $hasil;
+      }
+      if (strlen($hasil) <= $maksBita) {
+        break;
+      }
+    }
+    imagedestroy($sumber);
+    if ($terkecil === null || strlen($terkecil) > $maksBita) {
+      return null;
+    }
+    $path = trim($folder, '/') . '/' . Str::random(24) . '.png';
+    Storage::disk('public')->put($path, $terkecil);
+
+    return $path;
+  }
+
   /** Simpan dengan nama tetap (tanpa ekstensi) — pola foto siswa NISN.jpg. */
   public static function simpanDenganNama(UploadedFile $file, string $folder, string $nama, int $maksSisi = 1200, int $kualitas = 82): string
   {

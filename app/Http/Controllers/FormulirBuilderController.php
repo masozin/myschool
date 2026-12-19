@@ -66,8 +66,7 @@ class FormulirBuilderController extends Controller
         }
 
         if ($request->hasFile('banner_image')) {
-            $data['banner_image'] = \App\Support\KompresGambar::simpan(
-                $request->file('banner_image'), 'formulir/banners', 1600, 82, 'webp');
+            $data['banner_image'] = $this->simpanBanner($request->file('banner_image'));
         }
 
         // Sekolah tujuan dipilih Admin lewat form (null = semua sekolah);
@@ -114,11 +113,11 @@ class FormulirBuilderController extends Controller
         }
 
         if ($request->hasFile('banner_image')) {
+            $bannerBaru = $this->simpanBanner($request->file('banner_image'));
             if ($formulir->banner_image) {
                 Storage::disk('public')->delete($formulir->banner_image);
             }
-            $data['banner_image'] = \App\Support\KompresGambar::simpan(
-                $request->file('banner_image'), 'formulir/banners', 1600, 82, 'webp');
+            $data['banner_image'] = $bannerBaru;
         }
 
         if (array_key_exists('school_id', $data)) {
@@ -129,6 +128,24 @@ class FormulirBuilderController extends Controller
         $formulir->update($data);
 
         return back()->with('success', 'Form berhasil diperbarui.');
+    }
+
+    /**
+     * Simpan banner terkompresi (JavaScript sudah mengecilkan
+     * lebih dulu; ini pengaman server). Yang tersimpan tetap
+     * maks 2 MB — hasil di atas itu ditolak, tidak dilonggarkan.
+     */
+    private function simpanBanner(\Illuminate\Http\UploadedFile $berkas): string
+    {
+        $path = \App\Support\KompresGambar::simpan($berkas, 'formulir/banners', 1600, 82, 'webp');
+        if (Storage::disk('public')->size($path) > 2 * 1024 * 1024) {
+            Storage::disk('public')->delete($path);
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'banner_image' => 'Banner sesudah dikecilkan masih di atas 2 MB. Gunakan gambar yang lebih sederhana.',
+            ]);
+        }
+
+        return $path;
     }
 
     public function destroy(Formulir $formulir): RedirectResponse

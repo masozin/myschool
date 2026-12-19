@@ -16,7 +16,10 @@ class UpdateFormulirRequest extends FormRequest
         return [
             'title' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
-            'banner_image' => ['nullable', 'image', 'max:2048'],
+            // Banner dikecilkan JavaScript sebelum dikirim; server
+            // menerima sampai 10 MB sebagai pengaman lalu mengecilkan
+            // lagi. Yang tersimpan tetap maks 2 MB (diperiksa pengendali).
+            'banner_image' => ['nullable', 'image', 'max:10240'],
             'start_at' => ['nullable', 'date'],
             'end_at' => ['nullable', 'date', 'after_or_equal:start_at'],
             'status' => ['required', 'in:draft,published,closed'],

@@ -12,6 +12,7 @@ import {
     IconFilePlus,
 } from "@tabler/icons-vue";
 import { ref } from "vue";
+import { kompresGambarKeUkuran } from "@/utils/kompresGambar";
 
 defineProps({
     sekolahList: { type: Array, default: () => [] },
@@ -31,11 +32,23 @@ const form = useForm({
 });
 
 const bannerPreview = ref(null);
+const mengecilkanBanner = ref(false);
 
-function onBannerChange(e) {
+async function onBannerChange(e) {
     const file = e.target.files[0];
-    form.banner_image = file;
-    bannerPreview.value = file ? URL.createObjectURL(file) : null;
+    if (!file) return;
+    // Banner dikecilkan di browser dulu (maks tersimpan 2 MB);
+    // foto besar tidak lagi ditolak sebelum sempat dikecilkan.
+    // Bila gagal, berkas asli tetap dikirim dan server yang
+    // mengecilkan sebagai pengaman.
+    mengecilkanBanner.value = true;
+    try {
+        const hasil = await kompresGambarKeUkuran(file);
+        form.banner_image = hasil;
+        bannerPreview.value = URL.createObjectURL(hasil);
+    } finally {
+        mengecilkanBanner.value = false;
+    }
 }
 
 function submit() {
@@ -310,12 +323,14 @@ function submit() {
                         <Button
                             type="submit"
                             variant="primary"
-                            :disabled="form.processing"
+                            :disabled="form.processing || mengecilkanBanner"
                         >
                             {{
-                                form.processing
-                                    ? "Menyimpan..."
-                                    : "Lanjut Tambah Pertanyaan"
+                                mengecilkanBanner
+                                    ? "Mengecilkan banner..."
+                                    : form.processing
+                                      ? "Menyimpan..."
+                                      : "Lanjut Tambah Pertanyaan"
                             }}
                             <template #icon>
                                 <IconArrowRight :size="17" stroke="1.75" />

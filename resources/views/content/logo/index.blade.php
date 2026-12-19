@@ -225,18 +225,51 @@
       });
 
       // ── Simpan hasil crop -> upload ─────────────────────────────────────
-      document.getElementById('btn-crop-simpan').addEventListener('click', function() {
+      document.getElementById('btn-crop-simpan').addEventListener('click', async function() {
         if (!cropper) return;
 
-        cropper.getCroppedCanvas().toBlob(async (blob) => {
-          if (!blob) return;
-
+        const btnSimpan = this;
+        btnSimpan.disabled = true;
+        try {
+          // Hasil crop dikecilkan di browser dulu (tetap PNG
+          // supaya latar transparan tidak hilang): sisi dibatasi
+          // per jenis aset, lalu diperkecil bertingkat sampai
+          // maks tersimpan (logo/aset 2 MB, background 5 MB).
+          // Gambar besar tidak lagi langsung ditolak.
           const batasBlob = tipeAktif === 'background_piagam' ? 5 : 2;
+          const maksSisi = tipeAktif === 'background_piagam' || tipeAktif.startsWith('kop_') ? 1754 : 1024;
+          let kanvas = cropper.getCroppedCanvas({
+            maxWidth: maksSisi,
+            maxHeight: maksSisi,
+            imageSmoothingEnabled: true,
+            imageSmoothingQuality: 'high',
+          });
+          const keBlobPng = (k) => new Promise((resolve) => k.toBlob(resolve, 'image/png'));
+          let blob = await keBlobPng(kanvas);
+          while (blob && blob.size > batasBlob * 1024 * 1024 && Math.max(kanvas.width, kanvas.height) > 256) {
+            const kecil = document.createElement('canvas');
+            kecil.width = Math.max(1, Math.round(kanvas.width * 0.75));
+            kecil.height = Math.max(1, Math.round(kanvas.height * 0.75));
+            const ctxKecil = kecil.getContext('2d');
+            ctxKecil.imageSmoothingEnabled = true;
+            ctxKecil.imageSmoothingQuality = 'high';
+            ctxKecil.drawImage(kanvas, 0, 0, kecil.width, kecil.height);
+            kanvas = kecil;
+            blob = await keBlobPng(kanvas);
+          }
+          if (!blob) {
+            Swal.fire({
+              icon: 'error',
+              title: 'Gagal',
+              text: 'Gambar tidak dapat diproses di browser. Coba gambar lain.'
+            });
+            return;
+          }
           if (blob.size > batasBlob * 1024 * 1024) {
             Swal.fire({
               icon: 'warning',
               title: 'File terlalu besar',
-              text: `Maksimal ${batasBlob}MB setelah crop.`
+              text: `Sesudah dikecilkan pun masih di atas ${batasBlob}MB. Gunakan gambar yang lebih sederhana.`
             });
             return;
           }
@@ -292,7 +325,9 @@
               text: err.message
             });
           }
-        }, 'image/png');
+        } finally {
+          btnSimpan.disabled = false;
+        }
       });
 
       // ── Hapus aset (tidak berubah) ────────────────────────────────────

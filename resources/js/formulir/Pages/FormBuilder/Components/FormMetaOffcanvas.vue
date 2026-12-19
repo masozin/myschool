@@ -6,6 +6,7 @@ import TextInput from "@/Components/TextInput.vue";
 import Button from "@/Components/Button.vue";
 import { IconX, IconPhoto } from "@tabler/icons-vue";
 import ImageCropperModal from "@/Components/ImageCropperModal.vue";
+import { kompresGambarKeUkuran } from "@/utils/kompresGambar";
 
 const props = defineProps({
     open: Boolean,
@@ -18,6 +19,7 @@ const local = ref({});
 const bannerFile = ref(null);
 const bannerPreview = ref(null);
 const processing = ref(false);
+const mengecilkanBanner = ref(false);
 
 watch(
     () => props.open,
@@ -75,10 +77,18 @@ function onBannerChange(e) {
     e.target.value = ""; // reset input supaya bisa pilih file sama lagi kalau batal
 }
 
-function onCropped(croppedFile) {
-    bannerFile.value = croppedFile;
-    bannerPreview.value = URL.createObjectURL(croppedFile);
+async function onCropped(croppedFile) {
     cropperOpen.value = false;
+    // Hasil crop (atau gambar tanpa crop) dikecilkan di browser
+    // dulu, maks tersimpan 2 MB; server tetap pengaman.
+    mengecilkanBanner.value = true;
+    try {
+        const hasil = await kompresGambarKeUkuran(croppedFile);
+        bannerFile.value = hasil;
+        bannerPreview.value = URL.createObjectURL(hasil);
+    } finally {
+        mengecilkanBanner.value = false;
+    }
 }
 </script>
 
@@ -303,10 +313,10 @@ function onCropped(croppedFile) {
                     </Button>
                     <Button
                         variant="primary"
-                        :disabled="processing"
+                        :disabled="processing || mengecilkanBanner"
                         @click="submit"
                     >
-                        {{ processing ? "Menyimpan..." : "Simpan" }}
+                        {{ mengecilkanBanner ? "Mengecilkan banner..." : processing ? "Menyimpan..." : "Simpan" }}
                     </Button>
                 </div>
             </div>

@@ -51,7 +51,7 @@ class SekolahLogoController extends Controller
     ],
     SekolahLogo::TIPE_BACKGROUND_PIAGAM => [
       'label'      => 'Background Piagam Penghargaan',
-      'keterangan' => 'Bingkai kosong mendatar A4 (297 x 210 mm): tengah kosong untuk teks, hiasan hanya di tepi, tanpa tulisan/logo agar tidak dobel dengan isi piagam. PNG/JPG maks 5 MB, dikecilkan otomatis.',
+      'keterangan' => 'Bingkai kosong mendatar A4 (297 x 210 mm): tengah kosong untuk teks, hiasan hanya di tepi, tanpa tulisan/logo agar tidak dobel dengan isi piagam. PNG/JPG, dikecilkan otomatis, tersimpan maks 5 MB.',
       'icon'       => 'icon-base ri ri-award-line',
     ],
   ];
@@ -82,10 +82,12 @@ class SekolahLogoController extends Controller
   {
     $request->validate([
       'tipe'  => 'required|in:' . implode(',', array_keys($this->tipeAset)),
-      // Background piagam A4 boleh sampai 5 MB (dikecilkan di
-      // server); aset lain tetap maks 2 MB.
-      'file'  => 'required|file|mimes:png,jpg,jpeg|max:'
-        . ($request->tipe === SekolahLogo::TIPE_BACKGROUND_PIAGAM ? 5120 : 2048),
+      // Gambar dikecilkan JavaScript sebelum dikirim; server
+      // menerima sampai 10 MB sebagai pengaman (JavaScript
+      // gagal/browser lama) lalu mengecilkan lagi. Yang
+      // TERSIMPAN tetap maks 2 MB (background piagam 5 MB),
+      // diperiksa di bawah sesudah pengecilan server.
+      'file'  => 'required|file|mimes:png,jpg,jpeg|max:10240',
     ]);
 
     if ($request->tipe === SekolahLogo::TIPE_BACKGROUND_PIAGAM) {
@@ -105,21 +107,42 @@ class SekolahLogoController extends Controller
     $sekolahId = $user->ptk->sekolah_id;
     $tipe      = $request->tipe;
 
-    // Hapus file lama jika ada
     $asetLama = SekolahLogo::where('sekolah_id', $sekolahId)
       ->where('tipe', $tipe)
       ->first();
 
-    if ($asetLama) {
-      Storage::disk('public')->delete($asetLama->path_file);
-    }
-
     // Simpan file baru. Background piagam dikecilkan ke
     // lebar cetak 1754 px (150 dpi A4 mendatar) supaya PDF
-    // piagam tidak membengkak; aset lain apa adanya.
-    $path = $tipe === SekolahLogo::TIPE_BACKGROUND_PIAGAM
-      ? KompresGambar::simpan($request->file('file'), "logo/{$sekolahId}/{$tipe}", 1754, 85)
-      : $request->file('file')->store("logo/{$sekolahId}/{$tipe}", 'public');
+    // piagam tidak membengkak. Aset lain yang datang di atas
+    // 2 MB (pengecilan JavaScript gagal) dikecilkan server
+    // sebagai PNG supaya latar transparan tidak hilang;
+    // yang sudah pas disimpan apa adanya.
+    $berkas = $request->file('file');
+    if ($tipe === SekolahLogo::TIPE_BACKGROUND_PIAGAM) {
+      $path = KompresGambar::simpan($berkas, "logo/{$sekolahId}/{$tipe}", 1754, 85);
+      if (Storage::disk('public')->size($path) > 5 * 1024 * 1024) {
+        Storage::disk('public')->delete($path);
+        throw ValidationException::withMessages([
+          'file' => 'Background piagam sesudah dikecilkan masih di atas 5 MB. Gunakan gambar yang lebih sederhana.',
+        ]);
+      }
+    } elseif ($berkas->getSize() > 2 * 1024 * 1024) {
+      $path = KompresGambar::simpanPng($berkas, "logo/{$sekolahId}/{$tipe}", 1754, 2 * 1024 * 1024);
+      if ($path === null) {
+        throw ValidationException::withMessages([
+          'file' => 'Gambar sesudah dikecilkan masih di atas 2 MB. Gunakan gambar yang lebih sederhana.',
+        ]);
+      }
+    } else {
+      $path = $berkas->store("logo/{$sekolahId}/{$tipe}", 'public');
+    }
+
+    // Berkas baru sudah tersimpan dan lolos batas: berkas lama
+    // baru dihapus sekarang, supaya penolakan di atas tidak
+    // menghilangkan aset yang sedang dipakai.
+    if ($asetLama && $asetLama->path_file !== $path) {
+      Storage::disk('public')->delete($asetLama->path_file);
+    }
 
     // Upsert record
     $aset = SekolahLogo::updateOrCreate(
