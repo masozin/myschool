@@ -150,6 +150,19 @@
       ]
     },
     {
+      "url": "/poin-siswa",
+      "icon": "menu-icon icon-base ri ri-medal-line",
+      "name": "Poin Siswa",
+      "slug": "poin-siswa.index",
+      "roles": [
+        "Admin",
+        "Operator Sekolah",
+        "Guru",
+        "Kepala Sekolah"
+      ],
+      "fitur": "sistem-point"
+    },
+    {
       "name": "Dokumen Kelulusan",
       "icon": "menu-icon icon-base ri ri-award-line",
       "slug": "skhu",

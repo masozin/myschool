@@ -52,6 +52,10 @@ class CheckSemesterLock
     'penyimpanan',
     'ai-pengaturan',
     'absen-pengaturan',
+    // Poin Siswa: saringan semesternya bebas dari semester
+    // sesi; kunci semester catatan dijaga pengendali, dan
+    // pengaturan jenis/batas bukan data semester.
+    'poin-siswa',
     'umpan-balik',
     'up',
   ];

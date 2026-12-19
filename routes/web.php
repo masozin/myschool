@@ -32,6 +32,7 @@ use App\Http\Controllers\RaporPengaturanController;
 use App\Http\Controllers\RaporTpController;
 use App\Http\Controllers\MapelMasterController;
 use App\Http\Controllers\pages\UserManagement;
+use App\Http\Controllers\PoinSiswaController;
 use App\Http\Controllers\PresensiController;
 use App\Http\Controllers\PtkController;
 use App\Http\Controllers\RombelAnggotaController;
@@ -361,6 +362,53 @@ Route::controller(AbsenRekapController::class)
   ->group(function () {
     Route::get('/', 'index')->name('index');
     Route::get('/excel', 'excel')->name('excel');
+  });
+
+/*
+|--------------------------------------------------------------------------
+| POIN SISWA — poin prestasi dan poin pelanggaran dua
+| kantong terpisah per semester (keputusan pemilik
+| 2026-12-19). Admin/Operator mengatur jenis dan batas
+| tindak lanjut; Guru mencatat kejadian (catatan hanya
+| diubah/dihapus pencatatnya dan Admin/Operator);
+| Kepala Sekolah melihat rekap dan cetakan. Kunci
+| semester dijaga pengendali per semester catatan,
+| karena saringan semester halaman ini bebas dari
+| semester sesi (path dikecualikan di CheckSemesterLock).
+|--------------------------------------------------------------------------
+*/
+Route::controller(PoinSiswaController::class)
+  ->prefix('poin-siswa')
+  ->name('poin-siswa.')
+  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah|Guru|Kepala Sekolah', 'fitur:sistem-point', 'semester.session'])
+  ->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::get('/riwayat/{siswaId}', 'riwayat')->name('riwayat');
+    Route::get('/bukti/{id}', 'buktiLihat')->name('bukti');
+    Route::get('/cetak-siswa/{siswaId}', 'cetakSiswa')->name('cetak-siswa');
+    Route::get('/cetak-rombel', 'cetakRombel')->name('cetak-rombel');
+  });
+
+Route::controller(PoinSiswaController::class)
+  ->prefix('poin-siswa')
+  ->name('poin-siswa.')
+  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah|Guru', 'fitur:sistem-point', 'semester.session'])
+  ->group(function () {
+    Route::post('/catatan', 'catatanSimpan')->name('catatan.simpan');
+    Route::post('/catatan/{id}', 'catatanUbah')->name('catatan.ubah');
+    Route::delete('/catatan/{id}', 'catatanHapus')->name('catatan.hapus');
+  });
+
+Route::controller(PoinSiswaController::class)
+  ->prefix('poin-siswa')
+  ->name('poin-siswa.')
+  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah', 'fitur:sistem-point', 'semester.session'])
+  ->group(function () {
+    Route::get('/pengaturan', 'pengaturan')->name('pengaturan');
+    Route::post('/jenis', 'jenisSimpan')->name('jenis.simpan');
+    Route::put('/jenis/{id}', 'jenisUbah')->name('jenis.ubah');
+    Route::delete('/jenis/{id}', 'jenisHapus')->name('jenis.hapus');
+    Route::post('/batas', 'batasSimpan')->name('batas.simpan');
   });
 
 
