@@ -8,6 +8,7 @@ use App\Models\RaporKirimDapodik;
 use App\Models\RaporNilaiAkhir;
 use App\Models\Rombel;
 use App\Models\Semester;
+use App\Support\TeksCetak;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -44,6 +45,37 @@ class DapodikNilaiController extends Controller
     }
 
     return 'D';
+  }
+
+  /**
+   * Keterangan kognitif untuk Dapodik: maks 300 BYTE, bukan
+   * 300 karakter. Kegagalan nyata 2026-12-20: Matematika
+   * Kelas 2.A/2.B ditolak "[22001] value too long for type
+   * character varying(300)" padahal ket sudah dipotong
+   * mb_substr 300 karakter — deskripsi Matematika memuat
+   * simbol multibyte (×, ÷, ², …) sehingga 300 karakter
+   * menjadi lebih dari 300 byte, dan basis data Dapodik
+   * menghitung byte. mb_strcut memotong pada batas byte
+   * tanpa membelah karakter; hasilnya juga pasti <= 300
+   * karakter. Teks dibersihkan dulu dari karakter tak
+   * terlihat/kendali (TeksCetak) dan whitespace diruntuhkan
+   * menjadi satu spasi, lalu dipotong di batas kata.
+   */
+  private function ketDapodik(?string $deskripsi): ?string
+  {
+    $ket = trim((string) preg_replace('/\s+/u', ' ', TeksCetak::bersih($deskripsi) ?? ''));
+    if ($ket === '') {
+      return null;
+    }
+    if (strlen($ket) > 300) {
+      $ket = rtrim(mb_strcut($ket, 0, 300, 'UTF-8'));
+      $spasi = strrpos($ket, ' ');
+      if ($spasi !== false && $spasi > 200) {
+        $ket = rtrim(substr($ket, 0, $spasi));
+      }
+    }
+
+    return $ket === '' ? null : $ket;
   }
 
   /** UUID deterministik dari teks (untuk nilai_id per siswa). */
@@ -185,21 +217,22 @@ class DapodikNilaiController extends Controller
 
       $nilai = [];
       $dilewati = 0;
+      $dilewatiNama = [];
       foreach ($barisNilai as $na) {
         $anggotaGuid = $na->anggotaRombel?->dapodik_id;
         if (!$anggotaGuid) {
           $dilewati++;
+          $dilewatiNama[] = $na->anggotaRombel?->siswa?->nama_siswa ?? '(tanpa nama)';
           continue;
         }
         $angka = round((float) $na->nilai_akhir, 2);
-        $ket = trim((string) ($na->deskripsi ?? ''));
         $nilai[] = [
           'nilai_id' => $this->uuidDari($kirim->id_evaluasi . '|' . $anggotaGuid),
           'id_evaluasi' => $kirim->id_evaluasi,
           'anggota_rombel_id' => $anggotaGuid,
           'nilai_kognitif_angka' => $angka,
           'nilai_kognitif_huruf' => $this->huruf($angka, $kkm),
-          'ket_kognitif' => $ket === '' ? null : mb_substr($ket, 0, 300),
+          'ket_kognitif' => $this->ketDapodik($na->deskripsi),
           'a_beku' => 1,
           'rapor_ke' => 1,
           'nama_siswa' => $na->anggotaRombel?->siswa?->nama_siswa ?? '',
@@ -217,6 +250,7 @@ class DapodikNilaiController extends Controller
         'semester_ke' => $semesterKe,
         'updater_id' => $pengampu->ptk?->dapodik_id ?: $rombel?->gk_ptk_id,
         'siswa_dilewati' => $dilewati,
+        'siswa_dilewati_nama' => $dilewatiNama,
         'nilai' => $nilai,
       ];
     }
@@ -260,7 +294,9 @@ class DapodikNilaiController extends Controller
       }
       $kirim->update([
         'status' => $h['sukses'] ? 'terkirim' : 'gagal',
-        'jumlah_terkirim' => $h['sukses'] ? (int) ($h['jumlah'] ?? 0) : $kirim->jumlah_terkirim,
+        // Jumlah baris yang benar-benar terkirim dicatat juga
+        // pada kegagalan sebagian, bukan hanya sukses penuh.
+        'jumlah_terkirim' => isset($h['jumlah']) ? (int) $h['jumlah'] : $kirim->jumlah_terkirim,
         'pesan' => isset($h['pesan']) ? mb_substr((string) $h['pesan'], 0, 1000) : $kirim->pesan,
         'terakhir_kirim_at' => now(),
       ]);
