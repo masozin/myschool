@@ -64,6 +64,19 @@ class DapodikNilaiController extends Controller
   private function ketDapodik(?string $deskripsi): ?string
   {
     $ket = trim((string) preg_replace('/\s+/u', ' ', TeksCetak::bersih($deskripsi) ?? ''));
+    // Tanda kutip diduga merusak pengurai Dapodik: Budaya
+    // Komering Kelas 4 (2026-12-20) ditolak utuh dan
+    // dipendekkan, berhasil tanpa keterangan — bukan soal
+    // panjang. TeksCetak mengubah kutip lengkung menjadi
+    // kutip lurus, jadi keduanya diganti apostrof biasa di
+    // salinan kirim ini saja; deskripsi rapor tidak berubah.
+    // Backslash dibuang, < > menjadi kurung biasa.
+    $ket = strtr($ket, [
+      '"' => "'", '“' => "'", '”' => "'", '„' => "'",
+      '‟' => "'", '″' => "'", '«' => "'", '»' => "'",
+      '<' => '(', '>' => ')',
+    ]);
+    $ket = str_replace(chr(92), '', $ket);
     if ($ket === '') {
       return null;
     }
