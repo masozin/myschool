@@ -828,6 +828,17 @@ class DapodikSinkronController extends Controller
       // ── Pembelajaran -> adopsi pengampu (Fase 2 agen) ──
       $pembelajaranList = $rb['pembelajaran'] ?? [];
       if (is_array($pembelajaranList)) {
+        // Hitung pembelajaran per mapel di rombel ini: cadangan
+        // adopsi beda guru hanya boleh jalan bila tepat satu
+        // pembelajaran untuk rombel+mapel itu (tidak menebak
+        // di antara dua pembelajaran guru berbeda).
+        $jmlPbPerMapel = [];
+        foreach ($pembelajaranList as $pbHitung) {
+          if (is_array($pbHitung)) {
+            $kodeHitung = (string) $this->ambil($pbHitung, ['mata_pelajaran_id']);
+            $jmlPbPerMapel[$kodeHitung] = ($jmlPbPerMapel[$kodeHitung] ?? 0) + 1;
+          }
+        }
         foreach ($pembelajaranList as $pb) {
           if (is_array($pb)) {
             // Pembelajaran Guru Kelas (400200000): bukan pengampu,
@@ -840,7 +851,8 @@ class DapodikSinkronController extends Controller
                 $rombel->update(['gk_pembelajaran_id' => $gkPb, 'gk_ptk_id' => $gkPtk]);
               }
             }
-            $this->adopsiPembelajaran($pb, $rombel, $sekolahId, $semester, $rekap, $rinci);
+            $kodePb = (string) $this->ambil($pb, ['mata_pelajaran_id']);
+            $this->adopsiPembelajaran($pb, $rombel, $sekolahId, $semester, $rekap, $rinci, $jmlPbPerMapel[$kodePb] ?? 1);
           }
         }
       }
@@ -913,8 +925,17 @@ class DapodikSinkronController extends Controller
    * mengisi kode_dapodik master yang cocok nama). Hanya mengisi
    * dapodik_id pengampu - pengampu TIDAK dibuat otomatis dan
    * target_jam tidak diubah.
+   *
+   * Cadangan beda guru (keputusan pemilik 2026-12-20): bila tidak
+   * ada pengampu berguru sama, tetapi rombel+mapel ini hanya punya
+   * SATU pembelajaran di Dapodik dan hanya SATU pengampu di
+   * MySchool yang belum terikat, pembelajaran itu diadopsi ke
+   * pengampu tersebut walaupun gurunya berbeda — nilai lalu
+   * tercatat di Dapodik di bawah pembelajaran guru Dapodik itu.
+   * Bila pembelajarannya ada dua atau pengampunya ada dua, tidak
+   * menebak: tetap tidak terhubung dan alasannya disebut.
    */
-  private function adopsiPembelajaran(array $pb, Rombel $rombel, int $sekolahId, Semester $semester, array &$rekap, array &$rinci): void
+  private function adopsiPembelajaran(array $pb, Rombel $rombel, int $sekolahId, Semester $semester, array &$rekap, array &$rinci, int $jmlPbMapelIni = 1): void
   {
     $pbGuid = $this->ambil($pb, ['pembelajaran_id']);
     if (!$pbGuid) {
@@ -952,18 +973,9 @@ class DapodikSinkronController extends Controller
     $guru = $ptkGuid
       ? Ptk::where('sekolah_id', $sekolahId)->where('dapodik_id', $ptkGuid)->first()
       : null;
-    if (!$guru) {
-      $rekap['pengampu_tak_cocok']++;
-      $rekap['catatan'][] = 'Pembelajaran ' . $namaMapel . ' di ' . $rombel->nama_rombel
-        . ' dilewati: gurunya belum teradopsi dari Dapodik.';
-      $rinci['pengampu'][] = [
-        'dapodik_id' => $pbGuid,
-        'label'      => $namaMapel . ' @ ' . $rombel->nama_rombel,
-        'info'       => 'Gurunya belum teradopsi dari Dapodik. Bisa diselesaikan lewat tab PTK, atau pasangkan langsung ke pengampu tujuannya di sini.',
-        'kandidat'   => $kandidatPengampu(),
-      ];
-      return;
-    }
+    // Guru pembelajaran belum teradopsi tidak lagi langsung
+    // menggagalkan adopsi: cadangan beda guru di bawah tetap
+    // bisa menghubungkan rombel+mapel yang tepat satu-satunya.
 
     $kodeDapodik = $this->ambil($pb, ['mata_pelajaran_id']);
     $master = null;
@@ -1003,12 +1015,55 @@ class DapodikSinkronController extends Controller
       return;
     }
 
-    $kandidat = Pengampu::where('sekolah_id', $sekolahId)
-      ->where('semester_id', $semester->id)
-      ->where('rombel_id', $rombel->id)
-      ->where('ptk_id', $guru->id)
-      ->whereHas('mapping', fn ($q) => $q->where('mapel_master_id', $master->id))
-      ->get();
+    $kandidat = $guru
+      ? Pengampu::where('sekolah_id', $sekolahId)
+        ->where('semester_id', $semester->id)
+        ->where('rombel_id', $rombel->id)
+        ->where('ptk_id', $guru->id)
+        ->whereHas('mapping', fn ($q) => $q->where('mapel_master_id', $master->id))
+        ->get()
+      : collect();
+    $bedaGuru = false;
+    if ($kandidat->count() === 0) {
+      // Cadangan beda guru: rombel+mapel tepat satu pembelajaran
+      // dan tepat satu pengampu (guru siapa pun) di MySchool.
+      $semuaPengampu = Pengampu::where('sekolah_id', $sekolahId)
+        ->where('semester_id', $semester->id)
+        ->where('rombel_id', $rombel->id)
+        ->whereHas('mapping', fn ($q) => $q->where('mapel_master_id', $master->id))
+        ->with('ptk')
+        ->get();
+      if ($jmlPbMapelIni === 1 && $semuaPengampu->count() === 1 && !$semuaPengampu->first()->dapodik_id) {
+        $kandidat = $semuaPengampu;
+        $bedaGuru = true;
+      } else {
+        $rekap['pengampu_tak_cocok']++;
+        if ($jmlPbMapelIni > 1) {
+          $alasan = 'ada ' . $jmlPbMapelIni . ' pembelajaran ' . $namaMapel
+            . ' di rombel ini dengan guru berbeda — samakan dulu gurunya di Dapodik atau MySchool, atau pasangkan manual.';
+        } elseif ($semuaPengampu->count() > 1) {
+          $alasan = 'ada ' . $semuaPengampu->count() . ' pengampu ' . $namaMapel
+            . ' di rombel ini di MySchool — pasangkan manual ke pengampu yang benar.';
+        } elseif ($semuaPengampu->count() === 1) {
+          $alasan = 'pengampunya sudah terikat pembelajaran Dapodik lain.';
+        } elseif (!$guru) {
+          $alasan = 'gurunya belum teradopsi dari Dapodik dan belum ada pengampu ' . $namaMapel
+            . ' di rombel ini di MySchool — buat dulu pengampunya, lalu sinkron ulang.';
+        } else {
+          $alasan = 'belum ada pengampu ' . $namaMapel
+            . ' di rombel ini di MySchool — buat dulu pengampunya, lalu sinkron ulang.';
+        }
+        $rekap['catatan'][] = 'Pembelajaran ' . $namaMapel . ' di ' . $rombel->nama_rombel
+          . ' dilewati: ' . $alasan;
+        $rinci['pengampu'][] = [
+          'dapodik_id' => $pbGuid,
+          'label'      => $namaMapel . ' @ ' . $rombel->nama_rombel,
+          'info'       => ucfirst($alasan),
+          'kandidat'   => $semuaPengampu->count() > 1 || $jmlPbMapelIni > 1 ? $kandidatPengampu() : [],
+        ];
+        return;
+      }
+    }
     if ($kandidat->count() !== 1) {
       $rekap['pengampu_tak_cocok']++;
       $rekap['catatan'][] = 'Pembelajaran ' . $namaMapel . ' di ' . $rombel->nama_rombel
@@ -1017,10 +1072,8 @@ class DapodikSinkronController extends Controller
         'dapodik_id' => $pbGuid,
         'label'      => $namaMapel . ' @ ' . $rombel->nama_rombel,
         'info'       => 'Ditemukan ' . $kandidat->count() . ' pengampu yang cocok otomatis (perlu tepat 1). '
-          . ($kandidat->count() > 1
-            ? 'Pasangkan manual ke pengampu yang benar.'
-            : 'Belum ada pengampunya di MySchool — buat dulu pengampunya, lalu sinkron ulang.'),
-        'kandidat'   => $kandidat->count() > 1 ? $kandidatPengampu() : [],
+          . 'Pasangkan manual ke pengampu yang benar.',
+        'kandidat'   => $kandidatPengampu(),
       ];
       return;
     }
@@ -1039,6 +1092,12 @@ class DapodikSinkronController extends Controller
     }
     $pengampu->update(['dapodik_id' => $pbGuid]);
     $rekap['pengampu_diadopsi']++;
+    if ($bedaGuru) {
+      $rekap['catatan'][] = 'Pembelajaran ' . $namaMapel . ' di ' . $rombel->nama_rombel
+        . ' dihubungkan ke pengampu ' . ($pengampu->ptk?->nama_ptk ?? 'MySchool')
+        . ' walaupun guru di Dapodik berbeda ('
+        . ($guru?->nama_ptk ?? 'belum teradopsi') . '); nilai tercatat di bawah pembelajaran itu.';
+    }
   }
 
   // ─────────────────────────────────────────────────────────────────

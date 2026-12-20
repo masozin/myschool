@@ -30,8 +30,26 @@ class RaporKirimDapodikController extends Controller
 
   /** Sama dengan DapodikNilaiController: pembelajaran sendiri
    *  bila ada; bila tidak, pembelajaran Guru Kelas rombel untuk
-   *  pengampu yang gurunya wali kelas rombel itu. */
-  private function pembelajaranUntuk(Pengampu $pengampu, ?Rombel $rombel): ?string
+   *  mapel wali kelas, guru pengampunya tidak harus wali kelas
+   *  yang sama. Mapel berpembelajaran sendiri (agama, PJOK,
+   *  Bahasa Inggris, Koding) tidak menumpang Guru Kelas bila
+   *  gurunya bukan wali rombel itu. */
+  private function mapelSendiri($master): bool
+  {
+    if (!$master) {
+      return true;
+    }
+    if (($master->grup_induk ?? null) === 'AGAMA') {
+      return true;
+    }
+    if (in_array($master->kode ?? null, ['PJOK', 'BING', 'AGM'], true)) {
+      return true;
+    }
+
+    return in_array((int) ($master->kode_dapodik ?? 0), [402001000, 300210000, 500010000], true);
+  }
+
+  private function pembelajaranUntuk(Pengampu $pengampu, ?Rombel $rombel, $master = null): ?string
   {
     if ($pengampu->dapodik_id) {
       return $pengampu->dapodik_id;
@@ -44,6 +62,9 @@ class RaporKirimDapodikController extends Controller
       return $rombel->gk_pembelajaran_id;
     }
     if ((int) $pengampu->ptk_id === (int) $rombel->ptk_id) {
+      return $rombel->gk_pembelajaran_id;
+    }
+    if (!$this->mapelSendiri($master)) {
       return $rombel->gk_pembelajaran_id;
     }
 
@@ -129,7 +150,7 @@ class RaporKirimDapodikController extends Controller
         // mapel yang ditampilkan sebagai kesiapan kirim.
         $master = $pengampu->cabangMaster ?? $master;
         $kurang = [];
-        if (!$this->pembelajaranUntuk($pengampu, $pengampu->rombel)) {
+        if (!$this->pembelajaranUntuk($pengampu, $pengampu->rombel, $master)) {
           $kurang[] = 'GUID pembelajaran';
         }
         if (!$pengampu->rombel?->dapodik_id) {

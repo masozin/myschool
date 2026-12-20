@@ -53,15 +53,15 @@
         {{ $tampilSemua ? '(seluruh katalog Dapodik)' : '(yang terpakai di pembelajaran semester berjalan)' }}.
       </p>
 
-      <div class="table-responsive text-nowrap">
-        <table class="table table-sm table-hover mb-0">
+      <div class="table-responsive">
+        <table class="table table-sm table-hover mb-0 align-middle">
           <thead>
             <tr>
-              <th>No</th>
+              <th style="width: 3rem;">No</th>
               <th>Mapel Dapodik</th>
-              <th>Kode</th>
-              <th>Master MySchool</th>
-              <th>Aksi</th>
+              <th style="width: 7rem;">Kode</th>
+              <th style="width: 26%;">Master MySchool</th>
+              <th style="width: 21rem;">Aksi</th>
             </tr>
           </thead>
           <tbody>
@@ -71,7 +71,12 @@
                 <td>{{ $ref->nama }}</td>
                 <td>{{ $ref->kode_dapodik }}</td>
                 @if ($ref->master_terpetakan)
-                  <td><span class="badge bg-label-success">{{ $ref->master_terpetakan->nama }}</span></td>
+                  <td>
+                    <span class="badge bg-label-success"
+                      style="white-space: normal; text-align: left; line-height: 1.35;">
+                      {{ $ref->master_terpetakan->nama }}
+                    </span>
+                  </td>
                   <td>
                     <form method="POST" action="{{ route('mapel.dapodik.lepas') }}"
                       onsubmit="return confirm('Lepas pemetaan ini?')">
@@ -81,14 +86,28 @@
                     </form>
                   </td>
                 @endif
-                @if (!$ref->master_terpetakan)
+                @if (!$ref->master_terpetakan && $ref->tidak_perlu_petakan)
+                  <td>
+                    <span class="badge bg-label-info"
+                      style="white-space: normal; text-align: left; line-height: 1.35;">
+                      Tidak perlu dipetakan
+                    </span>
+                    <div class="small text-muted mt-1">
+                      Ini wadah tugas wali kelas di Dapodik, bukan mata pelajaran.
+                    </div>
+                  </td>
+                  <td><span class="text-muted">—</span></td>
+                @endif
+                @if (!$ref->master_terpetakan && !$ref->tidak_perlu_petakan)
                   <td><span class="badge bg-label-warning">Belum terpetakan</span></td>
                   <td>
-                    <form method="POST" action="{{ route('mapel.dapodik.petakan') }}" class="d-flex gap-2">
+                    <form method="POST" action="{{ route('mapel.dapodik.petakan') }}"
+                      class="d-flex gap-2 align-items-center">
                       @csrf
                       <input type="hidden" name="sekolah_id" value="{{ $sekolahId }}">
                       <input type="hidden" name="kode_dapodik" value="{{ $ref->kode_dapodik }}">
-                      <select name="mapel_master_id" class="form-select form-select-sm" required>
+                      <select name="mapel_master_id" class="form-select form-select-sm" required
+                        style="max-width: 15rem; min-width: 0;">
                         <option value="">— pilih master —</option>
                         @foreach ($masters as $m)
                           <option value="{{ $m->id }}" @selected($ref->saran_master_id === $m->id)>
@@ -96,7 +115,7 @@
                           </option>
                         @endforeach
                       </select>
-                      <button class="btn btn-primary btn-sm">Petakan</button>
+                      <button class="btn btn-primary btn-sm flex-shrink-0">Petakan</button>
                     </form>
                   </td>
                 @endif

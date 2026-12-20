@@ -88,14 +88,39 @@ class DapodikNilaiController extends Controller
   }
 
   /**
+   * Mapel yang di SD punya pembelajaran sendiri di Dapodik
+   * (agama, PJOK, Bahasa Inggris, Koding): nilainya tidak boleh
+   * menumpang pembelajaran Guru Kelas bila gurunya bukan wali
+   * kelas rombel itu — menunggu pembelajaran mapelnya sendiri
+   * terhubung lewat sinkron.
+   */
+  private function mapelSendiri($master): bool
+  {
+    if (!$master) {
+      return true;
+    }
+    if (($master->grup_induk ?? null) === 'AGAMA') {
+      return true;
+    }
+    if (in_array($master->kode ?? null, ['PJOK', 'BING', 'AGM'], true)) {
+      return true;
+    }
+
+    return in_array((int) ($master->kode_dapodik ?? 0), [402001000, 300210000, 500010000], true);
+  }
+
+  /**
    * pembelajaran_id untuk pengampu ini. Pengampu bermapel sendiri
    * (PAI, PJOK) memakai dapodik_id-nya. Mapel wali kelas di SD
    * tidak punya pembelajaran sendiri di Dapodik — semuanya
-   * terangkum dalam pembelajaran Guru Kelas rombel — jadi bila
-   * gurunya adalah guru kelas rombel itu, pakai GUID Guru Kelas
-   * yang disimpan sinkron di rombel.
+   * terangkum dalam pembelajaran Guru Kelas rombel — jadi pakai
+   * GUID Guru Kelas yang disimpan sinkron di rombel. Sejak
+   * keputusan pemilik 2026-12-20 guru pengampunya tidak harus
+   * orang yang sama dengan wali kelas di Dapodik/MySchool untuk
+   * mapel wali kelas itu; nilai tercatat di bawah pembelajaran
+   * Guru Kelas rombel tersebut.
    */
-  private function pembelajaranUntuk(Pengampu $pengampu, ?Rombel $rombel): ?string
+  private function pembelajaranUntuk(Pengampu $pengampu, ?Rombel $rombel, $master = null): ?string
   {
     if ($pengampu->dapodik_id) {
       return $pengampu->dapodik_id;
@@ -108,6 +133,9 @@ class DapodikNilaiController extends Controller
       return $rombel->gk_pembelajaran_id;
     }
     if ((int) $pengampu->ptk_id === (int) $rombel->ptk_id) {
+      return $rombel->gk_pembelajaran_id;
+    }
+    if (!$this->mapelSendiri($master)) {
       return $rombel->gk_pembelajaran_id;
     }
 
@@ -182,10 +210,12 @@ class DapodikNilaiController extends Controller
         'jumlah_final' => $barisNilai->count(),
       ];
 
-      $pembelajaranId = $this->pembelajaranUntuk($pengampu, $rombel);
+      $pembelajaranId = $this->pembelajaranUntuk($pengampu, $rombel, $master);
       $kurang = [];
       if (!$pembelajaranId) {
-        $kurang[] = 'pembelajaran (dapodik_id pengampu / Guru Kelas rombel)';
+        $kurang[] = $this->mapelSendiri($master)
+          ? 'pembelajaran mapel ini di Dapodik belum terhubung (jalankan sinkron Dapodik; bila pembelajarannya ada dua untuk rombel+mapel yang sama, samakan gurunya atau pasangkan manual)'
+          : 'pembelajaran Guru Kelas rombel belum tersinkron dari Dapodik';
       }
       if (!$rombel?->dapodik_id) {
         $kurang[] = 'dapodik_id rombel';

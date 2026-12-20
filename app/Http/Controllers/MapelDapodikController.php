@@ -69,7 +69,11 @@ class MapelDapodikController extends Controller
       ->get()
       ->map(function ($ref) use ($masterByKode, $masters) {
         $ref->master_terpetakan = $masterByKode->get((int) $ref->kode_dapodik);
-        $ref->saran_master_id = $ref->master_terpetakan
+        // Guru Kelas SD/MI/SLB (400200000) bukan mata pelajaran: itu
+        // wadah tugas wali kelas di Dapodik dan ditangani khusus saat
+        // sinkron, jadi tidak boleh dipetakan ke master mana pun.
+        $ref->tidak_perlu_petakan = (int) $ref->kode_dapodik === 400200000;
+        $ref->saran_master_id = ($ref->master_terpetakan || $ref->tidak_perlu_petakan)
           ? null
           : $this->saranMaster($ref->nama, $masters);
         return $ref;
@@ -89,6 +93,10 @@ class MapelDapodikController extends Controller
       'mapel_master_id' => 'required|integer',
     ]);
 
+    if ((int) $data['kode_dapodik'] === 400200000) {
+      return back()->with('error',
+        'Guru Kelas SD/MI/SLB bukan mata pelajaran dan tidak perlu dipetakan.');
+    }
     $ref = MapelDapodikRef::where('sekolah_id', $data['sekolah_id'])
       ->where('kode_dapodik', $data['kode_dapodik'])
       ->firstOrFail();
