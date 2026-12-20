@@ -288,6 +288,8 @@ class PoinSiswaController extends Controller
         'bisaAtur' => $this->bisaAtur(),
         'terkunci' => $semester ? $this->semesterTerkunci($semester) : false,
         'labelSemester' => $this->labelSemester($semester),
+        'tanggalMulaiSemester' => $semester?->tanggal_mulai?->format('Y-m-d'),
+        'tanggalSelesaiSemester' => $semester?->tanggal_selesai?->format('Y-m-d'),
       ]);
     }
 
@@ -328,6 +330,8 @@ class PoinSiswaController extends Controller
       'bisaAtur' => $this->bisaAtur(),
       'terkunci' => $this->semesterTerkunci($semester),
       'labelSemester' => $this->labelSemester($semester),
+      'tanggalMulaiSemester' => $semester->tanggal_mulai?->format('Y-m-d'),
+      'tanggalSelesaiSemester' => $semester->tanggal_selesai?->format('Y-m-d'),
     ]);
   }
 
@@ -395,17 +399,113 @@ class PoinSiswaController extends Controller
         ? route('poin-siswa.bukti', $c->id)
         : null,
       'boleh_ubah' => $this->bolehUbahCatatan($c),
+      'lebih_7_hari' => $this->catatanLebih7Hari($c),
     ];
   }
 
-  /** Catatan diubah/dihapus pencatatnya dan Admin/Operator. */
+  /** Catatan sudah lebih dari 7 hari sejak dicatat. */
+  private function catatanLebih7Hari(PoinCatatan $c): bool
+  {
+    return $c->created_at !== null
+      && $c->created_at->lt(now()->subDays(7));
+  }
+
+  /**
+   * Catatan diubah/dihapus pencatatnya dan Admin/Operator.
+   * Pencatat hanya dalam 7 hari pertama; sesudah itu
+   * hanya Admin/Operator (audit 2026-12-19).
+   */
   private function bolehUbahCatatan(PoinCatatan $c): bool
   {
     if (!$this->bisaCatat()) {
       return false;
     }
 
-    return $this->bisaAtur() || (int) $c->dicatat_oleh === (int) Auth::id();
+    if ($this->bisaAtur()) {
+      return true;
+    }
+
+    return (int) $c->dicatat_oleh === (int) Auth::id()
+      && !$this->catatanLebih7Hari($c);
+  }
+
+  /** Pesan penolakan ubah/hapus sesuai sebabnya. */
+  private function pesanTidakBolehUbah(PoinCatatan $c, string $aksi): string
+  {
+    if ((int) $c->dicatat_oleh === (int) Auth::id()
+      && $this->catatanLebih7Hari($c)) {
+      return 'Catatan ini sudah lebih dari 7 hari, jadi hanya Admin atau '
+        . 'Operator yang dapat ' . $aksi . 'nya. Hubungi Admin/Operator '
+        . 'bila memang perlu diperbaiki.';
+    }
+
+    return 'Catatan ini hanya dapat ' . $aksi
+      . ' oleh guru yang mencatatnya atau Admin/Operator.';
+  }
+
+  /**
+   * Tanggal kejadian harus di dalam rentang semester
+   * catatan itu. Mengembalikan pesan penolakan atau null.
+   */
+  private function galatTanggalSemester(Semester $semester, string $tanggal): ?string
+  {
+    $mulai = $semester->tanggal_mulai;
+    $selesai = $semester->tanggal_selesai;
+    if (!$mulai || !$selesai) {
+      return null;
+    }
+
+    $tgl = Carbon::parse($tanggal)->startOfDay();
+    if ($tgl->betweenIncluded($mulai->copy()->startOfDay(), $selesai->copy()->startOfDay())) {
+      return null;
+    }
+
+    return 'Tanggal kejadian harus di dalam ' . $this->labelSemester($semester)
+      . ' (' . $mulai->format('d/m/Y') . ' s.d. ' . $selesai->format('d/m/Y') . '). '
+      . 'Kejadian di luar rentang itu dicatat pada semesternya sendiri.';
+  }
+
+  /**
+   * Catatan lain yang sama persis (siswa + jenis +
+   * tanggal sama, semester sama) untuk peringatan dobel.
+   */
+  private function catatanSamaPersis(
+    int $sekolahId,
+    int $semesterId,
+    int $siswaId,
+    int $jenisId,
+    string $tanggal,
+    ?int $kecualiId = null
+  ): ?PoinCatatan {
+    return PoinCatatan::with('pencatat')
+      ->where('sekolah_id', $sekolahId)
+      ->where('semester_id', $semesterId)
+      ->where('siswa_id', $siswaId)
+      ->where('jenis_id', $jenisId)
+      ->whereDate('tanggal', $tanggal)
+      ->when($kecualiId, fn ($q) => $q->where('id', '!=', $kecualiId))
+      ->orderBy('id')
+      ->first();
+  }
+
+  /** Respons peringatan dobel; klien boleh tetap menyimpan. */
+  private function responsDuplikat(PoinCatatan $sama, string $namaSiswa)
+  {
+    $tanggalLabel = $sama->tanggal
+      ? Carbon::parse($sama->tanggal)->locale('id')->translatedFormat('d M Y')
+      : '-';
+
+    return response()->json([
+      'success' => false,
+      'duplikat' => true,
+      'message' => 'Sudah ada catatan yang sama: ' . $sama->nama_kejadian
+        . ' untuk ' . $namaSiswa . ' pada ' . $tanggalLabel
+        . ', dicatat oleh ' . ($sama->pencatat?->name ?? '-')
+        . ' (' . (int) $sama->poin . ' poin). '
+        . 'Bila ini kejadian yang sama, jangan disimpan lagi supaya '
+        . 'poinnya tidak dobel. Bila memang kejadian terpisah, '
+        . 'pilih Tetap Simpan.',
+    ], 409);
   }
 
   /** Anggota rombel aktif siswa ini pada semester itu, bila ada. */
@@ -495,7 +595,8 @@ class PoinSiswaController extends Controller
     return $request->validate([
       'siswa_id' => ['required', 'integer'],
       'semester_id' => ['required', 'integer'],
-      'jenis_id' => ['required', 'integer'],
+      'jenis_id' => ['nullable'],
+      'konfirmasi_duplikat' => ['nullable', 'boolean'],
       'tanggal' => ['required', 'date', 'before_or_equal:today'],
       'keterangan' => ['nullable', 'string', 'max:1000'],
       'bukti' => ['nullable', 'file', 'mimes:jpg,jpeg,png'],
@@ -531,11 +632,19 @@ class PoinSiswaController extends Controller
       return response()->json(['message' => $this->pesanTerkunci($semester)], 422);
     }
 
+    if (!is_numeric($data['jenis_id'] ?? null)) {
+      return response()->json(['message' => 'Pilih dulu jenis prestasi atau pelanggarannya.'], 422);
+    }
     $jenis = PoinJenis::where('sekolah_id', $sekolahId)
       ->where('aktif', true)
-      ->find($data['jenis_id']);
+      ->find((int) $data['jenis_id']);
     if (!$jenis) {
       return response()->json(['message' => 'Jenis poin tidak ditemukan atau sudah nonaktif di sekolah ini.'], 422);
+    }
+
+    $galatTanggal = $this->galatTanggalSemester($semester, $data['tanggal']);
+    if ($galatTanggal) {
+      return response()->json(['message' => $galatTanggal], 422);
     }
 
     $anggota = $this->anggotaAktifSiswa($sekolahId, (int) $data['siswa_id'], $semester->id);
@@ -544,6 +653,16 @@ class PoinSiswaController extends Controller
         'message' => 'Siswa itu bukan anggota rombel aktif sekolah ini pada '
           . $this->labelSemester($semester) . '.',
       ], 422);
+    }
+
+    if (empty($data['konfirmasi_duplikat'])) {
+      $sama = $this->catatanSamaPersis(
+        $sekolahId, $semester->id, (int) $data['siswa_id'],
+        $jenis->id, $data['tanggal']
+      );
+      if ($sama) {
+        return $this->responsDuplikat($sama, $anggota->siswa->nama_siswa);
+      }
     }
 
     $buktiPath = null;
@@ -595,7 +714,7 @@ class PoinSiswaController extends Controller
     }
     if (!$this->bolehUbahCatatan($catatan)) {
       return response()->json([
-        'message' => 'Catatan ini hanya dapat diubah oleh guru yang mencatatnya atau Admin/Operator.',
+        'message' => $this->pesanTidakBolehUbah($catatan, 'diubah'),
       ], 403);
     }
 
@@ -609,15 +728,30 @@ class PoinSiswaController extends Controller
       return response()->json(['message' => $this->pesanTerkunci($semester)], 422);
     }
 
-    $jenis = PoinJenis::where('sekolah_id', $sekolahId)->find($data['jenis_id']);
-    if (!$jenis) {
-      return response()->json(['message' => 'Jenis poin tidak ditemukan di sekolah ini.'], 422);
+    $galatTanggal = $this->galatTanggalSemester($semester, $data['tanggal']);
+    if ($galatTanggal) {
+      return response()->json(['message' => $galatTanggal], 422);
     }
-    // Jenis yang sudah nonaktif hanya boleh tetap dipakai
-    // bila memang jenis catatan ini sebelumnya.
-    if (!$jenis->aktif && (int) $jenis->id !== (int) $catatan->jenis_id) {
-      return response()->json(['message' => 'Jenis poin itu sudah nonaktif. Pilih jenis yang aktif.'], 422);
+
+    // Jenis tidak diganti ('tetap', kosong, atau id yang
+    // sama): kategori, nama, dan poin beku catatan ini
+    // tidak berubah, walaupun nilai jenis di Pengaturan
+    // sudah diubah. Jenis baru yang dipilih sengaja baru
+    // mengganti ketiganya.
+    $jenisTetap = !is_numeric($data['jenis_id'] ?? null)
+      || (int) $data['jenis_id'] === (int) $catatan->jenis_id;
+    $jenis = null;
+    if (!$jenisTetap) {
+      $jenis = PoinJenis::where('sekolah_id', $sekolahId)
+        ->find((int) $data['jenis_id']);
+      if (!$jenis) {
+        return response()->json(['message' => 'Jenis poin tidak ditemukan di sekolah ini.'], 422);
+      }
+      if (!$jenis->aktif) {
+        return response()->json(['message' => 'Jenis poin itu sudah nonaktif. Pilih jenis yang aktif.'], 422);
+      }
     }
+    $jenisIdAkhir = $jenisTetap ? $catatan->jenis_id : $jenis->id;
 
     $siswaBerubah = (int) $data['siswa_id'] !== (int) $catatan->siswa_id;
     $anggota = $this->anggotaAktifSiswa($sekolahId, (int) $data['siswa_id'], $semester->id);
@@ -626,6 +760,20 @@ class PoinSiswaController extends Controller
         'message' => 'Siswa tujuan bukan anggota rombel aktif sekolah ini pada '
           . $this->labelSemester($semester) . '.',
       ], 422);
+    }
+
+    if (empty($data['konfirmasi_duplikat']) && $jenisIdAkhir) {
+      $sama = $this->catatanSamaPersis(
+        $sekolahId, $semester->id, (int) $data['siswa_id'],
+        (int) $jenisIdAkhir, $data['tanggal'], $catatan->id
+      );
+      if ($sama) {
+        $namaSiswa = $anggota?->siswa?->nama_siswa
+          ?? Siswa::find($data['siswa_id'])?->nama_siswa
+          ?? 'siswa ini';
+
+        return $this->responsDuplikat($sama, $namaSiswa);
+      }
     }
 
     $buktiPath = $catatan->bukti_path;
@@ -649,10 +797,10 @@ class PoinSiswaController extends Controller
 
     $catatan->update([
       'siswa_id' => (int) $data['siswa_id'],
-      'jenis_id' => $jenis->id,
-      'kategori' => $jenis->kategori,
-      'nama_kejadian' => $jenis->nama,
-      'poin' => (int) $jenis->poin,
+      'jenis_id' => $jenisIdAkhir,
+      'kategori' => $jenisTetap ? $catatan->kategori : $jenis->kategori,
+      'nama_kejadian' => $jenisTetap ? $catatan->nama_kejadian : $jenis->nama,
+      'poin' => $jenisTetap ? (int) $catatan->poin : (int) $jenis->poin,
       'tanggal' => $data['tanggal'],
       'keterangan' => $data['keterangan'] ?? null,
       // Rombel mengikuti anggota sekarang bila ada; bila
@@ -682,7 +830,7 @@ class PoinSiswaController extends Controller
     }
     if (!$this->bolehUbahCatatan($catatan)) {
       return response()->json([
-        'message' => 'Catatan ini hanya dapat dihapus oleh guru yang mencatatnya atau Admin/Operator.',
+        'message' => $this->pesanTidakBolehUbah($catatan, 'dihapus'),
       ], 403);
     }
 

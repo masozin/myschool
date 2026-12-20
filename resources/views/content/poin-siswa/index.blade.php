@@ -384,13 +384,19 @@
 
       // Tanggal dd/mm/yyyy, terkirim Y-m-d.
       const inputTanggal = document.getElementById('catatan-tanggal');
+      const tanggalMulaiSemester = @json($tanggalMulaiSemester ?? null);
+      const tanggalSelesaiSemester = @json($tanggalSelesaiSemester ?? null);
       if (inputTanggal && window.flatpickr) {
+        const hariIni = new Date().toISOString().slice(0, 10);
         flatpickr(inputTanggal, {
           dateFormat: 'Y-m-d',
           altInput: true,
           altFormat: 'd/m/Y',
           allowInput: true,
-          maxDate: 'today',
+          minDate: tanggalMulaiSemester || undefined,
+          maxDate: tanggalSelesaiSemester && tanggalSelesaiSemester < hariIni
+            ? tanggalSelesaiSemester
+            : 'today',
           defaultDate: 'today'
         });
       }
@@ -435,7 +441,18 @@
           opsi.textContent = catatan.nama_kejadian + ' (' + catatan.poin + ' poin)';
           pilihJenis.appendChild(opsi);
         }
-        pilihJenis.value = catatan && catatan.jenis_id ? String(catatan.jenis_id) : '';
+        // Jenis catatan lama sudah dihapus dari Pengaturan:
+        // pilihan 'tetap' menjaga nama dan poin bekunya.
+        if (catatan && !catatan.jenis_id
+          && !pilihJenis.querySelector('option[value="tetap"]')) {
+          const opsiTetap = document.createElement('option');
+          opsiTetap.value = 'tetap';
+          opsiTetap.textContent = catatan.nama_kejadian + ' (' + catatan.poin + ' poin)';
+          pilihJenis.appendChild(opsiTetap);
+        }
+        pilihJenis.value = catatan
+          ? (catatan.jenis_id ? String(catatan.jenis_id) : 'tetap')
+          : '';
 
         aturTanggal(catatan ? catatan.tanggal : null);
         document.getElementById('catatan-keterangan').value = catatan?.keterangan || '';
@@ -516,6 +533,10 @@
               const bukti = c.ada_bukti
                 ? ' · <a href="' + c.bukti_url + '" target="_blank" rel="noopener">foto bukti</a>'
                 : '';
+              const catatanLama = (c.lebih_7_hari && !c.boleh_ubah && !data.terkunci)
+                ? '<div class="small text-body-secondary">Sudah lebih dari 7 hari: '
+                  + 'hanya Admin/Operator yang dapat mengubah atau menghapusnya.</div>'
+                : '';
               const aksi = (c.boleh_ubah && !data.terkunci)
                 ? '<div class="text-nowrap">'
                   + '<button type="button" class="btn btn-sm btn-icon btn-text-primary btn-ubah-catatan" title="Ubah" data-id="' + c.id + '"><i class="icon-base ri ri-edit-line"></i></button>'
@@ -531,6 +552,7 @@
                 + (c.keterangan
                   ? '<div class="small">' + lepasTeks(c.keterangan) + '</div>'
                   : '')
+                + catatanLama
                 + '</div>' + aksi + '</div>';
             }).join('');
 
@@ -600,7 +622,7 @@
           tombol.disabled = true;
           tombol.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Menyimpan...';
 
-          try {
+          async function kirimCatatan(tetapSimpan) {
             const kirim = new FormData();
             kirim.append('siswa_id', pilihSiswa.value);
             kirim.append('semester_id', semesterId);
@@ -609,6 +631,7 @@
             kirim.append('keterangan', document.getElementById('catatan-keterangan').value);
             kirim.append('hapus_bukti',
               document.getElementById('catatan-hapus-bukti').checked ? '1' : '0');
+            kirim.append('konfirmasi_duplikat', tetapSimpan ? '1' : '0');
 
             const berkas = document.getElementById('catatan-bukti').files[0];
             if (berkas) {
@@ -619,7 +642,7 @@
               kirim.append('bukti', foto);
             }
 
-            const res = await fetch(
+            return fetch(
               id ? '{{ url('/poin-siswa/catatan') }}/' + id : '{{ route('poin-siswa.catatan.simpan') }}',
               {
                 method: 'POST',
@@ -627,6 +650,36 @@
                 body: kirim
               }
             );
+          }
+
+          try {
+            let res = await kirimCatatan(false);
+            if (res.status === 409) {
+              // Peringatan dobel: pengguna boleh tetap
+              // menyimpan bila memang kejadian terpisah.
+              const peringatan = await res.json().catch(function() { return null; });
+              let tetap = false;
+              if (window.Swal) {
+                const hasil = await Swal.fire({
+                  icon: 'warning',
+                  title: 'Catatan yang sama sudah ada',
+                  text: peringatan?.message || 'Sudah ada catatan yang sama.',
+                  showCancelButton: true,
+                  confirmButtonText: 'Tetap Simpan',
+                  cancelButtonText: 'Batal'
+                });
+                tetap = hasil.isConfirmed;
+              } else {
+                tetap = confirm((peringatan?.message || 'Sudah ada catatan yang sama.')
+                  + '\n\nTetap simpan?');
+              }
+              if (!tetap) {
+                tombol.disabled = false;
+                tombol.innerHTML = '<i class="icon-base ri ri-save-line me-1"></i>Simpan';
+                return;
+              }
+              res = await kirimCatatan(true);
+            }
             const data = await bacaJson(res);
             tampilSukses(data.message);
           } catch (e) {

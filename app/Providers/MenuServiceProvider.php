@@ -115,6 +115,19 @@ class MenuServiceProvider extends ServiceProvider
           $horizontalMenuData->menu = $this->sisipkanPintasan($horizontalMenuData->menu, $pintasan);
         }
 
+        // Tanda wali kelas Poin Siswa (pilihan pemilik
+        // 2026-12-20): lencana angka pada menu Poin Siswa
+        // berisi jumlah siswa rombel waliannya yang poin
+        // pelanggarannya sudah mencapai batas tindak
+        // lanjut pertama. Hanya wali kelas rombel itu;
+        // peran lain tidak melihatnya, dan angkanya
+        // berkurang sendiri bila poin siswa turun.
+        $tandaPoin = $this->tandaPoinWaliKelas($user);
+        if ($tandaPoin !== null) {
+          $verticalMenuData->menu   = $this->pasangTandaPoin($verticalMenuData->menu, $tandaPoin);
+          $horizontalMenuData->menu = $this->pasangTandaPoin($horizontalMenuData->menu, $tandaPoin);
+        }
+
         // Menu Rapor Kelas & Leger Rapor hanya untuk Guru yang
         // benar-benar wali kelas di semester aktif (leger pun
         // halamannya hanya melayani rombel wali sendiri), dan
@@ -221,6 +234,92 @@ class MenuServiceProvider extends ServiceProvider
     }
 
     return true;
+  }
+
+  /**
+   * Jumlah siswa rombel walian pengguna yang poin
+   * pelanggarannya semester sesi mencapai batas tindak
+   * lanjut pertama sekolahnya, beserta rombel tujuannya
+   * bila hanya satu. Null bila bukan wali kelas, fitur
+   * mati, tabel belum termigrasi, atau tidak ada siswa
+   * yang melewati batas.
+   *
+   * @return ?array{jumlah: int, rombel_id: ?int, semester_id: int}
+   */
+  private function tandaPoinWaliKelas($user): ?array
+  {
+    if (!$user->hasRole('Guru') || !$user->ptk) {
+      return null;
+    }
+    if (!\Illuminate\Support\Facades\Schema::hasTable('poin_catatan')) {
+      return null;
+    }
+    if (!\App\Helpers\FiturHelper::punya('sistem-point')) {
+      return null;
+    }
+
+    $semesterId = Session::get('semester_id');
+    if (!$semesterId) {
+      return null;
+    }
+
+    $rombelIds = Rombel::where('ptk_id', $user->ptk->id)
+      ->where('semester_id', $semesterId)
+      ->pluck('id')->all();
+    if ($rombelIds === []) {
+      return null;
+    }
+
+    $sekolahId = (int) $user->ptk->sekolah_id;
+    $batas = \App\Models\PoinPengaturan::where('sekolah_id', $sekolahId)
+      ->value('batas_wali_kelas');
+    $batas = $batas !== null ? (int) $batas : 50;
+
+    $siswaIds = \App\Models\RombelAnggota::where('sekolah_id', $sekolahId)
+      ->where('semester_id', $semesterId)
+      ->whereIn('rombel_id', $rombelIds)
+      ->pluck('siswa_id')->all();
+    if ($siswaIds === []) {
+      return null;
+    }
+
+    $jumlah = \App\Models\PoinCatatan::where('sekolah_id', $sekolahId)
+      ->where('semester_id', $semesterId)
+      ->where('kategori', 'pelanggaran')
+      ->whereIn('siswa_id', $siswaIds)
+      ->selectRaw('siswa_id, SUM(poin) as jumlah')
+      ->groupBy('siswa_id')
+      ->havingRaw('SUM(poin) >= ?', [$batas])
+      ->get()
+      ->count();
+    if ($jumlah === 0) {
+      return null;
+    }
+
+    return [
+      'jumlah' => $jumlah,
+      'rombel_id' => count($rombelIds) === 1 ? (int) $rombelIds[0] : null,
+      'semester_id' => (int) $semesterId,
+    ];
+  }
+
+  /** Pasang lencana tanda poin pada item menu Poin Siswa. */
+  private function pasangTandaPoin(array $menu, array $tanda): array
+  {
+    foreach ($menu as $item) {
+      if (($item->slug ?? '') === 'poin-siswa.index') {
+        $item->badge = ['danger', (string) $tanda['jumlah']];
+        if ($tanda['rombel_id']) {
+          $item->url = '/poin-siswa?semester_id=' . $tanda['semester_id']
+            . '&rombel_id=' . $tanda['rombel_id'];
+        }
+      }
+      if (isset($item->submenu) && is_array($item->submenu)) {
+        $item->submenu = $this->pasangTandaPoin($item->submenu, $tanda);
+      }
+    }
+
+    return $menu;
   }
 
   /** Sisipkan pintasan guru tepat di bawah item pertama (Home). */
