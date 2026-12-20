@@ -24,6 +24,7 @@ use App\Models\SiswaRegistrasi;
 use App\Support\EraporDump;
 use App\Support\EraporRsp;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -388,6 +389,11 @@ class RaporMigrasiController extends Controller
 
     // Isi kode_dapodik master yang masih kosong bila pemetaannya
     // tunggal (satu kode → satu master, master tidak dipakai kode lain).
+    // Kunci pemetaan 2026-12-21: master bersama hanya boleh diisi
+    // Admin; Operator hanya master lokal sekolahnya sendiri.
+    $bolehIsiKode = fn ($master) => Auth::user()->hasRole('Admin')
+      || ($master->sekolah_id !== null
+        && (int) $master->sekolah_id === (int) (Auth::user()->ptk?->sekolah_id ?? 0));
     $targetPerMaster = [];
     foreach ($petaMapel as $kode => $masterId) {
       if ($masterId > 0) {
@@ -399,7 +405,8 @@ class RaporMigrasiController extends Controller
         continue;
       }
       $master = MapelMaster::find($masterId);
-      if ($master && ($master->kode_dapodik === null || $master->kode_dapodik === '')) {
+      if ($master && $bolehIsiKode($master)
+        && ($master->kode_dapodik === null || $master->kode_dapodik === '')) {
         $master->update(['kode_dapodik' => (int) $kodes[0]]);
         $hasil['kode_terisi'][] = $master->nama . ' ← ' . $kodes[0];
       }

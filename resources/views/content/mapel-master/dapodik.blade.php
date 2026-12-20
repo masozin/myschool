@@ -19,6 +19,12 @@
         Daftar di bawah datang dari agen sinkron; bila kosong, jalankan dulu
         <code>py sinkron_dapodik.py sinkron</code> di komputer Dapodik.
       </p>
+      @if (!$isAdmin)
+        <p class="text-muted">
+          Mapel master bersama berlaku untuk semua sekolah, jadi pemetaannya hanya boleh
+          diubah Admin. Anda hanya dapat memetakan mapel lokal sekolah Anda sendiri.
+        </p>
+      @endif
 
       @if (session('success'))
         <div class="alert alert-success">{{ session('success') }}</div>
@@ -78,12 +84,16 @@
                     </span>
                   </td>
                   <td>
-                    <form method="POST" action="{{ route('mapel.dapodik.lepas') }}"
-                      onsubmit="return confirm('Lepas pemetaan ini?')">
-                      @csrf
-                      <input type="hidden" name="mapel_master_id" value="{{ $ref->master_terpetakan->id }}">
-                      <button class="btn btn-outline-danger btn-sm">Lepas</button>
-                    </form>
+                    @if ($ref->boleh_lepas)
+                      <form method="POST" action="{{ route('mapel.dapodik.lepas') }}"
+                        onsubmit="return confirm('Lepas pemetaan ini?')">
+                        @csrf
+                        <input type="hidden" name="mapel_master_id" value="{{ $ref->master_terpetakan->id }}">
+                        <button class="btn btn-outline-danger btn-sm">Lepas</button>
+                      </form>
+                    @else
+                      <span class="small text-muted">Master bersama — hanya Admin</span>
+                    @endif
                   </td>
                 @endif
                 @if (!$ref->master_terpetakan && $ref->tidak_perlu_petakan)
@@ -101,22 +111,29 @@
                 @if (!$ref->master_terpetakan && !$ref->tidak_perlu_petakan)
                   <td><span class="badge bg-label-warning">Belum terpetakan</span></td>
                   <td>
-                    <form method="POST" action="{{ route('mapel.dapodik.petakan') }}"
-                      class="d-flex gap-2 align-items-center">
-                      @csrf
-                      <input type="hidden" name="sekolah_id" value="{{ $sekolahId }}">
-                      <input type="hidden" name="kode_dapodik" value="{{ $ref->kode_dapodik }}">
-                      <select name="mapel_master_id" class="form-select form-select-sm" required
-                        style="max-width: 15rem; min-width: 0;">
-                        <option value="">— pilih master —</option>
-                        @foreach ($masters as $m)
-                          <option value="{{ $m->id }}" @selected($ref->saran_master_id === $m->id)>
-                            {{ $m->nama }}{{ $m->kode_dapodik ? ' (sudah berkode ' . $m->kode_dapodik . ')' : '' }}
-                          </option>
-                        @endforeach
-                      </select>
-                      <button class="btn btn-primary btn-sm flex-shrink-0">Petakan</button>
-                    </form>
+                    @if ($mastersPetakan->isNotEmpty())
+                      <form method="POST" action="{{ route('mapel.dapodik.petakan') }}"
+                        class="d-flex gap-2 align-items-center">
+                        @csrf
+                        <input type="hidden" name="sekolah_id" value="{{ $sekolahId }}">
+                        <input type="hidden" name="kode_dapodik" value="{{ $ref->kode_dapodik }}">
+                        <select name="mapel_master_id" class="form-select form-select-sm" required
+                          style="max-width: 15rem; min-width: 0;">
+                          <option value="">— pilih master —</option>
+                          @foreach ($mastersPetakan as $m)
+                            <option value="{{ $m->id }}" @selected($ref->saran_master_id === $m->id)>
+                              {{ $m->nama }}{{ $m->kode_dapodik ? ' (sudah berkode ' . $m->kode_dapodik . ')' : '' }}
+                            </option>
+                          @endforeach
+                        </select>
+                        <button class="btn btn-primary btn-sm flex-shrink-0">Petakan</button>
+                      </form>
+                    @else
+                      <span class="small text-muted">
+                        Belum ada mapel lokal sekolah Anda yang bisa dipetakan.
+                        Master bersama hanya dapat dipetakan Admin.
+                      </span>
+                    @endif
                   </td>
                 @endif
               </tr>
