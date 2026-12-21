@@ -56,6 +56,9 @@ class CheckSemesterLock
     // sesi; kunci semester catatan dijaga pengendali, dan
     // pengaturan jenis/batas bukan data semester.
     'poin-siswa',
+    // Pantauan orang tua: hanya membaca, dan ganti
+    // kata sandinya tidak terkait semester sesi.
+    'pantau-anak',
     'umpan-balik',
     'up',
   ];

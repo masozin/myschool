@@ -32,6 +32,8 @@ use App\Http\Controllers\RaporPengaturanController;
 use App\Http\Controllers\RaporTpController;
 use App\Http\Controllers\MapelMasterController;
 use App\Http\Controllers\pages\UserManagement;
+use App\Http\Controllers\OrangTuaAkunController;
+use App\Http\Controllers\PantauAnakController;
 use App\Http\Controllers\PoinSiswaController;
 use App\Http\Controllers\PresensiController;
 use App\Http\Controllers\PtkController;
@@ -418,6 +420,54 @@ Route::controller(PoinSiswaController::class)
     Route::put('/jenis/{id}', 'jenisUbah')->name('jenis.ubah');
     Route::delete('/jenis/{id}', 'jenisHapus')->name('jenis.hapus');
     Route::post('/batas', 'batasSimpan')->name('batas.simpan');
+  });
+
+/*
+|--------------------------------------------------------------------------
+| AKUN ORANG TUA PANTAU POIN SISWA — operator sekolah
+| anaknya/Admin membuat akun orang tua dan
+| menghubungkan anak dari data wali yang ada. Lingkup
+| sekolah dan larangan menyentuh akun staf ditegakkan
+| lagi di OrangTuaAkunController.
+|--------------------------------------------------------------------------
+*/
+Route::controller(OrangTuaAkunController::class)
+  ->prefix('poin-siswa/orang-tua')
+  ->name('poin-siswa.orang-tua.')
+  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah', 'fitur:sistem-point', 'semester.session'])
+  ->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::post('/', 'simpan')->name('simpan');
+    Route::post('/cari-akun', 'cariAkun')->name('cari-akun');
+    Route::post('/hubungkan', 'hubungkan')->name('hubungkan');
+    Route::delete('/hubungan/{id}', 'lepas')->name('lepas');
+    Route::post('/{userId}/reset-sandi', 'resetSandi')->name('reset-sandi');
+    Route::post('/{userId}/status', 'status')->name('status');
+  });
+
+/*
+|--------------------------------------------------------------------------
+| PANTAUAN ORANG TUA — hanya peran Orang Tua, hanya
+| anak yang terhubung ke akunnya (diperiksa server
+| per permintaan di PantauAnakController). Tanpa
+| middleware fitur/semester sesi: fitur diperiksa per
+| sekolah anak dan semester aktif dipilih otomatis,
+| karena orang tua tidak punya PTK/semester pilihan.
+| Akun orang tua murni dikunci ke sini oleh
+| middleware OrangTuaTerbatas; guru/operator tanpa
+| peran Orang Tua ditolak middleware peran ini.
+|--------------------------------------------------------------------------
+*/
+Route::controller(PantauAnakController::class)
+  ->prefix('pantau-anak')
+  ->name('pantau-anak.')
+  ->middleware(['auth:sanctum', 'role:Orang Tua'])
+  ->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::get('/bukti/{id}', 'bukti')->name('bukti');
+    Route::get('/cetak/{hubunganId}', 'cetak')->name('cetak');
+    Route::get('/ganti-sandi', 'gantiSandi')->name('ganti-sandi');
+    Route::post('/ganti-sandi', 'gantiSandiSimpan')->name('ganti-sandi.simpan');
   });
 
 

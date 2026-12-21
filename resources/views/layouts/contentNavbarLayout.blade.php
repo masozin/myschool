@@ -70,7 +70,7 @@ isset($configData['contentLayout']) && $configData['contentLayout'] === 'compact
                              sesi bukan semester aktif (SKHU/SKL punya spanduk angkatannya
                              sendiri, jadi dikecualikan di sini) --}}
                         @auth
-                            @if (!str_starts_with(request()->path(), 'skhu') && !str_starts_with(request()->path(), 'skl'))
+                            @if (!str_starts_with(request()->path(), 'skhu') && !str_starts_with(request()->path(), 'skl') && !str_starts_with(request()->path(), 'pantau-anak'))
                                 @php
                                     $semSesiBanner = session('semester_id')
                                         ? \App\Models\Semester::find(session('semester_id'))

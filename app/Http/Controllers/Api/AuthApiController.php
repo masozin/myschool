@@ -74,6 +74,20 @@ class AuthApiController extends Controller
       ], 401);
     }
 
+    // Akun yang dinonaktifkan operator/Admin tidak bisa
+    // masuk lagi, dan akun orang tua murni masuk lewat
+    // web (pantauan anak), bukan aplikasi mobile guru.
+    if ($user->akun_nonaktif) {
+      return response()->json([
+        'message' => 'Akun ini sudah dinonaktifkan. Hubungi operator sekolah.',
+      ], 403);
+    }
+    if ($user->orangTuaMurni()) {
+      return response()->json([
+        'message' => 'Akun orang tua masuk lewat halaman web pantauan anak, bukan aplikasi mobile.',
+      ], 403);
+    }
+
     // PTK yang sudah tidak aktif (keluar/pensiun) tidak bisa
     // masuk lagi; akun tanpa PTK (mis. Admin) tidak terpengaruh.
     $ptk = $user->ptk;

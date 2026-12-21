@@ -116,6 +116,18 @@
               <label for="alamat">Alamat (opsional)</label>
             </div>
           </div>
+          <div class="col-12 col-md-6 col-lg-4">
+            <div class="form-floating form-floating-outline mb-4">
+              <input type="text" class="form-control" id="no_hp" name="no_hp"
+                placeholder="Nomor HP / WhatsApp" maxlength="30"
+                value="{{ $ptk->no_hp ?? '' }}" />
+              <label for="no_hp">Nomor HP / WhatsApp (opsional)</label>
+            </div>
+            <div class="form-text">
+              Dipakai tombol Hubungi Wali Kelas di pantauan orang tua
+              Poin Siswa. Kosong berarti tombolnya tidak tampil.
+            </div>
+          </div>
         </div>
       </div>
     </div>

@@ -162,6 +162,9 @@
                 <label class="form-label" for="jenis-nama">Nama</label>
                 <input type="text" class="form-control" id="jenis-nama" maxlength="150" required
                   placeholder="Mis. Juara lomba tingkat kecamatan">
+                <div class="form-text">
+                  Nama jenis tidak boleh kembar dengan jenis lain di sekolah ini.
+                </div>
               </div>
               <div class="mb-3">
                 <label class="form-label" for="jenis-poin">Nilai Poin</label>
@@ -189,6 +192,7 @@
   <script>
     document.addEventListener('DOMContentLoaded', function() {
       const token = document.querySelector('meta[name="csrf-token"]')?.content || '';
+      const daftarJenis = @json($daftarJenis->map(fn ($j) => ['id' => $j->id, 'nama' => $j->nama])->values());
 
       function tampilGalat(pesan) {
         if (window.Swal) {
@@ -292,6 +296,30 @@
           ev.preventDefault();
           const tombol = document.getElementById('jenis-simpan');
           const id = document.getElementById('jenis-id').value;
+
+          // Nama jenis tidak boleh kembar (server juga
+          // menolak). Mengubah jenis lama tanpa mengganti
+          // namanya tetap boleh walaupun namanya kembar.
+          const namaJenis = document.getElementById('jenis-nama').value.trim();
+          const normalNama = function(teks) {
+            return teks.trim().replace(/\s+/g, ' ').toLowerCase();
+          };
+          const jenisSendiri = daftarJenis.find(function(j) {
+            return String(j.id) === String(id);
+          });
+          const namaTidakBerubah = jenisSendiri
+            && normalNama(namaJenis) === normalNama(jenisSendiri.nama);
+          const kembar = !namaTidakBerubah && daftarJenis.some(function(j) {
+            return String(j.id) !== String(id)
+              && normalNama(j.nama) === normalNama(namaJenis);
+          });
+          if (kembar) {
+            tampilGalat('Nama jenis "' + namaJenis + '" sudah dipakai jenis lain '
+              + 'di sekolah ini. Nama jenis tidak boleh kembar supaya guru '
+              + 'tidak salah pilih. Pakai nama lain.');
+            return;
+          }
+
           tombol.disabled = true;
           tombol.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Menyimpan...';
 

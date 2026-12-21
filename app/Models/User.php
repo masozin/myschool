@@ -17,6 +17,27 @@ class User extends Authenticatable
 {
   use HasApiTokens, HasRoles;
 
+  /** Peran akun orang tua pantau Poin Siswa, terpisah dari guru. */
+  public const PERAN_ORANG_TUA = 'Orang Tua';
+
+  /**
+   * Peran staf sekolah. Akun yang hanya berperan Orang
+   * Tua tanpa satu pun peran ini dikunci middleware
+   * OrangTuaTerbatas ke halaman pantauan anaknya saja;
+   * guru yang juga orang tua tetap memakai akses
+   * gurunya (peran bersifat gabungan).
+   */
+  public const PERAN_STAF = [
+    'Admin',
+    'Kepala Sekolah',
+    'Operator Sekolah',
+    'Guru',
+    'Tata Usaha',
+    'Pustakawan',
+    'Bendahara',
+    'Pembina Ekskul',
+  ];
+
   /** @use HasFactory<\Database\Factories\UserFactory> */
   use HasFactory;
   use HasProfilePhoto;
@@ -34,6 +55,9 @@ class User extends Authenticatable
     'email',
     'password',
     'last_login_at',
+    'wajib_ganti_sandi',
+    'akun_nonaktif',
+    'no_hp',
   ];
 
   /**
@@ -68,6 +92,8 @@ class User extends Authenticatable
       'email_verified_at' => 'datetime',
       'password' => 'hashed',
       'last_login_at' => 'datetime',
+      'wajib_ganti_sandi' => 'boolean',
+      'akun_nonaktif' => 'boolean',
     ];
   }
 
@@ -95,6 +121,19 @@ class User extends Authenticatable
   public function Siswa(): HasOne
   {
     return $this->hasOne(Siswa::class, 'user_id');
+  }
+
+  // Anak yang dipantau akun orang tua ini (Poin Siswa)
+  public function orangTuaAnak(): HasMany
+  {
+    return $this->hasMany(OrangTuaAnak::class, 'user_id');
+  }
+
+  /** Akun orang tua murni: berperan Orang Tua, tanpa peran staf. */
+  public function orangTuaMurni(): bool
+  {
+    return $this->hasRole(self::PERAN_ORANG_TUA)
+      && !$this->hasAnyRole(self::PERAN_STAF);
   }
 
   // Formulir K3S yang dibuat pengguna ini (sebagai Admin)

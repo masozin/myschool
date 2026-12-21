@@ -20,6 +20,20 @@ class FiturHelper
     $sekolahId = $user->ptk->sekolah_id ?? null;
     if (!$sekolahId) return false;
 
+    return self::sekolahPunya((int) $sekolahId, $kode);
+  }
+
+  /**
+   * Cek fitur satu sekolah tertentu, tanpa bergantung
+   * sekolah pengguna yang login. Dipakai pantauan
+   * orang tua: orang tua tidak punya PTK, dan anaknya
+   * bisa di sekolah berbeda — fitur diperiksa per
+   * sekolah anak. Tidak ada jalan pintas Admin di
+   * sini: sekolah mematikan fitur berarti anak sekolah
+   * itu tidak ditampilkan ke orang tuanya.
+   */
+  public static function sekolahPunya(int $sekolahId, string $kode): bool
+  {
     // Cache per sekolah agar tidak query berulang tiap request
     return Cache::remember("fitur_{$sekolahId}_{$kode}", 300, function () use ($sekolahId, $kode) {
       return Sekolah::find($sekolahId)?->hasFitur($kode) ?? false;

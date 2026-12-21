@@ -53,8 +53,11 @@ class FortifyServiceProvider extends ServiceProvider
                     ->orWhere('user_name', $request->email)
                     ->first();
 
-        // Validasi password
-        if ($user && Hash::check($request->password, $user->password)) {
+        // Validasi password. Akun yang dinonaktifkan
+        // operator/Admin (mis. akun orang tua) tidak
+        // bisa masuk lagi walaupun kata sandinya benar.
+        if ($user && !$user->akun_nonaktif
+            && Hash::check($request->password, $user->password)) {
             return $user;
         }
 

@@ -99,7 +99,7 @@
       <ul class="dropdown-menu dropdown-menu-end mt-3 py-2">
         <li>
           <a class="dropdown-item"
-            href="{{ Route::has('user.profil.index') ? route('user.profil.index') : 'javascript:void(0);' }}">
+            href="{{ auth()->user()?->orangTuaMurni() ? route('pantau-anak.index') : (Route::has('user.profil.index') ? route('user.profil.index') : 'javascript:void(0);') }}">
             <div class="d-flex align-items-center">
               <div class="flex-shrink-0 me-2">
                 <div class="avatar avatar-online">
@@ -118,7 +118,7 @@
                     John Doe
                   @endif
                 </h6>
-                <small class="text-body-secondary">{{ Auth::user()->ptk->jabatan ?? 'Admin' }}</small>
+                <small class="text-body-secondary">{{ Auth::user()->ptk->jabatan ?? (auth()->user()?->orangTuaMurni() ? 'Orang Tua' : 'Admin') }}</small>
               </div>
             </div>
           </a>
@@ -128,11 +128,10 @@
         </li>
         <li>
           <a class="dropdown-item"
-            href="{{ Route::has('user.profil.index') ? route('user.profil.index') : 'javascript:void(0);' }}">
-            <i class="icon-base ri ri-user-3-line icon-22px me-2"></i> <span class="align-middle">My
-              Profile</span> </a>
+            href="{{ auth()->user()?->orangTuaMurni() ? route('pantau-anak.ganti-sandi') : (Route::has('user.profil.index') ? route('user.profil.index') : 'javascript:void(0);') }}">
+            <i class="icon-base ri ri-user-3-line icon-22px me-2"></i> <span class="align-middle">{{ auth()->user()?->orangTuaMurni() ? 'Ganti Kata Sandi' : 'My Profile' }}</span> </a>
         </li>
-        @if (Auth::check() && Laravel\Jetstream\Jetstream::hasApiFeatures())
+        @if (Auth::check() && !auth()->user()?->orangTuaMurni() && Laravel\Jetstream\Jetstream::hasApiFeatures())
           <li>
             <a class="dropdown-item" href="{{ route('api-tokens.index') }}"> <i
                 class="icon-base ri ri-settings-4-line icon-22px me-3"></i><span class="align-middle">Settings</span>

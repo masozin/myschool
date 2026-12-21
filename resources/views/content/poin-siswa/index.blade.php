@@ -37,6 +37,9 @@
           <i class="icon-base ri ri-printer-line me-1"></i>Cetak Rekap
         </a>
         @if ($bisaAtur)
+          <a class="btn btn-outline-secondary" href="{{ route('poin-siswa.orang-tua.index') }}">
+            <i class="icon-base ri ri-parent-line me-1"></i>Akun Orang Tua
+          </a>
           <a class="btn btn-outline-secondary" href="{{ route('poin-siswa.pengaturan') }}">
             <i class="icon-base ri ri-settings-3-line me-1"></i>Pengaturan
           </a>
@@ -363,6 +366,60 @@
         return window.escHtml(teks);
       }
 
+      // Satu sisi isi jejak sebagai teks ringkas.
+      function ringkasIsiJejak(isi) {
+        if (!isi) return '-';
+        return isi.kategori_label + ' ' + isi.poin + ' poin — ' + isi.nama_kejadian
+          + ', kejadian ' + isi.tanggal_label
+          + (isi.keterangan ? ', keterangan: ' + isi.keterangan : '')
+          + ', foto bukti ' + (isi.ada_bukti ? 'ada' : 'tidak ada');
+      }
+
+      function barisBedaJejak(label, sebelum, sesudah) {
+        if (String(sebelum ?? '') === String(sesudah ?? '')) return '';
+        return '<div class="small">' + label + ': '
+          + lepasTeks(String(sebelum || '-')) + ' → '
+          + lepasTeks(String(sesudah || '-')) + '</div>';
+      }
+
+      // Bagian jejak perubahan di bawah daftar catatan:
+      // siapa mengubah/menghapus, kapan, sebelum-sesudah.
+      function bagianJejak(jejak) {
+        if (!jejak.length) return '';
+        const isi = jejak.map(function(j) {
+          const lencana = j.aksi === 'hapus'
+            ? '<span class="badge bg-label-danger">Dihapus</span>'
+            : '<span class="badge bg-label-warning">Diubah</span>';
+          let rincian = '';
+          if (j.aksi === 'hapus') {
+            rincian = '<div class="small">Isi catatan yang dihapus: '
+              + lepasTeks(ringkasIsiJejak(j.sebelum)) + '</div>';
+          } else {
+            rincian = barisBedaJejak('Siswa', j.sebelum_nama_siswa, j.sesudah_nama_siswa)
+              + barisBedaJejak('Nama kejadian', j.sebelum?.nama_kejadian, j.sesudah?.nama_kejadian)
+              + barisBedaJejak('Kategori', j.sebelum?.kategori_label, j.sesudah?.kategori_label)
+              + barisBedaJejak('Poin', j.sebelum?.poin, j.sesudah?.poin)
+              + barisBedaJejak('Tanggal kejadian', j.sebelum?.tanggal_label, j.sesudah?.tanggal_label)
+              + barisBedaJejak('Keterangan', j.sebelum?.keterangan, j.sesudah?.keterangan)
+              + barisBedaJejak('Foto bukti',
+                j.sebelum?.ada_bukti ? 'ada' : 'tidak ada',
+                j.sesudah?.ada_bukti ? 'ada' : 'tidak ada');
+            if (!rincian) {
+              rincian = '<div class="small">Isi sesudah diubah: '
+                + lepasTeks(ringkasIsiJejak(j.sesudah)) + '</div>';
+            }
+          }
+          return '<div class="border-bottom py-2">' + lencana
+            + ' <span class="small text-body-secondary">oleh ' + lepasTeks(j.pelaku)
+            + ' pada ' + lepasTeks(j.waktu_label)
+            + ' · dicatat pertama oleh ' + lepasTeks(j.pencatat) + '</span>'
+            + rincian + '</div>';
+        }).join('');
+        return '<h6 class="mt-4 mb-1">Jejak Perubahan</h6>'
+          + '<div class="small text-body-secondary mb-1">Catatan yang diubah atau '
+          + 'dihapus tetap meninggalkan jejak di sini.</div>' + isi;
+      }
+
       // Select2 untuk pilihan siswa yang panjang.
       const pilihSiswa = document.getElementById('catatan-siswa');
       if (pilihSiswa && window.jQuery && jQuery.fn.select2) {
@@ -520,12 +577,9 @@
               btnCatat.style.display = data.anggota_aktif && !data.terkunci ? '' : 'none';
             }
 
-            if (!data.catatan.length) {
-              isi.innerHTML = '<div class="text-center py-3">Belum ada catatan poin semester ini.</div>';
-              return;
-            }
-
-            isi.innerHTML = data.catatan.map(function(c) {
+            const daftarCatatan = !data.catatan.length
+              ? '<div class="text-center py-3">Belum ada catatan poin semester ini.</div>'
+              : data.catatan.map(function(c) {
               const lencana = c.kategori === 'prestasi'
                 ? '<span class="badge bg-label-success">Prestasi ' + c.poin + '</span>'
                 : '<span class="badge bg-label-danger">Pelanggaran ' + c.poin + '</span>';
@@ -545,15 +599,21 @@
               return '<div class="d-flex justify-content-between gap-3 border-bottom py-2">'
                 + '<div>' + lencana
                 + ' <span class="fw-semibold">' + lepasTeks(c.nama_kejadian) + '</span>'
-                + '<div class="small text-body-secondary">' + lepasTeks(c.tanggal_label)
+                + '<div class="small text-body-secondary">Kejadian '
+                + lepasTeks(c.tanggal_label)
                 + (c.nama_rombel ? ' · ' + lepasTeks(c.nama_rombel) : '')
-                + ' · dicatat ' + lepasTeks(c.pencatat) + bukti + '</div>'
+                + bukti + '</div>'
+                + '<div class="small text-body-secondary">Dicatat oleh '
+                + lepasTeks(c.pencatat) + ' pada '
+                + lepasTeks(c.dicatat_pada_label) + '</div>'
                 + (c.keterangan
                   ? '<div class="small">' + lepasTeks(c.keterangan) + '</div>'
                   : '')
                 + catatanLama
                 + '</div>' + aksi + '</div>';
             }).join('');
+
+            isi.innerHTML = daftarCatatan + bagianJejak(data.jejak || []);
 
             isi.querySelectorAll('.btn-ubah-catatan').forEach(function(tombol) {
               tombol.addEventListener('click', function() {
@@ -581,7 +641,8 @@
           const hasil = await Swal.fire({
             icon: 'warning',
             title: 'Hapus catatan ini?',
-            text: 'Catatan dan foto buktinya dihapus permanen.',
+            text: 'Catatan dan foto buktinya dihapus. Jejak penghapusannya '
+              + 'tetap tersimpan dan tampil di riwayat siswa.',
             showCancelButton: true,
             confirmButtonText: 'Hapus',
             cancelButtonText: 'Batal'

@@ -7,7 +7,8 @@
      menulis fitur yang diinginkan ada di aplikasi ini. --}}
 @auth
   @php
-    $tampilUmpanBalik = !session('umpan_balik_ditampilkan')
+    $tampilUmpanBalik = !auth()->user()->orangTuaMurni()
+      && !session('umpan_balik_ditampilkan')
       && \Illuminate\Support\Facades\Schema::hasTable('umpan_balik')
       && !\App\Models\UmpanBalik::where('user_id', auth()->id())->exists();
     if ($tampilUmpanBalik) {

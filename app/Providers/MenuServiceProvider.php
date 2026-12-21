@@ -40,7 +40,18 @@ class MenuServiceProvider extends ServiceProvider
       $verticalMenuData   = json_decode(file_get_contents(base_path('resources/menu/verticalMenu.json')));
       $horizontalMenuData = json_decode(file_get_contents(base_path('resources/menu/horizontalMenu.json')));
 
-      if (Auth::check()) {
+      if (Auth::check() && Auth::user()->orangTuaMurni()) {
+        // Akun orang tua murni (pantau Poin Siswa anaknya):
+        // menunya hanya pantauan anak, tanpa menu modul lain.
+        $menuOrangTua = [(object) [
+          'icon' => 'menu-icon icon-base ri ri-parent-line',
+          'name' => 'Pantau Anak',
+          'slug' => 'pantau-anak.index',
+          'url' => '/pantau-anak',
+        ]];
+        $verticalMenuData->menu = $menuOrangTua;
+        $horizontalMenuData->menu = $menuOrangTua;
+      } elseif (Auth::check()) {
         // Filter menu berdasarkan fitur DAN role, termasuk submenu (rekursif)
         $verticalMenuData->menu   = $this->filterMenu($verticalMenuData->menu);
         $horizontalMenuData->menu = $this->filterMenu($horizontalMenuData->menu);
@@ -275,10 +286,20 @@ class MenuServiceProvider extends ServiceProvider
       ->value('batas_wali_kelas');
     $batas = $batas !== null ? (int) $batas : 50;
 
-    $siswaIds = \App\Models\RombelAnggota::where('sekolah_id', $sekolahId)
+    // Siswa yang sudah keluar tidak dihitung, walaupun
+    // baris anggota rombelnya masih ada (saringan yang
+    // sama dengan rekap Poin Siswa).
+    $siswaIds = \App\Models\RombelAnggota::with('siswa.registrasiTerbaru')
+      ->where('sekolah_id', $sekolahId)
       ->where('semester_id', $semesterId)
       ->whereIn('rombel_id', $rombelIds)
-      ->pluck('siswa_id')->all();
+      ->get()
+      ->filter(function ($a) {
+        $status = $a->siswa?->registrasiTerbaru?->status;
+
+        return $a->siswa !== null && ($status === null || $status === 'aktif');
+      })
+      ->pluck('siswa_id')->unique()->all();
     if ($siswaIds === []) {
       return null;
     }

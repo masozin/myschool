@@ -21,6 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
       SemesterSessionMiddleware::class,
       \App\Http\Middleware\CekDataPeriodik::class,
       \App\Http\Middleware\CheckSemesterLock::class,
+      \App\Http\Middleware\OrangTuaTerbatas::class,
       \App\Http\Middleware\HandleInertiaRequests::class
     ]);
     $middleware->alias([
