@@ -30,6 +30,7 @@ use App\Http\Controllers\RaporKokuNilaiController;
 use App\Http\Controllers\RaporNilaiController;
 use App\Http\Controllers\RaporPengaturanController;
 use App\Http\Controllers\RaporTpController;
+use App\Http\Controllers\ManajemenAkunController;
 use App\Http\Controllers\MapelMasterController;
 use App\Http\Controllers\pages\UserManagement;
 use App\Http\Controllers\OrangTuaAkunController;
@@ -128,20 +129,35 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::delete('/user/profile/pangkat/{id}', 'hapusPangkat')->name('user.profil.pangkat.destroy');
   });
 
-  // Manajemen User: hanya Admin dan Operator Sekolah. Lingkup
-  // sekolah dan larangan menyentuh akun Admin ditegakkan lagi di
-  // controller (UserManagement), bukan hanya middleware ini.
-  Route::controller(UserManagement::class)
-    ->prefix('user')
-    ->name('user.')
+  // Manajemen Akun: satu halaman akun orang tua, PTK,
+  // siswa, dan daftar akun per sekolah (Admin). Hanya
+  // Admin dan Operator Sekolah; lingkup sekolah dan
+  // larangan menyentuh akun berkuasa ditegakkan lagi di
+  // controller.
+  Route::controller(ManajemenAkunController::class)
+    ->prefix('manajemen-akun')
+    ->name('manajemen-akun.')
     ->middleware('role:Admin|Operator Sekolah')
     ->group(function () {
-      Route::get('/laravel', 'UserManagement')->name('index');
-      Route::post('/reset-password/{id}', 'resetPassword')->name('reset-password');
+      Route::get('/', 'index')->name('index');
+      Route::post('/orang-tua/massal', 'massalOrangTua')->name('orang-tua.massal');
+      Route::post('/ptk/{ptkId}/generate', 'generatePtk')->name('ptk.generate');
+      Route::post('/ptk/{ptkId}/reset-sandi', 'resetPtk')->name('ptk.reset-sandi');
+      Route::post('/ptk/{ptkId}/status', 'statusPtk')->name('ptk.status');
     });
 
-  Route::resource('/user-list', UserManagement::class)
-    ->middleware('role:Admin|Operator Sekolah');
+  // Halaman pengguna lama digantikan Manajemen Akun
+  // supaya tidak ada dua tempat mengelola akun. Alamat
+  // lama diarahkan ke sana; reset kata sandi PTK dari
+  // halaman PTK dan sekolah tetap memakai endpoint ini
+  // dengan penjaga yang sama.
+  Route::middleware('role:Admin|Operator Sekolah')->group(function () {
+    Route::get('/user/laravel', fn () => redirect()->route('manajemen-akun.index'))
+      ->name('user.index');
+    Route::get('/user-list', fn () => redirect()->route('manajemen-akun.index'));
+    Route::post('/user/reset-password/{id}', [UserManagement::class, 'resetPassword'])
+      ->name('user.reset-password');
+  });
 });
 
 
@@ -436,7 +452,10 @@ Route::controller(OrangTuaAkunController::class)
   ->name('poin-siswa.orang-tua.')
   ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah', 'fitur:sistem-point', 'semester.session'])
   ->group(function () {
-    Route::get('/', 'index')->name('index');
+    // Halaman kelolanya kini tab Orang Tua di Manajemen
+    // Akun; aksi-aksi di bawah tetap dipakai halaman itu.
+    Route::get('/', fn () => redirect()->route('manajemen-akun.index', ['tab' => 'orang-tua']))
+      ->name('index');
     Route::post('/', 'simpan')->name('simpan');
     Route::post('/cari-akun', 'cariAkun')->name('cari-akun');
     Route::post('/hubungkan', 'hubungkan')->name('hubungkan');

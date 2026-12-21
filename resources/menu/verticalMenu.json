@@ -585,6 +585,16 @@
       "menuHeader": "Pengaturan"
     },
     {
+      "url": "/manajemen-akun",
+      "icon": "menu-icon icon-base ri ri-account-circle-line",
+      "name": "Manajemen Akun",
+      "slug": "manajemen-akun.index",
+      "roles": [
+        "Admin",
+        "Operator Sekolah"
+      ]
+    },
+    {
       "url": "/logo",
       "icon": "menu-icon icon-base ri ri-image-edit-line",
       "name": "Logo Sekolah",
