@@ -3,6 +3,14 @@
 
 @section('title', 'Salin Data Periodik')
 
+@section('vendor-style')
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss'])
+@endsection
+
+@section('vendor-script')
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js'])
+@endsection
+
 @section('content')
 <div class="container-xxl flex-grow-1 container-p-y">
   <h4 class="fw-bold mb-1">Salin Data Periodik</h4>
@@ -37,7 +45,7 @@
     yang ingin disalin, lalu klik <strong>Salin Data</strong>.
   </p>
 
-  <form action="{{ route('periodic.copy') }}" method="POST">
+  <form action="{{ route('periodic.copy') }}" method="POST" id="form-salin-periodik">
     @csrf
 
     {{-- Pilihan semester sumber --}}
@@ -150,6 +158,45 @@
               dilewati. Mapel pokok disalin oleh Admin.</small>
           </label>
         </div>
+
+        <div class="form-check mt-3">
+          <input class="form-check-input" type="checkbox" name="salin[]" value="pengampu"
+            id="salin-pengampu" checked>
+          <label class="form-check-label" for="salin-pengampu">
+            Pengampu
+            <small class="text-muted d-block">Guru pengampu tiap rombel disalin ke rombel padanannya.
+              Hubungan pembelajaran Dapodik tidak ikut — dihubungkan lagi lewat sinkron.
+              Mapping mapel semester ini harus sudah ada.</small>
+          </label>
+        </div>
+        <div class="form-check mt-3">
+          <input class="form-check-input" type="checkbox" name="salin[]" value="jadwal"
+            id="salin-jadwal" checked>
+          <label class="form-check-label" for="salin-jadwal">
+            Jadwal Pelajaran
+            <small class="text-muted d-block">Jadwal dan model jamnya disalin; kotak yang sudah terisi
+              dilewati. Centang juga Pengampu agar jadwal punya pengampunya.</small>
+          </label>
+        </div>
+        <div class="form-check mt-3">
+          <input class="form-check-input" type="checkbox" name="salin[]" value="ekskul_koku"
+            id="salin-ekskul-koku" checked>
+          <label class="form-check-label" for="salin-ekskul-koku">
+            Kelas Ekskul dan Kelompok Kokurikuler
+            <small class="text-muted d-block">Pembina, koordinator, peserta, dan anggota disalin.
+              Tema, kegiatan, nilai, dan deskripsi kokurikuler mulai baru.</small>
+          </label>
+        </div>
+        <div class="form-check mt-3">
+          <input class="form-check-input" type="checkbox" name="salin[]" value="pengaturan_kaldik"
+            id="salin-pengaturan-kaldik" checked>
+          <label class="form-check-label" for="salin-pengaturan-kaldik">
+            Pengaturan Rapor dan Kaldik
+            <small class="text-muted d-block">Bobot dan tempat rapor disalin; tanggal rapornya sesuaikan
+              dengan semester ini. Tanggal libur kaldik tidak disalin mentah — kaldik semester ini
+              diperiksa dan dilaporkan.</small>
+          </label>
+        </div>
       </div>
     </div>
 
@@ -259,6 +306,29 @@
 
     byId('semester_asal').addEventListener('change', renderSumber);
     renderSumber();
+
+    const form = byId('form-salin-periodik');
+    let terkonfirmasi = false;
+    form.addEventListener('submit', function(e) {
+      if (terkonfirmasi || typeof Swal === 'undefined') return;
+      e.preventDefault();
+      const dipilih = Array.from(form.querySelectorAll('input[name="salin[]"]:checked:not(:disabled)'))
+        .map(cb => cb.closest('.form-check').querySelector('.form-check-label').childNodes[0].textContent.trim());
+      Swal.fire({
+        title: 'Salin data ke semester ini?',
+        html: 'Yang disalin: detail sekolah' + (dipilih.length ? ', ' + dipilih.map(escHtml).join(', ') : '') +
+          '.<br>Data yang sudah ada di semester ini tidak ditimpa.',
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonText: 'Ya, Salin',
+        cancelButtonText: 'Batal'
+      }).then(function(hasil) {
+        if (hasil.isConfirmed) {
+          terkonfirmasi = true;
+          form.requestSubmit();
+        }
+      });
+    });
   });
 </script>
 @endsection

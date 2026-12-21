@@ -11,6 +11,15 @@ use App\Models\SiswaRegistrasi;
 use App\Models\SekolahDetail;
 use App\Models\Rombel;
 use App\Models\Semester;
+use App\Models\Pengampu;
+use App\Models\JadwalPelajaran;
+use App\Models\JadwalPengaturan;
+use App\Models\RaporKelasEkskul;
+use App\Models\RaporKelasEkskulPeserta;
+use App\Models\RaporKokuKelompok;
+use App\Models\RaporKokuKelompokAnggota;
+use App\Models\RaporPengaturan;
+use App\Models\KalenderPendidikan;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
@@ -164,7 +173,7 @@ class DataPeriodikController extends Controller
     $request->validate([
       'semester_asal' => 'required|exists:tabel_semester,id',
       'salin'         => 'nullable|array',
-      'salin.*'       => 'in:rombel,anggota,mapel',
+      'salin.*'       => 'in:rombel,anggota,mapel,pengampu,jadwal,ekskul_koku,pengaturan_kaldik',
     ]);
 
     $user = Auth::user();
@@ -188,6 +197,10 @@ class DataPeriodikController extends Controller
 
     $status         = SekolahDetail::status($sekolahId, $semesterSekarang);
     $semesterTarget = Semester::find($semesterSekarang);
+
+    if ($semesterTarget && !$semesterTarget->is_active && !$semesterTarget->kunci_dibuka) {
+      return back()->with('error', 'Semester tujuan terkunci — data tidak bisa disalin ke semester ini.');
+    }
 
     // Penjaga sisi server (dropdown sudah menyaring, tapi request
     // bisa dibuat manual): sumber harus semester sebelum aktif.
@@ -412,6 +425,40 @@ class DataPeriodikController extends Controller
         }
       }
 
+
+      // ── Pilihan baru: pengampu, jadwal, ekskul/kokurikuler,
+      // pengaturan rapor & kaldik ────────────────────────────────
+      // Urutan: rombel+anggota+mapel di atas sudah jalan, jadi
+      // pengampu menempel rombel padanan dan mapping semester ini,
+      // jadwal menempel pengampu padanan, peserta ekskul/anggota
+      // kokurikuler menempel anggota rombel semester ini.
+      $pilihanBaru = array_intersect($pilihan, ['pengampu', 'jadwal', 'ekskul_koku', 'pengaturan_kaldik']);
+      if (!empty($pilihanBaru)) {
+        $petaPadanan = $this->petaRombelPadanan($sekolahId, $semesterLalu, $semesterSekarang, $selisih, $petaRombel);
+        $petaPengampu = [];
+
+        if (in_array('pengampu', $pilihan)) {
+          [$h, $c, $petaPengampu] = $this->salinPengampu($sekolahId, $semesterLalu, $semesterSekarang, $petaPadanan);
+          if ($h) $hasil[] = $h;
+          $catatan = array_merge($catatan, $c);
+        }
+        if (in_array('jadwal', $pilihan)) {
+          [$h, $c] = $this->salinJadwal($sekolahId, $semesterLalu, $semesterSekarang, $petaPadanan, $petaPengampu);
+          if ($h) $hasil[] = $h;
+          $catatan = array_merge($catatan, $c);
+        }
+        if (in_array('ekskul_koku', $pilihan)) {
+          [$h, $c] = $this->salinEkskulKoku($sekolahId, $semesterLalu, $semesterSekarang, $petaPadanan);
+          if ($h) $hasil[] = $h;
+          $catatan = array_merge($catatan, $c);
+        }
+        if (in_array('pengaturan_kaldik', $pilihan)) {
+          [$h, $c] = $this->salinPengaturanKaldik($sekolahId, $semesterLalu, $semesterSekarang, $semesterAsal, $semesterTarget);
+          if ($h) $hasil[] = $h;
+          $catatan = array_merge($catatan, $c);
+        }
+      }
+
       // ── Kelulusan otomatis kelas akhir ────────────────────────────
       // Berjalan bersama penyalinan rombel pada salin lintas tahun
       // pelajaran — tidak tergantung centang anggota rombel. Siswa di
@@ -482,6 +529,515 @@ class DataPeriodikController extends Controller
     }
 
     return redirect()->route('home')->with('success', $pesan);
+  }
+
+  /**
+   * Peta rombel semester asal ke rombel padanannya di semester
+   * tujuan: hasil salin rombel yang baru dibuat lebih dulu, lalu
+   * rombel tujuan yang sudah ada dengan tingkat dan nama yang
+   * sama (sesudah penyesuaian naik kelas). Rombel tingkat akhir
+   * lintas tahun tidak punya padanan.
+   */
+  private function petaRombelPadanan(int $sekolahId, int $semesterAsal, int $semesterTujuan, int $selisih, array $petaBaru): array
+  {
+    $peta = $petaBaru;
+    $naikKelas = $selisih > 0;
+    $tingkatAkhir = $naikKelas ? $this->tingkatAkhirSekolah($sekolahId) : null;
+
+    $rombelTujuan = Rombel::where('sekolah_id', $sekolahId)
+      ->where('semester_id', $semesterTujuan)
+      ->get();
+
+    foreach (Rombel::where('sekolah_id', $sekolahId)->where('semester_id', $semesterAsal)->get() as $lama) {
+      if (isset($peta[$lama->id])) {
+        continue;
+      }
+      if ($naikKelas && $tingkatAkhir && (int) $lama->tingkat + $selisih > $tingkatAkhir) {
+        continue;
+      }
+      $tingkatBaru = $naikKelas ? (int) $lama->tingkat + $selisih : (int) $lama->tingkat;
+      $namaBaru = $naikKelas
+        ? $this->namaNaikKelas($lama->nama_rombel, (int) $lama->tingkat, $selisih)
+        : $lama->nama_rombel;
+
+      $cocok = $rombelTujuan->filter(
+        fn($r) => (int) $r->tingkat === $tingkatBaru && $r->nama_rombel === $namaBaru
+      );
+      if ($cocok->count() === 1) {
+        $peta[$lama->id] = $cocok->first()->id;
+      }
+    }
+
+    return $peta;
+  }
+
+  /** Mapping padanan di semester tujuan untuk satu pengampu asal. */
+  private function mappingPadanan(Pengampu $pengampu, Rombel $rombelTujuan, int $sekolahId, int $semesterTujuan): ?MapelMapping
+  {
+    $asal = $pengampu->mapping;
+    if (!$asal) {
+      return null;
+    }
+
+    return MapelMapping::where('semester_id', $semesterTujuan)
+      ->where('mapel_master_id', $asal->mapel_master_id)
+      ->where('jenjang', $asal->jenjang)
+      ->where('tingkat', $rombelTujuan->tingkat)
+      ->where(fn($q) => $q->whereNull('sekolah_id')->orWhere('sekolah_id', $sekolahId))
+      ->where(fn($q) => $q->whereNull('kurikulum_id')
+        ->orWhere('kurikulum_id', $asal->kurikulum_id)
+        ->orWhere('kurikulum_id', $rombelTujuan->kurikulum_id))
+      ->orderByRaw('CASE WHEN sekolah_id IS NULL THEN 1 ELSE 0 END')
+      ->orderByRaw('CASE WHEN kurikulum_id IS NULL THEN 1 ELSE 0 END')
+      ->first();
+  }
+
+  /**
+   * Salin pengampu: guru, mapel (lewat mapping padanan semester
+   * tujuan), cabang terpilih, dan target jam ikut. dapodik_id
+   * (pembelajaran Dapodik) TIDAK disalin — pembelajaran per
+   * semester, dihubungkan lagi lewat sinkron. Pengampu yang
+   * sudah ada di tujuan tidak ditimpa, tetapi tetap dipetakan
+   * agar jadwal bisa menempel padanya.
+   */
+  private function salinPengampu(int $sekolahId, int $semesterAsal, int $semesterTujuan, array $petaRombel): array
+  {
+    $asal = Pengampu::with('mapping')
+      ->where('sekolah_id', $sekolahId)
+      ->where('semester_id', $semesterAsal)
+      ->get();
+
+    if ($asal->isEmpty()) {
+      return [null, ['pengampu tidak ditemukan di semester asal'], []];
+    }
+
+    $rombelTujuan = Rombel::whereIn('id', array_values($petaRombel))->get()->keyBy('id');
+    $tersalin = 0;
+    $sudahAda = 0;
+    $tanpaRombel = 0;
+    $tanpaMapping = 0;
+    $peta = [];
+
+    foreach ($asal as $pengampu) {
+      $rombelBaruId = $petaRombel[$pengampu->rombel_id] ?? null;
+      if (!$rombelBaruId || !$rombelTujuan->has($rombelBaruId)) {
+        $tanpaRombel++;
+        continue;
+      }
+
+      $mapping = $this->mappingPadanan($pengampu, $rombelTujuan[$rombelBaruId], $sekolahId, $semesterTujuan);
+      if (!$mapping) {
+        $tanpaMapping++;
+        continue;
+      }
+
+      $ada = Pengampu::where('sekolah_id', $sekolahId)
+        ->where('semester_id', $semesterTujuan)
+        ->where('rombel_id', $rombelBaruId)
+        ->where('mapel_mapping_id', $mapping->id)
+        ->first();
+
+      if ($ada) {
+        $sudahAda++;
+        $peta[$pengampu->id] = $ada->id;
+        continue;
+      }
+
+      $baru = Pengampu::create([
+        'dapodik_id'        => null,
+        'sekolah_id'        => $sekolahId,
+        'semester_id'       => $semesterTujuan,
+        'rombel_id'         => $rombelBaruId,
+        'mapel_mapping_id'  => $mapping->id,
+        'cabang_master_id'  => $pengampu->cabang_master_id,
+        'cabang_terpilih_id' => $pengampu->cabang_terpilih_id,
+        'ptk_id'            => $pengampu->ptk_id,
+        'target_jam'        => $pengampu->target_jam,
+      ]);
+      $peta[$pengampu->id] = $baru->id;
+      $tersalin++;
+    }
+
+    $catatan = [];
+    if ($sudahAda) {
+      $catatan[] = $sudahAda . ' pengampu sudah ada di semester ini (tidak ditimpa)';
+    }
+    if ($tanpaRombel) {
+      $catatan[] = $tanpaRombel . ' pengampu dilewati (rombel padanannya tidak ada di semester ini)';
+    }
+    if ($tanpaMapping) {
+      $catatan[] = $tanpaMapping . ' pengampu dilewati (mapping mapelnya belum ada di semester ini — salin mapping mapel pokok oleh Admin dan mapel tambahan lebih dulu)';
+    }
+
+    return [$tersalin ? $tersalin . ' pengampu' : null, $catatan, $peta];
+  }
+
+  /**
+   * Salin jadwal beserta model jamnya. Model jam yang sudah ada
+   * (nama dan rentang tingkat sama) dipakai lagi, tidak digandakan.
+   * Kotak jadwal yang sudah terisi di tujuan dilewati.
+   */
+  private function salinJadwal(int $sekolahId, int $semesterAsal, int $semesterTujuan, array $petaRombel, array $petaPengampu): array
+  {
+    $catatan = [];
+
+    // Model jam (pengaturan jadwal) lebih dulu
+    $petaModel = [];
+    $modelTersalin = 0;
+    foreach (JadwalPengaturan::where('sekolah_id', $sekolahId)->where('semester_id', $semesterAsal)->get() as $model) {
+      $ada = JadwalPengaturan::where('sekolah_id', $sekolahId)
+        ->where('semester_id', $semesterTujuan)
+        ->where('nama', $model->nama)
+        ->first();
+      if ($ada) {
+        $petaModel[$model->id] = $ada->id;
+        continue;
+      }
+      $baru = $model->replicate();
+      $baru->semester_id = $semesterTujuan;
+      $baru->save();
+      $petaModel[$model->id] = $baru->id;
+      $modelTersalin++;
+    }
+
+    // Rombel tujuan menunjuk model padanannya bila belum menunjuk
+    // model semester ini
+    foreach ($petaRombel as $lamaId => $baruId) {
+      $lama = Rombel::find($lamaId);
+      $baru = Rombel::find($baruId);
+      if (!$lama || !$baru || !$lama->jadwal_pengaturan_id || !isset($petaModel[$lama->jadwal_pengaturan_id])) {
+        continue;
+      }
+      $modelSekarang = $baru->jadwal_pengaturan_id
+        ? JadwalPengaturan::find($baru->jadwal_pengaturan_id)
+        : null;
+      if (!$modelSekarang || (int) $modelSekarang->semester_id !== $semesterTujuan) {
+        $baru->update(['jadwal_pengaturan_id' => $petaModel[$lama->jadwal_pengaturan_id]]);
+      }
+    }
+
+    $jadwalAsal = JadwalPelajaran::where('sekolah_id', $sekolahId)
+      ->where('semester_id', $semesterAsal)
+      ->get();
+
+    if ($jadwalAsal->isEmpty() && !$modelTersalin) {
+      return [null, ['jadwal tidak ditemukan di semester asal']];
+    }
+
+    $tersalin = 0;
+    $bentrok = 0;
+    $tanpaPadanan = 0;
+
+    foreach ($jadwalAsal as $jadwal) {
+      $rombelBaruId = $petaRombel[$jadwal->rombel_id] ?? null;
+      if (!$rombelBaruId) {
+        $tanpaPadanan++;
+        continue;
+      }
+
+      $pengampuBaruId = null;
+      if ($jadwal->pengampu_id) {
+        $pengampuBaruId = $petaPengampu[$jadwal->pengampu_id] ?? null;
+        if (!$pengampuBaruId) {
+          // Pengampu tidak ikut disalin: cari padanannya yang
+          // sudah ada di semester tujuan
+          $pengampuAsal = Pengampu::with('mapping')->find($jadwal->pengampu_id);
+          $rombelTujuan = Rombel::find($rombelBaruId);
+          $mapping = ($pengampuAsal && $rombelTujuan)
+            ? $this->mappingPadanan($pengampuAsal, $rombelTujuan, $sekolahId, $semesterTujuan)
+            : null;
+          $pengampuBaruId = $mapping
+            ? Pengampu::where('sekolah_id', $sekolahId)
+              ->where('semester_id', $semesterTujuan)
+              ->where('rombel_id', $rombelBaruId)
+              ->where('mapel_mapping_id', $mapping->id)
+              ->value('id')
+            : null;
+        }
+        if (!$pengampuBaruId) {
+          $tanpaPadanan++;
+          continue;
+        }
+      }
+
+      $sudahAda = JadwalPelajaran::where('rombel_id', $rombelBaruId)
+        ->where('semester_id', $semesterTujuan)
+        ->where('hari', $jadwal->hari)
+        ->where('jam_ke', $jadwal->jam_ke)
+        ->exists();
+      if ($sudahAda) {
+        $bentrok++;
+        continue;
+      }
+
+      JadwalPelajaran::create([
+        'sekolah_id'    => $sekolahId,
+        'semester_id'   => $semesterTujuan,
+        'rombel_id'     => $rombelBaruId,
+        'pengampu_id'   => $pengampuBaruId,
+        'nama_kegiatan' => $jadwal->nama_kegiatan,
+        'pembina_id'    => $jadwal->pembina_id,
+        'hari'          => $jadwal->hari,
+        'jam_ke'        => $jadwal->jam_ke,
+      ]);
+      $tersalin++;
+    }
+
+    if ($bentrok) {
+      $catatan[] = $bentrok . ' kotak jadwal dilewati (sudah terisi di semester ini)';
+    }
+    if ($tanpaPadanan) {
+      $catatan[] = $tanpaPadanan . ' kotak jadwal dilewati (rombel atau pengampu padanannya tidak ada — centang juga Pengampu)';
+    }
+
+    $hasil = [];
+    if ($tersalin) {
+      $hasil[] = $tersalin . ' kotak jadwal';
+    }
+    if ($modelTersalin) {
+      $hasil[] = $modelTersalin . ' model jam jadwal';
+    }
+
+    return [$hasil ? implode(' dan ', $hasil) : null, $catatan];
+  }
+
+  /** Anggota rombel semester tujuan untuk satu siswa, bila ada. */
+  private function anggotaTujuan(int $siswaId, int $sekolahId, int $semesterTujuan): ?int
+  {
+    return RombelAnggota::where('siswa_id', $siswaId)
+      ->where('sekolah_id', $sekolahId)
+      ->where('semester_id', $semesterTujuan)
+      ->value('id');
+  }
+
+  /**
+   * Salin kelas ekskul (pembina + peserta aktif) dan kelompok
+   * kokurikuler (koordinator + anggota). Tema, dimensi,
+   * kegiatan, nilai, dan deskripsi kokurikuler mulai baru.
+   * Kelas/kelompok yang sudah ada dipakai lagi dan hanya
+   * peserta/anggota yang belum ada yang ditambahkan.
+   */
+  private function salinEkskulKoku(int $sekolahId, int $semesterAsal, int $semesterTujuan, array $petaRombel): array
+  {
+    $hasil = [];
+    $catatan = [];
+
+    // ── Kelas ekskul ──
+    $kelasAsal = RaporKelasEkskul::with('peserta.anggotaRombel')
+      ->where('sekolah_id', $sekolahId)
+      ->where('semester_id', $semesterAsal)
+      ->get();
+
+    $kelasTersalin = 0;
+    $pesertaTersalin = 0;
+    $pesertaDilewati = 0;
+    $kelasTanpaRombel = 0;
+
+    foreach ($kelasAsal as $kelas) {
+      $rombelBaruId = $petaRombel[$kelas->rombel_id] ?? null;
+      if (!$rombelBaruId) {
+        $kelasTanpaRombel++;
+        continue;
+      }
+
+      $tujuan = RaporKelasEkskul::where('sekolah_id', $sekolahId)
+        ->where('semester_id', $semesterTujuan)
+        ->where('rombel_id', $rombelBaruId)
+        ->where('ekskul_id', $kelas->ekskul_id)
+        ->where('nama', $kelas->nama)
+        ->first();
+
+      if (!$tujuan) {
+        $tujuan = RaporKelasEkskul::create([
+          'sekolah_id'     => $sekolahId,
+          'semester_id'    => $semesterTujuan,
+          'ekskul_id'      => $kelas->ekskul_id,
+          'rombel_id'      => $rombelBaruId,
+          'nama'           => $kelas->nama,
+          'pembina_ptk_id' => $kelas->pembina_ptk_id,
+          'sk'             => $kelas->sk,
+          'jam_per_minggu' => $kelas->jam_per_minggu,
+        ]);
+        $kelasTersalin++;
+      }
+
+      foreach ($kelas->peserta as $peserta) {
+        $siswaId = $peserta->anggotaRombel?->siswa_id;
+        $anggotaBaruId = $siswaId ? $this->anggotaTujuan($siswaId, $sekolahId, $semesterTujuan) : null;
+        if (!$anggotaBaruId) {
+          $pesertaDilewati++;
+          continue;
+        }
+        $ada = RaporKelasEkskulPeserta::where('kelas_ekskul_id', $tujuan->id)
+          ->where('anggota_rombel_id', $anggotaBaruId)
+          ->exists();
+        if (!$ada) {
+          RaporKelasEkskulPeserta::create([
+            'kelas_ekskul_id'   => $tujuan->id,
+            'anggota_rombel_id' => $anggotaBaruId,
+          ]);
+          $pesertaTersalin++;
+        }
+      }
+    }
+
+    if ($kelasTersalin) {
+      $hasil[] = $kelasTersalin . ' kelas ekskul';
+    }
+    if ($pesertaTersalin) {
+      $hasil[] = $pesertaTersalin . ' peserta ekskul';
+    }
+    if ($kelasAsal->isEmpty()) {
+      $catatan[] = 'kelas ekskul tidak ditemukan di semester asal';
+    }
+    if ($kelasTanpaRombel) {
+      $catatan[] = $kelasTanpaRombel . ' kelas ekskul dilewati (rombel padanannya tidak ada)';
+    }
+    if ($pesertaDilewati) {
+      $catatan[] = $pesertaDilewati . ' peserta ekskul dilewati (belum menjadi anggota rombel semester ini)';
+    }
+
+    // ── Kelompok kokurikuler ──
+    $kelompokAsal = RaporKokuKelompok::with('anggota.anggotaRombel')
+      ->where('sekolah_id', $sekolahId)
+      ->where('semester_id', $semesterAsal)
+      ->get();
+
+    $kelompokTersalin = 0;
+    $anggotaTersalin = 0;
+    $anggotaDilewati = 0;
+
+    foreach ($kelompokAsal as $kelompok) {
+      $tujuan = RaporKokuKelompok::where('sekolah_id', $sekolahId)
+        ->where('semester_id', $semesterTujuan)
+        ->where('nama', $kelompok->nama)
+        ->where('koordinator_ptk_id', $kelompok->koordinator_ptk_id)
+        ->first();
+
+      if (!$tujuan) {
+        $tujuan = RaporKokuKelompok::create([
+          'sekolah_id'         => $sekolahId,
+          'semester_id'        => $semesterTujuan,
+          'nama'               => $kelompok->nama,
+          'koordinator_ptk_id' => $kelompok->koordinator_ptk_id,
+        ]);
+        $kelompokTersalin++;
+      }
+
+      foreach ($kelompok->anggota as $anggota) {
+        $siswaId = $anggota->anggotaRombel?->siswa_id;
+        $anggotaBaruId = $siswaId ? $this->anggotaTujuan($siswaId, $sekolahId, $semesterTujuan) : null;
+        if (!$anggotaBaruId) {
+          $anggotaDilewati++;
+          continue;
+        }
+        $ada = RaporKokuKelompokAnggota::where('kelompok_id', $tujuan->id)
+          ->where('anggota_rombel_id', $anggotaBaruId)
+          ->exists();
+        if (!$ada) {
+          RaporKokuKelompokAnggota::create([
+            'kelompok_id'       => $tujuan->id,
+            'anggota_rombel_id' => $anggotaBaruId,
+          ]);
+          $anggotaTersalin++;
+        }
+      }
+    }
+
+    if ($kelompokTersalin) {
+      $hasil[] = $kelompokTersalin . ' kelompok kokurikuler';
+    }
+    if ($anggotaTersalin) {
+      $hasil[] = $anggotaTersalin . ' anggota kokurikuler';
+    }
+    if ($kelompokAsal->isEmpty()) {
+      $catatan[] = 'kelompok kokurikuler tidak ditemukan di semester asal';
+    }
+    if ($anggotaDilewati) {
+      $catatan[] = $anggotaDilewati . ' anggota kokurikuler dilewati (belum menjadi anggota rombel semester ini)';
+    }
+
+    return [$hasil ? implode(', ', $hasil) : null, $catatan];
+  }
+
+  /**
+   * Salin pengaturan rapor (bobot, tempat, dan tanggal sebagai
+   * titik awal — tanggalnya wajib disesuaikan operator) dan
+   * periksa kaldik. Kaldik terikat tanggal: libur semester asal
+   * tidak berlaku di semester tujuan, jadi yang disalin hanya
+   * agenda khusus sekolah yang tanggalnya memang jatuh di
+   * rentang semester tujuan; selain itu dilaporkan alasannya.
+   */
+  private function salinPengaturanKaldik(int $sekolahId, int $semesterAsal, int $semesterTujuan, ?Semester $asal, ?Semester $tujuan): array
+  {
+    $hasil = [];
+    $catatan = [];
+
+    $adaPengaturan = RaporPengaturan::where('sekolah_id', $sekolahId)
+      ->where('semester_id', $semesterTujuan)
+      ->exists();
+    if ($adaPengaturan) {
+      $catatan[] = 'pengaturan rapor sudah ada di semester ini (tidak ditimpa)';
+    } else {
+      $lama = RaporPengaturan::where('sekolah_id', $sekolahId)
+        ->where('semester_id', $semesterAsal)
+        ->first();
+      if (!$lama) {
+        $catatan[] = 'pengaturan rapor tidak ditemukan di semester asal';
+      } else {
+        RaporPengaturan::create([
+          'sekolah_id'     => $sekolahId,
+          'semester_id'    => $semesterTujuan,
+          'bobot_formatif' => $lama->bobot_formatif,
+          'bobot_sumatif'  => $lama->bobot_sumatif,
+          'tanggal_rapor'  => $lama->tanggal_rapor,
+          'tempat'         => $lama->tempat,
+        ]);
+        $hasil[] = 'pengaturan rapor (tanggal rapornya sesuaikan dengan semester ini)';
+      }
+    }
+
+    // Kaldik: agenda yang berlaku untuk sekolah ini di semester
+    // tujuan (umum dari Admin + khusus sekolah)
+    $mulai = $tujuan?->tanggal_mulai;
+    $selesai = $tujuan?->tanggal_selesai;
+    $kaldikTujuan = ($mulai && $selesai)
+      ? KalenderPendidikan::untukSekolah($sekolahId)
+        ->where('tahun_pelajaran', $tujuan->tahun_pelajaran)
+        ->where('jenis_semester', $tujuan->semester)
+        ->count()
+      : 0;
+
+    if ($kaldikTujuan > 0) {
+      $catatan[] = 'kaldik semester ini sudah terisi (' . $kaldikTujuan . ' agenda) — tidak disalin ulang';
+    } elseif ($mulai && $selesai) {
+      // Agenda khusus sekolah bertanggal di rentang tujuan tetapi
+      // masih berlabel semester asal: salin dengan label tujuan
+      $calon = KalenderPendidikan::where('sekolah_id', $sekolahId)
+        ->whereBetween('tanggal_mulai', [$mulai, $selesai])
+        ->get();
+      $tersalin = 0;
+      foreach ($calon as $agenda) {
+        if ($agenda->tahun_pelajaran === $tujuan->tahun_pelajaran
+          && $agenda->jenis_semester === $tujuan->semester) {
+          continue;
+        }
+        $baru = $agenda->replicate();
+        $baru->tahun_pelajaran = $tujuan->tahun_pelajaran;
+        $baru->jenis_semester = $tujuan->semester;
+        $baru->save();
+        $tersalin++;
+      }
+      if ($tersalin) {
+        $hasil[] = $tersalin . ' agenda kaldik';
+      } else {
+        $catatan[] = 'kaldik tidak disalin: tanggal libur semester asal tidak berlaku di semester ini — isi kaldik semester ini dari menu Kalender Pendidikan';
+      }
+    } else {
+      $catatan[] = 'kaldik tidak disalin: rentang tanggal semester ini belum terisi';
+    }
+
+    return [$hasil ? implode(', ', $hasil) : null, $catatan];
   }
 
   /**
