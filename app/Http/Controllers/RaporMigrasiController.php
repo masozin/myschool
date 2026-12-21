@@ -1198,9 +1198,10 @@ class RaporMigrasiController extends Controller
       $stat('kenaikan', $r['sem'], 'terhubung');
       $k = $r['sem'] . '|' . $anggota->id;
       $pelengkapRes[$k] ??= ['sem' => $r['sem'], 'anggota' => $anggota, 'hadir' => null, 'catatan' => null, 'kenaikan' => null];
+      $kelasAkhir = $this->kelasAkhirUntuk($anggota->rombel);
       $pelengkapRes[$k]['kenaikan'] = $r['naik'] === 1
-        ? ($this->kelasAkhirUntuk($anggota->rombel) ? 'lulus' : 'naik')
-        : 'tidak_naik';
+        ? ($kelasAkhir ? 'lulus' : 'naik')
+        : ($kelasAkhir ? 'tidak_lulus' : 'tidak_naik');
     }
 
     $kokuRes = [];

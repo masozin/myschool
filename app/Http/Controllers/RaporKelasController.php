@@ -354,6 +354,18 @@ class RaporKelasController extends Controller
     return (int) $rombel->tingkat === $akhir;
   }
 
+  /**
+   * Keputusan akhir semester yang sah untuk rombel ini:
+   * kelas akhir Lulus/Tidak Lulus, selainnya Naik/Tidak Naik.
+   * Satu daftar untuk form, simpan, dan cek kelengkapan.
+   */
+  private function keputusanSah(Rombel $rombel): array
+  {
+    return $this->kelasAkhir($rombel)
+      ? ['lulus' => 'Lulus', 'tidak_lulus' => 'Tidak Lulus']
+      : ['naik' => 'Naik', 'tidak_naik' => 'Tidak Naik'];
+  }
+
   /** Konteks halaman pelengkap per bagian: anggota + pelengkap tersimpan + hitungan presensi. */
   private function konteksPelengkap(Rombel $rombel): array
   {
@@ -698,6 +710,33 @@ class RaporKelasController extends Controller
     $anggota = $this->anggota($rombel)->keyBy('id');
     $pelengkapLama = RaporPelengkap::whereIn('anggota_rombel_id', $anggota->keys()->all())
       ->where('semester_id', $rombel->semester_id)->get()->keyBy('anggota_rombel_id');
+
+    // Keputusan kenaikan/kelulusan divalidasi sebelum apa pun
+    // disimpan: hanya nilai sah rombel ini pada semester genap.
+    // Teks keterangan opsional, maks 150 sesuai kolomnya.
+    $semesterGenap = strtolower((string) ($semester->semester ?? '')) === 'genap';
+    $keputusanSah = $this->keputusanSah($rombel);
+    foreach ((array) $request->input('lengkap', []) as $anggotaId => $isi) {
+      $a = $anggota->get((int) $anggotaId);
+      if (!$a || !is_array($isi)) {
+        continue;
+      }
+      $nama = $a->siswa?->nama_siswa ?? 'Siswa';
+      if (array_key_exists('kenaikan_status', $isi)) {
+        $status = trim((string) ($isi['kenaikan_status'] ?? ''));
+        if ($status !== '' && (!$semesterGenap || !isset($keputusanSah[$status]))) {
+          return $this->jawabAjax($request, false,
+            "Keputusan untuk {$nama} tidak sah untuk rombel ini. Pilih "
+            . implode(' atau ', array_values($keputusanSah))
+            . ' pada semester genap, lalu simpan lagi.');
+        }
+      }
+      if (array_key_exists('kenaikan_teks', $isi)
+        && mb_strlen(trim((string) ($isi['kenaikan_teks'] ?? ''))) > 150) {
+        return $this->jawabAjax($request, false,
+          "Teks keterangan untuk {$nama} terlalu panjang (maks 150 huruf). Pendekkan, lalu simpan lagi.");
+      }
+    }
 
     DB::transaction(function () use ($request, $rombel, $anggota, $pelengkapLama) {
       foreach ((array) $request->input('lengkap', []) as $anggotaId => $isi) {
@@ -1380,6 +1419,7 @@ class RaporKelasController extends Controller
       }
     }
 
+    $keputusanSah = $this->keputusanSah($rombel);
     $cek = [];
     $jmlSiap = 0;
     foreach ($anggota as $a) {
@@ -1452,7 +1492,12 @@ class RaporKelasController extends Controller
         }
       }
       $ekskul = empty($ekskulPerSiswa[$a->id] ?? []) ? 'tidak' : ($ekskulKurang === [] ? 'ok' : 'belum');
-      $naikOk = !$semesterGenap || ($pel && trim((string) $pel->kenaikan_teks) !== '');
+      // Kelengkapan membaca KEPUTUSAN tersimpan, bukan teks
+      // keterangan: keterangan boleh kosong (rapor menulis
+      // otomatis dari keputusan). Semester ganjil belum
+      // waktunya memutuskan, jadi tidak menghalangi.
+      $keputusan = trim((string) ($pel->kenaikan_status ?? ''));
+      $naikOk = !$semesterGenap || isset($keputusanSah[$keputusan]);
 
       $siap = $nilaiOk && $hadirOk && $catatanOk && $kokuOk && $ekskul !== 'belum' && $naikOk;
       if ($siap) {
@@ -1470,6 +1515,7 @@ class RaporKelasController extends Controller
         'ekskul' => $ekskul,
         'ekskul_kurang' => $ekskulKurang,
         'naik_ok' => $naikOk,
+        'keputusan_label' => $keputusanSah[$keputusan] ?? null,
         'siap' => $siap,
       ];
     }
@@ -1835,9 +1881,13 @@ class RaporKelasController extends Controller
         $kurang[] = "ekskul {$n} siswa belum dinilai";
       }
       if ($semesterGenap) {
-        $n = $c->where('naik_ok', false)->count();
-        if ($n > 0) {
-          $kurang[] = "kenaikan/kelulusan {$n} siswa belum terisi";
+        $belumKeputusan = $c->where('naik_ok', false)
+          ->map(fn ($x) => $x['anggota']->siswa?->nama_siswa ?? 'Siswa')
+          ->values()->all();
+        if ($belumKeputusan !== []) {
+          $kurang[] = 'keputusan kenaikan/kelulusan belum dipilih untuk: '
+            . implode(', ', array_slice($belumKeputusan, 0, 10))
+            . (count($belumKeputusan) > 10 ? ', dan ' . (count($belumKeputusan) - 10) . ' siswa lainnya' : '');
         }
       }
 

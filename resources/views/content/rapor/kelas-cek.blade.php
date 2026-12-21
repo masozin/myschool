@@ -41,7 +41,7 @@
               <th>Kokurikuler</th>
               <th>Ekskul</th>
               @if ($semesterGenap)
-                <th>Kenaikan</th>
+                <th>Kenaikan/Kelulusan</th>
               @endif
               <th>Kesimpulan</th>
             </tr>
@@ -105,9 +105,9 @@
                 @if ($semesterGenap)
                   <td>
                     @if ($c['naik_ok'])
-                      <span class="badge bg-success">Terisi</span>
+                      <span class="badge bg-success">{{ $c['keputusan_label'] ?? 'Terisi' }}</span>
                     @else
-                      <span class="badge bg-danger">Belum</span>
+                      <span class="badge bg-danger">Belum diputuskan</span>
                     @endif
                   </td>
                 @endif
@@ -123,7 +123,7 @@
           </tbody>
         </table>
       </div>
-      <p class="text-muted mb-0 mt-3">Kehadiran dianggap terisi bila ada rekap presensi semester ini atau angka ketidakhadiran diisi manual di halaman Kehadiran. Nilai Rapor "Lengkap" berarti nilai rapor sudah terbentuk untuk semua mapel yang wajib bagi siswa itu (varian agama lain tidak dihitung) DAN deskripsi capaiannya terisi — nilai dari sumatif akhir saja belum punya deskripsi, jadi belum dianggap lengkap. Kokurikuler terisi bila narasi/deskripsi kokurikuler siswa sudah ditulis koordinator. Selain isian lengkap, finalisasi hanya bisa berjalan bila semua mapel sudah dikirim guru pengampunya.</p>
+      <p class="text-muted mb-0 mt-3">Kehadiran dianggap terisi bila ada rekap presensi semester ini atau angka ketidakhadiran diisi manual di halaman Kehadiran. Nilai Rapor "Lengkap" berarti nilai rapor sudah terbentuk untuk semua mapel yang wajib bagi siswa itu (varian agama lain tidak dihitung) DAN deskripsi capaiannya terisi — nilai dari sumatif akhir saja belum punya deskripsi, jadi belum dianggap lengkap. Kenaikan/Kelulusan terisi bila keputusannya sudah dipilih wali kelas — teks keterangan boleh kosong. Kokurikuler terisi bila narasi/deskripsi kokurikuler siswa sudah ditulis koordinator. Selain isian lengkap, finalisasi hanya bisa berjalan bila semua mapel sudah dikirim guru pengampunya.</p>
     </div>
   </div>
 

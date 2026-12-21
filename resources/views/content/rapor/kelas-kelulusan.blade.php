@@ -55,7 +55,7 @@
                     </select>
                   </td>
                   <td>
-                    <input type="text" class="form-control form-control-sm" name="lengkap[{{ $a->id }}][kenaikan_teks]" maxlength="250"
+                    <input type="text" class="form-control form-control-sm" name="lengkap[{{ $a->id }}][kenaikan_teks]" maxlength="150"
                       value="{{ $pelengkap[$a->id]->kenaikan_teks ?? '' }}" @if (!$bolehUbah) disabled @endif>
                   </td>
                 </tr>
