@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * kapan, dan isi catatan sebelum-sesudah.
  *
  * catatan_id sengaja tanpa foreign key dan isi
- * catatan disalin ke kolom sebelum_*/sesudah_*,
+ * catatan disalin ke kolom sebelum dan sesudah,
  * supaya jejak tetap utuh sesudah catatannya dihapus.
  * Foto bukti tidak disalin; jejak hanya menyebut
  * foto itu ada atau tidak.

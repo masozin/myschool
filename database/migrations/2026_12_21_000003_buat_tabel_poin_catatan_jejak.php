@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Schema;
  *
  * Jejak harus selamat dari penghapusan catatannya,
  * jadi catatan_id TIDAK memakai foreign key dan isi
- * catatan disalin utuh ke kolom sebelum_*/sesudah_*.
+ * catatan disalin utuh ke kolom sebelum dan sesudah.
  * sekolah_id, siswa_id, dan semester_id disimpan di
  * jejak itu sendiri supaya riwayat siswa tetap bisa
  * menampilkan jejak catatan yang sudah terhapus.
