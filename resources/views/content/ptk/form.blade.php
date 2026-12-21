@@ -145,8 +145,10 @@
             <div class="form-floating form-floating-outline mb-4">
               <select id="jabatan" name="jabatan" class="form-select">
                 <option value="">pilih jabatan</option>
-                <option value="Kepala Sekolah" @selected($ptk && $ptk->jabatan === 'Kepala Sekolah')>Kepala Sekolah</option>
-                <option value="Operator Sekolah" @selected($ptk && $ptk->jabatan === 'Operator Sekolah')>Operator Sekolah</option>
+                <option value="Kepala Sekolah" @selected($ptk && $ptk->jabatan === 'Kepala Sekolah')
+                  @disabled(!auth()->user()->hasRole('Admin') && (!$ptk || $ptk->jabatan !== 'Kepala Sekolah'))>Kepala Sekolah</option>
+                <option value="Operator Sekolah" @selected($ptk && $ptk->jabatan === 'Operator Sekolah')
+                  @disabled(!auth()->user()->hasRole('Admin') && (!$ptk || $ptk->jabatan !== 'Operator Sekolah'))>Operator Sekolah</option>
                 <option value="Guru" @selected($ptk && $ptk->jabatan === 'Guru')>Guru</option>
                 <option value="Pembina Ekskul" @selected($ptk && $ptk->jabatan === 'Pembina Ekskul')>Pembina Ekskul (dari luar sekolah)</option>
                 <option value="Tata Usaha" @selected($ptk && $ptk->jabatan === 'Tata Usaha')>Tata Usaha</option>
@@ -154,6 +156,9 @@
               </select>
               <label for="jabatan">Jabatan</label>
             </div>
+            @if (!auth()->user()->hasRole('Admin'))
+              <small class="text-muted d-block mt-1">Jabatan Kepala Sekolah dan Operator Sekolah hanya dapat diberikan atau diubah Admin.</small>
+            @endif
           </div>
           <div class="col-12 col-md-6 col-lg-4">
             <div class="form-floating form-floating-outline mb-4">
@@ -189,7 +194,8 @@
                 <div class="form-check">
                   <input class="form-check-input peran-tambahan-item" type="checkbox" name="peran_tambahan[]"
                     value="{{ $peran }}" id="peran-tambahan-{{ $loop->index }}"
-                    @checked($ptk && in_array($peran, $ptk->peran_tambahan ?? [], true)) />
+                    @checked($ptk && in_array($peran, $ptk->peran_tambahan ?? [], true))
+                    @disabled(!auth()->user()->hasRole('Admin') && in_array($peran, ['Kepala Sekolah', 'Operator Sekolah'], true) && !($ptk && in_array($peran, $ptk->peran_tambahan ?? [], true))) />
                   <label class="form-check-label" for="peran-tambahan-{{ $loop->index }}">{{ $peran }}</label>
                 </div>
               @endforeach

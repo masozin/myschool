@@ -88,6 +88,11 @@ Route::get('/dashboard', fn() => redirect()->route('home'));
 // tengah pekerjaan. Tanpa isi; kehadirannya yang penting.
 Route::get('/sesi-ping', fn() => response()->noContent())->name('sesi.ping');
 
+// Registrasi Sekolah via WhatsApp (halaman publik). Ini BUKAN
+// pendaftaran akun: fitur registration Fortify dimatikan, jadi
+// POST /register tidak ada dan tidak membuat akun apa pun.
+Route::get('/register', fn() => view('auth.register'))->name('register');
+
 // Cek SKHU Publik
 Route::get('/validasi-kelulusan', [ValidasiKelulusan::class, 'index'])->name('validasi-kelulusan.index');
 
@@ -121,16 +126,20 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::delete('/user/profile/pangkat/{id}', 'hapusPangkat')->name('user.profil.pangkat.destroy');
   });
 
-  // Manajemen User
+  // Manajemen User: hanya Admin dan Operator Sekolah. Lingkup
+  // sekolah dan larangan menyentuh akun Admin ditegakkan lagi di
+  // controller (UserManagement), bukan hanya middleware ini.
   Route::controller(UserManagement::class)
     ->prefix('user')
     ->name('user.')
+    ->middleware('role:Admin|Operator Sekolah')
     ->group(function () {
       Route::get('/laravel', 'UserManagement')->name('index');
       Route::post('/reset-password/{id}', 'resetPassword')->name('reset-password');
     });
 
-  Route::resource('/user-list', UserManagement::class);
+  Route::resource('/user-list', UserManagement::class)
+    ->middleware('role:Admin|Operator Sekolah');
 });
 
 

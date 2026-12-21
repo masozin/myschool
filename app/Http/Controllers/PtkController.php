@@ -204,7 +204,7 @@ class PtkController extends Controller
       'jabatan'       => [
         'required',
         'string',
-        'max:100',
+        Rule::in(Ptk::JABATAN_SAH),
         function ($attribute, $value, $fail) use ($sekolahId, $namaSekolah) {
           // Kepala Sekolah maksimal 1 per sekolah, dihitung gabungan
           // jabatan utama + peran tambahan + role akun orang lain.
@@ -261,13 +261,17 @@ class PtkController extends Controller
 
     $peranTambahan = $this->bersihkanPeranTambahan($validated['peran_tambahan'] ?? [], $validated['jabatan']);
 
-    // Pengaman pemberi peran: pada PTK baru semua peran tambahan
-    // dihitung sebagai penambahan, dan aktor non-Admin tidak boleh
-    // menambahkan peran Operator Sekolah / Kepala Sekolah / Admin.
-    $terlarang = $this->penambahanPeranTerlarang($peranTambahan, []);
+    // Pengaman pemberi peran: pada PTK baru jabatan utama dan semua
+    // peran tambahan dihitung sebagai penambahan. Aktor non-Admin
+    // tidak boleh memberikan jabatan/peran Operator Sekolah, Kepala
+    // Sekolah, atau Admin kepada siapa pun, termasuk dirinya.
+    $terlarang = $this->penambahanPeranTerlarang(
+      array_merge([$validated['jabatan']], $peranTambahan),
+      []
+    );
     if ($terlarang) {
       return response()->json([
-        'message' => 'Akses ditolak. Hanya Admin yang dapat memberikan peran tambahan: ' . implode(', ', $terlarang) . '.'
+        'message' => 'Akses ditolak. Hanya Admin yang dapat memberikan jabatan/peran: ' . implode(', ', $terlarang) . '.'
       ], 403);
     }
 
@@ -332,7 +336,15 @@ class PtkController extends Controller
       'jabatan'       => [
         'required',
         'string',
-        'max:100',
+        function ($attribute, $value, $fail) use ($ptk) {
+          // Jabatan harus dari daftar sah. Nilai lama yang sama
+          // persis tetap boleh disimpan agar data lama di luar
+          // daftar tidak mengunci edit biasa; menggantinya hanya
+          // boleh ke jabatan sah.
+          if (!in_array($value, Ptk::JABATAN_SAH, true) && $value !== $ptk->jabatan) {
+            $fail('Jabatan tidak dikenal. Pilih jabatan dari daftar yang tersedia.');
+          }
+        },
         function ($attribute, $value, $fail) use ($sekolahId, $id, $namaSekolah) {
           // Kepala Sekolah maksimal 1 per sekolah, dihitung gabungan
           // jabatan utama + peran tambahan + role akun orang lain.
@@ -390,14 +402,33 @@ class PtkController extends Controller
     $peranTambahan = $this->bersihkanPeranTambahan($request->input('peran_tambahan', []), $validated['jabatan']);
     $validated['peran_tambahan'] = $peranTambahan ?: null;
 
-    // Pengaman pemberi peran: hanya PENAMBAHAN peran terlarang yang
-    // ditolak bagi aktor non-Admin; peran lama yang sudah terpasang
-    // boleh tetap dipertahankan lewat edit biasa.
-    $terlarang = $this->penambahanPeranTerlarang($peranTambahan, $peranLama);
-    if ($terlarang) {
-      return response()->json([
-        'message' => 'Akses ditolak. Hanya Admin yang dapat memberikan peran tambahan: ' . implode(', ', $terlarang) . '.'
-      ], 403);
+    // Pengaman pemberi peran bagi aktor non-Admin:
+    // - tidak boleh menaikkan jabatan menjadi berkuasa (Kepala
+    //   Sekolah / Operator Sekolah / Admin);
+    // - tidak boleh mengubah jabatan PTK yang sudah berkuasa;
+    // - tidak boleh menambah ATAU mencabut peran tambahan berkuasa.
+    // Mempertahankan jabatan/peran lama yang sama tetap boleh, agar
+    // edit data biasa (nama, alamat, dst.) tidak ikut terkunci.
+    if (!Auth::user()->hasRole('Admin')) {
+      $jabatanBerubah = $validated['jabatan'] !== $jabatanLama;
+      if ($jabatanBerubah
+        && (in_array($validated['jabatan'], Ptk::JABATAN_BERKUASA, true)
+          || in_array($jabatanLama, Ptk::JABATAN_BERKUASA, true))) {
+        return response()->json([
+          'message' => 'Akses ditolak. Hanya Admin yang dapat memberikan atau mengubah jabatan Kepala Sekolah dan Operator Sekolah.'
+        ], 403);
+      }
+
+      $peranBerkuasaBerubah = array_merge(
+        array_diff($peranTambahan, $peranLama),
+        array_diff($peranLama, $peranTambahan)
+      );
+      $terlarang = array_values(array_intersect($peranBerkuasaBerubah, Ptk::JABATAN_BERKUASA));
+      if ($terlarang) {
+        return response()->json([
+          'message' => 'Akses ditolak. Hanya Admin yang dapat memberikan atau mencabut peran: ' . implode(', ', $terlarang) . '.'
+        ], 403);
+      }
     }
 
     // Foto & hapus_photo ditangani manual di bawah, bukan mass-update.
@@ -475,9 +506,11 @@ class PtkController extends Controller
       // Catatan: Sesuaikan pengecekan role di bawah ini dengan struktur aplikasi Anda
       $isAdmin = $currentUser->hasRole('Admin');
 
-      if (strcasecmp($ptk->jabatan, 'Operator Sekolah') === 0 && !$isAdmin) {
+      $berkuasa = in_array($ptk->jabatan, Ptk::JABATAN_BERKUASA, true)
+        || ($ptk->user && $ptk->user->hasRole('Admin'));
+      if ($berkuasa && !$isAdmin) {
         return response()->json([
-          'message' => 'Akses ditolak. Hanya Admin yang diizinkan menghapus data Operator Sekolah.'
+          'message' => 'Akses ditolak. Hanya Admin yang diizinkan menghapus data Admin, Kepala Sekolah, dan Operator Sekolah.'
         ], 403);
       }
 
@@ -510,6 +543,19 @@ class PtkController extends Controller
   {
     // 1. Ambil data sekolah
     $ptk = Ptk::findOrFail($id);
+
+    // Akun untuk jabatan/peran berkuasa hanya dibuat Admin, karena
+    // kata sandi awalnya ditampilkan ke pembuat akun.
+    $peranBerkuasa = array_intersect(
+      array_merge([(string) $ptk->jabatan], $ptk->peran_tambahan ?? []),
+      Ptk::JABATAN_BERKUASA
+    );
+    if ($peranBerkuasa && !Auth::user()->hasRole('Admin')) {
+      return response()->json([
+        'status' => 'error',
+        'message' => 'Akses ditolak. Akun Kepala Sekolah dan Operator Sekolah hanya dibuat Admin.',
+      ], 403);
+    }
 
     // 2. Cek apakah PTK sudah punya akun user_id
     if ($ptk->user_id) {

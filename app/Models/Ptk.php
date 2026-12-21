@@ -57,9 +57,24 @@ class Ptk extends Model
   ];
 
   /**
+   * Jabatan utama yang sah. Di luar daftar ini ditolak server pada
+   * simpan/ubah PTK. Sama dengan peran terkelola: 'Admin' bukan
+   * jabatan PTK dan tidak pernah diberikan lewat data PTK.
+   */
+  public const JABATAN_SAH = self::PERAN_TERKELOLA;
+
+  /**
+   * Jabatan/peran berkuasa: hanya Admin yang boleh memberikan,
+   * mengubah, atau mencabutnya (audit keamanan 2026-12-21).
+   */
+  public const JABATAN_BERKUASA = ['Admin', 'Kepala Sekolah', 'Operator Sekolah'];
+
+  /**
    * Semua peran akses milik PTK ini: jabatan utama ditambah peran
-   * tambahan, tanpa duplikat dan tanpa nilai kosong. Inilah daftar
-   * yang diterapkan sebagai role Spatie pada akun user-nya.
+   * tambahan, tanpa duplikat dan tanpa nilai kosong. Hanya peran
+   * terkelola yang lolos — teks jabatan bebas (mis. 'Admin' dari
+   * data lama atau kiriman sinkron) tidak pernah menjadi role.
+   * Inilah daftar yang diterapkan sebagai role Spatie akunnya.
    */
   public function semuaPeran(): array
   {
@@ -70,7 +85,10 @@ class Ptk extends Model
 
     $peran = array_map(fn($nama) => trim((string) $nama), $peran);
 
-    return array_values(array_unique(array_filter($peran, fn($nama) => $nama !== '')));
+    return array_values(array_unique(array_filter(
+      $peran,
+      fn($nama) => in_array($nama, self::PERAN_TERKELOLA, true)
+    )));
   }
 
   /** Kode singkat guru: kolom kode bila diisi, selain itu inisial nama. */

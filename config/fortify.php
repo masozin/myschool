@@ -144,7 +144,11 @@ return [
     */
 
     'features' => [
-        Features::registration(),
+        // Pendaftaran akun mandiri DIMATIKAN (audit keamanan 2026-12-21):
+        // POST /register tidak boleh membuat akun. Halaman Registrasi
+        // Sekolah via WhatsApp tetap dilayani rute GET /register sendiri
+        // di routes/web.php. Akun hanya dibuat Admin/Operator lewat PTK.
+        // Features::registration(),
         Features::resetPasswords(),
         // Features::emailVerification(),
         Features::updateProfileInformation(),

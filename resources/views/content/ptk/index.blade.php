@@ -499,7 +499,7 @@
 
           Swal.fire({
             title: 'Reset Password?',
-            html: `Password untuk <b>${nama}</b> akan dikembalikan ke default.`,
+            html: `Password untuk <b>${nama}</b> akan diganti kata sandi acak baru yang ditampilkan sekali.`,
             icon: 'warning',
             showCancelButton: true,
             confirmButtonText: 'Ya, Reset!',

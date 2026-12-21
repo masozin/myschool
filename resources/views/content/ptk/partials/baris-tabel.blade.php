@@ -70,13 +70,13 @@
                       data-tanggal="{{ $ptk->tanggal_keluar ? \Illuminate\Support\Carbon::parse($ptk->tanggal_keluar)->format('Y-m-d') : '' }}">
                       <i class="icon-base ri ri-user-follow-line icon-22px me-2"></i>Ubah Status
                     </button>
-                    @if ($ptk->user_id && ($isAdmin || $ptk->jabatan !== 'Operator Sekolah'))
+                    @if ($ptk->user_id && ($isAdmin || !in_array($ptk->jabatan, ['Admin', 'Kepala Sekolah', 'Operator Sekolah'], true)))
                       <a href="javascript:;" class="dropdown-item reset-password" data-id="{{ $ptk->id }}"
                         data-name="{{ $ptk->nama_ptk }}">
                         <i class="icon-base ri ri-lock-password-line me-2"></i> Reset Password
                       </a>
                     @endif
-                    @if (!$ptk->user_id)
+                    @if (!$ptk->user_id && ($isAdmin || !in_array($ptk->jabatan, ['Admin', 'Kepala Sekolah', 'Operator Sekolah'], true)))
                       <button class="dropdown-item generate-akun" data-id="{{ $ptk->id }}" data-name="{{ $ptk->nama_ptk }}">
                         <i class="icon-base ri ri-user-add-line icon-22px me-2"></i>Generate Akun
                       </button>

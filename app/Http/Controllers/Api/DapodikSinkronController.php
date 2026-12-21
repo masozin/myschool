@@ -361,7 +361,7 @@ class DapodikSinkronController extends Controller
           'tempat_lahir'  => $data['tempat_lahir'] ?? null,
           'tanggal_lahir' => $data['tanggal_lahir'] ?? null,
           'jenis_kelamin' => $jk,
-          'jabatan'       => trim((string) ($data['jabatan'] ?? '')) ?: 'Guru',
+          'jabatan'       => $this->jabatanDariDapodik($data['jabatan'] ?? null),
           'sekolah_id'    => $sekolahId,
         ], fn ($v) => $v !== null && $v !== ''));
         return $baris + ['status' => 'ok', 'pesan' => 'PTK baru dibuat: ' . $ptk->nama_ptk . '. Atur jabatan/akunnya di modul PTK bila perlu.'];
@@ -522,7 +522,7 @@ class DapodikSinkronController extends Controller
             'tempat_lahir'  => $this->ambil($g, ['tempat_lahir']),
             'tanggal_lahir' => $this->tanggalPd($this->ambil($g, ['tanggal_lahir'])),
             'jenis_kelamin' => $this->ambil($g, ['jenis_kelamin']),
-            'jabatan'       => $this->ambil($g, ['jabatan', 'jenis_ptk']) ?: 'Guru',
+            'jabatan'       => $this->jabatanDariDapodik($this->ambil($g, ['jabatan', 'jenis_ptk'])),
           ],
         ];
       }
@@ -1192,6 +1192,20 @@ class DapodikSinkronController extends Controller
     }
 
     return 't' . $tingkat . ':' . implode('', $sisa);
+  }
+
+  /**
+   * Jabatan PTK dari kiriman sinkron dibatasi daftar sah. Nilai di
+   * luar daftar — termasuk 'Admin' — menjadi 'Guru', agar token
+   * agen sekolah tidak bisa menaikkan jabatan siapa pun menjadi
+   * Admin. Akun login tidak dibuat sinkron; peran baru berlaku
+   * sesudah Generate Akun yang dijaga kewenangannya.
+   */
+  private function jabatanDariDapodik($jabatan): string
+  {
+    $jabatan = trim((string) ($jabatan ?? ''));
+
+    return in_array($jabatan, Ptk::JABATAN_SAH, true) ? $jabatan : 'Guru';
   }
 
   private function ambil(array $row, array $kunciList): ?string
