@@ -223,7 +223,7 @@
               }
             });
           } else if (res.status === 422) {
-            const list = Object.values(data.errors).map(e => `<li>${e[0]}</li>`).join('');
+            const list = Object.values(data.errors).map(e => `<li>${escHtml(e[0])}</li>`).join('');
             Swal.fire({
               icon: 'error',
               title: 'Gagal Validasi',

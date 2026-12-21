@@ -540,7 +540,7 @@
             $(modalEl).modal('hide');
             segarkanTabelSekolah();
           } else if (res.status === 422) {
-            const errorList = Object.values(data.errors).map(e => `<li>${e[0]}</li>`).join('');
+            const errorList = Object.values(data.errors).map(e => `<li>${escHtml(e[0])}</li>`).join('');
             Object.entries(data.errors).forEach(([key, msgs]) => {
               if (fv.fields[key]) {
                 const firstValidator = Object.keys(fv.fields[key].validators)[0];
@@ -715,7 +715,7 @@
           } = generateBtn.dataset;
           const result = await Swal.fire({
             title: 'Generate Akun',
-            html: `Apakah anda akan membuatkan akun untuk sekolah <b>${nama}</b>?`,
+            html: `Apakah anda akan membuatkan akun untuk sekolah <b>${escHtml(nama)}</b>?`,
             icon: 'question',
             showCancelButton: true,
             confirmButtonText: 'Ya, buat akun',
@@ -743,7 +743,7 @@
                 }
                 return res.json();
               } catch (err) {
-                Swal.showValidationMessage(`Request failed: ${err}`);
+                Swal.showValidationMessage(`Request failed: ${escHtml(err.message || err)}`);
               }
             }
           });
@@ -752,10 +752,10 @@
             Swal.fire({
               icon: 'success',
               title: 'Berhasil!',
-              html: `<p>${result.value.message}</p>
+              html: `<p>${escHtml(result.value.message)}</p>
                  <div class="text-center bg-white p-3 rounded border">
-                   <p class="mb-1">Username: <code>${d.username}</code></p>
-                   <p class="mb-0">Password: <code>${d.password}</code></p>
+                   <p class="mb-1">Username: <code>${escHtml(d.username)}</code></p>
+                   <p class="mb-0">Password: <code>${escHtml(d.password)}</code></p>
                  </div>
                  <small class="text-muted mt-2 d-block">Silakan berikan akun ini kepada operator sekolah.</small>`,
               customClass: {
@@ -775,7 +775,7 @@
           } = resetBtn.dataset;
           const result = await Swal.fire({
             title: 'Reset Password?',
-            html: `Password untuk <b>${nama}</b> akan diganti kata sandi acak baru yang ditampilkan sekali.`,
+            html: `Password untuk <b>${escHtml(nama)}</b> akan diganti kata sandi acak baru yang ditampilkan sekali.`,
             icon: 'warning',
             showCancelButton: true,
             confirmButtonText: 'Ya, Reset!',
@@ -802,7 +802,7 @@
                 }
                 return res.json();
               } catch (err) {
-                Swal.showValidationMessage(`Gagal: ${err.message}`);
+                Swal.showValidationMessage(`Gagal: ${escHtml(err.message)}`);
               }
             }
           });
@@ -811,7 +811,7 @@
             Swal.fire({
               icon: 'success',
               title: 'Berhasil',
-              html: `${res.message}<br>Password baru: <code>${res.data.password}</code>`,
+              html: `${escHtml(res.message)}<br>Password baru: <code>${escHtml(res.data.password)}</code>`,
               customClass: {
                 confirmButton: 'btn btn-primary'
               }

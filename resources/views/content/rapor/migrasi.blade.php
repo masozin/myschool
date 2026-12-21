@@ -104,6 +104,29 @@
     </div>
   </div>
 
+  <div class="card mb-4">
+    <div class="card-header">
+      <h5 class="card-title mb-0">Sekolah Tujuan Migrasi</h5>
+    </div>
+    <div class="card-body">
+      @if (count($daftarSekolah) > 1)
+        <form method="GET" action="{{ route('rapor.migrasi') }}" class="d-flex gap-2">
+          <select name="sekolah_id" class="form-select">
+            <option value="">— Pilih sekolah tujuan —</option>
+            @foreach ($daftarSekolah as $sk)
+              <option value="{{ $sk['id'] }}" @if ($sekolahTujuan && $sk['id'] === $sekolahTujuan->id) selected @endif>{{ $sk['nama'] }}</option>
+            @endforeach
+          </select>
+          <button type="submit" class="btn btn-outline-primary">Pilih</button>
+        </form>
+        <p class="text-muted mt-2 mb-0">Hasil migrasi hanya masuk ke sekolah tujuan ini. Siswa berkas sumber yang tidak pernah terdaftar di sekolah tujuan dilewati dan dilaporkan di pratinjau.</p>
+      @endif
+      @if (count($daftarSekolah) <= 1)
+        <p class="mb-0">Hasil migrasi masuk ke <strong>{{ $sekolahTujuan?->detailTerbaru?->nama_sekolah ?? 'sekolah Anda' }}</strong>. Siswa berkas sumber yang tidak pernah terdaftar di sekolah ini dilewati dan dilaporkan di pratinjau.</p>
+      @endif
+    </div>
+  </div>
+
   <div class="card">
     <div class="card-header">
       <h5 class="card-title mb-0">Unggah Berkas eRapor</h5>

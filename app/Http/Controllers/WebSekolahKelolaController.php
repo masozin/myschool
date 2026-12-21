@@ -93,21 +93,24 @@ class WebSekolahKelolaController extends Controller
 
     $web = WebSekolah::firstOrNew(['sekolah_id' => $sekolah->id]);
 
+    $heroLama = $web->foto_hero;
     if ($request->boolean('hapus_foto_hero') && $web->foto_hero) {
-      Storage::disk('public')->delete($web->foto_hero);
       $data['foto_hero'] = null;
     }
 
     if ($request->hasFile('foto_hero')) {
-      if ($web->foto_hero) {
-        Storage::disk('public')->delete($web->foto_hero);
-      }
-      $data['foto_hero'] = KompresGambar::simpan($request->file('foto_hero'), "web-sekolah/{$sekolah->id}", 1920, 82, 'webp');
+      // Yang baru disimpan dulu; penolakan gambar rusak
+      // meninggalkan foto hero lama utuh.
+      $data['foto_hero'] = KompresGambar::simpan($request->file('foto_hero'), "web-sekolah/{$sekolah->id}", 1920, 82, 'webp', 'foto_hero');
     }
 
     $web->fill($data);
     $web->sekolah_id = $sekolah->id;
     $web->save();
+
+    if ($heroLama && $heroLama !== $web->foto_hero) {
+      Storage::disk('public')->delete($heroLama);
+    }
 
     return redirect()->route('web-sekolah.kelola.pengaturan')
       ->with('success', 'Pengaturan web sekolah berhasil disimpan. Web Anda: ' . url('/sekolah/' . $web->slug));
@@ -157,7 +160,7 @@ class WebSekolahKelolaController extends Controller
     $data['diterbitkan_pada'] = $data['status'] === WebBerita::STATUS_TERBIT ? now() : null;
 
     if ($request->hasFile('foto')) {
-      $data['foto'] = KompresGambar::simpan($request->file('foto'), "web-sekolah/{$sekolah->id}/berita", 1600, 82, 'webp');
+      $data['foto'] = KompresGambar::simpan($request->file('foto'), "web-sekolah/{$sekolah->id}/berita", 1600, 82, 'webp', 'foto');
     }
 
     WebBerita::create($data);
@@ -190,14 +193,16 @@ class WebSekolahKelolaController extends Controller
       $data['diterbitkan_pada'] = null;
     }
 
+    $fotoLama = $berita->foto;
     if ($request->hasFile('foto')) {
-      if ($berita->foto) {
-        Storage::disk('public')->delete($berita->foto);
-      }
-      $data['foto'] = KompresGambar::simpan($request->file('foto'), "web-sekolah/{$sekolah->id}/berita", 1600, 82, 'webp');
+      $data['foto'] = KompresGambar::simpan($request->file('foto'), "web-sekolah/{$sekolah->id}/berita", 1600, 82, 'webp', 'foto');
     }
 
     $berita->update($data);
+
+    if ($fotoLama && $fotoLama !== $berita->foto) {
+      Storage::disk('public')->delete($fotoLama);
+    }
 
     return redirect()->route('web-sekolah.kelola.berita.index')
       ->with('success', 'Berita berhasil diperbarui.');
@@ -305,25 +310,39 @@ class WebSekolahKelolaController extends Controller
     // Album tujuan: nama baru yang diisi menang atas pilihan dropdown;
     // kosong keduanya berarti foto tanpa album ("Foto Lainnya").
     $kegiatanId = null;
+    $kegiatanBaru = null;
     if ($request->filled('kegiatan_baru')) {
-      $kegiatanId = $sekolah->webGaleriKegiatan()->create([
+      $kegiatanBaru = $sekolah->webGaleriKegiatan()->create([
         'nama' => $request->kegiatan_baru,
-      ])->id;
+      ]);
+      $kegiatanId = $kegiatanBaru->id;
     } elseif ($request->filled('kegiatan_id')) {
       $kegiatanId = (int) $request->kegiatan_id;
     }
 
     $urutan = (int) ($sekolah->webGaleri()->max('urutan') ?? 0);
 
-    foreach ($request->file('foto') as $file) {
-      $path = KompresGambar::simpan($file, "web-sekolah/{$sekolah->id}/galeri", 1600, 82, 'webp');
-      WebGaleri::create([
-        'sekolah_id' => $sekolah->id,
-        'kegiatan_id' => $kegiatanId,
-        'judul' => $request->judul,
-        'foto' => $path,
-        'urutan' => ++$urutan,
-      ]);
+    // Satu foto ditolak (tidak bisa diproses server) =
+    // seluruh kiriman batal, tidak ada unggahan sebagian.
+    $tersimpan = [];
+    try {
+      foreach ($request->file('foto') as $file) {
+        $path = KompresGambar::simpan($file, "web-sekolah/{$sekolah->id}/galeri", 1600, 82, 'webp', 'foto');
+        $tersimpan[] = WebGaleri::create([
+          'sekolah_id' => $sekolah->id,
+          'kegiatan_id' => $kegiatanId,
+          'judul' => $request->judul,
+          'foto' => $path,
+          'urutan' => ++$urutan,
+        ]);
+      }
+    } catch (\Illuminate\Validation\ValidationException $e) {
+      foreach ($tersimpan as $galeri) {
+        Storage::disk('public')->delete($galeri->foto);
+        $galeri->delete();
+      }
+      $kegiatanBaru?->delete();
+      throw $e;
     }
 
     if ($kegiatanId) {
@@ -387,14 +406,26 @@ class WebSekolahKelolaController extends Controller
 
     if ($request->hasFile('foto')) {
       $urutan = (int) ($sekolah->webGaleri()->max('urutan') ?? 0);
-      foreach ($request->file('foto') as $file) {
-        WebGaleri::create([
-          'sekolah_id' => $sekolah->id,
-          'kegiatan_id' => $kegiatan->id,
-          'judul' => $data['judul'] ?? null,
-          'foto' => KompresGambar::simpan($file, "web-sekolah/{$sekolah->id}/galeri", 1600, 82, 'webp'),
-          'urutan' => ++$urutan,
-        ]);
+      // Satu foto ditolak = album baru ikut dibatalkan,
+      // tidak ada unggahan sebagian.
+      $tersimpan = [];
+      try {
+        foreach ($request->file('foto') as $file) {
+          $tersimpan[] = WebGaleri::create([
+            'sekolah_id' => $sekolah->id,
+            'kegiatan_id' => $kegiatan->id,
+            'judul' => $data['judul'] ?? null,
+            'foto' => KompresGambar::simpan($file, "web-sekolah/{$sekolah->id}/galeri", 1600, 82, 'webp', 'foto'),
+            'urutan' => ++$urutan,
+          ]);
+        }
+      } catch (\Illuminate\Validation\ValidationException $e) {
+        foreach ($tersimpan as $galeri) {
+          Storage::disk('public')->delete($galeri->foto);
+          $galeri->delete();
+        }
+        $kegiatan->delete();
+        throw $e;
       }
     }
 
@@ -452,8 +483,12 @@ class WebSekolahKelolaController extends Controller
   }
 
   // ── Dokumen Publik ────────────────────────────────────────────────
-  // Sertifikat akreditasi, KOSP, RKT, RKJM, RKAS, dll. Berkas di disk
-  // public, dialirkan ke publik lewat WebSekolahController (lihat/unduh).
+  // Sertifikat akreditasi, KOSP, RKT, RKJM, RKAS, dll. Berkas BARU
+  // disimpan di disk privat (local) dan hanya dialirkan lewat
+  // WebSekolahController (lihat/unduh, berpenjaga is_tampil +
+  // web tampil publik) — semua tautan tampilan memang lewat rute
+  // itu. Berkas lama yang masih di disk public tetap terbaca
+  // lewat jalur cadangan di WebSekolahController sampai diganti.
 
   public function dokumenIndex()
   {
@@ -480,7 +515,9 @@ class WebSekolahKelolaController extends Controller
     ]);
 
     $file = $request->file('berkas');
-    $path = $file->store("web-sekolah/{$sekolah->id}/dokumen", 'public');
+    // Nama acak + ekstensi tebakan MIME isi berkas (store()),
+    // di disk privat.
+    $path = $file->store("web-sekolah/{$sekolah->id}/dokumen", 'local');
 
     WebDokumen::create([
       'sekolah_id' => $sekolah->id,
@@ -517,16 +554,23 @@ class WebSekolahKelolaController extends Controller
     $dokumen->keterangan = $data['keterangan'] ?? null;
     $dokumen->is_tampil = $request->boolean('is_tampil');
 
-    // Ganti berkas hanya bila ada unggahan baru; berkas lama dihapus.
+    // Ganti berkas hanya bila ada unggahan baru; yang baru
+    // disimpan dulu (disk privat), berkas lama (di disk mana
+    // pun ia berada) baru dihapus sesudah tersimpan.
+    $berkasLama = $dokumen->berkas;
     if ($request->hasFile('berkas')) {
-      Storage::disk('public')->delete($dokumen->berkas);
       $file = $request->file('berkas');
-      $dokumen->berkas = $file->store("web-sekolah/{$sekolah->id}/dokumen", 'public');
+      $dokumen->berkas = $file->store("web-sekolah/{$sekolah->id}/dokumen", 'local');
       $dokumen->nama_berkas = $file->getClientOriginalName();
       $dokumen->ukuran = $file->getSize();
     }
 
     $dokumen->save();
+
+    if ($berkasLama && $berkasLama !== $dokumen->berkas) {
+      Storage::disk('local')->delete($berkasLama);
+      Storage::disk('public')->delete($berkasLama);
+    }
 
     return redirect()->route('web-sekolah.kelola.dokumen.index')
       ->with('success', 'Dokumen berhasil diperbarui.');
@@ -537,6 +581,7 @@ class WebSekolahKelolaController extends Controller
     $sekolah = $this->sekolahSaya();
     abort_if($dokumen->sekolah_id !== $sekolah->id, 404);
 
+    Storage::disk('local')->delete($dokumen->berkas);
     Storage::disk('public')->delete($dokumen->berkas);
     $dokumen->delete();
 

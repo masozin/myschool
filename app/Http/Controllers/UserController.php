@@ -103,12 +103,15 @@ class UserController extends Controller
       'photo' => 'required|image|mimes:jpeg,png,jpg,webp|max:10240',
     ]);
 
-    if ($ptk->photo && Storage::disk('public')->exists($ptk->photo)) {
-      Storage::disk('public')->delete($ptk->photo);
-    }
+    // Simpan yang baru dulu; foto lama dihapus sesudah yang
+    // baru lolos encode ulang server.
+    $fotoLama = $ptk->photo;
     $ptk->update([
-      'photo' => KompresGambar::simpan($request->file('photo'), 'ptk_photos', 1200),
+      'photo' => KompresGambar::simpan($request->file('photo'), 'ptk_photos', 1200, 82, 'jpg', 'photo'),
     ]);
+    if ($fotoLama && $fotoLama !== $ptk->photo && Storage::disk('public')->exists($fotoLama)) {
+      Storage::disk('public')->delete($fotoLama);
+    }
 
     return response()->json([
       'success' => true,

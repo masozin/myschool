@@ -563,7 +563,7 @@
           renderKalenderBesar();
         } catch (err) {
           tbody.innerHTML = `<tr><td colspan="10" class="text-center py-4 text-danger">
-            <i class="ri ri-error-warning-line me-1"></i> ${err.message}</td></tr>`;
+            <i class="ri ri-error-warning-line me-1"></i> ${escapeHtml(err.message)}</td></tr>`;
         }
       }
 
@@ -605,8 +605,8 @@
           const n = dataTp.filter(r => r.jenis === jenis).length;
           const aktif = q === jenis.toLowerCase();
           return `<button type="button" class="btn btn-sm ${aktif ? 'btn-primary' : 'btn-outline-secondary'} btn-legenda-jenis"
-            data-jenis="${jenis}">
-            <span class="badge bg-label-${warnaJenis(jenis)} me-1">&nbsp;</span>${jenis}
+            data-jenis="${escapeHtml(jenis)}">
+            <span class="badge bg-label-${warnaJenis(jenis)} me-1">&nbsp;</span>${escapeHtml(jenis)}
             <span class="badge ${aktif ? 'bg-white text-primary' : 'bg-label-secondary'} ms-1">${n}</span>
           </button>`;
         }).join('');
@@ -711,7 +711,7 @@
       }
 
       function baseRowHtml(row, nomor) {
-        const badgeJenis = `<span class="badge bg-label-${warnaJenis(row.jenis)}">${row.jenis}</span>`;
+        const badgeJenis = `<span class="badge bg-label-${warnaJenis(row.jenis)}">${escapeHtml(row.jenis)}</span>`;
         const badgeLibur = row.is_libur ?
           '<span class="badge bg-label-danger">Ya</span>' :
           '<span class="badge bg-label-secondary">Tidak</span>';
@@ -763,8 +763,8 @@
           <tr data-id="${id}" data-editing="true">
             <td></td>
             <td class="text-center">${nomor}</td>
-            <td><input type="text" class="form-control form-control-sm inp-mulai flatpickr-date" value="${tglMulai}" ${minAttr} ${maxAttr} placeholder="DD/MM/YYYY"></td>
-            <td><input type="text" class="form-control form-control-sm inp-selesai flatpickr-date" value="${tglSelesai}" ${minAttr} ${maxAttr} placeholder="Opsional"></td>
+            <td><input type="text" class="form-control form-control-sm inp-mulai flatpickr-date" value="${escapeHtml(tglMulai)}" ${minAttr} ${maxAttr} placeholder="DD/MM/YYYY"></td>
+            <td><input type="text" class="form-control form-control-sm inp-selesai flatpickr-date" value="${escapeHtml(tglSelesai)}" ${minAttr} ${maxAttr} placeholder="Opsional"></td>
             <td>
               <select class="form-select form-select-sm inp-jenis">
                 ${optionsJenis(row?.jenis)}
@@ -777,7 +777,7 @@
                 <input class="form-check-input inp-libur" type="checkbox" role="switch" ${row?.is_libur ? 'checked' : ''}>
               </div>
             </td>
-            <td><input type="text" class="form-control form-control-sm inp-kegiatan" value="${row?.kegiatan ?? ''}" placeholder="Kegiatan (opsional)"></td>
+            <td><input type="text" class="form-control form-control-sm inp-kegiatan" value="${escapeHtml(row?.kegiatan ?? '')}" placeholder="Kegiatan (opsional)"></td>
             <td>
               <div class="d-flex justify-content-center gap-2">
                 <button class="btn btn-icon btn-text-success btn-sm rounded-pill btn-simpan-row" title="Simpan"><i class="ri ri-check-line icon-22px"></i></button>
@@ -988,7 +988,7 @@
                 if (!res.ok) throw new Error(data.message || 'Gagal menghapus data');
                 return data;
               } catch (err) {
-                Swal.showValidationMessage(err.message);
+                Swal.showValidationMessage(escapeHtml(err.message));
               }
             },
             allowOutsideClick: () => !Swal.isLoading()
@@ -1083,7 +1083,7 @@
             editingRowId = null;
             await loadTabelKalender();
           } else if (response.status === 422) {
-            const items = Object.values(res.errors).map(e => `<li>${e[0]}</li>`).join('');
+            const items = Object.values(res.errors).map(e => `<li>${escapeHtml(e[0])}</li>`).join('');
             Swal.fire({
               icon: 'error',
               title: 'Gagal Validasi',
@@ -1172,7 +1172,7 @@
               <div class="small fw-semibold ${r.is_libur ? 'text-danger' : ''}">${escapeHtml(r.kegiatan || r.jenis)}</div>
               <div class="small text-muted">${rentangTeks}${r.is_libur ? ' • Libur' : ''}</div>
               <div class="mt-1">
-                <span class="badge bg-label-${warnaJenis(r.jenis)}">${r.jenis}</span>
+                <span class="badge bg-label-${warnaJenis(r.jenis)}">${escapeHtml(r.jenis)}</span>
                 ${badgeCakupan(r)}
               </div>
             </div>
@@ -1265,7 +1265,7 @@
           <div class="d-flex justify-content-between align-items-start border-bottom py-2 text-start">
             <div>
               <div class="fw-semibold">
-                <span class="badge bg-label-${warnaJenis(r.jenis)} me-1">${r.jenis}</span>
+                <span class="badge bg-label-${warnaJenis(r.jenis)} me-1">${escapeHtml(r.jenis)}</span>
                 ${badgeCakupan(r)}
               </div>
               <small class="text-muted">Semester ${r.jenis_semester ?? '-'} ${r.is_libur ? '• Libur' : ''}</small>
@@ -1504,9 +1504,9 @@
 
           window.bootstrap?.Modal?.getInstance(modalImport)?.hide();
 
-          let html = `<p>${res.message}</p>`;
+          let html = `<p>${escapeHtml(res.message)}</p>`;
           if (res.errors && res.errors.length) {
-            html += '<ul style="text-align:left">' + res.errors.map(e => `<li>${e}</li>`).join('') + '</ul>';
+            html += '<ul style="text-align:left">' + res.errors.map(e => `<li>${escapeHtml(e)}</li>`).join('') + '</ul>';
           }
           await Swal.fire({
             icon: res.errors && res.errors.length ? 'warning' : 'success',

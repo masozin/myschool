@@ -148,8 +148,8 @@
     </div>
   </div>
 
-  <script type="application/json" id="data-pintu-agama">{!! json_encode($pilihanAgama) !!}</script>
-  <script type="application/json" id="data-pintu-seni">{!! json_encode($pilihanSeni) !!}</script>
+  <script type="application/json" id="data-pintu-agama">@json($pilihanAgama)</script>
+  <script type="application/json" id="data-pintu-seni">@json($pilihanSeni)</script>
   <script>
     // Pintu masuk mapel bercabang (perintah pemilik 2026-12-09):
     // agama umum berkelas campuran memilih agama yang akan

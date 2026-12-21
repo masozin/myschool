@@ -577,7 +577,16 @@ class PoinSiswaController extends Controller
       return [null, null, '"' . $namaAsli . '" tidak terbaca. Unggah lagi berkasnya.'];
     }
 
-    return [$isi, strtolower($file->getClientOriginalExtension()) ?: 'jpg', null];
+    // Ekstensi dari MIME isi berkas, bukan nama kiriman.
+    $ekstensi = [
+      'image/jpeg' => 'jpg',
+      'image/png' => 'png',
+    ][(string) $file->getMimeType()] ?? null;
+    if ($ekstensi === null) {
+      return [null, null, '"' . $namaAsli . '" harus foto JPG atau PNG.'];
+    }
+
+    return [$isi, $ekstensi, null];
   }
 
   /** Simpan foto bukti ke disk privat, kembalikan path-nya. */
@@ -864,7 +873,7 @@ class PoinSiswaController extends Controller
     return Storage::disk('local')->response(
       $catatan->bukti_path,
       $catatan->bukti_nama ?? 'bukti-poin.jpg'
-    );
+    )->header('X-Content-Type-Options', 'nosniff');
   }
 
   /** Halaman pengaturan jenis poin dan batas tindak lanjut. */

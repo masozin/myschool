@@ -424,7 +424,7 @@
           const konfirm = await Swal.fire({
             icon: 'warning',
             title: 'Hapus Mata Pelajaran?',
-            html: `Mata pelajaran <strong>${nama}</strong> akan dihapus permanen.<br>
+            html: `Mata pelajaran <strong>${escHtml(nama)}</strong> akan dihapus permanen.<br>
                    <small class="text-muted">Data nilai SKHU yang sudah ada akan ikut terhapus.</small>`,
             showCancelButton: true,
             confirmButtonText: 'Ya, Hapus',
@@ -517,8 +517,8 @@
         const konfirm = await Swal.fire({
           icon: 'question',
           title: 'Salin Mapel?',
-          html: `Semua mapel pokok <strong>${jenjang}</strong> dari <strong>${dariTahun}</strong>
-                 akan disalin ke <strong>${keTahun}</strong>.`,
+          html: `Semua mapel pokok <strong>${escHtml(jenjang)}</strong> dari <strong>${escHtml(dariTahun)}</strong>
+                 akan disalin ke <strong>${escHtml(keTahun)}</strong>.`,
           showCancelButton: true,
           confirmButtonText: 'Ya, Salin',
           cancelButtonText: 'Batal',

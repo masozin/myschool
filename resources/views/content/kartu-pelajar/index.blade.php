@@ -199,26 +199,21 @@
         const initials = getInitials(s.nama_siswa);
         const color = avatarColor(s.nama_siswa);
         const foto = s.photo ?
-          `<img src="/storage/${s.photo}" alt=""
+          `<img src="/storage/${escHtml(s.photo)}" alt=""
              class="rounded-circle flex-shrink-0" width="36" height="36"
              style="object-fit:cover"
-             onerror="this.outerHTML = window.__avatarCadangan('${color}', '${initials}')">` :
+             data-avatar-inisial="${escHtml(initials)}"
+             data-avatar-kelas="d-flex align-items-center justify-content-center rounded-circle text-white fw-semibold flex-shrink-0"
+             data-avatar-gaya="width:36px;height:36px;background:${color};font-size:12px">` :
           `<span class="d-flex align-items-center justify-content-center rounded-circle
                    text-white fw-semibold flex-shrink-0"
-               style="width:36px;height:36px;background:${color};font-size:12px">${initials}</span>`;
+               style="width:36px;height:36px;background:${color};font-size:12px">${escHtml(initials)}</span>`;
         return `
           <div class="d-flex align-items-center gap-2">
             ${foto}
-            <span>${s.nama_siswa}</span>
+            <span>${escHtml(s.nama_siswa)}</span>
           </div>`;
       }
-
-      // Cadangan avatar inisial bila berkas foto gagal dimuat.
-      window.__avatarCadangan = function(color, initials) {
-        return `<span class="d-flex align-items-center justify-content-center rounded-circle
-                 text-white fw-semibold flex-shrink-0"
-             style="width:36px;height:36px;background:${color};font-size:12px">${initials}</span>`;
-      };
 
       // ── Mode sisi: update keterangan ────────────────────────────
       document.querySelectorAll('input[name="mode_sisi"]').forEach(radio => {
@@ -257,7 +252,7 @@
           renderTabelSiswa(allSiswa);
         } catch (err) {
           tbody.innerHTML = `<tr><td colspan="4" class="text-center py-4 text-danger">
-            <i class="ri ri-error-warning-line me-1"></i> Gagal memuat data. ${err.message}</td></tr>`;
+            <i class="ri ri-error-warning-line me-1"></i> Gagal memuat data. ${escHtml(err.message)}</td></tr>`;
           totalTampil = 0;
           syncRingkasan();
         }
@@ -285,7 +280,7 @@
                 ${selectedIds.has(String(s.id)) ? 'checked' : ''}>
             </td>
             <td>${renderSiswaCell(s)}</td>
-            <td><small class="text-muted">${s.nisn ?? '-'}</small></td>
+            <td><small class="text-muted">${escHtml(s.nisn ?? '-')}</small></td>
             <td class="text-center">
               ${s.jenis_kelamin === 'L'
                 ? '<span class="badge bg-label-primary">L</span>'

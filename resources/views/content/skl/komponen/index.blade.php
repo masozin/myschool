@@ -276,7 +276,7 @@
         const konfirm = await Swal.fire({
           icon: 'warning',
           title: 'Hapus Komponen?',
-          html: `Komponen <strong>${btn.dataset.label}</strong> akan dihapus.<br>
+          html: `Komponen <strong>${escHtml(btn.dataset.label)}</strong> akan dihapus.<br>
                  <span class="text-danger small">Data nilai SKL yang sudah terhubung juga akan terpengaruh.</span>`,
           showCancelButton: true,
           confirmButtonText: 'Ya, Hapus',

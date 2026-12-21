@@ -6803,7 +6803,13 @@ class KelolaBosController extends Controller
       $mime = (string) $file->getMimeType();
       $ukuranAsli = (int) $file->getSize();
       $isi = null;
-      $ekstensi = strtolower($file->getClientOriginalExtension());
+      // Ekstensi tersimpan dari MIME isi berkas yang sudah
+      // terverifikasi, bukan dari nama kiriman.
+      $ekstensi = [
+        'application/pdf' => 'pdf',
+        'image/jpeg' => 'jpg',
+        'image/png' => 'png',
+      ][$mime] ?? null;
 
       if ($mime === 'application/pdf') {
         // PDF disimpan apa adanya, maks 1 MB.
@@ -6854,6 +6860,12 @@ class KelolaBosController extends Controller
           ], 422);
         }
       } else {
+        return response()->json([
+          'message' => '"' . $namaAsli . '" harus foto JPG/PNG atau PDF.',
+        ], 422);
+      }
+
+      if ($ekstensi === null) {
         return response()->json([
           'message' => '"' . $namaAsli . '" harus foto JPG/PNG atau PDF.',
         ], 422);
@@ -6912,7 +6924,7 @@ class KelolaBosController extends Controller
     abort_unless($bukti, 404);
     abort_unless(Storage::disk('local')->exists($bukti->path), 404);
 
-    return Storage::disk('local')->response($bukti->path, $bukti->nama_asli);
+    return Storage::disk('local')->response($bukti->path, $bukti->nama_asli)->header('X-Content-Type-Options', 'nosniff');
   }
 
   /** Hapus satu berkas bukti (berkas + catatannya). */

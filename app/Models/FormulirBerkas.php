@@ -36,7 +36,16 @@ class FormulirBerkas extends Model
 
     public function url(): string
     {
-        return Storage::disk($this->disk)->url($this->path);
+        // Bukan lagi alamat /storage langsung: lampiran jawaban
+        // tinggal di disk privat dan hanya dibuka lewat rute
+        // bertanda tangan berumur 30 hari (menyamai tautan
+        // tamu). Tautan diterbitkan ulang setiap halaman
+        // review/edit/detail jawaban dibuka.
+        return \Illuminate\Support\Facades\URL::temporarySignedRoute(
+            'formulir.berkas.lihat',
+            now()->addDays(30),
+            ['berkas' => $this->id]
+        );
     }
 
     public function humanSize(): string
@@ -75,7 +84,10 @@ class FormulirBerkas extends Model
         $schoolName = $namaSekolah ? Str::slug($namaSekolah) : 'sekolah';
         $npsn = $sekolah?->npsn ?? 'tanpa-npsn';
         $fieldName = Str::slug($this->field->name ?? 'file');
-        $extension = pathinfo($this->original_name, PATHINFO_EXTENSION);
+        // Ekstensi dari berkas tersimpan (tebakan MIME isi),
+        // bukan dari nama kiriman — nama kiriman bisa mengaku
+        // berekstensi lain dari isinya.
+        $extension = pathinfo($this->path, PATHINFO_EXTENSION);
 
         // Kode unik pembeda: 6 karakter dari submission_token, cukup untuk membedakan
         // antar submission dari sekolah yang sama tanpa nama file jadi terlalu panjang.

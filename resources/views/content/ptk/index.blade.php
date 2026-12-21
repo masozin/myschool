@@ -380,8 +380,8 @@
           const namaPtk = hapusBtn.dataset.name || 'data ini';
 
           Swal.fire({
-            title: `Hapus ${namaPtk}?`,
-            html: `Data PTK <b>${namaPtk}</b> beserta <b>akun user terhubung</b> akan dihapus dari sistem.`,
+            title: `Hapus ${escHtml(namaPtk)}?`,
+            html: `Data PTK <b>${escHtml(namaPtk)}</b> beserta <b>akun user terhubung</b> akan dihapus dari sistem.`,
             icon: 'warning',
             showCancelButton: true,
             confirmButtonText: 'Ya, Hapus!',
@@ -459,7 +459,7 @@
                 Swal.fire({
                   icon: 'success',
                   title: 'Berhasil',
-                  html: `Username: <b>${res.data.username}</b><br>Password: <b>${res.data.password}</b>`
+                  html: `Username: <b>${escHtml(res.data.username)}</b><br>Password: <b>${escHtml(res.data.password)}</b>`
                 }).then(() => segarkanTabelPtk());
               } else {
                 Swal.fire('Gagal', res.message, 'error');
@@ -499,7 +499,7 @@
 
           Swal.fire({
             title: 'Reset Password?',
-            html: `Password untuk <b>${nama}</b> akan diganti kata sandi acak baru yang ditampilkan sekali.`,
+            html: `Password untuk <b>${escHtml(nama)}</b> akan diganti kata sandi acak baru yang ditampilkan sekali.`,
             icon: 'warning',
             showCancelButton: true,
             confirmButtonText: 'Ya, Reset!',
@@ -528,7 +528,7 @@
 
                 return await response.json();
               } catch (error) {
-                Swal.showValidationMessage(`Gagal: ${error.message}`);
+                Swal.showValidationMessage(`Gagal: ${escHtml(error.message)}`);
               }
             }
           }).then(result => {
@@ -537,7 +537,7 @@
               Swal.fire({
                 icon: 'success',
                 title: 'Berhasil',
-                html: `${res.message}<br>Password baru: <code>${res.data.password}</code>`,
+                html: `${escHtml(res.message)}<br>Password baru: <code>${escHtml(res.data.password)}</code>`,
                 customClass: {
                   confirmButton: 'btn btn-primary'
                 }

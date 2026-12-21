@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\KonteksSekolah;
 use App\Models\Kurikulum;
 use App\Models\MapelMaster;
 use App\Models\Pengampu;
@@ -22,6 +23,7 @@ use App\Models\Semester;
 use App\Models\Siswa;
 use App\Models\SiswaRegistrasi;
 use App\Support\EraporDump;
+use App\Support\KonteksSekolah as Konteks;
 use App\Support\EraporRsp;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -51,6 +53,8 @@ use Illuminate\Support\Str;
  */
 class RaporMigrasiController extends Controller
 {
+  use KonteksSekolah;
+
   private const PREDIKAT_EKSKUL = ['4' => 'SB', '3' => 'B', '2' => 'C', '1' => 'K'];
 
   /** Kode tingkat capaian P5 → angka 1–4 (ref_penilaian eRapor). */
@@ -60,13 +64,33 @@ class RaporMigrasiController extends Controller
   {
     $adaSesi = session('migrasi_erapor_token') && $this->muatKerja((string) session('migrasi_erapor_token')) !== null;
 
-    return view('content.rapor.migrasi', compact('adaSesi'));
+    // Sekolah tujuan migrasi selalu konteks pengguna:
+    // operator sekolahnya sendiri, Admin memilih di sini
+    // (?sekolah_id= tersimpan di sesi admin_sekolah_id).
+    $sekolahTujuan = $this->sekolahKonteksAktif();
+    $daftarSekolah = $this->daftarSekolahKonteks();
+
+    return view('content.rapor.migrasi', compact('adaSesi', 'sekolahTujuan', 'daftarSekolah'));
+  }
+
+  /**
+   * Sekolah tujuan migrasi yang wajib ada. Mengembalikan
+   * null + pesan bila Admin belum memilih; operator tanpa
+   * PTK ditolak 403 oleh penjaga konteks.
+   */
+  private function sekolahTujuanId(): ?int
+  {
+    return $this->konteksSekolahAktifId();
   }
 
   /** Unggah dump .sql (eRapor AIO) atau backup .rsp (eRapor SP),
    * urai, simpan sebagai berkas kerja, lanjut pratinjau. */
   public function unggah(Request $request)
   {
+    if ($this->sekolahTujuanId() === null) {
+      return back()->with('error', 'Pilih sekolah tujuan migrasi terlebih dahulu.');
+    }
+
     $request->validate([
       'berkas' => ['required', 'file', 'max:30720'],
     ], [
@@ -110,6 +134,9 @@ class RaporMigrasiController extends Controller
     if ($kerja === null) {
       return redirect()->route('rapor.migrasi')->with('error', 'Tidak ada dump yang menunggu. Unggah dulu berkasnya.');
     }
+    if ($this->sekolahTujuanId() === null) {
+      return redirect()->route('rapor.migrasi')->with('error', 'Pilih sekolah tujuan migrasi terlebih dahulu.');
+    }
     $saran = $this->saranMapel($kerja);
     $petaSaran = [];
     foreach ($saran as $kode => $s) {
@@ -145,6 +172,9 @@ class RaporMigrasiController extends Controller
       'masters' => $masters,
       'siswaTakDikenal' => $res['siswa_tak_dikenal'],
       'siswaTakDikenalTotal' => $res['siswa_tak_dikenal_total'],
+      'siswaLuarSekolah' => $res['siswa_luar_sekolah'],
+      'siswaLuarSekolahTotal' => $res['siswa_luar_sekolah_total'],
+      'sekolahTujuan' => $this->sekolahKonteksAktif(),
       'mapelRef' => $kerja['mapel_ref'],
       'fondasi' => $fondasiStat,
     ]);
@@ -157,6 +187,9 @@ class RaporMigrasiController extends Controller
     $kerja = $token ? $this->muatKerja($token) : null;
     if ($kerja === null) {
       return redirect()->route('rapor.migrasi')->with('error', 'Sesi migrasi sudah berakhir. Unggah ulang berkasnya.');
+    }
+    if ($this->sekolahTujuanId() === null) {
+      return redirect()->route('rapor.migrasi')->with('error', 'Pilih sekolah tujuan migrasi terlebih dahulu.');
     }
     $petaMapel = [];
     foreach ((array) $request->input('mapel', []) as $kode => $masterId) {
@@ -193,6 +226,8 @@ class RaporMigrasiController extends Controller
         // disentuh sama sekali oleh migrasi — lewati semua isian
         // untuk anggotanya dan hitung sebagai dilewati.
         $rombelFinalisasi = RaporFinalisasiRombel::where('semester_id', $semester->id)
+          ->whereIn('rombel_id', Rombel::withoutGlobalScopes()
+            ->where('sekolah_id', $this->sekolahTujuanId())->pluck('id')->all())
           ->pluck('rombel_id')->flip()->all();
         foreach ($res['nilai'] as $n) {
           if ($n['sem'] !== $kodeSem || $n['aksi'] === 'lewati' || $n['aksi'] === 'sudah_ada') {
@@ -393,7 +428,7 @@ class RaporMigrasiController extends Controller
     // Admin; Operator hanya master lokal sekolahnya sendiri.
     $bolehIsiKode = fn ($master) => Auth::user()->hasRole('Admin')
       || ($master->sekolah_id !== null
-        && (int) $master->sekolah_id === (int) (Auth::user()->ptk?->sekolah_id ?? 0));
+        && (int) $master->sekolah_id === (int) ($this->sekolahTujuanId() ?? 0));
     $targetPerMaster = [];
     foreach ($petaMapel as $kode => $masterId) {
       if ($masterId > 0) {
@@ -699,6 +734,7 @@ class RaporMigrasiController extends Controller
     $stat = [
       'semester_dibuat' => 0, 'rombel_dibuat' => 0, 'rombel_diadopsi' => 0,
       'anggota_dibuat' => 0, 'anggota_diadopsi' => 0, 'siswa_tak_terhubung' => 0,
+      'siswa_luar_sekolah' => 0,
     ];
     $kelas = $kerja['fondasi']['kelas'] ?? [];
     $anggotaList = $kerja['fondasi']['anggota'] ?? [];
@@ -737,27 +773,43 @@ class RaporMigrasiController extends Controller
         }
       }
     }
-    $siswaIds = [];
-    foreach ($siswaRes as $s) {
-      if ($s === null) {
-        $stat['siswa_tak_terhubung']++;
-      } else {
-        $siswaIds[] = $s->id;
-      }
-    }
-
-    // Sekolah tujuan: modus sekolah registrasi siswa terhubung;
-    // cadangan sekolah pertama (pemasangan satu sekolah).
-    $sekolahId = null;
-    if ($siswaIds !== []) {
-      $sekolahId = SiswaRegistrasi::whereIn('siswa_id', $siswaIds)
-        ->select('sekolah_id', DB::raw('COUNT(*) as jml'))
-        ->groupBy('sekolah_id')->orderByDesc('jml')->value('sekolah_id');
-    }
-    $sekolahId = $sekolahId !== null ? (int) $sekolahId : (int) Sekolah::orderBy('id')->value('id');
+    // Sekolah tujuan SELALU konteks pengguna (operator
+    // sekolahnya, Admin pilihan konteksnya) — tidak lagi
+    // ditebak dari modus registrasi siswa di dump, yang
+    // membuat dump sekolah lain mendarat di sekolah itu.
+    $sekolahId = $this->sekolahTujuanId();
     if (!$sekolahId) {
       return $stat;
     }
+
+    // Hanya siswa yang pernah terdaftar/beranggota di sekolah
+    // tujuan yang fondasinya dibuat di sini; siswa dump
+    // sekolah lain dilewati dan dihitung untuk pratinjau.
+    foreach ($siswaRes as $g => $s) {
+      if ($s === null) {
+        $stat['siswa_tak_terhubung']++;
+      } elseif (!Konteks::siswaPernahDiSekolah((int) $s->id, $sekolahId)) {
+        $stat['siswa_luar_sekolah']++;
+        $siswaRes[$g] = null;
+      }
+    }
+    if (collect($siswaRes)->filter()->isEmpty()) {
+      return $stat;
+    }
+
+    // Rombel/semester hanya dibuat untuk kelas yang punya
+    // anggota lolos di sekolah tujuan.
+    $kelasLolos = [];
+    foreach ($anggotaList as $a) {
+      if (($siswaRes[$a['pd']] ?? null) !== null) {
+        $kelasLolos[$a['rombel']] = true;
+      }
+    }
+    $kelas = array_intersect_key($kelas, $kelasLolos);
+    $anggotaList = array_values(array_filter(
+      $anggotaList,
+      fn ($a) => ($siswaRes[$a['pd']] ?? null) !== null
+    ));
 
     // Semester per kode Dapodik ('20232' → 2023/2024 Genap).
     $kodeSems = [];
@@ -997,6 +1049,20 @@ class RaporMigrasiController extends Controller
       }
     }
 
+    // Sekolah tujuan konteks pengguna; siswa yang tidak
+    // pernah terdaftar/beranggota di sekolah itu adalah
+    // siswa dump sekolah lain — barisnya dilewati dan
+    // dilaporkan terpisah di pratinjau. Alumni sekolah ini
+    // yang kini di sekolah lain tetap lolos (pernah di sini).
+    $sekolahTujuanId = (int) $this->sekolahTujuanId();
+    $luarSekolah = [];
+    foreach ($siswaRes as $g => $s) {
+      if ($s !== null && !Konteks::siswaPernahDiSekolah((int) $s->id, $sekolahTujuanId)) {
+        $luarSekolah[] = $kerja['siswa_ref'][$g]['nama'] ?? $s->nama_siswa ?? $g;
+        $siswaRes[$g] = null;
+      }
+    }
+
     $siswaIds = [];
     foreach ($siswaRes as $s) {
       if ($s !== null) {
@@ -1012,19 +1078,20 @@ class RaporMigrasiController extends Controller
         continue;
       }
       $semId = $info['model']->id;
-      $anggotaIdx[$semId] = RombelAnggota::with('rombel')
+      $anggotaIdx[$semId] = RombelAnggota::with(['rombel' => fn ($q) => $q->withoutGlobalScopes()])
+        ->where('sekolah_id', $sekolahTujuanId)
         ->where('semester_id', $semId)->whereIn('siswa_id', array_keys($siswaIds))->get()
         ->groupBy('siswa_id');
-      foreach (Pengampu::with('mapping')->where('semester_id', $semId)->get() as $p) {
+      foreach (Pengampu::with('mapping')->where('sekolah_id', $sekolahTujuanId)->where('semester_id', $semId)->get() as $p) {
         $masterId = $p->mapping?->mapel_master_id;
         if ($masterId) {
           $pengampuIdx[$semId][$p->rombel_id . '|' . $masterId] ??= $p->id;
         }
       }
-      foreach (RaporNilaiAkhir::where('semester_id', $semId)->get() as $na) {
+      foreach (RaporNilaiAkhir::where('sekolah_id', $sekolahTujuanId)->where('semester_id', $semId)->get() as $na) {
         $existingNilai[$semId][$na->anggota_rombel_id . '|' . $na->mapel_master_id] = $na;
       }
-      foreach (RaporP5Peserta::with('projek')->where('semester_id', $semId)->get() as $ps) {
+      foreach (RaporP5Peserta::with('projek')->where('sekolah_id', $sekolahTujuanId)->where('semester_id', $semId)->get() as $ps) {
         $existingP5[$semId][$ps->anggota_rombel_id . '|' . ($ps->projek?->nama ?? '') . '|' . ($ps->projek?->fase ?? '')] = true;
       }
     }
@@ -1205,6 +1272,8 @@ class RaporMigrasiController extends Controller
       'p5' => array_values($p5Grup),
       'siswa_tak_dikenal' => array_slice(array_values(array_unique($takDikenal)), 0, 30),
       'siswa_tak_dikenal_total' => count(array_unique($takDikenal)),
+      'siswa_luar_sekolah' => array_slice(array_values(array_unique($luarSekolah)), 0, 30),
+      'siswa_luar_sekolah_total' => count(array_unique($luarSekolah)),
     ];
   }
 
@@ -1231,7 +1300,7 @@ class RaporMigrasiController extends Controller
     if ($semester === null) {
       return null;
     }
-    $anggota = RombelAnggota::where('siswa_id', $siswa->id)->where('semester_id', $semester->id)->first();
+    $anggota = RombelAnggota::where('siswa_id', $siswa->id)->where('sekolah_id', $this->sekolahTujuanId())->where('semester_id', $semester->id)->first();
     if ($anggota === null) {
       return 'Cek jangkar: anggota rombel Aisyah pada 2025/2026 Genap tidak ditemukan.';
     }

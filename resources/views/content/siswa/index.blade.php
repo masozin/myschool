@@ -662,7 +662,7 @@
             (mis. pindahan dari sekolah lain sesama pengguna). Biodatanya dipakai apa adanya —
             tidak perlu dimasukkan ulang, dan tidak akan ada siswa ganda.</p>
           <div class="form-floating form-floating-outline mb-3">
-            <input type="text" id="mutasi_cari" class="form-control" placeholder="Nama / NISN / NIK"
+            <input type="text" id="mutasi_cari" class="form-control" placeholder="Nama / NISN"
               autocomplete="off" />
             <label for="mutasi_cari">Cari Siswa (min. 3 huruf)</label>
           </div>
@@ -1591,10 +1591,10 @@
               btn.disabled = !!s.aktif_di_sini;
               btn.innerHTML =
                 '<div class="d-flex justify-content-between">' +
-                '<strong>' + s.nama_siswa + '</strong>' +
-                '<small class="text-muted">NISN ' + (s.nisn || '-') + '</small></div>' +
+                '<strong>' + esc(s.nama_siswa) + '</strong>' +
+                '<small class="text-muted">NISN ' + esc(s.nisn || '-') + '</small></div>' +
                 '<small class="text-muted">' +
-                (t ? ('Terakhir: ' + t.sekolah + ' — status ' + t.status + ', tingkat ' + (t.tingkat ?? '-')) :
+                (t ? ('Terakhir: ' + esc(t.sekolah) + ' — status ' + esc(t.status) + ', tingkat ' + esc(t.tingkat ?? '-')) :
                   'Belum pernah terdaftar di sekolah mana pun') +
                 (s.aktif_di_sini ? ' — <span class="text-success">sudah aktif di sekolah Anda</span>' : '') +
                 (masihAktifLain ?
@@ -1613,8 +1613,8 @@
       function pilihSiswaMutasi(s) {
         idEl.value = s.id;
         const t = s.terakhir;
-        terpilihEl.innerHTML = '<strong>' + s.nama_siswa + '</strong> — NISN ' + (s.nisn || '-') +
-          (t ? '<br><small>Asal: ' + t.sekolah + ' (status terakhir: ' + t.status + ')</small>' : '');
+        terpilihEl.innerHTML = '<strong>' + esc(s.nama_siswa) + '</strong> — NISN ' + esc(s.nisn || '-') +
+          (t ? '<br><small>Asal: ' + esc(t.sekolah) + ' (status terakhir: ' + esc(t.status) + ')</small>' : '');
         terpilihEl.classList.remove('d-none');
         lanjutEl.classList.remove('d-none');
         if (t && t.tingkat) document.getElementById('mutasi_tingkat').value = t.tingkat;
@@ -2151,7 +2151,7 @@
           window.siswa.dtSiswa?.ajax.reload(null, false);
         } else if (response.status === 422) {
           const errors = res.errors;
-          const errorList = Object.values(errors).map(err => `<li>${err[0]}</li>`).join('');
+          const errorList = Object.values(errors).map(err => `<li>${esc(err[0])}</li>`).join('');
 
           Object.keys(errors).forEach(key => {
             fv.forEach((v, index) => {

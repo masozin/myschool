@@ -135,11 +135,11 @@
               html += `
                 <tr>
                   <td class="text-center">${i + 1}</td>
-                  <td>${m.judul_modul}</td>
-                  <td>${m.mapel?.nama ?? '-'}</td>
-                  <td class="text-center">${m.fase ?? '-'} / ${m.kelas ?? '-'}</td>
-                  <td class="text-center">${m.jumlah_jp} JP / ${m.jumlah_pertemuan}x</td>
-                  <td class="text-center">${statusBadge[m.status] ?? m.status}</td>
+                  <td>${escHtml(m.judul_modul)}</td>
+                  <td>${escHtml(m.mapel?.nama ?? '-')}</td>
+                  <td class="text-center">${escHtml(m.fase ?? '-')} / ${escHtml(m.kelas ?? '-')}</td>
+                  <td class="text-center">${escHtml(m.jumlah_jp)} JP / ${escHtml(m.jumlah_pertemuan)}x</td>
+                  <td class="text-center">${statusBadge[m.status] ?? escHtml(m.status)}</td>
                   <td class="text-center">
                     ${m.status === 'generated' || m.status === 'published'
                       ? `<a href="/learning-modules/${m.id}" class="btn btn-icon btn-sm btn-outline-primary" title="Lihat"><i class="ri ri-eye-line"></i></a>`
@@ -224,9 +224,9 @@
             });
           })
           .catch(err => {
-            let message = err.message || 'Terjadi kesalahan saat membuat modul ajar.';
+            let message = escHtml(err.message || 'Terjadi kesalahan saat membuat modul ajar.');
             if (err.errors) {
-              message = Object.values(err.errors).flat().join('<br>');
+              message = Object.values(err.errors).flat().map(p => escHtml(p)).join('<br>');
             }
             Swal.fire({
               icon: 'error',

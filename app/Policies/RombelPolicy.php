@@ -19,9 +19,24 @@ class RombelPolicy
   /**
    * Determine whether the user can view the model.
    */
+  /** Non-Admin hanya rombel sekolah PTK-nya (fail-closed tanpa PTK). */
+  private function seSekolah(User $user, Rombel $rombel): bool
+  {
+    if ($user->hasRole('Admin')) {
+      return true;
+    }
+
+    $sekolahId = \App\Support\KonteksSekolah::sekolahIdPtk($user);
+
+    return $sekolahId !== null && (int) $rombel->sekolah_id === $sekolahId;
+  }
+
   public function view(User $user, Rombel $rombel): bool
   {
-    // Logika yang sama dengan update atau bisa disesuaikan
+    if (!$this->seSekolah($user, $rombel)) {
+      return false;
+    }
+
     return $user->hasRole(['Admin', 'Operator Sekolah', 'Kepala Sekolah', 'Guru Kelas'])
       || ($user->ptk && $user->ptk->id === $rombel->ptk_id);
   }
@@ -39,7 +54,11 @@ class RombelPolicy
    */
   public function update(User $user, Rombel $rombel): bool
   {
-    // 1. Jika User adalah Admin atau Operator, izinkan semua (Super User)
+    if (!$this->seSekolah($user, $rombel)) {
+      return false;
+    }
+
+    // Admin bebas; Operator hanya rombel sekolahnya sendiri
     if ($user->hasRole(['Admin', 'Operator Sekolah'])) {
       return true;
     }
@@ -53,7 +72,8 @@ class RombelPolicy
    */
   public function delete(User $user, Rombel $rombel): bool
   {
-    return $user->hasRole(['Admin', 'Operator Sekolah']);
+    return $this->seSekolah($user, $rombel)
+      && $user->hasRole(['Admin', 'Operator Sekolah']);
   }
 
   /**
@@ -74,7 +94,11 @@ class RombelPolicy
 
   public function manageMembers(User $user, Rombel $rombel)
   {
-    // Admin dan Operator bisa kelola anggota rombel mana saja
+    if (!$this->seSekolah($user, $rombel)) {
+      return false;
+    }
+
+    // Admin bebas; Operator hanya rombel sekolahnya sendiri
     if ($user->hasRole(['Admin', 'Operator Sekolah'])) {
       return true;
     }

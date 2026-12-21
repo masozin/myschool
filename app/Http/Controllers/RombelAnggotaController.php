@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\KonteksSekolah;
 use App\Models\Siswa;
+use App\Support\KonteksSekolah as Konteks;
 use App\Models\Rombel;
 use App\Models\Pengampu;
 use App\Models\Semester;
@@ -15,7 +17,7 @@ use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 class RombelAnggotaController extends Controller
 {
 
-  use AuthorizesRequests;
+  use AuthorizesRequests, KonteksSekolah;
   // =========================================================================
   // LIHAT DAFTAR ANGGOTA ROMBEL
   // =========================================================================
@@ -199,6 +201,25 @@ class RombelAnggotaController extends Controller
       return response()->json([
         'message' => 'Semester sudah tidak aktif. Tidak dapat menambah siswa ke rombel.'
       ], 403);
+    }
+
+    // Siswa wajib terdaftar AKTIF di sekolah rombel ini
+    // (registrasi terbaru globalnya di sekolah ini): siswa
+    // sekolah lain tidak dimasukkan diam-diam — jalan sahnya
+    // Mutasi Masuk lebih dulu di menu Data Siswa.
+    $siswaIds = array_values(array_unique(array_map('intval', (array) $request->siswa_ids)));
+    $tidakLayak = [];
+    foreach ($siswaIds as $siswaId) {
+      if (!Konteks::siswaAktifDiSekolah($siswaId, (int) $rombel->sekolah_id)) {
+        $tidakLayak[] = Siswa::whereKey($siswaId)->value('nama_siswa') ?? ('#' . $siswaId);
+      }
+    }
+    if ($tidakLayak !== []) {
+      return response()->json([
+        'message' => 'Siswa berikut tidak terdaftar aktif di sekolah ini, jadi tidak dimasukkan ke rombel: '
+          . implode(', ', $tidakLayak)
+          . '. Bila siswa pindahan dari sekolah lain, proses dulu lewat Mutasi Masuk di menu Data Siswa.',
+      ], 422);
     }
 
     try {
@@ -647,12 +668,19 @@ class RombelAnggotaController extends Controller
   // =========================================================================
   public function riwayatSiswa($siswa_id)
   {
+    // Hanya siswa milik sekolah konteks; sekolah asal tidak
+    // lagi membuka riwayat siswa yang sudah pindah. Admin bebas.
+    $this->pastikanSiswaKonteksSekolah((int) $siswa_id);
+
     // Pastikan siswa ada
     $siswa = Siswa::findOrFail($siswa_id);
 
     $semesterAktifId = Semester::where('is_active', true)->value('id');
 
-    $riwayat = RombelAnggota::with(['rombel.semester'])
+    // Rombel riwayat bisa milik sekolah asal (siswa pindahan):
+    // muat tanpa SekolahScope agar nama rombel lamanya tampil,
+    // sesudah siswa dipastikan milik sekolah konteks di atas.
+    $riwayat = RombelAnggota::with(['rombel' => fn($q) => $q->withoutGlobalScopes()->with('semester')])
       ->where('siswa_id', $siswa_id)
       ->get()
       // Urutan KRONOLOGIS semester (tahun pelajaran, lalu
@@ -672,8 +700,8 @@ class RombelAnggotaController extends Controller
       ->map(function ($item) use ($semesterAktifId) {
         return [
           'id'         => $item->id,
-          'rombel'     => $item->rombel->nama_rombel,
-          'tingkat'    => $item->rombel->tingkat,
+          'rombel'     => $item->rombel?->nama_rombel ?? '-',
+          'tingkat'    => $item->rombel?->tingkat,
           'semester'   => $item->rombel->semester
             ? $item->rombel->semester->tahun_pelajaran . ' - ' . $item->rombel->semester->semester
             : '-',

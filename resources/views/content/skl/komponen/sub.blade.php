@@ -240,14 +240,14 @@
         tr.innerHTML = `
           <td class="text-center"></td>
           <td>
-            <span class="label-text">${sub.label}</span>
+            <span class="label-text">${escHtml(sub.label)}</span>
             <input type="text" class="form-control form-control-sm input-edit-label d-none"
-              value="${sub.label}" data-id="${sub.id}">
+              value="${escHtml(sub.label)}" data-id="${sub.id}">
           </td>
           <td class="text-center">
-            <span class="urutan-text">${sub.urutan}</span>
+            <span class="urutan-text">${escHtml(sub.urutan)}</span>
             <input type="number" class="form-control form-control-sm input-edit-urutan d-none"
-              value="${sub.urutan}" data-id="${sub.id}" min="0" style="width:60px;margin:auto">
+              value="${escHtml(sub.urutan)}" data-id="${sub.id}" min="0" style="width:60px;margin:auto">
           </td>
           <td class="text-center">
             <div class="d-flex gap-1 justify-content-center">
@@ -256,7 +256,7 @@
                 <i class="icon-base ri ri-edit-line icon-18px"></i>
               </button>
               <button class="btn btn-sm btn-icon btn-text-danger rounded-pill btn-hapus-sub"
-                data-id="${sub.id}" data-label="${sub.label}" title="Hapus">
+                data-id="${sub.id}" data-label="${escHtml(sub.label)}" title="Hapus">
                 <i class="icon-base ri ri-delete-bin-line icon-18px"></i>
               </button>
             </div>

@@ -135,8 +135,13 @@ class RaporNilaiController extends Controller
 
   private function bolehLihat(Pengampu $pengampu): bool
   {
-    // Selalu hanya pengampu sendiri, apa pun peran lain yang melekat.
-    return in_array($pengampu->ptk_id, $this->ptkSaya(), true);
+    // Selalu hanya pengampu sendiri di sekolah sendiri, apa
+    // pun peran lain yang melekat.
+    $sekolahId = \App\Support\KonteksSekolah::sekolahIdPtk(Auth::user());
+
+    return $sekolahId !== null
+      && (int) $pengampu->sekolah_id === $sekolahId
+      && in_array($pengampu->ptk_id, $this->ptkSaya(), true);
   }
 
   private function muatPengampu(int $pengampuId): Pengampu

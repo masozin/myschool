@@ -5,6 +5,7 @@ namespace App\Support;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Simpan foto unggahan dalam keadaan terkompresi (GD, tanpa paket baru).
@@ -19,19 +20,36 @@ use Illuminate\Support\Str;
  * ikut tercetak di PDF yang tidak bisa membaca WebP. Bila GD server
  * tidak mendukung WebP, otomatis jatuh kembali ke JPEG.
  *
- * Bila berkas tidak bisa diproses GD (format tak didukung / GD tidak
- * tersedia), berkas asli disimpan apa adanya — unggahan tidak boleh
- * gagal hanya karena kompresornya menyerah.
+ * KEAMANAN (celah 3, 2026-12-21): berkas asli TIDAK PERNAH disimpan
+ * apa adanya ke disk public. Semua unggahan selalu di-encode ulang
+ * server (termasuk foto kecil yang sudah dikompresi browser), nama
+ * berkas acak, dan ekstensi berasal dari hasil encode server —
+ * bukan dari nama kiriman. Bila berkas tidak bisa diproses GD
+ * (bukan gambar / format tak didukung / GD tidak tersedia),
+ * unggahan DITOLAK dengan ValidationException; menyimpan asli
+ * akan membuka jalan berkas berkedok gambar (mis. .php) masuk
+ * folder publik.
  */
 class KompresGambar
 {
-  /** Simpan dengan nama acak. Mengembalikan path relatif di disk public. */
-  public static function simpan(UploadedFile $file, string $folder, int $maksSisi = 1600, int $kualitas = 82, string $format = 'jpg'): string
+  /**
+   * Simpan dengan nama acak sesudah di-encode ulang server.
+   * Mengembalikan path relatif di disk public.
+   *
+   * @throws ValidationException bila gambar tidak bisa diproses —
+   *         berkas asli tidak pernah disimpan apa adanya.
+   *         $field = nama field formulir untuk pesan penolakan.
+   */
+  public static function simpan(UploadedFile $file, string $folder, int $maksSisi = 1600, int $kualitas = 82, string $format = 'jpg', string $field = 'foto'): string
   {
     $hasil = static::proses($file, $maksSisi, $kualitas, $format);
 
     if ($hasil === null) {
-      return $file->store($folder, 'public');
+      throw ValidationException::withMessages([
+        $field => extension_loaded('gd')
+          ? 'Gambar tidak dapat dibaca atau diproses server. Gunakan foto JPG, PNG, atau WebP yang utuh, lalu unggah lagi.'
+          : 'Server tidak dapat memproses gambar (ekstensi GD tidak tersedia), jadi unggahan ditolak demi keamanan. Hubungi Admin.',
+      ]);
     }
 
     $path = trim($folder, '/') . '/' . Str::random(24) . '.' . $hasil[1];
@@ -104,21 +122,6 @@ class KompresGambar
     return $path;
   }
 
-  /** Simpan dengan nama tetap (tanpa ekstensi) — pola foto siswa NISN.jpg. */
-  public static function simpanDenganNama(UploadedFile $file, string $folder, string $nama, int $maksSisi = 1200, int $kualitas = 82): string
-  {
-    $hasil = static::proses($file, $maksSisi, $kualitas, 'jpg');
-
-    if ($hasil === null) {
-      return $file->storeAs($folder, $nama . '.' . $file->getClientOriginalExtension(), 'public');
-    }
-
-    $path = trim($folder, '/') . '/' . $nama . '.jpg';
-    Storage::disk('public')->put($path, $hasil[0]);
-
-    return $path;
-  }
-
   /**
    * Kompres ulang berkas gambar yang sudah tersimpan di server
    * (menu Kelola Penyimpanan). Mengembalikan [isi, ekstensi], atau
@@ -130,20 +133,20 @@ class KompresGambar
     if (!is_file($path)) {
       return null;
     }
-    return static::prosesPath($path, (int) filesize($path), $maksSisi, $kualitas, true, $format);
+    return static::prosesPath($path, $maksSisi, $kualitas, $format);
   }
 
-  /** [isi, ekstensi] terkompresi, atau null bila tidak bisa / tidak perlu diproses. */
+  /** [isi, ekstensi] hasil encode ulang, atau null bila tidak bisa diproses. */
   private static function proses(UploadedFile $file, int $maksSisi, int $kualitas, string $format): ?array
   {
     $pathAsli = $file->getRealPath();
     if (!$pathAsli) {
       return null;
     }
-    return static::prosesPath($pathAsli, (int) $file->getSize(), $maksSisi, $kualitas, false, $format);
+    return static::prosesPath($pathAsli, $maksSisi, $kualitas, $format);
   }
 
-  private static function prosesPath(string $pathAsli, int $ukuranAsli, int $maksSisi, int $kualitas, bool $paksa, string $format): ?array
+  private static function prosesPath(string $pathAsli, int $maksSisi, int $kualitas, string $format): ?array
   {
     if (!extension_loaded('gd')) {
       return null;
@@ -188,14 +191,10 @@ class KompresGambar
     $tinggi = imagesy($sumber);
     $skala = min(1.0, $maksSisi / max($lebar, $tinggi));
 
-    // Berkas yang dimensinya sudah pas dan ukurannya kecil tidak
-    // perlu di-encode ulang — hasilnya hanya akan lebih buruk /
-    // lebih besar, dan di shared hosting ini menghemat CPU server
-    // (kasus umum: foto yang sudah dikompresi browser lebih dulu).
-    if (!$paksa && $skala >= 1.0 && $ukuranAsli <= 1_500_000) {
-      imagedestroy($sumber);
-      return null;
-    }
+    // Tidak ada jalan pintas "sudah kecil, simpan apa adanya":
+    // encode ulang inilah yang membuang isi berkedok di dalam
+    // berkas gambar dan menjamin ekstensi tersimpan berasal
+    // dari server. Foto kecil pun melewati encode ini.
 
     $lebarBaru = max(1, (int) round($lebar * $skala));
     $tinggiBaru = max(1, (int) round($tinggi * $skala));

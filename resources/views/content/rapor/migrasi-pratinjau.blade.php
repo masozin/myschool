@@ -66,6 +66,14 @@
           </tbody>
         </table>
       </div>
+      @if (($siswaLuarSekolahTotal ?? 0) > 0)
+        <div class="alert alert-danger mt-3 mb-0">
+          <strong>{{ $siswaLuarSekolahTotal }} siswa</strong> di berkas sumber tidak pernah terdaftar di sekolah tujuan
+          <strong>{{ $sekolahTujuan?->detailTerbaru?->nama_sekolah ?? '' }}</strong> — baris mereka dilewati dan tidak masuk ke sekolah mana pun.
+          Bila berkas ini memang milik sekolah lain, batalkan dan unggah dari akun operator sekolah itu (Admin: ganti sekolah tujuan dulu).
+          Contoh: {{ implode(', ', $siswaLuarSekolah) }}.
+        </div>
+      @endif
       @if ($siswaTakDikenalTotal > 0)
         <div class="alert alert-warning mt-3 mb-0">
           <strong>{{ $siswaTakDikenalTotal }} siswa</strong> di berkas sumber tidak dikenal di MySchool (GUID Dapodik &amp; NISN tidak cocok) — baris mereka ikut dilewati.
@@ -88,6 +96,9 @@
             ({{ number_format($fondasi['rombel_diadopsi']) }} rombel lama dilengkapi GUID-nya);
             anggota dibuat: <strong>{{ number_format($fondasi['anggota_dibuat']) }}</strong>
             ({{ number_format($fondasi['anggota_diadopsi']) }} anggota lama dilengkapi GUID-nya).</li>
+          @if (($fondasi['siswa_luar_sekolah'] ?? 0) > 0)
+            <li><strong>{{ number_format($fondasi['siswa_luar_sekolah']) }} siswa</strong> di daftar anggota backup tidak pernah terdaftar di sekolah tujuan — fondasi mereka tidak dibuat di sini.</li>
+          @endif
           @if (($fondasi['siswa_tak_terhubung'] ?? 0) > 0)
             <li><strong>{{ number_format($fondasi['siswa_tak_terhubung']) }} siswa</strong> di daftar anggota backup tidak dikenal di MySchool — anggota mereka tidak dibuat.</li>
           @endif

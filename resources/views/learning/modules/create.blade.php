@@ -268,9 +268,9 @@
             window.location.href = data.redirect;
           })
           .catch(err => {
-            let message = err.message || 'Terjadi kesalahan saat membuat modul ajar.';
+            let message = escHtml(err.message || 'Terjadi kesalahan saat membuat modul ajar.');
             if (err.errors) {
-              message = Object.values(err.errors).flat().join('<br>');
+              message = Object.values(err.errors).flat().map(p => escHtml(p)).join('<br>');
             }
             Swal.fire({
               icon: 'error',

@@ -1,5 +1,7 @@
 <!-- BEGIN: Vendor JS-->
 
+@include('layouts/sections/escape-helper')
+
 @vite(['resources/assets/vendor/libs/jquery/jquery.js', 'resources/assets/vendor/libs/popper/popper.js', 'resources/assets/vendor/js/bootstrap.js', 'resources/assets/vendor/libs/node-waves/node-waves.js', 'resources/assets/vendor/libs/@algolia/autocomplete-js.js'])
 
 @if ($configData['hasCustomizer'])

@@ -438,15 +438,15 @@
             el.dataset.nama = data.nama_kegiatan;
             el.dataset.pembina = data.pembina_id || '';
             el.classList.add('sel-terisi', 'sel-kegiatan');
-            el.innerHTML = `${lencana}<div class="fw-semibold" style="font-size: 12px;">${data.nama_kegiatan}</div>
-              ${data.pembina ? `<div class="text-muted" style="font-size: 11px;">${data.pembina}</div>` : ''}
+            el.innerHTML = `${lencana}<div class="fw-semibold" style="font-size: 12px;">${escHtml(data.nama_kegiatan)}</div>
+              ${data.pembina ? `<div class="text-muted" style="font-size: 11px;">${escHtml(data.pembina)}</div>` : ''}
               <div class="text-muted" style="font-size: 10px;">${waktu}</div>`;
           } else {
             el.dataset.tipe = 'pelajaran';
             el.dataset.pengampu = data.pengampu_id;
             el.classList.add('sel-terisi');
-            el.innerHTML = `${lencana}<div class="fw-semibold" style="font-size: 12px;">${data.singkat}</div>
-              <div class="text-muted" style="font-size: 11px;">${data.guru}</div>
+            el.innerHTML = `${lencana}<div class="fw-semibold" style="font-size: 12px;">${escHtml(data.singkat)}</div>
+              <div class="text-muted" style="font-size: 11px;">${escHtml(data.guru)}</div>
               <div class="text-muted" style="font-size: 10px;">${waktu}</div>`;
           }
         }

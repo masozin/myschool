@@ -380,9 +380,9 @@
           <tr>
             <td>${lolosHtml(r.pangkat)}</td>
             <td>${lolosHtml(r.golongan)}</td>
-            <td>${tanggalSingkat(r.tmt)}</td>
+            <td>${lolosHtml(tanggalSingkat(r.tmt))}</td>
             <td>${lolosHtml(r.nomor_sk) || '-'}</td>
-            <td>${r.tanggal_sk ? tanggalSingkat(r.tanggal_sk) : '-'}</td>
+            <td>${r.tanggal_sk ? lolosHtml(tanggalSingkat(r.tanggal_sk)) : '-'}</td>
             <td class="text-center">
               <button type="button" class="btn btn-icon btn-text-danger btn-sm rounded-pill hapus-pangkat"
                 data-id="${r.id}" title="Hapus riwayat">
@@ -570,7 +570,7 @@
           } else if (response.status === 422 && res.errors) {
             let errorList = '';
             Object.keys(res.errors).forEach(key => {
-              errorList += `<li>${res.errors[key][0]}</li>`;
+              errorList += `<li>${escHtml(res.errors[key][0])}</li>`;
               tandaiInvalid(key, res.errors[key][0]);
             });
             Swal.fire({

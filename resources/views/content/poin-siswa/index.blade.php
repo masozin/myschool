@@ -358,10 +358,9 @@
         return bootstrap.Modal.getOrCreateInstance(el);
       }
 
+      // Escape penuh termasuk kutip — helper global.
       function lepasTeks(teks) {
-        const div = document.createElement('div');
-        div.textContent = teks ?? '';
-        return div.innerHTML;
+        return window.escHtml(teks);
       }
 
       // Select2 untuk pilihan siswa yang panjang.
@@ -531,7 +530,7 @@
                 ? '<span class="badge bg-label-success">Prestasi ' + c.poin + '</span>'
                 : '<span class="badge bg-label-danger">Pelanggaran ' + c.poin + '</span>';
               const bukti = c.ada_bukti
-                ? ' · <a href="' + c.bukti_url + '" target="_blank" rel="noopener">foto bukti</a>'
+                ? ' · <a href="' + lepasTeks(c.bukti_url) + '" target="_blank" rel="noopener">foto bukti</a>'
                 : '';
               const catatanLama = (c.lebih_7_hari && !c.boleh_ubah && !data.terkunci)
                 ? '<div class="small text-body-secondary">Sudah lebih dari 7 hari: '

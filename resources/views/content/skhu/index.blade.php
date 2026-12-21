@@ -587,10 +587,10 @@
           if (!res.ok) {
             if (Array.isArray(data.errors) && data.errors.length > 0) {
               const listHtml = `<ul style="text-align:left; font-size: 16px; margin:0; padding-left:2rem;">${
-          data.errors.map(err => `<li>${err}</li>`).join('')
+          data.errors.map(err => `<li>${escHtml(err)}</li>`).join('')
         }</ul>`;
               throw {
-                html: `<div style="margin-bottom: 1rem; font-size: 20 px;">${data.message ?? 'SKHU belum bisa difinalisasi'}</div>
+                html: `<div style="margin-bottom: 1rem; font-size: 20 px;">${escHtml(data.message ?? 'SKHU belum bisa difinalisasi')}</div>
                         ${listHtml}`,
                 title: 'Gagal'
               };
@@ -803,10 +803,10 @@
             document.getElementById('import-error-msg').textContent = data.message;
             document.getElementById('import-tbody-error').innerHTML = (data.errors ?? []).map(e => `
           <tr>
-            <td class="text-center">${e.baris}</td>
-            <td>${e.kolom}</td>
-            <td><code>${e.nilai}</code></td>
-            <td class="text-danger small">${e.pesan}</td>
+            <td class="text-center">${escHtml(e.baris)}</td>
+            <td>${escHtml(e.kolom)}</td>
+            <td><code>${escHtml(e.nilai)}</code></td>
+            <td class="text-danger small">${escHtml(e.pesan)}</td>
           </tr>
         `).join('');
           }

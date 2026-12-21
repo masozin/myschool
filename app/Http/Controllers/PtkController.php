@@ -278,7 +278,7 @@ class PtkController extends Controller
     // Foto disimpan di folder yang sama dengan unggahan lewat profil
     // (UserController): ptk_photos di disk public.
     $pathFoto = $request->hasFile('photo')
-      ? KompresGambar::simpan($request->file('photo'), 'ptk_photos', 1200)
+      ? KompresGambar::simpan($request->file('photo'), 'ptk_photos', 1200, 82, 'jpg', 'photo')
       : null;
 
     Ptk::create([
@@ -438,15 +438,18 @@ class PtkController extends Controller
 
     $ptk->update($validated);
 
-    // Ganti foto: berkas lama dihapus, berkas baru disimpan ke folder
-    // yang sama dengan unggahan profil (ptk_photos di disk public).
+    // Ganti foto: berkas baru disimpan DULU (penolakan gambar
+    // yang tidak bisa diproses terjadi di sini, foto lama
+    // utuh), berkas lama baru dihapus sesudahnya. Folder sama
+    // dengan unggahan profil (ptk_photos di disk public).
     // Tanpa berkas baru + centang hapus_photo: foto dikosongkan.
     if ($fileFoto || $hapusFoto) {
-      if ($ptk->photo && Storage::disk('public')->exists($ptk->photo)) {
-        Storage::disk('public')->delete($ptk->photo);
-      }
-      $ptk->photo = $fileFoto ? KompresGambar::simpan($fileFoto, 'ptk_photos', 1200) : null;
+      $fotoLama = $ptk->photo;
+      $ptk->photo = $fileFoto ? KompresGambar::simpan($fileFoto, 'ptk_photos', 1200, 82, 'jpg', 'photo') : null;
       $ptk->save();
+      if ($fotoLama && $fotoLama !== $ptk->photo && Storage::disk('public')->exists($fotoLama)) {
+        Storage::disk('public')->delete($fotoLama);
+      }
     }
 
     // 2. Sinkronisasi Role jika PTK sudah punya akun dan jabatan
@@ -493,7 +496,7 @@ class PtkController extends Controller
   {
     abort_if(!$ptk->photo || !Storage::disk('public')->exists($ptk->photo), 404);
 
-    return Storage::disk('public')->response($ptk->photo);
+    return Storage::disk('public')->response($ptk->photo)->header('X-Content-Type-Options', 'nosniff');
   }
 
   public function destroy($id)

@@ -242,7 +242,7 @@
 
         tbody.innerHTML = data.map((row, index) => {
           const badges = row.jenjang.length ?
-            row.jenjang.map(j => `<span class="badge bg-label-info me-1">${j}</span>`).join('') :
+            row.jenjang.map(j => `<span class="badge bg-label-info me-1">${escHtml(j)}</span>`).join('') :
             '<span class="text-muted">—</span>';
 
           const tooltip = row.jenjang_detail.map(j =>
@@ -252,13 +252,13 @@
           return `
         <tr>
           <td><span class="badge bg-label-secondary">${index + 1}</span></td>
-          <td>${row.nama ?? '—'}</td>
-          <td>${row.nama_singkat ?? '—'}</td>
-          <td>${row.nama_sub_mapel ?? '—'}${row.grup_induk ? `<br><small class="text-muted">Grup: ${row.grup_induk}</small>` : ''}${row.is_gabungan ? `<br><small class="text-primary">Mapel gabungan (induk)</small>` : ''}${row.induk_nama ? `<br><small class="text-muted">Induk: ${row.induk_nama}</small>` : ''}</td>
+          <td>${escHtml(row.nama ?? '—')}</td>
+          <td>${escHtml(row.nama_singkat ?? '—')}</td>
+          <td>${escHtml(row.nama_sub_mapel ?? '—')}${row.grup_induk ? `<br><small class="text-muted">Grup: ${escHtml(row.grup_induk)}</small>` : ''}${row.is_gabungan ? `<br><small class="text-primary">Mapel gabungan (induk)</small>` : ''}${row.induk_nama ? `<br><small class="text-muted">Induk: ${escHtml(row.induk_nama)}</small>` : ''}</td>
           <td>
-            <span class="fw-medium">${row.kelompok_nama ?? '—'}</span><br>
+            <span class="fw-medium">${escHtml(row.kelompok_nama ?? '—')}</span><br>
           </td>
-          <td title="${tooltip}">${badges}</td>
+          <td title="${escHtml(tooltip)}">${badges}</td>
           <td>${selPemetaan(row)}</td>
           <td>
             <span class="badge ${row.is_aktif ? 'bg-label-success' : 'bg-label-secondary'}">
@@ -271,7 +271,7 @@
               <i class="icon-base ri ri-edit-line icon-18px"></i>
             </button>
             <button class="btn btn-icon btn-text-danger btn-sm rounded-pill btn-hapus"
-              data-id="${row.id}" data-nama="${row.nama}">
+              data-id="${row.id}" data-nama="${escHtml(row.nama)}">
               <i class="icon-base ri ri-delete-bin-line icon-18px"></i>
             </button>
           </td>
@@ -305,11 +305,11 @@
 
       function selPemetaan(row) {
         if (row.kode_dapodik) {
-          return `<span class="badge bg-label-success" style="white-space: normal; text-align: left; line-height: 1.35;">${esc(row.dapodik_nama ?? 'Terpetakan')} (${row.kode_dapodik})</span>
+          return `<span class="badge bg-label-success" style="white-space: normal; text-align: left; line-height: 1.35;">${esc(row.dapodik_nama ?? 'Terpetakan')} (${escHtml(row.kode_dapodik)})</span>
             <button class="btn btn-outline-danger btn-sm ms-1 btn-lepas-petakan" data-id="${row.id}">Lepas</button>`;
         }
         const saran = row.saran_kode ?
-          `<br><small class="text-muted">Saran: ${esc(row.saran_nama)} (${row.saran_kode})</small>` : '';
+          `<br><small class="text-muted">Saran: ${esc(row.saran_nama)} (${escHtml(row.saran_kode)})</small>` : '';
         return `<span class="badge bg-label-warning">Belum terpetakan</span>
           <button class="btn btn-outline-primary btn-sm ms-1 btn-petakan" data-id="${row.id}">Petakan</button>${saran}`;
       }
@@ -452,11 +452,11 @@
       </div>
       <div class="col-3">
         <input type="number" class="form-control form-control-sm" placeholder="Kls Mulai"
-          min="1" max="12" value="${data.kelas_mulai ?? ''}">
+          min="1" max="12" value="${escHtml(data.kelas_mulai ?? '')}">
       </div>
       <div class="col-3">
         <input type="number" class="form-control form-control-sm" placeholder="Kls Selesai"
-          min="1" max="12" value="${data.kelas_selesai ?? ''}">
+          min="1" max="12" value="${escHtml(data.kelas_selesai ?? '')}">
       </div>
       <div class="col-2 text-end">
         <button type="button" class="btn btn-icon btn-sm btn-text-danger rounded-pill btn-remove-jenjang">
@@ -583,7 +583,7 @@
             const konfirm = await Swal.fire({
               icon: 'warning',
               title: 'Hapus Mata Pelajaran?',
-              html: `<strong>${nama}</strong> akan dihapus permanen.`,
+              html: `<strong>${escHtml(nama)}</strong> akan dihapus permanen.`,
               showCancelButton: true,
               confirmButtonText: 'Ya, Hapus',
               cancelButtonText: 'Batal',

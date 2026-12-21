@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\KonteksSekolah;
 use App\Http\Controllers\Controller;
 use App\Imports\SiswaImport;
 use App\Models\RombelAnggota;
@@ -26,6 +27,8 @@ use Illuminate\Support\Facades\Schema;
 
 class SiswaController extends Controller
 {
+  use KonteksSekolah;
+
   public function index()
   {
     $user = Auth::user();
@@ -76,6 +79,11 @@ class SiswaController extends Controller
 
   public function show($id)
   {
+    // Hanya siswa milik sekolah konteks (registrasi terbaru
+    // globalnya di sekolah ini); sekolah asal tidak lagi
+    // membuka biodata siswa yang sudah pindah. Admin bebas.
+    $this->pastikanSiswaKonteksSekolah((int) $id);
+
     $siswa = Siswa::with([
       'registrasiTerbaru',
       // Riwayat registrasi dari SEMUA sekolah (tanpa SekolahScope):
@@ -98,23 +106,19 @@ class SiswaController extends Controller
    *
    * Beda dengan PTK: model Siswa TIDAK memakai SekolahScope, jadi
    * route-model binding saja bisa membuka foto siswa sekolah lain.
-   * Karena itu di sini diperiksa registrasi siswa di sekolah konteks
-   * penampil (pola yang sama dipakai SkhuController/SklController:
-   * session admin_sekolah_id, kalau tidak ada pakai sekolah PTK).
-   * Admin tanpa sekolah konteks (memantau semua sekolah) lolos.
+   * Karena itu siswa wajib milik sekolah konteks penampil
+   * (registrasi terbaru globalnya di sekolah ini — sekolah asal
+   * tidak lagi membuka foto siswa yang sudah pindah; sesi
+   * admin_sekolah_id tidak dipercaya untuk non-Admin, dan akun
+   * tanpa PTK ditolak). Admin bebas lintas sekolah.
    */
   public function foto(Siswa $siswa)
   {
-    $user = Auth::user();
-    $sekolahId = session('admin_sekolah_id') ?? $user?->ptk?->sekolah_id;
-
-    if ($sekolahId && ! $siswa->siswaRegistrasi()->where('sekolah_id', $sekolahId)->exists()) {
-      abort(403);
-    }
+    $this->pastikanSiswaKonteksSekolah((int) $siswa->id);
 
     abort_if(! $siswa->photo || ! Storage::disk('public')->exists($siswa->photo), 404);
 
-    return Storage::disk('public')->response($siswa->photo);
+    return Storage::disk('public')->response($siswa->photo)->header('X-Content-Type-Options', 'nosniff');
   }
 
   public function tabel(Request $request): JsonResponse
@@ -301,7 +305,7 @@ class SiswaController extends Controller
 
     $sekolahId = Auth::user()->hasRole('Admin')
       ? $request->sekolah_id
-      : Auth::user()->ptk->sekolah_id;
+      : $this->wajibKonteksSekolahAktifId();
 
     $request->validate([
       // Validasi Tabel Siswa
@@ -336,9 +340,13 @@ class SiswaController extends Controller
 
     $photoPath = null;
     if ($request->hasFile('photo')) {
-      // Nama file tetap NISN; isi dikompresi server (hasil selalu .jpg
-      // bila berhasil diproses — lihat KompresGambar::simpanDenganNama).
-      $photoPath = KompresGambar::simpanDenganNama($request->file('photo'), 'photos/siswa', $request->nisn, 1200);
+      // Nama berkas ACAK dan selalu di-encode ulang server
+      // (hasil .jpg); nama NISN lama tidak dipakai lagi supaya
+      // alamat foto tidak bisa ditebak dari NISN. Tampilan
+      // membaca kolom photo, jadi foto lama tetap tampil.
+      // Gambar yang tidak bisa diproses ditolak di sini
+      // (ValidationException) sebelum data apa pun disimpan.
+      $photoPath = KompresGambar::simpan($request->file('photo'), 'photos/siswa', 1200, 82, 'jpg', 'photo');
     }
 
     $wali_status = $request->wali_status;
@@ -430,6 +438,10 @@ class SiswaController extends Controller
     } catch (\Exception $e) {
       // Jika ada error, batalkan semua perubahan database
       DB::rollback();
+      // Foto yang baru tersimpan tidak boleh jadi yatim.
+      if ($photoPath) {
+        Storage::disk('public')->delete($photoPath);
+      }
       return response()->json([
         'status'  => 'error',
         'message' => 'Gagal menambahkan data.' . $e->getMessage(),
@@ -469,10 +481,13 @@ class SiswaController extends Controller
 
   public function edit($id)
   {
+    $this->pastikanSiswaKonteksSekolah((int) $id);
     $this->pastikanBolehEditSiswa($id);
 
     try {
-      $siswa = Siswa::with('siswaRegistrasi')->findOrFail($id);
+      $siswa = Siswa::with(['siswaRegistrasi' => fn($q) => $q->withoutGlobalScopes()
+        ->when(!Auth::user()->hasRole('Admin'), fn($qq) => $qq->where('sekolah_id', $this->konteksSekolahAktifId()))
+        ->latest('id')])->findOrFail($id);
 
       // Cek apakah siswa sudah terdaftar di rombel
       $isLocked = RombelAnggota::where('siswa_id', $id)->exists();
@@ -494,11 +509,19 @@ class SiswaController extends Controller
 
   public function update(Request $request, $id)
   {
+    $this->pastikanSiswaKonteksSekolah((int) $id);
     $this->pastikanBolehEditSiswa($id);
 
-    // 1. Ambil data siswa & registrasi
+    // 1. Ambil data siswa & registrasi TERBARU di sekolah
+    // konteks (Admin: terbaru global) — bukan baris pertama
+    // yang kebetulan terbaca scope, yang untuk siswa pindahan
+    // bisa registrasi lamanya.
     $siswa = Siswa::findOrFail($id);
-    $registrasi = SiswaRegistrasi::where('siswa_id', $id)->firstOrFail();
+    $registrasi = SiswaRegistrasi::withoutGlobalScopes()
+      ->where('siswa_id', $id)
+      ->when(!Auth::user()->hasRole('Admin'), fn($q) => $q->where('sekolah_id', $this->konteksSekolahAktifId()))
+      ->latest('id')
+      ->firstOrFail();
 
     // Wali kelas murni tidak boleh mengubah NISN & NIS: paksa
     // nilai tersimpan sebelum validasi, apa pun yang dikirim
@@ -547,19 +570,21 @@ class SiswaController extends Controller
       $rules['tingkat'] = 'required|integer';
     }
 
-    $photoPath = null;
-    if ($request->hasFile('photo')) {
-      // Hapus foto lama jika ingin benar-benar bersih (opsional karena storeAs akan menimpa file dengan nama yang SAMA persis)
-      if ($siswa->photo && Storage::disk('public')->exists($siswa->photo)) {
-        Storage::disk('public')->delete($siswa->photo);
-      }
-
-      // Simpan file baru (terkompresi, nama tetap NISN)
-      $photoPath = KompresGambar::simpanDenganNama($request->file('photo'), 'photos/siswa', $request->nisn, 1200);
-      $siswa->photo = $photoPath;
-    }
-
+    // Validasi WAJIB lolos sebelum berkas apa pun disentuh:
+    // dulu foto lama dihapus dan foto baru disimpan (dengan
+    // nama dari NISN yang belum tervalidasi) sebelum validasi,
+    // sehingga kiriman tidak sah bisa menghilangkan foto lama.
     $request->validate($rules);
+
+    $fotoLama = $siswa->photo;
+    $photoPath = $fotoLama;
+    if ($request->hasFile('photo')) {
+      // Simpan dulu yang baru (nama acak, encode ulang server;
+      // penolakan gambar rusak terjadi di sini). Berkas lama
+      // baru dihapus sesudah perubahan database berhasil
+      // (di bawah, sesudah DB::commit).
+      $photoPath = KompresGambar::simpan($request->file('photo'), 'photos/siswa', 1200, 82, 'jpg', 'photo');
+    }
 
     $wali_status = $request->wali_status;
     $nama_wali = $request->nama_wali;
@@ -640,12 +665,21 @@ class SiswaController extends Controller
 
       DB::commit();
 
+      if ($fotoLama && $fotoLama !== $photoPath) {
+        Storage::disk('public')->delete($fotoLama);
+      }
+
       return response()->json([
         'status'  => 'success',
         'message' => 'Data Siswa berhasil diperbarui.'
       ], 200);
     } catch (\Exception $e) {
       DB::rollback();
+      // Berkas foto baru yang gagal tercatat tidak jadi yatim;
+      // foto lama utuh karena baru dihapus sesudah commit.
+      if ($photoPath && $photoPath !== $fotoLama) {
+        Storage::disk('public')->delete($photoPath);
+      }
       return response()->json([
         'status'  => 'error',
         'message' => 'Gagal memperbarui data: ' . $e->getMessage(),
@@ -663,12 +697,16 @@ class SiswaController extends Controller
     ]);
 
     $user = Auth::user();
+    $this->pastikanSiswaKonteksSekolah((int) $id);
 
     DB::beginTransaction();
     try {
-      // Ambil registrasi TERBARU, dan batasi sekolahnya untuk non-Admin
-      $registrasi = SiswaRegistrasi::where('siswa_id', $id)
-        ->when(!$user->hasRole('Admin'), fn($q) => $q->where('sekolah_id', $user->ptk->sekolah_id))
+      // Ambil registrasi TERBARU global; untuk non-Admin ia
+      // sudah dipastikan milik sekolah konteks di atas, jadi
+      // sekolah asal tidak bisa mengubah status siswa yang
+      // sudah pindah.
+      $registrasi = SiswaRegistrasi::withoutGlobalScopes()
+        ->where('siswa_id', $id)
         ->latest('id')
         ->firstOrFail();
 
@@ -733,10 +771,11 @@ class SiswaController extends Controller
       'sekolah_id' => $isAdmin ? 'required|exists:tabel_sekolah,id' : 'nullable',
     ]);
 
-    // Tentukan sekolah_id
+    // Tentukan sekolah_id: Admin dari body, non-Admin selalu
+    // sekolah PTK-nya (tanpa PTK = 403, bukan 500)
     $sekolahId = $isAdmin
       ? $request->integer('sekolah_id')
-      : $user->ptk->sekolah_id;
+      : $this->wajibKonteksSekolahAktifId();
 
     if (!$sekolahId) {
       return response()->json([
@@ -783,7 +822,7 @@ class SiswaController extends Controller
 
     $sekolahId = $user->hasRole('Admin')
       ? $request->input('sekolah_id')
-      : $user->ptk->sekolah_id;
+      : $this->wajibKonteksSekolahAktifId();
 
     $rombelId = $request->input('rombel_id');
 
@@ -986,14 +1025,10 @@ class SiswaController extends Controller
    */
   private function konteksSekolahId(Request $request): ?int
   {
-    $user = Auth::user();
-
-    if ($user->hasRole('Admin')) {
-      return $request->integer('sekolah_id')
-        ?: ($user->ptk?->sekolah_id ? (int) $user->ptk->sekolah_id : null);
-    }
-
-    return $user->ptk?->sekolah_id ? (int) $user->ptk->sekolah_id : null;
+    // Aturan bersama: Admin memilih lewat sekolah_id/sesi,
+    // non-Admin selalu sekolah PTK-nya (parameter request
+    // tidak mengalahkan), tanpa PTK = 403.
+    return $this->konteksSekolahAktifId();
   }
 
   /**
@@ -1063,11 +1098,18 @@ class SiswaController extends Controller
       return back()->with('error', 'Konteks sekolah tidak ditemukan.');
     }
 
-    $registrasi = SiswaRegistrasi::where('siswa_id', $id)
-      ->where('sekolah_id', $sekolahId)
-      ->where('status', 'lulus')
+    $registrasi = SiswaRegistrasi::withoutGlobalScopes()
+      ->where('siswa_id', $id)
       ->latest('id')
       ->first();
+
+    // Hanya kelulusan yang masih registrasi TERBARU global di
+    // sekolah konteks yang bisa dibatalkan; alumni yang sudah
+    // terdaftar di sekolah lain tidak dibuka lagi dari sini.
+    if ($registrasi && ((int) $registrasi->sekolah_id !== (int) $sekolahId
+      || $registrasi->status !== 'lulus')) {
+      $registrasi = null;
+    }
 
     if (!$registrasi) {
       return back()->with('error', 'Data kelulusan siswa tidak ditemukan.');
@@ -1180,10 +1222,12 @@ class SiswaController extends Controller
     $sekolahId = $this->konteksSekolahId($request);
 
     $siswa = Siswa::query()
+      // Pencarian hanya nama/NISN: mencari lewat NIK membuat
+      // endpoint ini jadi alat memastikan NIK siswa sekolah
+      // lain, padahal mutasi masuk cukup nama/NISN.
       ->where(function ($w) use ($q) {
         $w->where('nama_siswa', 'like', "%{$q}%")
-          ->orWhere('nisn', 'like', "%{$q}%")
-          ->orWhere('nik', 'like', "%{$q}%");
+          ->orWhere('nisn', 'like', "%{$q}%");
       })
       ->with(['registrasiTerbaru' => fn($r) => $r->withoutGlobalScopes()->with('sekolah.detailTerbaru')])
       ->orderBy('nama_siswa')
@@ -1202,20 +1246,20 @@ class SiswaController extends Controller
     $data = $siswa->map(function ($s) use ($aktifDiSini) {
       $reg = $s->registrasiTerbaru;
 
+      // Hanya ringkasan untuk membedakan siswa dan menilai
+      // mutasi: nama, NISN, sekolah/status/tingkat terakhir.
+      // NIK dan tanggal lahir TIDAK dikembalikan — keduanya
+      // data pribadi siswa sekolah lain yang tidak dibutuhkan
+      // untuk mutasi masuk (biodata lengkap terbaca sesudah
+      // siswa resmi terdaftar di sekolah ini).
       return [
         'id'            => $s->id,
         'nama_siswa'    => $s->nama_siswa,
         'nisn'          => $s->nisn,
-        'nik'           => $s->nik,
-        'jenis_kelamin' => $s->jenis_kelamin,
-        'tempat_lahir'  => $s->tempat_lahir,
-        'tgl_lahir'     => $s->tgl_lahir,
         'terakhir'      => $reg ? [
-          'sekolah'          => $reg->sekolah?->detailTerbaru?->nama_sekolah ?? ('Sekolah #' . $reg->sekolah_id),
-          'status'           => $reg->status,
-          'tingkat'          => $reg->tingkat,
-          'tanggal_diterima' => $reg->tanggal_diterima,
-          'tanggal_keluar'   => $reg->tanggal_keluar,
+          'sekolah' => $reg->sekolah?->detailTerbaru?->nama_sekolah ?? ('Sekolah #' . $reg->sekolah_id),
+          'status'  => $reg->status,
+          'tingkat' => $reg->tingkat,
         ] : null,
         'aktif_di_sini' => in_array($s->id, $aktifDiSini),
       ];

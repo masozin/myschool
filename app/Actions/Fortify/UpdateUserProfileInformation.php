@@ -3,9 +3,12 @@
 namespace App\Actions\Fortify;
 
 use App\Models\User;
+use App\Support\KompresGambar;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Contracts\UpdatesUserProfileInformation;
 
 class UpdateUserProfileInformation implements UpdatesUserProfileInformation
@@ -24,7 +27,24 @@ class UpdateUserProfileInformation implements UpdatesUserProfileInformation
         ])->validateWithBag('updateProfileInformation');
 
         if (isset($input['photo'])) {
-            $user->updateProfilePhoto($input['photo']);
+            // JANGAN pakai trait Jetstream updateProfilePhoto():
+            // ia menyimpan berkas kiriman apa adanya ke disk
+            // public. Foto profil diarahkan lewat kompresor
+            // yang sama dengan foto PTK (encode ulang server,
+            // nama acak, .jpg, folder ptk_photos); gambar yang
+            // tidak bisa diproses ditolak dan foto lama utuh.
+            // Kolom profile_photo_path tetap dipakai supaya
+            // profile_photo_url di tampilan profil tidak berubah.
+            try {
+                $path = KompresGambar::simpan($input['photo'], 'ptk_photos', 1200, 82, 'jpg', 'photo');
+            } catch (ValidationException $e) {
+                throw $e->errorBag('updateProfileInformation');
+            }
+            $fotoLama = $user->profile_photo_path;
+            $user->forceFill(['profile_photo_path' => $path])->save();
+            if ($fotoLama && $fotoLama !== $path) {
+                Storage::disk('public')->delete($fotoLama);
+            }
         }
 
         if ($input['email'] !== $user->email &&

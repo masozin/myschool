@@ -386,8 +386,11 @@
           kartu.dataset.nama = (s.nama_siswa || '').toLowerCase();
 
           const avatar = s.photo ?
-            `<img src="/storage/${s.photo}" alt="" class="rounded-circle" width="42" height="42" style="object-fit:cover;">` :
-            `<span class="avatar-initial rounded-circle bg-label-${s.jenis_kelamin === 'L' ? 'primary' : 'danger'}" style="width:42px;height:42px;font-size:14px;display:flex;align-items:center;justify-content:center;">${inisial(s.nama_siswa)}</span>`;
+            `<img src="/storage/${escHtml(s.photo)}" alt="" class="rounded-circle" width="42" height="42" style="object-fit:cover;"
+               data-avatar-inisial="${escHtml(inisial(s.nama_siswa))}"
+               data-avatar-kelas="avatar-initial rounded-circle bg-label-${s.jenis_kelamin === 'L' ? 'primary' : 'danger'}"
+               data-avatar-gaya="width:42px;height:42px;font-size:14px;display:flex;align-items:center;justify-content:center;">` :
+            `<span class="avatar-initial rounded-circle bg-label-${s.jenis_kelamin === 'L' ? 'primary' : 'danger'}" style="width:42px;height:42px;font-size:14px;display:flex;align-items:center;justify-content:center;">${escHtml(inisial(s.nama_siswa))}</span>`;
 
           const tombol = Object.entries(STATUS_LABEL).map(([nilai, label]) => `
             <button type="button" class="btn btn-status ${s.status === nilai ? 'aktif' : ''}"
@@ -400,13 +403,13 @@
               <div class="flex-grow-1" style="min-width:0;">
                 <div class="d-flex justify-content-between align-items-start gap-2 flex-wrap">
                   <div>
-                    <div class="fw-medium text-heading">${s.nama_siswa}</div>
-                    <small class="text-muted">${s.nisn ?? '-'}${s.terisi && s.diisi_oleh ? ` • Terakhir diisi ${s.diisi_oleh} • ${s.diubah_pada}` : ''}</small>
+                    <div class="fw-medium text-heading">${escHtml(s.nama_siswa)}</div>
+                    <small class="text-muted">${escHtml(s.nisn ?? '-')}${s.terisi && s.diisi_oleh ? ` • Terakhir diisi ${escHtml(s.diisi_oleh)} • ${escHtml(s.diubah_pada)}` : ''}</small>
                   </div>
                   <div class="btn-group pilihan-status" role="group">${tombol}</div>
                 </div>
                 <input type="text" class="form-control form-control-sm keterangan-input mt-2"
-                  placeholder="Keterangan (opsional)" value="${s.keterangan ?? ''}">
+                  placeholder="Keterangan (opsional)" value="${escHtml(s.keterangan ?? '')}">
               </div>
             </div>`;
 
@@ -553,14 +556,14 @@
       // semester sesi dan libur mingguan per rombel. Tanggal libur
       // (keduanya), tanggal masa depan, dan tanggal di luar
       // rentang semester tidak dapat diklik.
-      const KEGIATAN_SEMESTER = {!! json_encode($kegiatanSemester->map(fn($k) => [
+      const KEGIATAN_SEMESTER = @json($kegiatanSemester->map(fn($k) => [
         'kegiatan' => $k->kegiatan,
         'mulai' => $k->tanggal_mulai->format('Y-m-d'),
         'selesai' => $k->tanggal_selesai->format('Y-m-d'),
         'libur' => (bool) $k->is_libur,
         'sekolah_id' => $k->sekolah_id ? (int) $k->sekolah_id : null,
-      ])->values()) !!};
-      const SEKOLAH_PER_ROMBEL = {!! json_encode($sekolahPerRombel ?? []) !!};
+      ])->values());
+      const SEKOLAH_PER_ROMBEL = @json($sekolahPerRombel ?? []);
 
       // Kegiatan yang berlaku untuk rombel terpilih: agenda
       // umum (sekolah_id kosong) + agenda khusus sekolah
@@ -570,10 +573,10 @@
         return KEGIATAN_SEMESTER.filter(k =>
           k.sekolah_id === null || (sekolahId !== null && k.sekolah_id === sekolahId));
       }
-      const LIBUR_MINGGUAN = {!! json_encode($liburMingguanPerRombel) !!};
-      const SEMESTER_MULAI = '{{ $semester?->tanggal_mulai?->format('Y-m-d') }}';
-      const SEMESTER_SELESAI = '{{ $semester?->tanggal_selesai?->format('Y-m-d') }}';
-      const HARI_INI = '{{ now()->format('Y-m-d') }}';
+      const LIBUR_MINGGUAN = @json($liburMingguanPerRombel);
+      const SEMESTER_MULAI = @json($semester?->tanggal_mulai?->format('Y-m-d') ?? '');
+      const SEMESTER_SELESAI = @json($semester?->tanggal_selesai?->format('Y-m-d') ?? '');
+      const HARI_INI = @json(now()->format('Y-m-d'));
 
       const gridKalender = document.getElementById('kalender_grid');
       const judulBulan = document.getElementById('judul_bulan');
@@ -624,7 +627,7 @@
           });
         daftarKegiatanEl.innerHTML = daftar.map(k => `
           <li class="d-flex justify-content-between gap-2 py-1 border-bottom">
-            <span>${k.kegiatan}</span>
+            <span>${escHtml(k.kegiatan)}</span>
             <span class="text-nowrap text-muted">${fmtSingkat(k.mulai)}${k.selesai !== k.mulai ? ' – ' + fmtSingkat(k.selesai) : ''}${k.libur ? ' • Libur' : ''}</span>
           </li>`).join('');
       }

@@ -19,7 +19,7 @@ class UpdateFormulirRequest extends FormRequest
             // Banner dikecilkan JavaScript sebelum dikirim; server
             // menerima sampai 10 MB sebagai pengaman lalu mengecilkan
             // lagi. Yang tersimpan tetap maks 2 MB (diperiksa pengendali).
-            'banner_image' => ['nullable', 'image', 'max:10240'],
+            'banner_image' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:10240'],
             'start_at' => ['nullable', 'date'],
             'end_at' => ['nullable', 'date', 'after_or_equal:start_at'],
             'status' => ['required', 'in:draft,published,closed'],

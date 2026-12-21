@@ -226,10 +226,10 @@
               '<span class="badge bg-label-secondary">Belum ada</span>');
           return `<tr>
             <td>${i + 1}</td>
-            <td>${s.nama}<br><small class="text-muted">${s.rombel ?? ''}</small></td>
-            <td>${s.nis ?? '-'}</td>
-            <td>${surat}</td>
-            <td>${ujian}</td>
+            <td>${escHtml(s.nama)}<br><small class="text-muted">${escHtml(s.rombel ?? '')}</small></td>
+            <td>${escHtml(s.nis ?? '-')}</td>
+            <td>${escHtml(surat)}</td>
+            <td>${escHtml(ujian)}</td>
             <td>${status}</td>
           </tr>`;
         }).join('');

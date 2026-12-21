@@ -57,7 +57,12 @@ class RaporKokuNilaiController extends Controller
   {
     $ptk = $this->ptkSaya();
     $kelompok = RaporKokuKelompok::with('koordinator')->findOrFail($id);
-    if (!$ptk || (int) $kelompok->koordinator_ptk_id !== (int) $ptk->id) {
+    // Kelompok sekolah lain tidak dibuka walau data lama
+    // menunjuk PTK ini sebagai koordinatornya.
+    if (!$ptk || (int) $kelompok->sekolah_id !== (int) $ptk->sekolah_id) {
+      abort(404);
+    }
+    if ((int) $kelompok->koordinator_ptk_id !== (int) $ptk->id) {
       abort(403, 'Kelompok ini bukan kelompok yang Anda koordinir.');
     }
 
@@ -138,6 +143,7 @@ class RaporKokuNilaiController extends Controller
     if ($ptk && $semester) {
       $kelompoks = RaporKokuKelompok::withCount(['anggota' => fn ($q) => $this->saringHitungAktif($q)])
         ->withCount('kegiatan')
+        ->where('sekolah_id', $ptk->sekolah_id)
         ->where('koordinator_ptk_id', $ptk->id)
         ->where('semester_id', $semester->id)
         ->orderBy('nama')->get();
@@ -147,11 +153,14 @@ class RaporKokuNilaiController extends Controller
     // kelompok — tampilkan deskripsi kokurikuler tersimpan sebagai
     // daftar baca-saja supaya hasil semester itu tetap terperiksa.
     $narasiList = collect();
-    if ($kelompoks->isEmpty() && $semester) {
+    if ($ptk && $kelompoks->isEmpty() && $semester) {
+      // Daftar lama hanya sekolah guru ini.
       $narasi = RaporKokurikulerNarasi::with('siswa')
+        ->where('sekolah_id', $ptk->sekolah_id)
         ->where('semester_id', $semester->id)->get();
       if ($narasi->isNotEmpty()) {
         $rombelPerSiswa = RombelAnggota::with('rombel')
+          ->where('sekolah_id', $ptk->sekolah_id)
           ->where('semester_id', $semester->id)
           ->whereIn('siswa_id', $narasi->pluck('siswa_id')->all())
           ->get()->keyBy('siswa_id');
@@ -227,6 +236,9 @@ class RaporKokuNilaiController extends Controller
       'tema_id' => ['nullable', 'integer'],
       'tujuan' => ['nullable', 'string', 'max:500'],
     ]);
+    if (!empty($data['tema_id'])) {
+      RaporKokuTema::where('sekolah_id', $kelompok->sekolah_id)->findOrFail($data['tema_id']);
+    }
     RaporKokuKegiatan::create([
       'kelompok_id' => $kelompok->id,
       'tema_id' => $data['tema_id'] ?: null,
@@ -246,6 +258,9 @@ class RaporKokuNilaiController extends Controller
       'tema_id' => ['nullable', 'integer'],
       'tujuan' => ['nullable', 'string', 'max:500'],
     ]);
+    if (!empty($data['tema_id'])) {
+      RaporKokuTema::where('sekolah_id', $kegiatan->kelompok->sekolah_id)->findOrFail($data['tema_id']);
+    }
     $kegiatan->update([
       'tema_id' => $data['tema_id'] ?: null,
       'nama' => $data['nama'],

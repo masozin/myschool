@@ -411,7 +411,7 @@
           <div class="card">
             <div class="card-body text-center py-5 text-danger">
               <i class="icon-base ri ri-error-warning-line ri-48px mb-3 d-block"></i>
-              <p>${message}</p>
+              <p>${escHtml(message)}</p>
             </div>
           </div>`;
       }
@@ -425,7 +425,7 @@
             <div class="card">
               <div class="card-body text-center py-5 text-muted">
                 <i class="icon-base ri ri-error-warning-line ri-48px mb-3 d-block"></i>
-                <p>Belum ada kelompok mapel untuk jenjang <strong>${state.jenjang || activeJenjang}</strong>.</p>
+                <p>Belum ada kelompok mapel untuk jenjang <strong>${escHtml(state.jenjang || activeJenjang)}</strong>.</p>
               </div>
             </div>`;
           return;
@@ -704,7 +704,7 @@
             const konfirm = await Swal.fire({
               icon: 'warning',
               title: 'Hapus Mata Pelajaran?',
-              html: `Mata pelajaran <strong>${nama}</strong> akan dihapus permanen.<br>
+              html: `Mata pelajaran <strong>${escHtml(nama)}</strong> akan dihapus permanen.<br>
                <small class="text-muted">Data nilai yang sudah ada akan ikut terhapus.</small>`,
               showCancelButton: true,
               confirmButtonText: 'Ya, Hapus',
@@ -1045,16 +1045,14 @@
         });
       }
 
+      // Escape penuh termasuk kutip tunggal — sama seperti
+      // helper global; escAttr kini identik (aman isi+atribut).
       function escHtml(str) {
-        return String(str ?? '')
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;');
+        return window.escHtml(str);
       }
 
       function escAttr(str) {
-        return String(str ?? '').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        return window.escHtml(str);
       }
 
       // ── Salin Mapel Antar Semester ────────────────────────────────────

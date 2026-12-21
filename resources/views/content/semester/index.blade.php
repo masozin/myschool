@@ -141,9 +141,9 @@
 
         tbody.innerHTML = data.map(row => `
           <tr>
-            <td>${row.kode_semester ?? '-'}</td>
-            <td>${row.semester ?? '-'}</td>
-            <td>${row.tahun_pelajaran ?? '-'}</td>
+            <td>${escHtml(row.kode_semester ?? '-')}</td>
+            <td>${escHtml(row.semester ?? '-')}</td>
+            <td>${escHtml(row.tahun_pelajaran ?? '-')}</td>
             <td>${formatTanggal(row.tanggal_mulai)}</td>
             <td>${formatTanggal(row.tanggal_selesai)}</td>
             <td>
@@ -261,7 +261,7 @@
             let errorList = '';
 
             Object.keys(errors).forEach(key => {
-              errorList += `<li>${errors[key][0]}</li>`;
+              errorList += `<li>${escHtml(errors[key][0])}</li>`;
               if (fv.fields[key]) {
                 const firstValidator = Object.keys(fv.fields[key].validators)[0];
                 fv.updateFieldStatus(key, 'Invalid', firstValidator);

@@ -1324,7 +1324,7 @@
 
               return await response.json(); // Mengembalikan data sukses
             } catch (error) {
-              Swal.showValidationMessage(`Gagal: ${error.message}`);
+              Swal.showValidationMessage(`Gagal: ${escHtml(error.message)}`);
             }
           },
           allowOutsideClick: () => !Swal.isLoading()
@@ -1472,10 +1472,10 @@
             document.getElementById('import-error-msg').textContent = data.message;
             document.getElementById('import-tbody-error').innerHTML = (data.errors ?? []).map(e => `
           <tr>
-            <td class="text-center">${e.baris}</td>
-            <td>${e.kolom}</td>
-            <td><code>${e.nilai}</code></td>
-            <td class="text-danger small">${e.pesan}</td>
+            <td class="text-center">${escHtml(e.baris)}</td>
+            <td>${escHtml(e.kolom)}</td>
+            <td><code>${escHtml(e.nilai)}</code></td>
+            <td class="text-danger small">${escHtml(e.pesan)}</td>
           </tr>
         `).join('');
           }

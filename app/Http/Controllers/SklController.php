@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\KonteksSekolah;
 use App\Imports\SklImport;
+use App\Support\KonteksSekolah as Konteks;
 use App\Models\MapelMapping;
 use App\Models\RombelAnggota;
 use App\Models\Sekolah;
@@ -46,6 +48,8 @@ use ZipArchive;
  */
 class SklController extends Controller
 {
+  use KonteksSekolah;
+
 
   // Tingkat akhir per jenjang
   private array $tingkatAkhir = [
@@ -66,25 +70,7 @@ class SklController extends Controller
    */
   private function getSekolahIdNullable(): ?int
   {
-    $user = Auth::user();
-
-    if ($user->hasRole('Admin')) {
-      if (request()->filled('sekolah_id')) {
-        session(['admin_sekolah_id' => request()->integer('sekolah_id')]);
-      }
-
-      $sekolahId = session('admin_sekolah_id') ?? $user->ptk?->sekolah_id;
-
-      if (!$sekolahId && Sekolah::count() === 1) {
-        $sekolahId = Sekolah::value('id');
-      }
-
-      return $sekolahId ? (int) $sekolahId : null;
-    }
-
-    $sekolahId = $user->ptk?->sekolah_id;
-    abort_if(!$sekolahId, 403, 'Akun Anda belum terhubung ke sekolah.');
-    return (int) $sekolahId;
+    return $this->konteksSekolahAktifId();
   }
 
   /**
@@ -372,6 +358,7 @@ class SklController extends Controller
 
   public function show(Skl $skl)
   {
+    $this->pastikanBarisKonteksSekolah($skl->sekolah_id);
     $this->abortUnlessWaliKelasSkl($skl);
 
     $skl->load(['siswa', 'sekolah.detailTerbaru', 'semester']);
@@ -388,6 +375,15 @@ class SklController extends Controller
     $this->abortJikaTerkunci($this->getSekolahId(), (int) Semester::smtIdKelulusan());
 
     $request->validate(['siswa_id' => 'required|exists:tabel_siswa,id']);
+
+    // Siswa wajib terdaftar di sekolah konteks (registrasi
+    // terbaru globalnya di sekolah ini) — SKL tidak dibuatkan
+    // untuk siswa sekolah lain.
+    if (!Konteks::siswaMilikSekolah((int) $request->siswa_id, $this->getSekolahId())) {
+      $pesan = 'Siswa ini tidak terdaftar di sekolah Anda, jadi SKL-nya tidak dibuat di sini.';
+      if ($request->expectsJson()) return response()->json(['message' => $pesan], 422);
+      return back()->withErrors(['siswa_id' => $pesan]);
+    }
 
     // Guru hanya boleh membuat SKL untuk siswa rombelnya sendiri
     if (Auth::user()->hasRole('Guru')) {
@@ -551,6 +547,7 @@ class SklController extends Controller
 
   public function editNilai(Skl $skl)
   {
+    $this->pastikanBarisKonteksSekolah($skl->sekolah_id);
     $this->abortUnlessWaliKelasSkl($skl);
 
     // Angkatan terkunci: formulir nilai tidak dibuka sama sekali,
@@ -574,6 +571,7 @@ class SklController extends Controller
 
   public function updateNilai(Request $request, Skl $skl)
   {
+    $this->pastikanBarisKonteksSekolah($skl->sekolah_id);
     $this->abortJikaTerkunci((int) $skl->sekolah_id, (int) $skl->semester_id);
 
     $this->abortUnlessWaliKelasSkl($skl);
@@ -602,12 +600,14 @@ class SklController extends Controller
 
   public function editNomor(Skl $skl)
   {
+    $this->pastikanBarisKonteksSekolah($skl->sekolah_id);
     abort_if(!in_array($skl->status, ['draft', 'ditolak', 'disetujui']), 403);
     return view('content.skl.edit', compact('skl'));
   }
 
   public function updateNomor(Request $request, Skl $skl)
   {
+    $this->pastikanBarisKonteksSekolah($skl->sekolah_id);
     $this->abortJikaTerkunci((int) $skl->sekolah_id, (int) $skl->semester_id);
 
     abort_if(!in_array($skl->status, ['draft', 'ditolak', 'disetujui']), 403);
@@ -634,6 +634,7 @@ class SklController extends Controller
 
   public function ajukan(Skl $skl)
   {
+    $this->pastikanBarisKonteksSekolah($skl->sekolah_id);
     $this->abortJikaTerkunci((int) $skl->sekolah_id, (int) $skl->semester_id);
 
     $this->abortUnlessWaliKelasSkl($skl);
@@ -654,6 +655,7 @@ class SklController extends Controller
 
   public function setujui(Skl $skl)
   {
+    $this->pastikanBarisKonteksSekolah($skl->sekolah_id);
     $this->abortJikaTerkunci((int) $skl->sekolah_id, (int) $skl->semester_id);
 
     abort_unless(Auth::user()->hasRole('Kepala Sekolah'), 403, 'Persetujuan SKL hanya oleh Kepala Sekolah.');
@@ -670,6 +672,7 @@ class SklController extends Controller
 
   public function tolak(Request $request, Skl $skl)
   {
+    $this->pastikanBarisKonteksSekolah($skl->sekolah_id);
     $this->abortJikaTerkunci((int) $skl->sekolah_id, (int) $skl->semester_id);
 
     abort_unless(Auth::user()->hasRole('Kepala Sekolah'), 403, 'Persetujuan SKL hanya oleh Kepala Sekolah.');
@@ -685,6 +688,7 @@ class SklController extends Controller
 
   public function destroy(Skl $skl)
   {
+    $this->pastikanBarisKonteksSekolah($skl->sekolah_id);
     $this->abortJikaTerkunci((int) $skl->sekolah_id, (int) $skl->semester_id);
 
     $this->abortUnlessWaliKelasSkl($skl);
@@ -1329,11 +1333,7 @@ class SklController extends Controller
     $semester = Semester::where('id', Semester::smtIdKelulusan())->first()
       ?? Semester::where('is_active', 1)->first();
 
-    $sekolahId = $user->ptk->sekolah_id;
-
-    if (!$sekolahId) {
-      return response()->json(['message' => 'Sekolah tidak ditemukan.'], 422);
-    }
+    $sekolahId = $this->getSekolahId();
 
     $sekolah = Sekolah::with('detailTerbaru')->findOrFail($sekolahId);
     $jenjang = strtoupper($sekolah->jenjang);

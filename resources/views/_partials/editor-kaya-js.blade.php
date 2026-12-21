@@ -41,6 +41,48 @@
     if (window.__editorKayaSiap) return;
     window.__editorKayaSiap = true;
 
+    // Tautan hanya skema aman / relatif — sama seperti
+    // App\Support\TeksKaya::hrefAman di server.
+    function hrefAman(href) {
+      return /^(https?:\/\/|mailto:|tel:|\/|#)/i.test(String(href || '').trim());
+    }
+
+    // Sanitasi isi lama sebelum masuk editor, cermin allowlist
+    // TeksKaya server: tag format dasar saja, semua atribut
+    // dibuang kecuali href aman, tag berbahaya dibuang beserta
+    // isinya, tag lain dibuka bungkusnya. DOMParser tidak
+    // menjalankan skrip/gambar, jadi isi lama beracun tidak
+    // pernah hidup di halaman kelola.
+    var TAG_BOLEH = ['P', 'BR', 'STRONG', 'B', 'EM', 'I', 'U', 'UL', 'OL', 'LI', 'H3', 'H4', 'BLOCKQUOTE', 'A', 'SPAN'];
+    var TAG_BUANG = ['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'FORM', 'INPUT', 'BUTTON', 'TEXTAREA', 'SELECT', 'IMG', 'VIDEO', 'AUDIO', 'LINK', 'META', 'TITLE', 'HEAD'];
+    function sikat(node) {
+      Array.prototype.slice.call(node.childNodes).forEach(function(anak) {
+        if (anak.nodeType !== 1) return;
+        var tag = anak.tagName;
+        if (TAG_BUANG.indexOf(tag) !== -1) {
+          node.removeChild(anak);
+          return;
+        }
+        if (TAG_BOLEH.indexOf(tag) === -1) {
+          sikat(anak);
+          while (anak.firstChild) node.insertBefore(anak.firstChild, anak);
+          node.removeChild(anak);
+          return;
+        }
+        var href = tag === 'A' ? anak.getAttribute('href') : null;
+        Array.prototype.slice.call(anak.attributes).forEach(function(atribut) {
+          anak.removeAttribute(atribut.name);
+        });
+        if (tag === 'A' && href && hrefAman(href)) anak.setAttribute('href', href);
+        sikat(anak);
+      });
+    }
+    function bersihkanHtml(html) {
+      var doc = new DOMParser().parseFromString(html, 'text/html');
+      sikat(doc.body);
+      return doc.body.innerHTML;
+    }
+
     function teksKeHtml(teks) {
       return teks.split(/\n{2,}/).map(function(p) {
         p = p.trim();
@@ -92,7 +134,11 @@
           if (def.perintah === 'createLink') {
             var url = window.prompt('Alamat tautan (https://…):', 'https://');
             if (!url) return;
-            document.execCommand('createLink', false, url);
+            if (!hrefAman(url)) {
+              window.alert('Tautan hanya boleh diawali https://, http://, mailto:, tel:, / atau #.');
+              return;
+            }
+            document.execCommand('createLink', false, url.trim());
           } else if (def.arg) {
             document.execCommand(def.perintah, false, def.arg);
           } else {
@@ -105,7 +151,7 @@
       });
 
       var awal = area.value || '';
-      sunting.innerHTML = /<[a-z][\s\S]*>/i.test(awal) ? awal : teksKeHtml(awal);
+      sunting.innerHTML = /<[a-z][\s\S]*>/i.test(awal) ? bersihkanHtml(awal) : teksKeHtml(awal);
 
       function sinkron() {
         area.value = sunting.textContent.trim() === '' ? '' : sunting.innerHTML.trim();

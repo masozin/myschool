@@ -27,14 +27,16 @@
   <div class="card mb-4">
     <div class="card-header d-flex justify-content-between align-items-center">
       <h5 class="card-title mb-0">Pengaturan Rapor</h5>
-      <form method="GET" action="{{ route('rapor.pengaturan') }}" class="d-flex gap-2">
-        <select name="sekolah" class="form-select form-select-sm select2">
-          @foreach ($sekolahList as $s)
-            <option value="{{ $s['id'] }}" @if ($sekolah && $s['id'] === $sekolah->id) selected @endif>{{ $s['nama'] }}</option>
-          @endforeach
-        </select>
-        <button type="submit" class="btn btn-outline-primary btn-sm">Lihat</button>
-      </form>
+      @if (count($sekolahList) > 1)
+        <form method="GET" action="{{ route('rapor.pengaturan') }}" class="d-flex gap-2">
+          <select name="sekolah" class="form-select form-select-sm select2">
+            @foreach ($sekolahList as $s)
+              <option value="{{ $s['id'] }}" @if ($sekolah && $s['id'] === $sekolah->id) selected @endif>{{ $s['nama'] }}</option>
+            @endforeach
+          </select>
+          <button type="submit" class="btn btn-outline-primary btn-sm">Lihat</button>
+        </form>
+      @endif
     </div>
     <div class="card-body">
       @if ($semester)

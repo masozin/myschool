@@ -1609,6 +1609,13 @@ Route::controller(FormulirSubmissionController::class)
 | memakai relasi submissions() pada model Formulir — nama relasi
 | diturunkan Laravel dari nama parameter (Str::plural).
 */
+// Lampiran jawaban formulir: disk privat, hanya lewat tautan
+// bertanda tangan (diterbitkan FormulirBerkas::url() di halaman
+// yang sudah berpenjaga). Didaftarkan sebelum grup /form/{slug}.
+Route::get('/form/berkas/{berkas}', [FormulirPublikController::class, 'berkasLihat'])
+  ->middleware('signed')
+  ->name('formulir.berkas.lihat');
+
 Route::controller(FormulirPublikController::class)
   ->prefix('form')
   ->name('formulir.publik.')

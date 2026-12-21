@@ -395,7 +395,7 @@
           var nama = berkas.files.length ? berkas.files[0].name : '';
           Swal.fire({
             title: 'Restore database sekarang?',
-            html: 'Seluruh isi database akan <strong>diganti</strong> dengan isi berkas <strong>' + nama + '</strong>.<br>' +
+            html: 'Seluruh isi database akan <strong>diganti</strong> dengan isi berkas <strong>' + escHtml(nama) + '</strong>.<br>' +
               'Snapshot keadaan saat ini dibuat otomatis sebelum menimpa.',
             icon: 'warning',
             showCancelButton: true,

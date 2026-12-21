@@ -81,8 +81,8 @@
                         data-id="{{ $k->id }}" data-kode="{{ $k->kode }}" data-nama="{{ $k->nama }}"
                         data-urutan="{{ $k->urutan }}">
                         <i class="icon-base ri ri-edit-line"></i></button>
-                      <form method="POST" action="{{ route('surat-keluar.kategori.hapus', $k) }}" class="d-inline"
-                        onsubmit="return confirm('Hapus kategori {{ $k->kode }}? Surat lama tetap tercatat, kategorinya menjadi kosong.')">
+                      <form method="POST" action="{{ route('surat-keluar.kategori.hapus', $k) }}"
+                        class="d-inline form-hapus-kategori" data-kode="{{ $k->kode }}">
                         @csrf
                         @method('DELETE')
                         <button type="submit" class="btn btn-sm btn-outline-danger">
@@ -145,6 +145,13 @@
           judul.textContent = 'Ubah Kategori';
           btnBatal.style.display = '';
           kodeEl.focus();
+        });
+      });
+      document.querySelectorAll('.form-hapus-kategori').forEach(function(form) {
+        form.addEventListener('submit', function(e) {
+          if (!confirm('Hapus kategori ' + form.dataset.kode + '? Surat lama tetap tercatat, kategorinya menjadi kosong.')) {
+            e.preventDefault();
+          }
         });
       });
       btnBatal.addEventListener('click', function() {

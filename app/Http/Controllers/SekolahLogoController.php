@@ -111,30 +111,33 @@ class SekolahLogoController extends Controller
       ->where('tipe', $tipe)
       ->first();
 
-    // Simpan file baru. Background piagam dikecilkan ke
-    // lebar cetak 1754 px (150 dpi A4 mendatar) supaya PDF
-    // piagam tidak membengkak. Aset lain yang datang di atas
-    // 2 MB (pengecilan JavaScript gagal) dikecilkan server
-    // sebagai PNG supaya latar transparan tidak hilang;
-    // yang sudah pas disimpan apa adanya.
+    // Simpan file baru, SELALU di-encode ulang server — tidak
+    // ada lagi cabang "sudah kecil, simpan apa adanya" yang
+    // menyimpan berkas kiriman mentah ke folder publik.
+    // Background piagam dikecilkan ke lebar cetak 1754 px
+    // (150 dpi A4 mendatar) supaya PDF piagam tidak
+    // membengkak. Aset lain selalu disimpan sebagai PNG
+    // supaya latar transparan tidak hilang, dengan batas
+    // tersimpan 2 MB. Berkas lama di bawah hanya dihapus
+    // sesudah yang baru lolos semua pemeriksaan ini.
     $berkas = $request->file('file');
     if ($tipe === SekolahLogo::TIPE_BACKGROUND_PIAGAM) {
-      $path = KompresGambar::simpan($berkas, "logo/{$sekolahId}/{$tipe}", 1754, 85);
+      $path = KompresGambar::simpan($berkas, "logo/{$sekolahId}/{$tipe}", 1754, 85, 'jpg', 'file');
       if (Storage::disk('public')->size($path) > 5 * 1024 * 1024) {
         Storage::disk('public')->delete($path);
         throw ValidationException::withMessages([
           'file' => 'Background piagam sesudah dikecilkan masih di atas 5 MB. Gunakan gambar yang lebih sederhana.',
         ]);
       }
-    } elseif ($berkas->getSize() > 2 * 1024 * 1024) {
+    } else {
       $path = KompresGambar::simpanPng($berkas, "logo/{$sekolahId}/{$tipe}", 1754, 2 * 1024 * 1024);
       if ($path === null) {
         throw ValidationException::withMessages([
-          'file' => 'Gambar sesudah dikecilkan masih di atas 2 MB. Gunakan gambar yang lebih sederhana.',
+          'file' => extension_loaded('gd')
+            ? 'Gambar tidak dapat diproses server, atau sesudah dikecilkan masih di atas 2 MB. Gunakan gambar PNG/JPG yang utuh dan lebih sederhana.'
+            : 'Server tidak dapat memproses gambar (ekstensi GD tidak tersedia), jadi unggahan ditolak demi keamanan. Hubungi Admin.',
         ]);
       }
-    } else {
-      $path = $berkas->store("logo/{$sekolahId}/{$tipe}", 'public');
     }
 
     // Berkas baru sudah tersimpan dan lolos batas: berkas lama
@@ -175,7 +178,7 @@ class SekolahLogoController extends Controller
 
     abort_if(!$aset || !Storage::disk('public')->exists($aset->path_file), 404);
 
-    return Storage::disk('public')->response($aset->path_file);
+    return Storage::disk('public')->response($aset->path_file)->header('X-Content-Type-Options', 'nosniff');
   }
 
   // ── Hapus aset ────────────────────────────────────────────────────────

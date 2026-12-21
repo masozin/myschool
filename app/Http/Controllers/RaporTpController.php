@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\JawabAjax;
+use App\Http\Controllers\Concerns\KonteksSekolah;
 
 use App\Models\MapelMaster;
 use App\Models\Pengampu;
@@ -30,7 +31,7 @@ use Illuminate\Support\Facades\Auth;
  */
 class RaporTpController extends Controller
 {
-  use JawabAjax;
+  use JawabAjax, KonteksSekolah;
 
   private function pastikanLihat(): void
   {
@@ -48,9 +49,14 @@ class RaporTpController extends Controller
     }
   }
 
+  /**
+   * Bank TP milik sekolah konteks pengguna: guru memakai
+   * sekolah PTK-nya, Admin sekolah pilihan konteksnya —
+   * bukan lagi sekolah pertama untuk semua orang.
+   */
   private function sekolahUtama(): ?Sekolah
   {
-    return Sekolah::orderBy('id')->first();
+    return $this->sekolahKonteksAktif();
   }
 
   private function semesterAktif(): ?Semester
@@ -73,6 +79,7 @@ class RaporTpController extends Controller
     }
 
     return Pengampu::with('mapping')
+      ->where('sekolah_id', $this->konteksSekolahAktifId() ?? 0)
       ->where('semester_id', $semester->id)
       ->whereIn('ptk_id', $ptkIds)
       ->get()
@@ -96,6 +103,7 @@ class RaporTpController extends Controller
     }
 
     return Pengampu::with('rombel')
+      ->where('sekolah_id', $this->konteksSekolahAktifId() ?? 0)
       ->where('semester_id', $semester->id)
       ->whereIn('ptk_id', $ptkIds)
       ->get()
@@ -220,13 +228,16 @@ class RaporTpController extends Controller
   public function store(Request $request)
   {
     $data = $request->validate([
-      'sekolah_id' => ['required', 'integer'],
+      'sekolah_id' => ['nullable', 'integer'],
       'mapel_master_id' => ['required', 'integer'],
       'tingkat' => ['required', 'integer', 'min:1', 'max:6'],
       'semester_ke' => ['required', 'in:1,2'],
       'teks' => ['required', 'string', 'max:500'],
       'ringkasan' => ['required', 'string', 'max:500'],
     ]);
+    // Bank tujuan selalu sekolah konteks; sekolah_id body
+    // yang berbeda untuk non-Admin diabaikan.
+    $data['sekolah_id'] = $this->wajibKonteksSekolahAktifId();
     $this->pastikanKelola((int) $data['mapel_master_id']);
     // Sanitasi tempelan sama seperti target capaian sumatif.
     $data['teks'] = TeksCapaian::bersihkan($data['teks']);
@@ -244,7 +255,7 @@ class RaporTpController extends Controller
 
   public function update(Request $request, int $id)
   {
-    $tp = RaporTp::findOrFail($id);
+    $tp = RaporTp::where('sekolah_id', $this->wajibKonteksSekolahAktifId())->findOrFail($id);
     $this->pastikanKelola((int) $tp->mapel_master_id);
     $data = $request->validate([
       'teks' => ['required', 'string', 'max:500'],
@@ -260,7 +271,7 @@ class RaporTpController extends Controller
 
   public function destroy(int $id)
   {
-    $tp = RaporTp::findOrFail($id);
+    $tp = RaporTp::where('sekolah_id', $this->wajibKonteksSekolahAktifId())->findOrFail($id);
     $this->pastikanKelola((int) $tp->mapel_master_id);
     $tp->delete();
 
@@ -271,13 +282,14 @@ class RaporTpController extends Controller
   public function salin(Request $request)
   {
     $data = $request->validate([
-      'sekolah_id' => ['required', 'integer'],
+      'sekolah_id' => ['nullable', 'integer'],
       'mapel_master_id' => ['required', 'integer'],
       'tingkat_sumber' => ['required', 'integer', 'min:1', 'max:6'],
       'semester_sumber' => ['required', 'in:1,2'],
       'tingkat_tujuan' => ['required', 'integer', 'min:1', 'max:6'],
       'semester_tujuan' => ['required', 'in:1,2'],
     ]);
+    $data['sekolah_id'] = $this->wajibKonteksSekolahAktifId();
     $this->pastikanKelola((int) $data['mapel_master_id']);
 
     $sumber = RaporTp::where('sekolah_id', $data['sekolah_id'])

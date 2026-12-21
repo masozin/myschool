@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\JawabAjax;
+use App\Http\Controllers\Concerns\KonteksSekolah;
 
 use App\Models\Ptk;
 use App\Models\RaporEkskul;
@@ -15,6 +16,7 @@ use App\Models\Sekolah;
 use App\Models\Semester;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 
 /**
  * ERAPOR — Kelas Ekskul (Admin/Operator Sekolah).
@@ -25,7 +27,7 @@ use Illuminate\Support\Facades\Auth;
  */
 class RaporEkskulKelasController extends Controller
 {
-  use JawabAjax;
+  use JawabAjax, KonteksSekolah;
 
   private function pastikanAkses(): void
   {
@@ -34,17 +36,15 @@ class RaporEkskulKelasController extends Controller
     }
   }
 
+  /**
+   * Sekolah konteks: Admin memilih lewat ?sekolah= (sesi
+   * admin_sekolah_id), operator selalu sekolah PTK-nya —
+   * parameter sekolah tidak mengalahkan operator, dan
+   * daftar pemilihnya hanya berisi sekolahnya sendiri.
+   */
   private function sekolahTerpilih(Request $request): array
   {
-    $list = Sekolah::with('detailTerbaru')->orderBy('id')->get();
-    $id = (int) $request->query('sekolah', $list->first()?->id ?? 0);
-    $sekolah = $list->firstWhere('id', $id) ?? $list->first();
-    $listData = $list->map(fn ($s) => [
-      'id' => $s->id,
-      'nama' => $s->detailTerbaru?->nama_sekolah ?? ('Sekolah #' . $s->id),
-    ])->all();
-
-    return [$sekolah, $listData];
+    return [$this->sekolahKonteksAktif(), $this->daftarSekolahKonteks()];
   }
 
   private function semesterAktif(): ?Semester
@@ -56,7 +56,18 @@ class RaporEkskulKelasController extends Controller
 
   private function muatKelas(int $id): RaporKelasEkskul
   {
-    return RaporKelasEkskul::with(['ekskul', 'rombel', 'pembina'])->findOrFail($id);
+    $kelas = RaporKelasEkskul::with(['ekskul', 'rombel', 'pembina'])->findOrFail($id);
+    $this->pastikanBarisKonteksSekolah($kelas->sekolah_id);
+
+    return $kelas;
+  }
+
+  /** Pembina wajib PTK sekolah kelas ini. */
+  private function aturanPembina(int $sekolahId): array
+  {
+    return ['nullable', 'integer', Rule::exists('tabel_ptk', 'id')->where(
+      fn ($q) => $q->where('sekolah_id', $sekolahId)->whereNull('deleted_at')
+    )];
   }
 
 
@@ -129,7 +140,7 @@ class RaporEkskulKelasController extends Controller
       'ekskul_id' => ['nullable', 'integer'],
       'ekskul_baru' => ['nullable', 'string', 'max:150'],
       'nama' => ['nullable', 'string', 'max:150'],
-      'pembina_ptk_id' => ['nullable', 'integer'],
+      'pembina_ptk_id' => $this->aturanPembina((int) $sekolah->id),
       'sk' => ['nullable', 'string', 'max:100'],
       'jam_per_minggu' => ['nullable', 'integer', 'min:0', 'max:40'],
     ]);
@@ -167,7 +178,7 @@ class RaporEkskulKelasController extends Controller
     }
     $data = $request->validate([
       'nama' => ['required', 'string', 'max:150'],
-      'pembina_ptk_id' => ['nullable', 'integer'],
+      'pembina_ptk_id' => $this->aturanPembina((int) $kelas->sekolah_id),
       'sk' => ['nullable', 'string', 'max:100'],
       'jam_per_minggu' => ['nullable', 'integer', 'min:0', 'max:40'],
     ]);
@@ -216,6 +227,7 @@ class RaporEkskulKelasController extends Controller
       ->values();
 
     $rombelFinalisasi = RaporFinalisasiRombel::where('semester_id', $kelas->semester_id)
+      ->whereIn('rombel_id', $rombels->pluck('id')->all())
       ->pluck('rombel_id')->map(fn ($v) => (int) $v)->all();
 
     return view('content.rapor.ekskul-kelas-peserta', compact(

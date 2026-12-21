@@ -370,7 +370,8 @@
           @foreach ($dewanGuru as $p)
             <div class="ws-guru-card" data-reveal>
               @if ($p->photo)
-                <img src="{{ asset('storage/' . $p->photo) }}" alt="Foto {{ $p->nama_lengkap }}" loading="lazy" onerror="this.outerHTML = '<span class=&quot;ws-inisial&quot;>{{ strtoupper(substr($p->nama_ptk, 0, 1)) }}</span>'">
+                <img src="{{ asset('storage/' . $p->photo) }}" alt="Foto {{ $p->nama_lengkap }}" loading="lazy"
+                  data-avatar-inisial="{{ strtoupper(substr($p->nama_ptk, 0, 1)) }}" data-avatar-kelas="ws-inisial">
               @else
                 <span class="ws-inisial">{{ strtoupper(substr($p->nama_ptk, 0, 1)) }}</span>
               @endif

@@ -58,7 +58,20 @@ class RaporCetakController extends Controller
   private function bolehCetak(Rombel $rombel): bool
   {
     $user = Auth::user();
-    if ($user->hasAnyRole(['Admin', 'Operator Sekolah', 'Kepala Sekolah'])) {
+    if ($user->hasRole('Admin')) {
+      return true;
+    }
+
+    // Eksplisit per sekolah (tidak hanya mengandalkan
+    // SekolahScope pada pemuatan rombel): Operator/Kepala
+    // Sekolah hanya rombel sekolah PTK-nya, Guru hanya
+    // rombel yang ia wali kelasi di sekolahnya. Akun tanpa
+    // PTK tidak boleh mencetak apa pun.
+    $sekolahId = \App\Support\KonteksSekolah::sekolahIdPtk($user);
+    if ($sekolahId === null || (int) $rombel->sekolah_id !== $sekolahId) {
+      return false;
+    }
+    if ($user->hasAnyRole(['Operator Sekolah', 'Kepala Sekolah'])) {
       return true;
     }
     $ptkSaya = Ptk::where('user_id', $user->id)->pluck('id')->all();

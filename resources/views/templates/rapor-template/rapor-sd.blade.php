@@ -241,7 +241,7 @@
       // tepi kertas A4 595pt): lebar teks dihitung per lembar
       // karena jumlah halamannya berubah-ubah.
       $pdf->page_script('
-        $batas = {!! json_encode(array_values($halamanPerSiswa ?? [])) !!};
+        $batas = @json(array_values($halamanPerSiswa ?? []));
         if (empty($batas)) {
           $batas = [$PAGE_COUNT];
         }

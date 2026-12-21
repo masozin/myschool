@@ -126,8 +126,12 @@ class Helpers
       $primaryColor = $data['primaryColor'];
     }
 
-    // Check for primary color in cookie
-    if (isset($_COOKIE[$primaryColorCookieName])) {
+    // Check for primary color in cookie. Cookie dikendalikan
+    // pengunjung: hanya terima hex ketat (#rgb / #rrggbb),
+    // selain itu abaikan agar tidak bisa menyisipkan CSS/HTML
+    // lewat <style> warna utama di commonMaster.
+    if (isset($_COOKIE[$primaryColorCookieName])
+      && preg_match('/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/', (string) $_COOKIE[$primaryColorCookieName])) {
       $primaryColor = $_COOKIE[$primaryColorCookieName];
     }
 
@@ -281,7 +285,12 @@ class Helpers
    */
   public static function generatePrimaryColorCSS($color)
   {
-    if (!$color) return '';
+    // Hanya hex ketat yang boleh masuk CSS mentah di <style>:
+    // nilai lain (termasuk dari cookie) diabaikan seluruhnya.
+    if (!$color || !preg_match('/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/', (string) $color)) return '';
+    if (strlen($color) === 4) {
+      $color = '#' . $color[1] . $color[1] . $color[2] . $color[2] . $color[3] . $color[3];
+    }
 
     // Check if the color actually came from a cookie or explicit configuration
     // Don't generate CSS if there's no specific need for a custom color

@@ -10,6 +10,7 @@ use App\Models\FormulirBerkas;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -307,6 +308,23 @@ class FormulirPublikController extends Controller
         return redirect($redirectTo)->with('success_submission', $payload);
     }
 
+    /**
+     * Alirkan lampiran jawaban lewat rute bertanda tangan
+     * (middleware 'signed' di routes/web.php). Tautan hanya
+     * diterbitkan di halaman yang sudah berpenjaga (review/edit
+     * pemilik, review tamu bertanda tangan, detail jawaban
+     * Admin) dan berlaku 30 hari, menyamai tautan tamu.
+     * Berkas lama di disk public tetap teralirkan dari disknya.
+     */
+    public function berkasLihat(FormulirBerkas $berkas)
+    {
+        abort_unless(Storage::disk($berkas->disk)->exists($berkas->path), 404);
+
+        return Storage::disk($berkas->disk)
+            ->response($berkas->path, $berkas->original_name)
+            ->header('X-Content-Type-Options', 'nosniff');
+    }
+
     protected function storeFiles(Formulir $formulir, FormulirJawaban $submission, array $files, bool $replace = false): void
     {
         foreach ($files as $fieldName => $uploadedFile) {
@@ -320,15 +338,21 @@ class FormulirPublikController extends Controller
                 $old?->delete();
             }
 
-            $path = $uploadedFile->store("formulir/{$formulir->id}/{$submission->submission_token}", 'public');
+            // Disk privat: lampiran jawaban tidak boleh bisa
+            // dibuka siapa pun yang menebak alamat /storage.
+            // Nama acak + ekstensi tebakan MIME isi berkas
+            // (store()); dibuka lewat rute bertanda tangan
+            // FormulirBerkas::url(). MIME tercatat dari server,
+            // bukan pengakuan peramban pengirim.
+            $path = $uploadedFile->store("formulir/{$formulir->id}/{$submission->submission_token}", 'local');
 
             FormulirBerkas::create([
                 'submission_id' => $submission->id,
                 'field_id' => $field->id,
                 'original_name' => $uploadedFile->getClientOriginalName(),
                 'path' => $path,
-                'disk' => 'public',
-                'mime_type' => $uploadedFile->getClientMimeType(),
+                'disk' => 'local',
+                'mime_type' => $uploadedFile->getMimeType(),
                 'size' => $uploadedFile->getSize(),
             ]);
         }

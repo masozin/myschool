@@ -8,6 +8,7 @@ use App\Models\Semester;
 use App\Models\Siswa;
 use App\Models\Skhu;
 use App\Models\SkhuNilai;
+use App\Support\KonteksSekolah;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Maatwebsite\Excel\Concerns\ToCollection;
@@ -101,7 +102,11 @@ class SkhuImport implements ToCollection, SkipsEmptyRows, WithMultipleSheets
 
     // ── Validasi mapel di DB ──────────────────────────────────────────────
     $mapelIds   = array_values($mapelKolom);
-    $mapelValid = MapelMapping::whereIn('id', $mapelIds)->pluck('id')->toArray();
+    // Mapping pokok bersama (sekolah_id null) atau mapping
+    // lokal sekolah ini; mapping lokal sekolah lain tidak sah.
+    $mapelValid = MapelMapping::whereIn('id', $mapelIds)
+      ->where(fn ($q) => $q->whereNull('sekolah_id')->orWhere('sekolah_id', $this->sekolahId))
+      ->pluck('id')->toArray();
 
     if (!empty(array_diff($mapelIds, $mapelValid))) {
       $this->errors[] = $this->err('-', 'Template', '-', 'Beberapa ID mapel tidak valid. Generate ulang template.');
@@ -177,8 +182,13 @@ class SkhuImport implements ToCollection, SkipsEmptyRows, WithMultipleSheets
       if (in_array($nisn, $nisnDiFile)) {
         $errors[] = $this->err($noBaris, 'NISN', $nisn, 'NISN duplikat dalam file Excel.');
       }
-      if (!Siswa::where('nisn', $nisn)->exists()) {
+      $siswa = Siswa::where('nisn', $nisn)->first();
+      if (!$siswa) {
         $errors[] = $this->err($noBaris, 'NISN', $nisn, 'Siswa dengan NISN ini tidak ditemukan.');
+      } elseif (!KonteksSekolah::siswaMilikSekolah((int) $siswa->id, $this->sekolahId)) {
+        // Baris siswa sekolah lain membatalkan impor dengan
+        // laporan jelas, bukan menimpa SKHU sekolah itu.
+        $errors[] = $this->err($noBaris, 'NISN', $nisn, 'Siswa ini tidak terdaftar di sekolah Anda — barisnya tidak diimpor ke sini.');
       }
     }
 
@@ -225,9 +235,22 @@ class SkhuImport implements ToCollection, SkipsEmptyRows, WithMultipleSheets
       ? ($val($nomorKolom['nomor_ujian']) ?: null)
       : null;
 
+    if (!KonteksSekolah::siswaMilikSekolah((int) $siswa->id, $this->sekolahId)) {
+      $this->dilewati++;
+      return;
+    }
+
     $skhu     = Skhu::where('siswa_id', $siswa->id)
+      ->where('sekolah_id', $this->sekolahId)
       ->where('semester_id', $this->semesterId)
       ->first();
+
+    // SKHU final tidak ditimpa/dibatalkan oleh impor (sama
+    // seperti simpan per siswa dan impor SKL).
+    if ($skhu && $skhu->status === 'final') {
+      $this->dilewati++;
+      return;
+    }
     $isUpdate = (bool) $skhu;
 
     // Tanggal ujian & terbit tidak lagi disimpan per SKHU — keduanya

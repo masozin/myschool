@@ -155,7 +155,7 @@
               var lencana = '';
               if (s.sudah_anggota) lencana = '<span class="badge bg-label-success">Anggota</span>';
               else if (nonaktif) lencana = '<span class="badge bg-label-secondary">Sudah tidak aktif</span>';
-              html += '<tr><td><input type="checkbox" class="form-check-input centang-siswa" value="' + s.anggota_id + '"' + (chk ? ' checked' : '') + (dis ? ' disabled' : '') + '></td><td>' + s.nama + '</td><td>' + s.nisn + '</td><td>' + lencana + '</td></tr>';
+              html += '<tr><td><input type="checkbox" class="form-check-input centang-siswa" value="' + s.anggota_id + '"' + (chk ? ' checked' : '') + (dis ? ' disabled' : '') + '></td><td>' + escHtml(s.nama) + '</td><td>' + escHtml(s.nisn) + '</td><td>' + lencana + '</td></tr>';
             });
             html += '</tbody></table>';
             wadah.innerHTML = html;

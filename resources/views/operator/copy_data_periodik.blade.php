@@ -227,12 +227,12 @@
       byId('pv-rombel-kosong').classList.toggle('d-none', adaRombel);
       byId('pv-rombel').innerHTML = s.rombel.map(r => {
         if (r.lulus) {
-          return `<li>${r.nama_rombel} — Tingkat ${r.tingkat} — <em>tidak disalin (kelas akhir, siswa lulus)</em> (${r.jumlah_anggota} anggota aktif)</li>`;
+          return `<li>${escHtml(r.nama_rombel)} — Tingkat ${escHtml(r.tingkat)} — <em>tidak disalin (kelas akhir, siswa lulus)</em> (${escHtml(r.jumlah_anggota)} anggota aktif)</li>`;
         }
         if (s.naik_kelas) {
-          return `<li>${r.nama_baru} — Tingkat ${r.tingkat} → ${r.tingkat_baru} (${r.jumlah_anggota} anggota aktif)</li>`;
+          return `<li>${escHtml(r.nama_baru)} — Tingkat ${escHtml(r.tingkat)} → ${escHtml(r.tingkat_baru)} (${escHtml(r.jumlah_anggota)} anggota aktif)</li>`;
         }
-        return `<li>${r.nama_rombel} — Tingkat ${r.tingkat} (${r.jumlah_anggota} anggota aktif)</li>`;
+        return `<li>${escHtml(r.nama_rombel)} — Tingkat ${escHtml(r.tingkat)} (${escHtml(r.jumlah_anggota)} anggota aktif)</li>`;
       }).join('');
       byId('info-naik-kelas').classList.toggle('d-none', !s.naik_kelas);
 

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\JawabAjax;
+use App\Http\Controllers\Concerns\KonteksSekolah;
 
 use App\Models\Ptk;
 use App\Models\RaporKokuKelompok;
@@ -16,6 +17,7 @@ use App\Models\Sekolah;
 use App\Models\Semester;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 
 /**
  * ERAPOR — Kelompok Kokurikuler (Admin/Operator Sekolah).
@@ -27,7 +29,7 @@ use Illuminate\Support\Facades\Auth;
  */
 class RaporKokuKelompokController extends Controller
 {
-  use JawabAjax;
+  use JawabAjax, KonteksSekolah;
 
   private function pastikanAkses(): void
   {
@@ -36,17 +38,15 @@ class RaporKokuKelompokController extends Controller
     }
   }
 
+  /**
+   * Sekolah konteks: Admin memilih lewat ?sekolah= (sesi
+   * admin_sekolah_id), operator selalu sekolah PTK-nya —
+   * parameter sekolah tidak mengalahkan operator, dan
+   * daftar pemilihnya hanya berisi sekolahnya sendiri.
+   */
   private function sekolahTerpilih(Request $request): array
   {
-    $list = Sekolah::with('detailTerbaru')->orderBy('id')->get();
-    $id = (int) $request->query('sekolah', $list->first()?->id ?? 0);
-    $sekolah = $list->firstWhere('id', $id) ?? $list->first();
-    $listData = $list->map(fn ($s) => [
-      'id' => $s->id,
-      'nama' => $s->detailTerbaru?->nama_sekolah ?? ('Sekolah #' . $s->id),
-    ])->all();
-
-    return [$sekolah, $listData];
+    return [$this->sekolahKonteksAktif(), $this->daftarSekolahKonteks()];
   }
 
   private function semesterAktif(): ?Semester
@@ -58,7 +58,18 @@ class RaporKokuKelompokController extends Controller
 
   private function muatKelompok(int $id): RaporKokuKelompok
   {
-    return RaporKokuKelompok::with('koordinator')->findOrFail($id);
+    $kelompok = RaporKokuKelompok::with('koordinator')->findOrFail($id);
+    $this->pastikanBarisKonteksSekolah($kelompok->sekolah_id);
+
+    return $kelompok;
+  }
+
+  /** Koordinator wajib PTK sekolah kelompok ini. */
+  private function aturanKoordinator(int $sekolahId): array
+  {
+    return ['nullable', 'integer', Rule::exists('tabel_ptk', 'id')->where(
+      fn ($q) => $q->where('sekolah_id', $sekolahId)->whereNull('deleted_at')
+    )];
   }
 
 
@@ -123,7 +134,7 @@ class RaporKokuKelompokController extends Controller
     }
     $data = $request->validate([
       'nama' => ['required', 'string', 'max:150'],
-      'koordinator_ptk_id' => ['nullable', 'integer'],
+      'koordinator_ptk_id' => $this->aturanKoordinator((int) $sekolah->id),
     ]);
     RaporKokuKelompok::create([
       'sekolah_id' => $sekolah->id,
@@ -141,7 +152,7 @@ class RaporKokuKelompokController extends Controller
     $kelompok = $this->muatKelompok($id);
     $data = $request->validate([
       'nama' => ['required', 'string', 'max:150'],
-      'koordinator_ptk_id' => ['nullable', 'integer'],
+      'koordinator_ptk_id' => $this->aturanKoordinator((int) $kelompok->sekolah_id),
     ]);
     $kelompok->update([
       'nama' => $data['nama'],
@@ -182,6 +193,7 @@ class RaporKokuKelompokController extends Controller
       ->sortBy(fn ($ka) => $ka->anggotaRombel?->siswa?->nama_siswa ?? '')
       ->values();
     $rombelFinalisasi = RaporFinalisasiRombel::where('semester_id', $kelompok->semester_id)
+      ->whereIn('rombel_id', $rombels->pluck('id')->all())
       ->pluck('rombel_id')->all();
 
     return view('content.rapor.koku-kelompok-anggota', compact(

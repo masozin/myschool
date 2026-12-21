@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\KonteksSekolah;
+
 use App\Models\Pengampu;
 use App\Models\Ptk;
 use App\Models\RaporNilai;
@@ -23,6 +25,8 @@ use Illuminate\Support\Facades\Auth;
  */
 class RaporStatusController extends Controller
 {
+  use KonteksSekolah;
+
   private function pastikanAkses(): void
   {
     if (!Auth::user()->hasAnyRole(['Admin', 'Operator Sekolah', 'Guru', 'Kepala Sekolah'])) {
@@ -47,23 +51,9 @@ class RaporStatusController extends Controller
    */
   private function sekolahKonteksIdNullable(): ?int
   {
-    $user = Auth::user();
-
-    if ($user->hasRole('Admin')) {
-      if (request()->filled('sekolah_id')) {
-        session(['admin_sekolah_id' => request()->integer('sekolah_id')]);
-      }
-
-      $sekolahId = session('admin_sekolah_id') ?? $user->ptk?->sekolah_id;
-
-      if (!$sekolahId && Sekolah::count() === 1) {
-        $sekolahId = Sekolah::value('id');
-      }
-
-      return $sekolahId ? (int) $sekolahId : null;
-    }
-
-    return $user->ptk?->sekolah_id ? (int) $user->ptk->sekolah_id : null;
+    // Aturan bersama; non-Admin tanpa PTK ditolak (403),
+    // bukan melihat semua rombel.
+    return $this->konteksSekolahAktifId();
   }
 
   private function rombelTerlihat(?Semester $semester)
@@ -80,11 +70,13 @@ class RaporStatusController extends Controller
       // Admin/Operator/Kepala Sekolah memantau per sekolah
       // konteks — rombel sekolah lain tidak ikut tampil.
       $sekolahId = $this->sekolahKonteksIdNullable();
-      if ($sekolahId) {
-        $q->where('sekolah_id', $sekolahId);
-      } elseif ($user->hasRole('Admin')) {
+      if (!$sekolahId) {
+        // Admin belum memilih sekolah: daftar kosong +
+        // pemilih tampil. Non-Admin tanpa PTK sudah ditolak
+        // 403 di konteks di atas.
         return collect();
       }
+      $q->where('sekolah_id', $sekolahId);
     }
 
     return $q->orderBy('tingkat')->orderBy('nama_rombel')->get();

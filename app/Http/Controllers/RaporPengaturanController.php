@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\JawabAjax;
+use App\Http\Controllers\Concerns\KonteksSekolah;
 
 use App\Models\RaporEkskul;
 use App\Models\RaporFinalisasiRombel;
@@ -26,7 +27,7 @@ use Illuminate\Support\Facades\Auth;
  */
 class RaporPengaturanController extends Controller
 {
-  use JawabAjax;
+  use JawabAjax, KonteksSekolah;
 
   private function pastikanAkses(): void
   {
@@ -43,17 +44,13 @@ class RaporPengaturanController extends Controller
     }
   }
 
+  /**
+   * Sekolah konteks: Admin memilih lewat ?sekolah= (sesi
+   * admin_sekolah_id), operator selalu sekolah PTK-nya.
+   */
   private function sekolahTerpilih(Request $request): array
   {
-    $list = Sekolah::with('detailTerbaru')->orderBy('id')->get();
-    $id = (int) $request->query('sekolah', $list->first()?->id ?? 0);
-    $sekolah = $list->firstWhere('id', $id) ?? $list->first();
-    $listData = $list->map(fn ($s) => [
-      'id' => $s->id,
-      'nama' => $s->detailTerbaru?->nama_sekolah ?? ('Sekolah #' . $s->id),
-    ])->all();
-
-    return [$sekolah, $listData];
+    return [$this->sekolahKonteksAktif(), $this->daftarSekolahKonteks()];
   }
 
   private function semesterAktif(): ?Semester
@@ -143,11 +140,15 @@ class RaporPengaturanController extends Controller
   {
     $this->pastikanAkses();
     $data = $request->validate([
-      'sekolah_id' => ['required', 'integer'],
+      'sekolah_id' => ['nullable', 'integer'],
       'semester_id' => ['required', 'integer'],
       'tanggal_rapor' => ['nullable', 'date'],
       'tempat' => ['nullable', 'string', 'max:100'],
     ]);
+    // Sekolah tujuan selalu konteks pengguna: body sekolah_id
+    // operator diabaikan, Admin memakainya sebagai pilihan
+    // konteksnya (tersimpan di sesi).
+    $data['sekolah_id'] = $this->wajibKonteksSekolahAktifId();
     if ($this->adaFinalisasiSekolahSemester((int) $data['sekolah_id'], (int) $data['semester_id'])) {
       return $this->jawabAjax($request, false, 'Pengaturan rapor tidak bisa diubah: sudah ada rombel terfinalisasi pada semester ini — tanggal & tempat rapor tercetak di rapor resmi mereka. Buka kunci finalisasi lebih dulu bila memang perlu mengubahnya.');
     }
@@ -186,7 +187,7 @@ class RaporPengaturanController extends Controller
   {
     $this->pastikanAdmin();
     $data = $request->validate([
-      'dimensi_id' => ['required', 'integer'],
+      'dimensi_id' => ['required', 'integer', 'exists:rapor_profil_dimensi,id'],
       'nama' => ['required', 'string', 'max:255'],
     ]);
     $data['urutan'] = RaporProfilSubdimensi::where('dimensi_id', $data['dimensi_id'])->count();
@@ -211,9 +212,10 @@ class RaporPengaturanController extends Controller
   {
     $this->pastikanAkses();
     $data = $request->validate([
-      'sekolah_id' => ['required', 'integer'],
+      'sekolah_id' => ['nullable', 'integer'],
       'nama' => ['required', 'string', 'max:150'],
     ]);
+    $data['sekolah_id'] = $this->wajibKonteksSekolahAktifId();
     $data['urutan'] = RaporEkskul::where('sekolah_id', $data['sekolah_id'])->count();
     RaporEkskul::create($data);
 
@@ -224,6 +226,7 @@ class RaporPengaturanController extends Controller
   {
     $this->pastikanAkses();
     $ekskul = RaporEkskul::findOrFail($id);
+    $this->pastikanBarisKonteksSekolah($ekskul->sekolah_id);
     if ($this->adaNilaiTerfinalisasi(RaporNilaiEkskul::where('ekskul_id', $ekskul->id))) {
       return back()->with('error', 'Ekstrakurikuler ini tidak bisa dihapus: ada nilai ekskul milik rombel yang sudah difinalisasi yang akan ikut terhapus beserta kelas dan pesertanya.');
     }

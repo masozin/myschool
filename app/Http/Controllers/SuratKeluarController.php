@@ -182,6 +182,11 @@ class SuratKeluarController extends Controller
       'mode_nomor' => 'required|in:otomatis,manual',
       'nomor_surat' => 'nullable|string|max:150',
       'catatan' => 'nullable|string',
+      // Arsip yang ikut terkirim bersama formulir surat
+      // divalidasi sama ketatnya dengan unggah berkas
+      // terpisah (berkasUnggah) — dulu field ini tidak
+      // divalidasi sama sekali di jalur pembuatan surat.
+      'berkas_arsip' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
     ]);
 
     if ($data['mode_nomor'] === 'manual' && trim((string) ($data['nomor_surat'] ?? '')) === '') {
@@ -370,7 +375,21 @@ class SuratKeluarController extends Controller
   private function simpanBerkas(Request $request, SuratKeluar $surat, string $field, string $jenis): SuratBerkas
   {
     $file = $request->file($field);
-    $nama = Str::uuid()->toString() . '.' . strtolower($file->getClientOriginalExtension());
+    // Ekstensi tersimpan dari MIME ISI berkas (daftar putih),
+    // bukan dari nama kiriman; MIME tercatat juga dari server,
+    // bukan pengakuan peramban pengirim.
+    $mime = (string) $file->getMimeType();
+    $ekstensi = [
+      'application/pdf' => 'pdf',
+      'image/jpeg' => 'jpg',
+      'image/png' => 'png',
+    ][$mime] ?? null;
+    if ($ekstensi === null) {
+      throw ValidationException::withMessages([
+        $field => 'Berkas harus PDF, JPG, atau PNG.',
+      ]);
+    }
+    $nama = Str::uuid()->toString() . '.' . $ekstensi;
     $path = $file->storeAs('surat-keluar/' . $surat->sekolah_id . '/' . $surat->id, $nama, 'local');
 
     return SuratBerkas::create([
@@ -378,7 +397,7 @@ class SuratKeluarController extends Controller
       'jenis' => $jenis,
       'nama_asli' => $file->getClientOriginalName(),
       'path' => $path,
-      'mime' => $file->getClientMimeType(),
+      'mime' => $mime,
       'ukuran' => $file->getSize(),
       'diunggah_oleh' => Auth::id(),
     ]);
@@ -405,7 +424,7 @@ class SuratKeluarController extends Controller
 
     abort_unless(Storage::disk('local')->exists($berkas->path), 404);
 
-    return Storage::disk('local')->response($berkas->path, $berkas->nama_asli);
+    return Storage::disk('local')->response($berkas->path, $berkas->nama_asli)->header('X-Content-Type-Options', 'nosniff');
   }
 
   public function berkasHapus(SuratBerkas $berkas)

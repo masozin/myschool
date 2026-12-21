@@ -7,7 +7,8 @@
       'bg-secondary': style != 'success' && style !=
           'danger'
   }"
-  role="alert" x-data="{ show: true, style: '{{ $style }}', message: '{{ $message }}' }" x-show="show && message" x-init="document.addEventListener('banner-message', event => {
+  role="alert" data-banner-style="{{ $style }}" data-banner-message="{{ $message }}"
+  x-data="{ show: true, style: '', message: '' }" x-show="show && message" x-init="style = $el.dataset.bannerStyle || ''; message = $el.dataset.bannerMessage || ''; document.addEventListener('banner-message', event => {
       style = event.detail.style;
       message = event.detail.message;
       show = true;

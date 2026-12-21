@@ -347,11 +347,11 @@
             return `
               <tr>
                 <td class="text-center">${i + 1}</td>
-                <td class="fw-medium">${item.rombel}</td>
-                <td class="text-center">${item.tingkat}</td>
-                <td><small>${item.semester}</small></td>
+                <td class="fw-medium">${escHtml(item.rombel)}</td>
+                <td class="text-center">${escHtml(item.tingkat)}</td>
+                <td><small>${escHtml(item.semester)}</small></td>
                 <td class="text-center">
-                  <span class="badge ${badgeClass}">${item.status}</span>
+                  <span class="badge ${badgeClass}">${escHtml(item.status)}</span>
                 </td>
               </tr>`;
           }).join('');

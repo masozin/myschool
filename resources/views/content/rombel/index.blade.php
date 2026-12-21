@@ -645,9 +645,9 @@
           return `
             <tr>
               <td class="text-center">${i + 1}</td>
-              <td>${row.nama_rombel}</td>
+              <td>${escapeHtml(row.nama_rombel)}</td>
               <td class="text-center">${row.tingkat}</td>
-              <td>${row.wali_kelas || '-'}</td>
+              <td>${escapeHtml(row.wali_kelas || '-')}</td>
               <td class="text-center">${row.jumlah_siswa}</td>
               <td>${aksi}</td>
             </tr>`;
@@ -960,7 +960,7 @@
         } catch (err) {
           document.getElementById('tersedia-loading').classList.add('d-none');
           document.getElementById('tersedia-empty').innerHTML =
-            `<i class="ri ri-error-warning-line ri-2x mb-2 d-block text-danger"></i>${err.message}`;
+            `<i class="ri ri-error-warning-line ri-2x mb-2 d-block text-danger"></i>${escapeHtml(err.message)}`;
           document.getElementById('tersedia-empty').classList.remove('d-none');
         }
       }
@@ -1120,7 +1120,7 @@
             fv.resetForm(true);
             loadTabelRombel();
           } else if (response.status === 422) {
-            const items = Object.values(res.errors).map(e => `<li>${e[0]}</li>`).join('');
+            const items = Object.values(res.errors).map(e => `<li>${escapeHtml(e[0])}</li>`).join('');
             Swal.fire({
               icon: 'error',
               title: 'Gagal Validasi',
@@ -1207,7 +1207,7 @@
                 );
                 return data;
               } catch (err) {
-                Swal.showValidationMessage(err.message);
+                Swal.showValidationMessage(escapeHtml(err.message));
               }
             },
             allowOutsideClick: () => !Swal.isLoading()

@@ -137,7 +137,7 @@ class FormulirBuilderController extends Controller
      */
     private function simpanBanner(\Illuminate\Http\UploadedFile $berkas): string
     {
-        $path = \App\Support\KompresGambar::simpan($berkas, 'formulir/banners', 1600, 82, 'webp');
+        $path = \App\Support\KompresGambar::simpan($berkas, 'formulir/banners', 1600, 82, 'webp', 'banner_image');
         if (Storage::disk('public')->size($path) > 2 * 1024 * 1024) {
             Storage::disk('public')->delete($path);
             throw \Illuminate\Validation\ValidationException::withMessages([

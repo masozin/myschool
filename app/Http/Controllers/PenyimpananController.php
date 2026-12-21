@@ -47,7 +47,9 @@ class PenyimpananController extends Controller
     if (str_starts_with($rel, 'public/ptk_photos/')) {
       return ['Foto PTK', 1200, 'jpg'];
     }
-    if (preg_match('#^public/web-sekolah/\d+/dokumen/#', $rel)) {
+    if (preg_match('#^(public/)?web-sekolah/\d+/dokumen/#', $rel)) {
+      // Berkas baru di disk privat (tanpa awalan public/),
+      // berkas lama masih di disk public.
       return ['Dokumen Publik', null, null];
     }
     if (preg_match('#^public/web-sekolah/\d+/(berita|galeri)/#', $rel)) {
@@ -62,7 +64,9 @@ class PenyimpananController extends Controller
     if (str_starts_with($rel, 'public/formulir/banners/')) {
       return ['Banner Formulir', 1600, 'webp'];
     }
-    if (str_starts_with($rel, 'public/formulir/')) {
+    if (str_starts_with($rel, 'public/formulir/') || str_starts_with($rel, 'formulir/')) {
+      // Lampiran baru di disk privat; banner tetap publik
+      // dan sudah tertangkap aturan di atas.
       return ['Lampiran Formulir', null, null];
     }
     if (str_starts_with($rel, 'public/')) {

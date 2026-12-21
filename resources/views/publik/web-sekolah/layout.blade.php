@@ -752,6 +752,7 @@
       btn.addEventListener('click', function () { window.scrollTo({ top: 0, behavior: 'smooth' }); });
     })();
   </script>
+  @include('layouts/sections/escape-helper')
   @yield('page-script')
   <script>
     // Saklar mode gelap/terang: simpan pilihan pengunjung.

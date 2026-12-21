@@ -212,15 +212,15 @@
         } else if (s.nomorSaatIni && !inputTimpa.checked) {
           nomorHasil = '<span class="text-muted">tetap (sudah terisi)</span>';
         } else {
-          nomorHasil = '<strong>' + hasil + '</strong>';
+          nomorHasil = '<strong>' + escHtml(hasil) + '</strong>';
           kelas = ' class="table-primary"';
         }
         const statusBadge = !s.punyaSkl ?
           '<span class="badge bg-label-secondary">Belum dibuat</span>' :
-          '<span class="badge bg-label-info">' + s.status + '</span>';
-        return '<tr' + kelas + '><td>' + (i + 1) + '</td><td>' + s.nama + '</td><td>' +
-          (s.rombel ?? '-') + '</td><td>' + (s.nis ?? '-') + '</td><td>' + statusBadge +
-          '</td><td>' + (s.nomorSaatIni ?? '<span class="text-muted">—</span>') + '</td><td>' +
+          '<span class="badge bg-label-info">' + escHtml(s.status) + '</span>';
+        return '<tr' + kelas + '><td>' + (i + 1) + '</td><td>' + escHtml(s.nama) + '</td><td>' +
+          escHtml(s.rombel ?? '-') + '</td><td>' + escHtml(s.nis ?? '-') + '</td><td>' + statusBadge +
+          '</td><td>' + (s.nomorSaatIni ? escHtml(s.nomorSaatIni) : '<span class="text-muted">—</span>') + '</td><td>' +
           nomorHasil + '</td></tr>';
       }).join('');
     }

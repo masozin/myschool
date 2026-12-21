@@ -69,7 +69,7 @@
                   <i class="ri ri-settings-3-line me-1"></i> Atur Kerangka
                 </a>
                 <form method="POST" action="{{ route('jadwal-pelajaran.pengaturan.model.hapus', $m->id) }}"
-                  class="d-inline" onsubmit="return confirm('Hapus model &quot;{{ $m->nama }}&quot;? Rombel pemakainya akan mengikuti model lain / pola bawaan.');">
+                  class="d-inline form-hapus-model" data-nama="{{ $m->nama }}">
                   @csrf
                   <button type="submit" class="btn btn-sm btn-outline-danger">
                     <i class="ri ri-delete-bin-line"></i>
@@ -88,4 +88,16 @@
     </div>
   </div>
 
+@endsection
+
+@section('page-script')
+  <script>
+    document.querySelectorAll('.form-hapus-model').forEach(function(form) {
+      form.addEventListener('submit', function(e) {
+        if (!confirm('Hapus model "' + form.dataset.nama + '"? Rombel pemakainya akan mengikuti model lain / pola bawaan.')) {
+          e.preventDefault();
+        }
+      });
+    });
+  </script>
 @endsection

@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\KonteksSekolah;
 use App\Imports\SkhuImport;
+use App\Support\KonteksSekolah as Konteks;
 use App\Models\MapelMapping;
 use App\Models\MapelKelompok;
 use App\Models\Rombel;
@@ -32,6 +34,8 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx as XlsxWriter;
 
 class SkhuController extends Controller
 {
+  use KonteksSekolah;
+
   // Tingkat akhir per jenjang
   private array $tingkatAkhir = [
     'SD'  => 6,
@@ -138,7 +142,8 @@ class SkhuController extends Controller
   {
     return RombelAnggota::with([
       'siswa.registrasiTerbaru',
-      'siswa.skhu' => function ($q) use ($semesterId) {
+      'siswa.skhu' => function ($q) use ($semesterId, $sekolahId) {
+        $q->where('sekolah_id', $sekolahId);
         $q->where('semester_id', $semesterId);
       },
       'rombel',
@@ -195,26 +200,7 @@ class SkhuController extends Controller
    */
   private function sekolahKonteksIdNullable(): ?int
   {
-    $user = Auth::user();
-
-    if ($user->hasRole('Admin')) {
-      if (request()->filled('sekolah_id')) {
-        session(['admin_sekolah_id' => request()->integer('sekolah_id')]);
-      }
-
-      $sekolahId = session('admin_sekolah_id') ?? $user->ptk?->sekolah_id;
-
-      if (!$sekolahId && Sekolah::count() === 1) {
-        $sekolahId = Sekolah::value('id');
-      }
-
-      return $sekolahId ? (int) $sekolahId : null;
-    }
-
-    $sekolahId = $user->ptk?->sekolah_id;
-    abort_if(!$sekolahId, 403, 'Akun Anda belum terhubung ke sekolah.');
-
-    return (int) $sekolahId;
+    return $this->konteksSekolahAktifId();
   }
 
   /**
@@ -320,6 +306,7 @@ class SkhuController extends Controller
     // SKHU yang sudah ada (jika edit)
     $skhu = Skhu::with('nilais.mapelMapping')
       ->where('siswa_id', $siswaId)
+      ->where('sekolah_id', $sekolah->id)
       ->where('semester_id', $semester->id)
       ->first();
 
@@ -367,8 +354,15 @@ class SkhuController extends Controller
     $semester = Semester::where('id', Semester::smtIdKelulusan())->first()
       ?? Semester::where('is_active', 1)->first();
 
-    $sekolahId = Auth::user()->ptk->sekolah_id
-      ?? $siswa->registrasiTerbaru?->sekolah_id;
+    // Sekolah tujuan selalu konteks pengguna (Admin memilih,
+    // non-Admin sekolah PTK-nya), dan siswa wajib terdaftar
+    // di sekolah itu — SKHU sekolah lain tidak direbut.
+    $sekolahId = $this->sekolahKonteksId();
+    if (!Konteks::siswaMilikSekolah((int) $siswa->id, $sekolahId)) {
+      return response()->json([
+        'message' => 'Siswa ini tidak terdaftar di sekolah Anda, jadi SKHU-nya tidak disimpan di sini.',
+      ], 422);
+    }
 
     // Guru hanya boleh menyimpan SKHU siswa rombelnya sendiri
     if (Auth::user()->hasRole('Guru')) {
@@ -378,6 +372,7 @@ class SkhuController extends Controller
     // Cari atau buat SKHU
     $skhu = Skhu::firstOrNew([
       'siswa_id'    => $siswa->id,
+      'sekolah_id'  => $sekolahId,
       'semester_id' => $semester->id,
     ]);
 
@@ -490,7 +485,7 @@ class SkhuController extends Controller
       return response()->json(['message' => 'Akses ditolak. Finalisasi massal hanya untuk Operator Sekolah.'], 403);
     }
 
-    $sekolahId = Auth::user()->ptk->sekolah_id;
+    $sekolahId = $this->sekolahKonteksId();
     $semester  = Semester::where('id', Semester::smtIdKelulusan())->first()
       ?? Semester::where('is_active', 1)->first();
 
@@ -1156,7 +1151,7 @@ class SkhuController extends Controller
     $semester = Semester::where('id', Semester::smtIdKelulusan())->first()
       ?? Semester::where('is_active', 1)->first();
 
-    $sekolahId = $user->ptk->sekolah_id;
+    $sekolahId = $this->sekolahKonteksId();
 
     if (!$sekolahId) {
       return response()->json(['message' => 'Sekolah tidak ditemukan.'], 422);
@@ -1524,11 +1519,7 @@ class SkhuController extends Controller
       return response()->json(['message' => 'Semester aktif tidak ditemukan.'], 422);
     }
 
-    $sekolahId = $user->ptk->sekolah_id ?? null;
-
-    if (!$sekolahId) {
-      return response()->json(['message' => 'Data sekolah operator tidak ditemukan.'], 422);
-    }
+    $sekolahId = $this->sekolahKonteksId();
 
     $sekolah = \App\Models\Sekolah::findOrFail($sekolahId);
 
@@ -1573,7 +1564,7 @@ class SkhuController extends Controller
       $pesan      = [];
       if ($berhasil > 0)   $pesan[] = "{$berhasil} siswa baru diimport";
       if ($diperbarui > 0) $pesan[] = "{$diperbarui} data siswa diperbarui";
-      if ($dilewati > 0)   $pesan[] = "{$dilewati} siswa dilewati (di luar rombel Anda)";
+      if ($dilewati > 0)   $pesan[] = "{$dilewati} siswa dilewati (di luar rombel Anda, tidak terdaftar di sekolah ini, atau SKHU-nya sudah final)";
 
       return response()->json([
         'status'     => 'success',

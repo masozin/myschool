@@ -797,8 +797,9 @@
         }
         if (typeof Swal !== 'undefined') Swal.fire({ icon: 'success', title: 'Berhasil', text: msg, timer: 2000, showConfirmButton: false });
       }
+      // Escape penuh termasuk kutip tunggal — helper global.
       function esc(s) {
-        return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        return window.escHtml(s);
       }
       function tampilGalat(msg) {
         galat.textContent = msg;

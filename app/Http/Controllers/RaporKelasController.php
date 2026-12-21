@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\KonteksSekolah;
+
 use App\Http\Controllers\Concerns\JawabAjax;
 
 use App\Models\AiPengaturan;
@@ -46,7 +48,7 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
  */
 class RaporKelasController extends Controller
 {
-  use JawabAjax;
+  use JawabAjax, KonteksSekolah;
 
   /** Daftar predikat kokurikuler (teks bebas tersimpan apa adanya). */
   public const PREDIKAT_KOKU = ['Mulai Berkembang', 'Berkembang', 'Cakap', 'Mahir'];
@@ -110,23 +112,9 @@ class RaporKelasController extends Controller
    */
   private function sekolahKonteksIdNullable(): ?int
   {
-    $user = Auth::user();
-
-    if ($user->hasRole('Admin')) {
-      if (request()->filled('sekolah_id')) {
-        session(['admin_sekolah_id' => request()->integer('sekolah_id')]);
-      }
-
-      $sekolahId = session('admin_sekolah_id') ?? $user->ptk?->sekolah_id;
-
-      if (!$sekolahId && Sekolah::count() === 1) {
-        $sekolahId = Sekolah::value('id');
-      }
-
-      return $sekolahId ? (int) $sekolahId : null;
-    }
-
-    return $user->ptk?->sekolah_id ? (int) $user->ptk->sekolah_id : null;
+    // Aturan bersama; non-Admin tanpa PTK ditolak (403),
+    // bukan melihat semua rombel.
+    return $this->konteksSekolahAktifId();
   }
 
   /** Daftar sekolah untuk pemilih Admin (kosong untuk peran lain). */
@@ -150,11 +138,13 @@ class RaporKelasController extends Controller
       // Admin/Operator/Kepala Sekolah memantau per sekolah
       // konteks — rombel sekolah lain tidak ikut tampil.
       $sekolahId = $this->sekolahKonteksIdNullable();
-      if ($sekolahId) {
-        $q->where('sekolah_id', $sekolahId);
-      } elseif ($user->hasRole('Admin')) {
+      if (!$sekolahId) {
+        // Admin belum memilih sekolah: daftar kosong +
+        // pemilih tampil. Non-Admin tanpa PTK sudah ditolak
+        // 403 di konteks di atas.
         return collect();
       }
+      $q->where('sekolah_id', $sekolahId);
     }
 
     return $q->orderBy('tingkat')->orderBy('nama_rombel')->get();

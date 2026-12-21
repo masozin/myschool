@@ -91,6 +91,11 @@ class RaporEkskulNilaiController extends Controller
   private function muatKelas(int $id): RaporKelasEkskul
   {
     $kelas = RaporKelasEkskul::with(['ekskul', 'rombel', 'pembina'])->findOrFail($id);
+    // Kelas sekolah lain tidak dibuka walau data lama
+    // menunjuk PTK ini sebagai pembinanya.
+    if ((int) $kelas->sekolah_id !== (int) ($this->ptkSaya()?->sekolah_id ?? 0)) {
+      abort(404);
+    }
     if ($this->peranDiKelas($kelas) === null) {
       abort(403, 'Kelas ekskul ini bukan kelas yang Anda bina dan tidak berisi siswa rombel Anda.');
     }
@@ -151,6 +156,7 @@ class RaporEkskulNilaiController extends Controller
     if ($ptk && $semester) {
       $kelasList = RaporKelasEkskul::with(['ekskul', 'rombel'])
         ->withCount(['peserta' => fn ($q) => $this->saringHitungAktif($q)])
+        ->where('sekolah_id', $ptk->sekolah_id)
         ->where('pembina_ptk_id', $ptk->id)
         ->where('semester_id', $semester->id)
         ->orderBy('nama')->get();
@@ -161,6 +167,7 @@ class RaporEkskulNilaiController extends Controller
       $rombelIds = $this->rombelWaliIds((int) $semester->id);
       if ($rombelIds !== []) {
         $kelasWaliList = RaporKelasEkskul::with(['ekskul', 'rombel', 'pembina'])
+          ->where('sekolah_id', $ptk->sekolah_id)
           ->where('semester_id', $semester->id)
           ->where('pembina_ptk_id', '!=', $ptk->id)
           ->whereHas('peserta.anggotaRombel', fn ($q) => $q->whereIn('rombel_id', $rombelIds))
@@ -173,12 +180,16 @@ class RaporEkskulNilaiController extends Controller
     // ekskul — tampilkan nilai ekskul tersimpan (baris lama tanpa
     // kelas) sebagai daftar baca-saja.
     $nilaiLama = collect();
-    if ($kelasList->isEmpty() && $kelasWaliList->isEmpty() && $semester) {
+    if ($ptk && $kelasList->isEmpty() && $kelasWaliList->isEmpty() && $semester) {
+      // Daftar lama hanya sekolah guru ini — guru tanpa kelas
+      // tidak melihat nilai ekskul semua sekolah.
       $rows = RaporNilaiEkskul::with(['siswa', 'ekskul'])
+        ->where('sekolah_id', $ptk->sekolah_id)
         ->where('semester_id', $semester->id)
         ->whereNull('kelas_ekskul_id')->get();
       if ($rows->isNotEmpty()) {
         $rombelPerSiswa = RombelAnggota::with('rombel')
+          ->where('sekolah_id', $ptk->sekolah_id)
           ->where('semester_id', $semester->id)
           ->whereIn('siswa_id', $rows->pluck('siswa_id')->all())
           ->get()->keyBy('siswa_id');

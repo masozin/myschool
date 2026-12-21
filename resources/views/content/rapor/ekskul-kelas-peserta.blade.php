@@ -124,10 +124,9 @@
       var jumlahEl = document.getElementById('jumlah-terpilih');
       var btnSimpan = document.getElementById('btn-simpan-anggota');
 
+      // Escape penuh termasuk kutip — helper global.
       function escapeHtml(teks) {
-        var d = document.createElement('div');
-        d.textContent = teks == null ? '' : String(teks);
-        return d.innerHTML;
+        return window.escHtml(teks);
       }
 
       function segarkanJumlah() {

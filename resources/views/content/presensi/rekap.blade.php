@@ -377,7 +377,7 @@
 
         const elKelas = document.getElementById('chart_kelas');
         if (elKelas) {
-          const perKelas = {!! json_encode($perKelas->map(fn($k) => ['kelas' => $k['rombel']->nama_rombel, 'persen' => $k['persen']])->values()) !!};
+          const perKelas = @json($perKelas->map(fn($k) => ['kelas' => $k['rombel']->nama_rombel, 'persen' => $k['persen']])->values());
           new ApexCharts(elKelas, {
             chart: {
               type: 'bar',

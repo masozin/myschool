@@ -860,14 +860,14 @@
       function renderSkhu(skhu) {
         const nilaiHtml = skhu.nilai_per_kelompok.map(grp => `
         <div class="kelompok-block">
-          <span class="kelompok-label">${grp.kelompok}</span>
+          <span class="kelompok-label">${escHtml(grp.kelompok)}</span>
           ${grp.mapels.map(m => `
                                                                         <div class="nilai-row">
                                                                           <div class="mapel-nama">
-                                                                            ${m.nama_mapel}
-                                                                            ${m.nama_mapel_sub ? `<span class="mapel-sub">${m.nama_mapel_sub}</span>` : ''}
+                                                                            ${escHtml(m.nama_mapel)}
+                                                                            ${m.nama_mapel_sub ? `<span class="mapel-sub">${escHtml(m.nama_mapel_sub)}</span>` : ''}
                                                                           </div>
-                                                                          <span class="nilai-angka ${nilaiClass(m.nilai)}">${m.nilai}</span>
+                                                                          <span class="nilai-angka ${nilaiClass(m.nilai)}">${escHtml(m.nilai)}</span>
                                                                         </div>
                                                                       `).join('')}
         </div>
@@ -877,38 +877,38 @@
         <div class="skhu-card fade-up">
           <div class="skhu-card-header">
             <div>
-              <span class="skhu-jenjang-badge">${skhu.sekolah.jenjang}</span>
-              <span class="skhu-tahun ms-2">${skhu.tahun_pelajaran}</span>
+              <span class="skhu-jenjang-badge">${escHtml(skhu.sekolah.jenjang)}</span>
+              <span class="skhu-tahun ms-2">${escHtml(skhu.tahun_pelajaran)}</span>
             </div>
             <div style="font-size:.8rem; color:var(--skhu-muted); text-align:right">
-              Terbit: <strong style="color:var(--skhu-dark)">${skhu.tanggal_terbit ?? '—'}</strong>
+              Terbit: <strong style="color:var(--skhu-dark)">${escHtml(skhu.tanggal_terbit ?? '—')}</strong>
             </div>
           </div>
 
           <div class="skhu-card-meta">
             <div class="meta-item">
               <label>Nama Sekolah</label>
-              <span>${skhu.sekolah.nama}</span>
+              <span>${escHtml(skhu.sekolah.nama)}</span>
             </div>
             <div class="meta-item">
               <label>NPSN</label>
-              <span>${skhu.sekolah.npsn}</span>
+              <span>${escHtml(skhu.sekolah.npsn)}</span>
             </div>
             <div class="meta-item">
               <label>Kepala Sekolah</label>
-              <span>${skhu.sekolah.kepala_sekolah}</span>
+              <span>${escHtml(skhu.sekolah.kepala_sekolah)}</span>
             </div>
             <div class="meta-item">
               <label>Nomor Surat</label>
-              <span>${skhu.nomor_surat ?? '—'}</span>
+              <span>${escHtml(skhu.nomor_surat ?? '—')}</span>
             </div>
             <div class="meta-item">
               <label>Nomor Ujian</label>
-              <span>${skhu.nomor_ujian ?? '—'}</span>
+              <span>${escHtml(skhu.nomor_ujian ?? '—')}</span>
             </div>
             <div class="meta-item">
               <label>Periode Ujian</label>
-              <span>${skhu.tanggal_mulai_ujian ?? '—'}${skhu.tanggal_selesai_ujian ? ' s.d. ' + skhu.tanggal_selesai_ujian : ''}</span>
+              <span>${escHtml(skhu.tanggal_mulai_ujian ?? '—')}${skhu.tanggal_selesai_ujian ? ' s.d. ' + escHtml(skhu.tanggal_selesai_ujian) : ''}</span>
             </div>
           </div>
 
@@ -928,15 +928,15 @@
       function renderSkl(skl) {
         const nilaiHtml = skl.nilai_per_kelompok.map(grp => `
         <div class="kelompok-block">
-          <span class="kelompok-label">${grp.kelompok}</span>
+          <span class="kelompok-label">${escHtml(grp.kelompok)}</span>
           ${grp.mapels.map(m => `
                                                                         <div class="nilai-row">
                                                                           <div class="mapel-nama">
-                                                                            ${m.nama_mapel}
-                                                                            ${m.nama_mapel_sub ? `<span class="mapel-sub">${m.nama_mapel_sub}</span>` : ''}
+                                                                            ${escHtml(m.nama_mapel)}
+                                                                            ${m.nama_mapel_sub ? `<span class="mapel-sub">${escHtml(m.nama_mapel_sub)}</span>` : ''}
                                                                           </div>
                                                                           <span class="nilai-angka ${m.nilai !== null ? nilaiClass(m.nilai) : ''}">
-                                                                            ${m.nilai ?? '—'}${m.nilai_huruf ? ` <small style="font-weight:600; opacity:.6">(${m.nilai_huruf})</small>` : ''}
+                                                                            ${escHtml(m.nilai ?? '—')}${m.nilai_huruf ? ` <small style="font-weight:600; opacity:.6">(${escHtml(m.nilai_huruf)})</small>` : ''}
                                                                           </span>
                                                                         </div>
                                                                       `).join('')}
@@ -947,30 +947,30 @@
         <div class="skhu-card fade-up">
           <div class="skhu-card-header">
             <div>
-              <span class="skhu-jenjang-badge">${skl.sekolah.jenjang}</span>
-              <span class="skhu-tahun ms-2">${skl.tahun_pelajaran}</span>
+              <span class="skhu-jenjang-badge">${escHtml(skl.sekolah.jenjang)}</span>
+              <span class="skhu-tahun ms-2">${escHtml(skl.tahun_pelajaran)}</span>
             </div>
             <div style="font-size:.8rem; color:var(--skhu-muted); text-align:right">
-              Terbit: <strong style="color:var(--skhu-dark)">${skl.tanggal_terbit ?? '—'}</strong>
+              Terbit: <strong style="color:var(--skhu-dark)">${escHtml(skl.tanggal_terbit ?? '—')}</strong>
             </div>
           </div>
 
           <div class="skhu-card-meta">
             <div class="meta-item">
               <label>Nama Sekolah</label>
-              <span>${skl.sekolah.nama}</span>
+              <span>${escHtml(skl.sekolah.nama)}</span>
             </div>
             <div class="meta-item">
               <label>NPSN</label>
-              <span>${skl.sekolah.npsn}</span>
+              <span>${escHtml(skl.sekolah.npsn)}</span>
             </div>
             <div class="meta-item">
               <label>Kepala Sekolah</label>
-              <span>${skl.sekolah.kepala_sekolah}</span>
+              <span>${escHtml(skl.sekolah.kepala_sekolah)}</span>
             </div>
             <div class="meta-item">
               <label>Nomor SKL</label>
-              <span>${skl.nomor_skl ?? '—'}</span>
+              <span>${escHtml(skl.nomor_skl ?? '—')}</span>
             </div>
           </div>
 

@@ -1,0 +1,18 @@
+# Pertahanan berlapis folder unggahan publik (celah 3).
+# Berkas skrip tidak boleh dijalankan dari folder ini, apa pun
+# jalan masuknya. Aplikasi sendiri sudah tidak pernah menyimpan
+# berkas kiriman apa adanya ke sini (selalu encode ulang server),
+# berkas ini pengaman kedua bila ada berkas lama/asing tertinggal.
+# CATATAN: paket pembaruan hosting tidak memuat folder storage,
+# jadi berkas ini harus disalin manual ke hosting
+# (storage/app/public/.htaccess) agar berlaku di sana.
+Options -ExecCGI
+<FilesMatch "\.(php[0-9]*|phtml|phar|cgi|pl|asp|aspx|shtml)$">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+  </IfModule>
+</FilesMatch>

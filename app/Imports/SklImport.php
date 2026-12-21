@@ -3,6 +3,7 @@
 namespace App\Imports;
 
 use App\Models\Skl;
+use App\Support\KonteksSekolah;
 use App\Models\SklNilai;
 use App\Models\SklNilaiKomponen;
 use App\Models\SklNilaiKomponenSub;
@@ -91,6 +92,17 @@ class SklImport implements ToCollection, WithMultipleSheets, SkipsUnknownSheets
         $this->siswaIdsDiizinkan !== null
         && !in_array((int) $siswaId, $this->siswaIdsDiizinkan, true)
       ) {
+        if (!in_array($siswaId, $this->processedSiswaIds)) {
+          $this->dilewati++;
+          $this->processedSiswaIds[] = $siswaId;
+        }
+        continue;
+      }
+
+      // Siswa wajib terdaftar di sekolah konteks impor
+      // (registrasi terbaru globalnya di sekolah ini); baris
+      // siswa sekolah lain dilewati, tidak dibuatkan SKL.
+      if (!KonteksSekolah::siswaMilikSekolah((int) $siswaId, (int) $this->sekolahId)) {
         if (!in_array($siswaId, $this->processedSiswaIds)) {
           $this->dilewati++;
           $this->processedSiswaIds[] = $siswaId;

@@ -15,8 +15,11 @@ class WaliKelasController extends Controller
   {
     $rombel = Rombel::with('semester')->findOrFail($rombel_id);
 
-    // Proteksi: pastikan rombel ini memang milik guru yang login
-    if ($rombel->ptk_id !== Auth::user()->ptk->id) {
+    // Proteksi: pastikan rombel ini memang milik guru yang
+    // login dan berada di sekolah PTK-nya (tanpa PTK = tolak)
+    $ptk = Auth::user()->ptk;
+    if (!$ptk || (int) $rombel->ptk_id !== (int) $ptk->id
+      || (int) $rombel->sekolah_id !== (int) $ptk->sekolah_id) {
       abort(403, 'Anda bukan wali kelas dari rombel ini.');
     }
 

@@ -4,6 +4,17 @@
 
 'use strict';
 
+// Escape teks pengguna sebelum masuk HTML DataTables. Pakai
+// helper global window.escHtml (dimuat layout sebelum skrip
+// halaman); cadangan lokal identik bila berkas ini dimuat sendiri.
+const escHtml =
+  window.escHtml ||
+  function (teks) {
+    return String(teks ?? '').replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  };
+
 // Datatable (js)
 document.addEventListener('DOMContentLoaded', function (e) {
   let borderColor, bodyBg, headingColor;
@@ -83,7 +94,7 @@ document.addEventListener('DOMContentLoaded', function (e) {
           orderable: false,
           targets: 1,
           render: function (data, type, full, meta) {
-            return `<span>${full.fake_id}</span>`;
+            return `<span>${escHtml(full.fake_id)}</span>`;
           }
         },
         {
@@ -99,11 +110,12 @@ document.addEventListener('DOMContentLoaded', function (e) {
             const state = states[stateNum];
 
             // Extract initials from the name
-            const initials = (name.match(/\b\w/g) || []).shift() + (name.match(/\b\w/g) || []).pop();
+            const huruf = String(name ?? '').match(/\b\w/g) || [];
+            const initials = (huruf.shift() || '') + (huruf.pop() || '');
             const initialsUpper = initials.toUpperCase();
 
             // Create avatar badge using template literals
-            const avatar = `<span class="avatar-initial rounded-circle bg-label-${state}">${initialsUpper}</span>`;
+            const avatar = `<span class="avatar-initial rounded-circle bg-label-${state}">${escHtml(initialsUpper)}</span>`;
 
             // Create full output for row using template literals
             const rowOutput = `
@@ -115,7 +127,7 @@ document.addEventListener('DOMContentLoaded', function (e) {
                 </div>
                 <div class="d-flex flex-column">
                   <a href="${userView}" class="text-truncate text-heading">
-                    <span class="fw-medium">${name}</span>
+                    <span class="fw-medium">${escHtml(name)}</span>
                   </a>
                 </div>
               </div>
@@ -131,7 +143,7 @@ document.addEventListener('DOMContentLoaded', function (e) {
           render: function (data, type, full, meta) {
             const email = full['email'];
 
-            return '<span class="user-email">' + email + '</span>';
+            return '<span class="user-email">' + escHtml(email) + '</span>';
           }
         },
         {
@@ -444,7 +456,7 @@ document.addEventListener('DOMContentLoaded', function (e) {
           display: DataTable.Responsive.display.modal({
             header: function (row) {
               const data = row.data();
-              return 'Details of ' + data['name'];
+              return 'Details of ' + escHtml(data['name']);
             }
           }),
           type: 'column',
