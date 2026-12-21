@@ -523,6 +523,7 @@ Route::controller(MapelDapodikController::class)
   ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah'])
   ->group(function () {
     Route::get('/dapodik', 'index')->name('mapel.dapodik');
+    Route::get('/dapodik/cari', 'cariKatalog')->name('mapel.dapodik.cari');
     Route::post('/dapodik/petakan', 'petakan')->name('mapel.dapodik.petakan');
     Route::post('/dapodik/lepas', 'lepas')->name('mapel.dapodik.lepas');
   });

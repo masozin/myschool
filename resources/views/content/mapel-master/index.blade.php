@@ -3,11 +3,11 @@
 @section('title', 'Data Master — Mata Pelajaran')
 
 @section('vendor-style')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss'])
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/select2/select2.scss'])
 @endsection
 
 @section('vendor-script')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js'])
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/select2/select2.js'])
 @endsection
 
 @section('content')
@@ -34,13 +34,14 @@
               <th>Sub Nama</th>
               <th>Kelompok</th>
               <th>Jenjang</th>
+              <th>Pemetaan Dapodik</th>
               <th>Status</th>
               <th>Aksi</th>
             </tr>
           </thead>
           <tbody id="tbody_mapel">
             <tr>
-              <td colspan="7" class="text-center py-4">
+              <td colspan="8" class="text-center py-4">
                 <div class="spinner-border spinner-border-sm me-2" role="status"></div>Memuat data...
               </td>
             </tr>
@@ -174,6 +175,33 @@
     </div>
   </div>
 
+
+  {{-- Modal pemetaan ke mapel Dapodik: dropdown Select2 AJAX
+       mencari di katalog (maks 30 hasil), katalog ribuan baris
+       tidak dimuat ke halaman. --}}
+  <div class="modal fade" id="modal_petakan" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header border-bottom">
+          <h5 class="modal-title">Petakan ke Mapel Dapodik</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <div class="modal-body">
+          <p class="text-muted mb-3">
+            Mapel MySchool: <strong id="petakan_nama_master"></strong><br>
+            Ketik nama atau kode mapel Dapodik, lalu pilih. Mapel wali kelas seperti
+            Matematika dipetakan ke mapel aslinya di Dapodik, bukan ke Guru Kelas.
+          </p>
+          <select id="petakan_pilihan" class="form-select" style="width: 100%;"></select>
+          <div class="mt-4">
+            <button type="button" class="btn btn-primary me-2" id="btn-petakan-simpan">Petakan</button>
+            <button type="button" class="btn btn-outline-danger" data-bs-dismiss="modal">Batal</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
 @endsection
 
 @section('page-script')
@@ -208,7 +236,7 @@
       // ─── Render tabel ──────────────────────────────────────────────────────────
       function renderTable(data) {
         if (!data.length) {
-          tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4">Belum ada data.</td></tr>';
+          tbody.innerHTML = '<tr><td colspan="8" class="text-center py-4">Belum ada data.</td></tr>';
           return;
         }
 
@@ -231,6 +259,7 @@
             <span class="fw-medium">${row.kelompok_nama ?? '—'}</span><br>
           </td>
           <td title="${tooltip}">${badges}</td>
+          <td>${selPemetaan(row)}</td>
           <td>
             <span class="badge ${row.is_aktif ? 'bg-label-success' : 'bg-label-secondary'}">
               ${row.is_aktif ? 'Aktif' : 'Tidak Aktif'}
@@ -251,6 +280,7 @@
 
         // Re-bind event setelah render
         bindEditHapus();
+        bindPemetaan();
       }
 
       // ─── Load data ─────────────────────────────────────────────────────────────
@@ -260,11 +290,151 @@
           tableData = await res.json();
           renderTable(tableData);
         } catch {
-          tbody.innerHTML = '<tr><td colspan="7" class="text-center text-danger py-4">Gagal memuat data.</td></tr>';
+          tbody.innerHTML = '<tr><td colspan="8" class="text-center text-danger py-4">Gagal memuat data.</td></tr>';
         }
       }
 
       loadData();
+
+      // ─── Pemetaan Dapodik ────────────────────────────────────────────────────
+      function esc(teks) {
+        return String(teks ?? '').replace(/[&<>"']/g, c => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[c]));
+      }
+
+      function selPemetaan(row) {
+        if (row.kode_dapodik) {
+          return `<span class="badge bg-label-success" style="white-space: normal; text-align: left; line-height: 1.35;">${esc(row.dapodik_nama ?? 'Terpetakan')} (${row.kode_dapodik})</span>
+            <button class="btn btn-outline-danger btn-sm ms-1 btn-lepas-petakan" data-id="${row.id}">Lepas</button>`;
+        }
+        const saran = row.saran_kode ?
+          `<br><small class="text-muted">Saran: ${esc(row.saran_nama)} (${row.saran_kode})</small>` : '';
+        return `<span class="badge bg-label-warning">Belum terpetakan</span>
+          <button class="btn btn-outline-primary btn-sm ms-1 btn-petakan" data-id="${row.id}">Petakan</button>${saran}`;
+      }
+
+      let petakanMasterId = null;
+
+      function bindPemetaan() {
+        document.querySelectorAll('.btn-petakan').forEach(btn => {
+          btn.addEventListener('click', function() {
+            const row = tableData.find(r => String(r.id) === String(this.dataset.id));
+            if (!row) return;
+            petakanMasterId = row.id;
+            document.getElementById('petakan_nama_master').textContent = row.nama;
+            const sel = $('#petakan_pilihan');
+            sel.empty();
+            if (row.saran_kode) {
+              sel.append(new Option(`${row.saran_nama} (${row.saran_kode})`, row.saran_kode, true, true));
+            }
+            sel.trigger('change');
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('modal_petakan')).show();
+          });
+        });
+
+        document.querySelectorAll('.btn-lepas-petakan').forEach(btn => {
+          btn.addEventListener('click', async function() {
+            const row = tableData.find(r => String(r.id) === String(this.dataset.id));
+            const konfirm = await Swal.fire({
+              icon: 'warning',
+              title: 'Lepas Pemetaan?',
+              html: `Pemetaan <strong>${esc(row?.nama ?? '')}</strong> ke Dapodik akan dilepas.`,
+              showCancelButton: true,
+              confirmButtonText: 'Ya, Lepas',
+              cancelButtonText: 'Batal',
+              customClass: {
+                confirmButton: 'btn btn-danger me-3',
+                cancelButton: 'btn btn-outline-secondary',
+              },
+              buttonsStyling: false,
+            });
+            if (!konfirm.isConfirmed) return;
+            try {
+              const res = await apiFetch('/mapel/dapodik/lepas', 'POST', {
+                mapel_master_id: this.dataset.id
+              });
+              const data = await res.json().catch(() => ({}));
+              if (!res.ok) throw new Error(data.message ?? `Gagal (${res.status}).`);
+              Swal.fire({
+                icon: 'success',
+                title: 'Berhasil',
+                text: data.message,
+                timer: 2000,
+                showConfirmButton: false
+              });
+              loadData();
+            } catch (err) {
+              Swal.fire({
+                icon: 'error',
+                title: 'Gagal',
+                text: err.message
+              });
+            }
+          });
+        });
+      }
+
+      $('#petakan_pilihan').select2({
+        placeholder: 'Ketik nama atau kode mapel Dapodik…',
+        minimumInputLength: 2,
+        dropdownParent: $('#modal_petakan'),
+        ajax: {
+          url: '/mapel/dapodik/cari',
+          dataType: 'json',
+          delay: 300,
+          data: function(params) {
+            return {
+              q: params.term,
+              master_id: petakanMasterId
+            };
+          },
+          processResults: function(data) {
+            return {
+              results: data.results ?? []
+            };
+          },
+          cache: true
+        }
+      });
+
+      document.getElementById('btn-petakan-simpan').addEventListener('click', async function() {
+        const kode = $('#petakan_pilihan').val();
+        if (!kode) {
+          Swal.fire({
+            icon: 'warning',
+            title: 'Perhatian',
+            text: 'Pilih dulu mapel Dapodiknya.'
+          });
+          return;
+        }
+        this.disabled = true;
+        try {
+          const res = await apiFetch('/mapel/dapodik/petakan', 'POST', {
+            mapel_master_id: petakanMasterId,
+            kode_dapodik: parseInt(kode)
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.message ?? `Gagal (${res.status}).`);
+          bootstrap.Modal.getInstance(document.getElementById('modal_petakan'))?.hide();
+          Swal.fire({
+            icon: 'success',
+            title: 'Berhasil',
+            text: data.message,
+            timer: 2000,
+            showConfirmButton: false
+          });
+          loadData();
+        } catch (err) {
+          Swal.fire({
+            icon: 'error',
+            title: 'Gagal',
+            text: err.message
+          });
+        } finally {
+          this.disabled = false;
+        }
+      });
 
       // ─── Jenjang rows ──────────────────────────────────────────────────────────
       function buildJenjangRow(data = {}) {

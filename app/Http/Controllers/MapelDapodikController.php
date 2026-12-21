@@ -133,13 +133,19 @@ class MapelDapodikController extends Controller
     // pembelajaran; ?semua=1 menampilkan semuanya, ?cari= menyaring nama.
     $tampilSemua = $request->boolean('semua');
     $cari = trim((string) $request->query('cari', ''));
+    // Katalog 5.544 baris tidak pernah dimuat sekaligus (halaman
+    // tidak merespons, laporan pemilik 2026-12-21): selalu
+    // dipaginasi 50 baris, pencarian nama/kode di server.
     $refs = MapelDapodikRef::where('sekolah_id', $sekolahId)
       ->when(!$tampilSemua && $cari === '', fn ($q) => $q->where('dipakai', true))
-      ->when($cari !== '', fn ($q) => $q->where('nama', 'like', '%' . $cari . '%'))
+      ->when($cari !== '', fn ($q) => $q->where(fn ($w) => $w
+        ->where('nama', 'like', '%' . $cari . '%')
+        ->orWhere('kode_dapodik', 'like', '%' . $cari . '%')))
       ->orderByDesc('dipakai')
       ->orderBy('nama')
-      ->get()
-      ->map(function ($ref) use ($masterByKode, $mastersPetakan) {
+      ->paginate(50)
+      ->withQueryString();
+    $refs->getCollection()->transform(function ($ref) use ($masterByKode, $mastersPetakan) {
         $ref->master_terpetakan = $masterByKode->get((int) $ref->kode_dapodik);
         $ref->boleh_lepas = $ref->master_terpetakan
           && $this->bolehPetakan($ref->master_terpetakan);
@@ -151,11 +157,55 @@ class MapelDapodikController extends Controller
           ? null
           : $this->saranMaster($ref->nama, $mastersPetakan);
         return $ref;
-      });
+    });
 
     return view('content.mapel-master.dapodik',
       compact('refs', 'masters', 'mastersPetakan', 'sekolahList', 'sekolahId',
         'tampilSemua', 'cari', 'isAdmin'));
+  }
+
+  /**
+   * Pencarian katalog Dapodik untuk dropdown Select2 di halaman
+   * Mapel Master: maks 30 hasil, cari nama atau kode. Admin
+   * mencari di gabungan katalog semua sekolah (kode Dapodik sama
+   * di semua sekolah, jadi tidak perlu memilih sekolah dulu);
+   * Operator hanya katalog sekolahnya sendiri. Kode yang sudah
+   * dipakai master lain dan Guru Kelas tidak ditawarkan.
+   */
+  public function cariKatalog(Request $request)
+  {
+    $this->pastikanAkses();
+    $q = trim((string) $request->query('q', ''));
+    if (mb_strlen($q) < 2) {
+      return response()->json(['results' => []]);
+    }
+    $masterId = $request->integer('master_id');
+    $kodeTerpakai = MapelMaster::whereNotNull('kode_dapodik')
+      ->when($masterId, fn ($w) => $w->where('id', '!=', $masterId))
+      ->pluck('kode_dapodik')
+      ->map(fn ($k) => (int) $k)
+      ->all();
+
+    $query = MapelDapodikRef::query()
+      ->where('kode_dapodik', '!=', 400200000)
+      ->whereNotIn('kode_dapodik', $kodeTerpakai)
+      ->where(fn ($w) => $w->where('nama', 'like', '%' . $q . '%')
+        ->orWhere('kode_dapodik', 'like', '%' . $q . '%'));
+    if (!$this->isAdmin()) {
+      $query->where('sekolah_id', $this->sekolahSayaId());
+    }
+
+    $hasil = $query->orderBy('nama')
+      ->get(['kode_dapodik', 'nama'])
+      ->unique(fn ($r) => (int) $r->kode_dapodik)
+      ->take(30)
+      ->map(fn ($r) => [
+        'id'   => (int) $r->kode_dapodik,
+        'text' => $r->nama . ' (' . (int) $r->kode_dapodik . ')',
+      ])
+      ->values();
+
+    return response()->json(['results' => $hasil]);
   }
 
   public function petakan(Request $request)
@@ -163,45 +213,53 @@ class MapelDapodikController extends Controller
     $this->pastikanAkses();
 
     $data = $request->validate([
-      'sekolah_id'      => 'required|integer',
+      'sekolah_id'      => 'nullable|integer',
       'kode_dapodik'    => 'required|integer',
       'mapel_master_id' => 'required|integer',
     ]);
 
     // Operator terkunci di sekolahnya sendiri, apa pun yang dikirim.
     $sekolahId = $this->sekolahKonteksId($request);
-    if (!$this->isAdmin() && (int) $data['sekolah_id'] !== $sekolahId) {
-      return back()->with('error',
+    if (!$this->isAdmin() && !empty($data['sekolah_id'])
+        && (int) $data['sekolah_id'] !== $sekolahId) {
+      return $this->gagal($request,
         'Anda hanya dapat memetakan mapel untuk sekolah Anda sendiri.');
     }
 
     if ((int) $data['kode_dapodik'] === 400200000) {
-      return back()->with('error',
+      return $this->gagal($request,
         'Guru Kelas SD/MI/SLB bukan mata pelajaran dan tidak perlu dipetakan.');
     }
-    $ref = MapelDapodikRef::where('sekolah_id', $sekolahId)
-      ->where('kode_dapodik', $data['kode_dapodik'])
-      ->firstOrFail();
+    // Admin memetakan dari gabungan katalog (kode sama di semua
+    // sekolah); Operator hanya katalog sekolahnya sendiri.
+    $ref = MapelDapodikRef::where('kode_dapodik', $data['kode_dapodik'])
+      ->when(!$this->isAdmin(), fn ($w) => $w->where('sekolah_id', $sekolahId))
+      ->first();
+    if (!$ref) {
+      return $this->gagal($request,
+        'Kode Dapodik itu tidak ada di katalog. Jalankan sinkron Dapodik dulu.');
+    }
     // Cari di semua master, bukan hanya yang terlihat, supaya
     // percobaan ke master sekolah lain ditolak dengan pesan jelas.
     $master = MapelMaster::find((int) $data['mapel_master_id']);
     if (!$master) {
-      return back()->with('error', 'Master mapel tidak ditemukan.');
+      return $this->gagal($request, 'Master mapel tidak ditemukan.');
     }
     if (!$this->bolehPetakan($master)) {
-      return back()->with('error', $this->pesanTolak($master));
+      return $this->gagal($request, $this->pesanTolak($master));
     }
     $bentrok = MapelMaster::where('kode_dapodik', $data['kode_dapodik'])
       ->where('id', '!=', $master->id)
       ->first();
     if ($bentrok) {
-      return back()->with('error', 'Kode Dapodik ' . $data['kode_dapodik']
+      return $this->gagal($request, 'Kode Dapodik ' . $data['kode_dapodik']
         . ' sudah dipakai master "' . $bentrok->nama . '". Lepas dulu dari sana.');
     }
 
     $master->update(['kode_dapodik' => (int) $data['kode_dapodik']]);
 
-    return back()->with('success', '"' . $ref->nama . '" terpetakan ke "' . $master->nama . '".');
+    return $this->berhasil($request,
+      '"' . $ref->nama . '" terpetakan ke "' . $master->nama . '".');
   }
 
   public function lepas(Request $request)
@@ -213,11 +271,26 @@ class MapelDapodikController extends Controller
     ]);
     $master = MapelMaster::findOrFail($data['mapel_master_id']);
     if (!$this->bolehPetakan($master)) {
-      return back()->with('error', $this->pesanTolak($master));
+      return $this->gagal($request, $this->pesanTolak($master));
     }
     $master->update(['kode_dapodik' => null]);
 
-    return back()->with('success', 'Pemetaan "' . $master->nama . '" dilepas.');
+    return $this->berhasil($request, 'Pemetaan "' . $master->nama . '" dilepas.');
+  }
+
+  /** Balasan berhasil: JSON untuk AJAX halaman master, redirect untuk form lama. */
+  private function berhasil(Request $request, string $pesan)
+  {
+    return $request->expectsJson()
+      ? response()->json(['message' => $pesan])
+      : back()->with('success', $pesan);
+  }
+
+  private function gagal(Request $request, string $pesan)
+  {
+    return $request->expectsJson()
+      ? response()->json(['message' => $pesan], 422)
+      : back()->with('error', $pesan);
   }
 
   /**

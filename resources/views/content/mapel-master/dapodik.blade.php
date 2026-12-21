@@ -55,8 +55,9 @@
         @endif
       </form>
       <p class="text-muted">
-        Menampilkan {{ $refs->count() }} mapel
-        {{ $tampilSemua ? '(seluruh katalog Dapodik)' : '(yang terpakai di pembelajaran semester berjalan)' }}.
+        Menampilkan {{ $refs->firstItem() ?? 0 }}–{{ $refs->lastItem() ?? 0 }} dari {{ $refs->total() }} mapel
+        {{ $tampilSemua ? '(seluruh katalog Dapodik, 50 per halaman)' : '(yang terpakai di pembelajaran semester berjalan)' }}.
+        Pemetaan juga bisa dilakukan dari kolom Pemetaan Dapodik di Data Master Mapel.
       </p>
 
       <div class="table-responsive">
@@ -73,7 +74,7 @@
           <tbody>
             @forelse ($refs as $i => $ref)
               <tr>
-                <td>{{ $i + 1 }}</td>
+                <td>{{ $refs->firstItem() + $i }}</td>
                 <td>{{ $ref->nama }}</td>
                 <td>{{ $ref->kode_dapodik }}</td>
                 @if ($ref->master_terpetakan)
@@ -147,6 +148,7 @@
           </tbody>
         </table>
       </div>
+      <div class="d-flex justify-content-center mt-3">{{ $refs->links() }}</div>
     </div>
   </div>
 

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\MapelDapodikRef;
 use App\Models\MapelJenjang;
 use App\Models\MapelKelompok;
 use App\Models\MapelMaster;
@@ -34,11 +35,37 @@ class MapelMasterController extends Controller
       return response()->json(['message' => 'Akses ditolak.'], 403);
     }
 
+    // Nama Dapodik per kode + saran pemetaan (nama sama persis
+    // sesudah dinormalkan) dari gabungan katalog semua sekolah:
+    // kode Dapodik sama di semua sekolah. Katalog ribuan baris
+    // hanya dibaca kode+namanya di server, tidak dikirim utuh.
+    $namaPerKode = [];
+    $kodePerNama = [];
+    foreach (MapelDapodikRef::get(['kode_dapodik', 'nama']) as $ref) {
+      $kode = (int) $ref->kode_dapodik;
+      if ($kode === 400200000) {
+        continue; // Guru Kelas bukan mata pelajaran
+      }
+      $namaPerKode[$kode] ??= $ref->nama;
+      $kodePerNama[$this->normalNama($ref->nama)] ??= $kode;
+    }
+    $kodeTerpakai = MapelMaster::whereNotNull('kode_dapodik')
+      ->pluck('kode_dapodik')->map(fn ($k) => (int) $k)->all();
+
     $mapel = MapelMaster::with(['kelompok', 'mapelJenjang', 'induk'])
       ->orderBy('mapel_kelompok_id')
       ->orderBy('nama')
       ->get()
-      ->map(fn($item) => [
+      ->map(function ($item) use ($namaPerKode, $kodePerNama, $kodeTerpakai) {
+        $saranKode = null;
+        if (!$item->kode_dapodik) {
+          $calon = $kodePerNama[$this->normalNama($item->nama)] ?? null;
+          if ($calon && !in_array($calon, $kodeTerpakai, true)) {
+            $saranKode = $calon;
+          }
+        }
+
+        return [
         'id'             => $item->id,
         'nama'           => $item->nama,
         'nama_singkat'   => $item->nama_singkat,
@@ -60,9 +87,26 @@ class MapelMasterController extends Controller
             'kelas_selesai' => $j->kelas_selesai,
           ])
           ->values(),
-      ]);
+        'sekolah_id'     => $item->sekolah_id,
+        'kode_dapodik'   => $item->kode_dapodik ? (int) $item->kode_dapodik : null,
+        'dapodik_nama'   => $item->kode_dapodik
+          ? ($namaPerKode[(int) $item->kode_dapodik] ?? null) : null,
+        'saran_kode'     => $saranKode,
+        'saran_nama'     => $saranKode ? ($namaPerKode[$saranKode] ?? null) : null,
+        ];
+      });
 
     return response()->json($mapel);
+  }
+
+  /** Normalisasi nama untuk saran pemetaan (sama seperti halaman pemetaan). */
+  private function normalNama(?string $nama): string
+  {
+    $n = mb_strtolower(trim((string) $nama));
+    $n = str_replace([',', '.'], '', $n);
+    $n = preg_replace('/\s+/', ' ', $n) ?? $n;
+
+    return trim(preg_replace('/\s+dan budi pekerti$/', '', $n) ?? $n);
   }
 
   // ─── STORE ────────────────────────────────────────────────────────────────
