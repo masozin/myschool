@@ -214,5 +214,22 @@ class Ptk extends Model
   protected static function booted()
   {
     static::addGlobalScope(new SekolahScope);
+
+    // PTK menjadi tidak aktif (keluar/pensiun), akunnya diganti,
+    // atau PTK dihapus: token mobile akun terkait dicabut.
+    static::updated(function (Ptk $ptk) {
+      $cabut = ($ptk->wasChanged('status') && ($ptk->status ?? 'aktif') !== 'aktif')
+        || $ptk->wasChanged('user_id');
+      if ($cabut) {
+        $userIdLama = $ptk->getOriginal('user_id');
+        foreach (array_unique(array_filter([$userIdLama, $ptk->user_id])) as $userId) {
+          User::find($userId)?->tokens()->delete();
+        }
+      }
+    });
+
+    static::deleting(function (Ptk $ptk) {
+      $ptk->user?->tokens()->delete();
+    });
   }
 }

@@ -2022,7 +2022,9 @@ class SklController extends Controller
     $this->abortUnlessWaliKelasSkl($skl);
 
     // Generate URL untuk QR Code Validator
-    $urlCekSkl = route('api.skl', ['nisn' => $skl->siswa->nisn]); // Sesuaikan rute API validasi Anda
+    // QR menuju halaman cek kelulusan; pembuka memasukkan NISN +
+    // tanggal lahir sendiri (tidak ada data terbuka hanya dari QR).
+    $urlCekSkl = route('validasi-kelulusan.index');
 
     $options = new QROptions([
       'version'          => 5,
@@ -2073,7 +2075,7 @@ class SklController extends Controller
     $this->abortUnlessWaliKelasSkl($skl);
 
     // Tetap buat QR Code agar hasil download resmi memiliki QR Code
-    $urlCekSkl = route('api.skl', ['nisn' => $skl->siswa->nisn]);
+    $urlCekSkl = route('validasi-kelulusan.index');
     $options   = new QROptions(['version' => 5, 'outputType' => 'svg', 'eccLevel' => 1, 'scale' => 10, 'imageBase64' => true]);
     $qrCodeBase64 = (new QRCode($options))->render($urlCekSkl);
 
@@ -2144,7 +2146,7 @@ class SklController extends Controller
     $zip->open($zipPath, ZipArchive::CREATE | \ZipArchive::OVERWRITE);
 
     foreach ($skls as $skl) {
-      $urlCekSkl = route('api.skl', ['nisn' => $skl->siswa->nisn]);
+      $urlCekSkl = route('validasi-kelulusan.index');
       $options   = new QROptions(['version' => 5, 'outputType' => 'svg', 'eccLevel' => 1, 'scale' => 10, 'imageBase64' => true]);
       $qrCodeBase64 = (new QRCode($options))->render($urlCekSkl);
 

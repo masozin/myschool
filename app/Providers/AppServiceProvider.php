@@ -9,6 +9,9 @@ use App\Models\Semester;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
@@ -80,6 +83,17 @@ class AppServiceProvider extends ServiceProvider
     });
 
     \Carbon\Carbon::setLocale('id');
+
+    // Batas percobaan validasi kelulusan publik: 5 kali per
+    // menit untuk pasangan alamat+NISN yang sama, dan 20 kali
+    // per menit dari satu alamat untuk NISN mana pun. Menebak
+    // NISN/tanggal lahir massal jadi tidak praktis.
+    RateLimiter::for('validasi-kelulusan', function (Request $request) {
+      return [
+        Limit::perMinute(5)->by($request->ip() . '|' . (string) $request->input('nisn')),
+        Limit::perMinute(20)->by($request->ip()),
+      ];
+    });
   }
 
   protected $policies = [

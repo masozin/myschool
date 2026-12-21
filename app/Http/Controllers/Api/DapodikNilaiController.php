@@ -199,8 +199,9 @@ class DapodikNilaiController extends Controller
     $paket = [];
     $belumSiap = [];
     $totalNilai = 0;
-    foreach (Pengampu::with(['rombel', 'ptk', 'cabangMaster'])->whereIn('id', $pengampuIds)->get() as $pengampu) {
+    foreach (Pengampu::with(['rombel', 'ptk', 'cabangMaster'])->where('sekolah_id', $sekolahId)->whereIn('id', $pengampuIds)->get() as $pengampu) {
       $barisNilai = RaporNilaiAkhir::with(['anggotaRombel', 'mapelMaster'])
+        ->where('sekolah_id', $sekolahId)
         ->where('pengampu_id', $pengampu->id)
         ->where('semester_id', $semester->id)
         ->where('status', 'final')

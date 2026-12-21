@@ -71,6 +71,22 @@ class User extends Authenticatable
     ];
   }
 
+  protected static function booted(): void
+  {
+    // Kata sandi berubah lewat jalur mana pun (ganti sendiri,
+    // reset operator/Admin, lupa kata sandi): semua token
+    // mobile lama dicabut, perangkat harus masuk lagi.
+    static::updated(function (User $user) {
+      if ($user->wasChanged('password')) {
+        $user->tokens()->delete();
+      }
+    });
+
+    static::deleting(function (User $user) {
+      $user->tokens()->delete();
+    });
+  }
+
   public function Ptk(): HasOne
   {
     return $this->hasOne(Ptk::class, 'user_id');

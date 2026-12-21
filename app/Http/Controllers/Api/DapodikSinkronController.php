@@ -302,7 +302,10 @@ class DapodikSinkronController extends Controller
 
       $model = match ($jenis) {
         'ptk'      => Ptk::where('sekolah_id', $sekolahId)->find($targetId),
-        'siswa'    => Siswa::find($targetId),
+        // Siswa tidak punya sekolah_id sendiri: kepemilikannya
+        // lewat registrasi di sekolah token ini.
+        'siswa'    => Siswa::whereHas('siswaRegistrasi', fn ($q) => $q->where('sekolah_id', $sekolahId))
+          ->find($targetId),
         'rombel'   => Rombel::where('sekolah_id', $sekolahId)->find($targetId),
         'pengampu' => Pengampu::where('sekolah_id', $sekolahId)->find($targetId),
       };
@@ -345,6 +348,9 @@ class DapodikSinkronController extends Controller
         if (Ptk::where('sekolah_id', $sekolahId)->where('dapodik_id', $guid)->exists()) {
           return $baris + ['status' => 'ok', 'pesan' => 'PTK ini sudah ada di MySchool.'];
         }
+        if (Ptk::where('dapodik_id', $guid)->exists()) {
+          return $baris + ['status' => 'gagal', 'pesan' => 'PTK ini terdaftar di sekolah lain — tidak dibuat ulang dari token sekolah ini.'];
+        }
         $nama = trim((string) ($data['nama_ptk'] ?? ''));
         $jk = $data['jenis_kelamin'] ?? null;
         if ($nama === '') {
@@ -368,8 +374,13 @@ class DapodikSinkronController extends Controller
       }
 
       if ($jenis === 'siswa') {
-        if (Siswa::where('dapodik_id', $guid)->exists()) {
-          return $baris + ['status' => 'ok', 'pesan' => 'Siswa ini sudah ada di MySchool.'];
+        $siswaAda = Siswa::where('dapodik_id', $guid)->first();
+        if ($siswaAda) {
+          $milikIni = SiswaRegistrasi::where('siswa_id', $siswaAda->id)
+            ->where('sekolah_id', $sekolahId)->exists();
+          return $milikIni
+            ? $baris + ['status' => 'ok', 'pesan' => 'Siswa ini sudah ada di MySchool.']
+            : $baris + ['status' => 'gagal', 'pesan' => 'Siswa ini terdaftar di sekolah lain — urus mutasinya dulu, tidak dibuat ulang dari token sekolah ini.'];
         }
         $f = is_array($data['siswa'] ?? null) ? $data['siswa'] : [];
         $kurang = [];
@@ -417,6 +428,9 @@ class DapodikSinkronController extends Controller
         if ($semesterId && Rombel::where('sekolah_id', $sekolahId)
           ->where('semester_id', $semesterId)->where('dapodik_id', $guid)->exists()) {
           return $baris + ['status' => 'ok', 'pesan' => 'Rombel ini sudah ada di MySchool.'];
+        }
+        if (Rombel::where('dapodik_id', $guid)->where('sekolah_id', '!=', $sekolahId)->exists()) {
+          return $baris + ['status' => 'gagal', 'pesan' => 'Rombel ini milik sekolah lain — tidak dibuat ulang dari token sekolah ini.'];
         }
         $nama = trim((string) ($data['nama_rombel'] ?? ''));
         $kurikulumId = (int) ($data['kurikulum_id'] ?? 0);
@@ -632,23 +646,22 @@ class DapodikSinkronController extends Controller
         continue;
       }
 
+      // Siswa milik sekolah lain tidak disentuh sama sekali:
+      // field tidak ditimpa dan GUID tidak diadopsi. Yang belum
+      // punya registrasi di mana pun tetap diperbarui karena
+      // NISN/NIK-nya memang unik global.
+      $milikSekolahIni = isset($regPerSiswa[$siswa->id]);
+      $punyaRegistrasi = SiswaRegistrasi::where('siswa_id', $siswa->id)->exists();
+      if ($punyaRegistrasi && !$milikSekolahIni) {
+        $rekap['catatan'][] = ($fields['nama_siswa'] ?? $guid)
+          . ': terdaftar di sekolah lain, dilewati tanpa perubahan.';
+        continue;
+      }
+
       // ── Siswa lama: adopsi GUID bila belum ada ──
       if (!$siswa->dapodik_id) {
         $siswa->dapodik_id = $guid;
         $diadopsi = true;
-      }
-
-      // Siswa milik sekolah lain tidak ditimpa fieldnya (hanya
-      // dicatat); yang belum punya registrasi di mana pun tetap
-      // diperbarui karena NISN/NIK-nya memang unik global.
-      $milikSekolahIni = isset($regPerSiswa[$siswa->id]);
-      $punyaRegistrasi = SiswaRegistrasi::where('siswa_id', $siswa->id)->exists();
-      if ($punyaRegistrasi && !$milikSekolahIni) {
-        if ($diadopsi) {
-          $siswa->save();
-        }
-        $rekap['catatan'][] = $siswa->nama_siswa . ': terdaftar di sekolah lain, field tidak ditimpa.';
-        continue;
       }
 
       $berubah = false;
@@ -797,6 +810,16 @@ class DapodikSinkronController extends Controller
           $rekap['anggota_dilewati']++;
           continue;
         }
+        // Anggota hanya untuk siswa terdaftar di sekolah token
+        // ini; siswa sekolah lain tidak ditarik masuk rombel.
+        $terdaftarDiSini = SiswaRegistrasi::where('siswa_id', $siswa->id)
+          ->where('sekolah_id', $sekolahId)->exists();
+        if (!$terdaftarDiSini) {
+          $rekap['anggota_dilewati']++;
+          $rekap['catatan'][] = $siswa->nama_siswa
+            . ': belum terdaftar di sekolah ini, keanggotaan rombel dilewati.';
+          continue;
+        }
         $anggota = RombelAnggota::where('siswa_id', $siswa->id)
           ->where('semester_id', $semester->id)
           ->where('sekolah_id', $sekolahId)
@@ -921,8 +944,9 @@ class DapodikSinkronController extends Controller
   /**
    * Adopsi satu pembelajaran Dapodik ke pengampu MySchool: pengampu
    * dicocokkan berdasar rombel + guru (GUID PTK teradopsi) + mapel
-   * (kode Dapodik mata_pelajaran_id; cadangan nama mapel, sekalian
-   * mengisi kode_dapodik master yang cocok nama). Hanya mengisi
+   * (kode Dapodik mata_pelajaran_id; cadangan nama mapel yang
+   * cocok persis, TANPA menulis kode master — pemetaan kode
+   * adalah keputusan Admin/operator). Hanya mengisi
    * dapodik_id pengampu - pengampu TIDAK dibuat otomatis dan
    * target_jam tidak diubah.
    *
@@ -994,9 +1018,15 @@ class DapodikSinkronController extends Controller
         $master = MapelMaster::where(fn ($q) => $q->whereNull('sekolah_id')->orWhere('sekolah_id', $sekolahId))
           ->get()
           ->first(fn ($m) => $this->normalNamaMapel($m->nama) === $kunciNama);
-        if ($master && !$master->kode_dapodik && $kodeDapodik !== null && ctype_digit((string) $kodeDapodik)) {
-          $master->update(['kode_dapodik' => (int) $kodeDapodik]);
-          $rekap['mapel_kode_diadopsi']++;
+        if ($master && !$master->kode_dapodik) {
+          // Token agen TIDAK menulis kode master (bersama maupun
+          // lokal): pemetaan adalah keputusan Admin (master
+          // bersama) / operator (mapel lokal) lewat halaman
+          // pemetaan. Pengampu sekolah ini tetap boleh dihubungkan
+          // ke pembelajarannya berdasar nama yang cocok persis.
+          $rekap['catatan'][] = 'Mapel ' . $master->nama
+            . ' cocok nama dengan Dapodik tetapi belum terpetakan kodenya'
+            . ' — petakan lewat Data Master Mapel / Pemetaan Mapel Dapodik.';
         }
       }
     }

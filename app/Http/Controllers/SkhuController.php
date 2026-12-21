@@ -998,7 +998,9 @@ class SkhuController extends Controller
     }
 
     // Generate QR Code
-    $urlCekSkhu = route('api.skhu', ['nisn' => $skhu->siswa->nisn]);
+    // QR menuju halaman cek kelulusan; pembuka memasukkan NISN +
+    // tanggal lahir sendiri (tidak ada data terbuka hanya dari QR).
+    $urlCekSkhu = route('validasi-kelulusan.index');
 
     $options = new QROptions([
       'version'          => 5,

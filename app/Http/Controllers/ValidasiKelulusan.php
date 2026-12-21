@@ -8,6 +8,56 @@ use Illuminate\Http\Request;
 
 class ValidasiKelulusan extends Controller
 {
+  /**
+   * Pesan gagal yang SAMA untuk semua sebab (NISN tidak ada,
+   * tanggal lahir tidak cocok, dokumen belum terbit) supaya
+   * penebak tidak bisa membedakan NISN mana yang terdaftar.
+   */
+  private const PESAN_GAGAL = 'Data tidak ditemukan. Periksa kembali NISN dan tanggal lahir siswa.';
+
+  /**
+   * Cari siswa dari pasangan NISN + tanggal lahir (dd/mm/yyyy).
+   * Keduanya wajib cocok; satu saja salah = tidak ditemukan.
+   * NISN snapshot dokumen terbit tetap diterima, tetapi tanggal
+   * lahirnya tetap diperiksa terhadap siswa pemilik dokumen.
+   */
+  private function cariSiswa(Request $request, string $jenis): ?Siswa
+  {
+    $data = $request->validate([
+      'nisn'          => ['required', 'string', 'regex:/^\d{10}$/'],
+      'tanggal_lahir' => ['required', 'string', 'date_format:d/m/Y'],
+    ]);
+
+    $tglLahir = \Carbon\Carbon::createFromFormat('d/m/Y', $data['tanggal_lahir'])
+      ->format('Y-m-d');
+
+    $siswa = Siswa::where('nisn', $data['nisn'])->first();
+
+    if (!$siswa) {
+      $model = $jenis === 'skhu' ? \App\Models\Skhu::class : Skl::class;
+      $status = $jenis === 'skhu' ? 'final' : 'disetujui';
+      $siswa = $model::where('snapshot_nisn', $data['nisn'])
+        ->where('status', $status)
+        ->first()?->siswa;
+    }
+
+    if (!$siswa || !$siswa->tgl_lahir) {
+      return null;
+    }
+
+    $tglSiswa = \Carbon\Carbon::parse($siswa->tgl_lahir)->format('Y-m-d');
+
+    return hash_equals($tglSiswa, $tglLahir) ? $siswa : null;
+  }
+
+  private function gagal()
+  {
+    return response()->json([
+      'status'  => 'not_found',
+      'message' => self::PESAN_GAGAL,
+    ], 404);
+  }
+
   // ── Halaman publik pencarian ──────────────────────────────────────────────
   public function index()
   {
@@ -16,33 +66,14 @@ class ValidasiKelulusan extends Controller
     ]);
   }
 
-  // ── API: cari SKHU berdasarkan NISN ───────────────────────────────────────
-  // GET /api/skhu/{nisn}
-  public function validasiSkhu(string $nisn)
+  // ── API: cari SKHU berdasarkan NISN + tanggal lahir ─────────────────────
+  // POST /api/validasi-skhu {nisn, tanggal_lahir: dd/mm/yyyy}
+  public function validasiSkhu(Request $request)
   {
-    // Validasi format NISN: 10 digit angka
-    if (!preg_match('/^\d{10}$/', $nisn)) {
-      return response()->json([
-        'status'  => 'error',
-        'message' => 'Format NISN tidak valid. NISN harus terdiri dari 10 digit angka.',
-      ], 422);
-    }
-
-    $siswa = Siswa::where('nisn', $nisn)->first();
+    $siswa = $this->cariSiswa($request, 'skhu');
 
     if (!$siswa) {
-      // NISN pada SKHU terbit dibekukan di snapshot; bila NISN induk
-      // sudah berubah, dokumen lamanya tetap harus bisa ditemukan
-      $siswa = \App\Models\Skhu::where('snapshot_nisn', $nisn)
-        ->where('status', 'final')
-        ->first()?->siswa;
-    }
-
-    if (!$siswa) {
-      return response()->json([
-        'status'  => 'not_found',
-        'message' => 'Data siswa dengan NISN tersebut tidak ditemukan.',
-      ], 404);
+      return $this->gagal();
     }
 
     // Ambil semua SKHU final siswa ini (semua jenjang)
@@ -61,10 +92,7 @@ class ValidasiKelulusan extends Controller
       ->get();
 
     if ($skhuList->isEmpty()) {
-      return response()->json([
-        'status'  => 'not_found',
-        'message' => 'Belum ada data SKHU final untuk NISN tersebut.',
-      ], 404);
+      return $this->gagal();
     }
 
     // Format response
@@ -91,13 +119,8 @@ class ValidasiKelulusan extends Controller
     return response()->json([
       'status' => 'ok',
       'siswa'  => [
-        'nama'        => $siswa->nama_siswa,
-        'nisn'        => $siswa->nisn,
-        'tempat_lahir' => $siswa->tempat_lahir,
-        'tanggal_lahir' => $siswa->tgl_lahir
-          ? \Carbon\Carbon::parse($siswa->tgl_lahir)->translatedFormat('d F Y')
-          : null,
-        'nama_ayah'   => $siswa->nama_ayah,
+        'nama' => $siswa->nama_siswa,
+        'nisn' => $siswa->nisn,
       ],
       'skhu_list' => $data,
     ]);
@@ -136,30 +159,13 @@ class ValidasiKelulusan extends Controller
     return $formatted;
   }
 
-  public function validasiSkl(string $nisn)
+  // POST /api/validasi-skl {nisn, tanggal_lahir: dd/mm/yyyy}
+  public function validasiSkl(Request $request)
   {
-    if (!preg_match('/^\d{10}$/', $nisn)) {
-      return response()->json([
-        'status'  => 'error',
-        'message' => 'Format NISN tidak valid. NISN harus terdiri dari 10 digit angka.',
-      ], 422);
-    }
-
-    $siswa = Siswa::where('nisn', $nisn)->first();
+    $siswa = $this->cariSiswa($request, 'skl');
 
     if (!$siswa) {
-      // NISN pada SKL terbit dibekukan di snapshot; bila NISN induk
-      // sudah berubah, dokumen lamanya tetap harus bisa ditemukan
-      $siswa = Skl::where('snapshot_nisn', $nisn)
-        ->where('status', 'disetujui')
-        ->first()?->siswa;
-    }
-
-    if (!$siswa) {
-      return response()->json([
-        'status'  => 'not_found',
-        'message' => 'Data siswa dengan NISN tersebut tidak ditemukan.',
-      ], 404);
+      return $this->gagal();
     }
 
     // Hanya SKL yang statusnya 'disetujui'
@@ -178,10 +184,7 @@ class ValidasiKelulusan extends Controller
       ->get();
 
     if ($sklList->isEmpty()) {
-      return response()->json([
-        'status'  => 'not_found',
-        'message' => 'Belum ada data SKL yang disetujui untuk NISN tersebut.',
-      ], 404);
+      return $this->gagal();
     }
 
     // ── PENTING: key harus 'skl_list' agar cocok dengan frontend ───────────
@@ -205,13 +208,8 @@ class ValidasiKelulusan extends Controller
     return response()->json([
       'status' => 'ok',
       'siswa'  => [
-        'nama'          => $siswa->nama_siswa,
-        'nisn'          => $siswa->nisn,
-        'tempat_lahir'  => $siswa->tempat_lahir,
-        'tanggal_lahir' => $siswa->tgl_lahir
-          ? \Carbon\Carbon::parse($siswa->tgl_lahir)->translatedFormat('d F Y')
-          : null,
-        'nama_ayah'     => $siswa->nama_ayah,
+        'nama' => $siswa->nama_siswa,
+        'nisn' => $siswa->nisn,
       ],
       'skl_list' => $data,
     ]);

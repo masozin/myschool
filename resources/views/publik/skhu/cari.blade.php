@@ -693,12 +693,17 @@
       {{-- Search Card --}}
       <div class="search-card fade-up">
         <label class="search-label" for="input-nisn">
-          <i class="ri ri-search-line me-1"></i> Masukkan NISN untuk melihat data SKHU &amp; SKL
+          <i class="ri ri-search-line me-1"></i> Masukkan NISN dan tanggal lahir untuk melihat data SKHU &amp; SKL
         </label>
         <div class="search-input-wrap">
           <i class="ri ri-user-line input-icon"></i>
-          <input type="text" id="input-nisn" class="search-input" placeholder="Contoh: 0012345678" maxlength="10"
+          <input type="text" id="input-nisn" class="search-input" placeholder="NISN, contoh: 0012345678" maxlength="10"
             inputmode="numeric" pattern="\d{10}" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="search-input-wrap">
+          <i class="ri ri-calendar-line input-icon"></i>
+          <input type="text" id="input-tgl-lahir" class="search-input" placeholder="Tanggal lahir, contoh: 17/08/2013"
+            maxlength="10" inputmode="numeric" autocomplete="off" spellcheck="false">
         </div>
         <button class="btn-cari" id="btn-cari" type="button">
           <i class="ri ri-search-2-line"></i>
@@ -706,7 +711,7 @@
         </button>
         <p class="search-note">
           <i class="ri ri-lock-line me-1"></i>
-          SKHU ditampilkan jika sudah final, SKL ditampilkan jika sudah disetujui.
+          NISN dan tanggal lahir harus cocok. SKHU ditampilkan jika sudah final, SKL jika sudah disetujui.
         </p>
       </div>
     </div>
@@ -722,10 +727,10 @@
           <i class="ri ri-file-search-line"></i>
         </div>
         <h5 style="font-family:'DM Serif Display',serif; color:var(--skhu-dark); margin-bottom:.5rem">
-          Masukkan NISN untuk mulai
+          Masukkan NISN dan tanggal lahir untuk mulai
         </h5>
         <p style="color:var(--skhu-muted); font-size:.9rem; max-width:380px; margin:0 auto">
-          Hasil pencarian akan tampil di sini. Pastikan NISN yang Anda masukkan terdiri dari 10 digit angka.
+          Hasil pencarian akan tampil di sini. NISN terdiri dari 10 digit angka, tanggal lahir ditulis dd/mm/yyyy.
         </p>
       </div>
 
@@ -752,20 +757,6 @@
           <span class="verified-badge"><i class="ri ri-verified-badge-line"></i> Terverifikasi</span>
           <div class="nama" id="res-nama">—</div>
           <div class="nisn-text">NISN: <span id="res-nisn">—</span></div>
-          <div class="siswa-meta">
-            <div class="siswa-meta-item">
-              <strong>Tempat Lahir</strong>
-              <span id="res-tempat-lahir">—</span>
-            </div>
-            <div class="siswa-meta-item">
-              <strong>Tanggal Lahir</strong>
-              <span id="res-tgl-lahir">—</span>
-            </div>
-            <div class="siswa-meta-item">
-              <strong>Nama Ayah</strong>
-              <span id="res-nama-ayah">—</span>
-            </div>
-          </div>
         </div>
 
         {{-- Toggle SKHU / SKL --}}
@@ -820,6 +811,7 @@
   <script>
     (function() {
       const inputNisn = document.getElementById('input-nisn');
+      const inputTglLahir = document.getElementById('input-tgl-lahir');
       const btnCari = document.getElementById('btn-cari');
 
       const stateDefault = document.getElementById('state-default');
@@ -837,6 +829,17 @@
 
       // ── Enter trigger ─────────────────────────────────────────────────────
       inputNisn.addEventListener('keydown', e => {
+        if (e.key === 'Enter') btnCari.click();
+      });
+
+      // ── Tanggal lahir dd/mm/yyyy: garis miring otomatis ───────────────────
+      inputTglLahir.addEventListener('input', () => {
+        const angka = inputTglLahir.value.replace(/\D/g, '').slice(0, 8);
+        const bagian = [angka.slice(0, 2), angka.slice(2, 4), angka.slice(4, 8)]
+          .filter(b => b.length);
+        inputTglLahir.value = bagian.join('/');
+      });
+      inputTglLahir.addEventListener('keydown', e => {
         if (e.key === 'Enter') btnCari.click();
       });
 
@@ -1049,15 +1052,24 @@
       // ── Cari ──────────────────────────────────────────────────────────────
       btnCari.addEventListener('click', async () => {
         const nisn = inputNisn.value.trim();
+        const tglLahir = inputTglLahir.value.trim();
+
+        const tandaiSalah = (el) => {
+          el.focus();
+          el.style.borderColor = '#dc2626';
+          el.style.boxShadow = '0 0 0 4px rgba(220,38,38,.1)';
+          setTimeout(() => {
+            el.style.borderColor = '';
+            el.style.boxShadow = '';
+          }, 2000);
+        };
 
         if (!nisn || nisn.length !== 10) {
-          inputNisn.focus();
-          inputNisn.style.borderColor = '#dc2626';
-          inputNisn.style.boxShadow = '0 0 0 4px rgba(220,38,38,.1)';
-          setTimeout(() => {
-            inputNisn.style.borderColor = '';
-            inputNisn.style.boxShadow = '';
-          }, 2000);
+          tandaiSalah(inputNisn);
+          return;
+        }
+        if (!/^\d{2}\/\d{2}\/\d{4}$/.test(tglLahir)) {
+          tandaiSalah(inputTglLahir);
           return;
         }
 
@@ -1066,8 +1078,18 @@
 
         try {
           const fetchJson = async (url) => {
-            const r = await fetch(url);
-            const data = await r.json();
+            const r = await fetch(url, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json'
+              },
+              body: JSON.stringify({
+                nisn: nisn,
+                tanggal_lahir: tglLahir
+              })
+            });
+            const data = await r.json().catch(() => ({}));
             return {
               ok: r.ok,
               status: r.status,
@@ -1076,8 +1098,8 @@
           };
 
           const [skhuRes, sklRes] = await Promise.all([
-            fetchJson(`/api/validasi-skhu/${nisn}`),
-            fetchJson(`/api/validasi-skl/${nisn}`),
+            fetchJson('/api/validasi-skhu'),
+            fetchJson('/api/validasi-skl'),
           ]);
 
           const skhuOk = skhuRes.ok && skhuRes.data.skhu_list && skhuRes.data.skhu_list.length;
@@ -1087,8 +1109,13 @@
           if (!skhuOk && !sklOk) {
             // Prioritaskan pesan dari respons yang bukan 404 generik (mis. NISN tidak valid)
             const errSource = skhuRes.status !== 404 ? skhuRes : sklRes;
-            errorTitle.textContent = errSource.status === 404 ? 'Data Tidak Ditemukan' : 'Terjadi Kesalahan';
-            errorMsg.textContent = errSource.data.message ?? 'Silakan coba beberapa saat lagi.';
+            if (errSource.status === 429) {
+              errorTitle.textContent = 'Terlalu Banyak Percobaan';
+              errorMsg.textContent = 'Tunggu sekitar satu menit, lalu coba lagi.';
+            } else {
+              errorTitle.textContent = errSource.status === 404 ? 'Data Tidak Ditemukan' : 'Terjadi Kesalahan';
+              errorMsg.textContent = errSource.data.message ?? 'Silakan coba beberapa saat lagi.';
+            }
             showState('error');
             return;
           }
@@ -1097,9 +1124,6 @@
           const siswa = skhuOk ? skhuRes.data.siswa : sklRes.data.siswa;
           document.getElementById('res-nama').textContent = siswa.nama;
           document.getElementById('res-nisn').textContent = siswa.nisn;
-          document.getElementById('res-tempat-lahir').textContent = siswa.tempat_lahir ?? '—';
-          document.getElementById('res-tgl-lahir').textContent = siswa.tanggal_lahir ?? '—';
-          document.getElementById('res-nama-ayah').textContent = siswa.nama_ayah ?? '—';
 
           // ── Render kedua panel ────────────────────────────────────────────
           renderPanel('skhu', skhuOk ? skhuRes.data.skhu_list : [], renderSkhu);

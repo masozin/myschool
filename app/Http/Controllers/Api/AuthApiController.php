@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 
 /**
  * Autentikasi aplikasi mobile (Flutter) berbasis token Sanctum.
@@ -13,7 +15,10 @@ use Illuminate\Support\Facades\Hash;
  * web: kolom "email" boleh diisi email ATAU user_name (NIP/NPSN),
  * persis aturan Fortify::authenticateUsing di web. Server
  * menerbitkan token per perangkat yang bisa dicabut kapan pun
- * (logout / ganti perangkat).
+ * (logout / ganti perangkat). Token berlaku 90 hari dan
+ * diperpanjang otomatis saat dipakai (middleware
+ * token.mobile); kata sandi berubah atau PTK nonaktif
+ * mencabut semua token (lihat model User dan Ptk).
  */
 class AuthApiController extends Controller
 {
@@ -49,15 +54,42 @@ class AuthApiController extends Controller
 
     // Sama seperti login web: cocokkan ke email ATAU user_name.
     $isian = trim($data['email']);
+
+    // Batas percobaan seperti login web: 5 kegagalan per menit
+    // untuk pasangan isian + alamat yang sama.
+    $kunciBatas = 'login-mobile:' . Str::lower($isian) . '|' . $request->ip();
+    if (RateLimiter::tooManyAttempts($kunciBatas, 5)) {
+      return response()->json([
+        'message' => 'Terlalu banyak percobaan masuk. Tunggu '
+          . RateLimiter::availableIn($kunciBatas) . ' detik, lalu coba lagi.',
+      ], 429);
+    }
+
     $user = User::where('email', $isian)->orWhere('user_name', $isian)->first();
 
     if (!$user || !Hash::check($data['password'], $user->password)) {
+      RateLimiter::hit($kunciBatas, 60);
       return response()->json([
         'message' => 'Email/NIP atau kata sandi salah.',
       ], 401);
     }
 
-    $token = $user->createToken($data['nama_perangkat'] ?? 'Aplikasi Mobile')->plainTextToken;
+    // PTK yang sudah tidak aktif (keluar/pensiun) tidak bisa
+    // masuk lagi; akun tanpa PTK (mis. Admin) tidak terpengaruh.
+    $ptk = $user->ptk;
+    if ($ptk && ($ptk->status ?? 'aktif') !== 'aktif') {
+      return response()->json([
+        'message' => 'Akun ini sudah tidak aktif. Hubungi operator sekolah.',
+      ], 403);
+    }
+
+    RateLimiter::clear($kunciBatas);
+
+    $token = $user->createToken(
+      $data['nama_perangkat'] ?? 'Aplikasi Mobile',
+      ['*'],
+      now()->addDays(90)
+    )->plainTextToken;
 
     return response()->json([
       'token' => $token,

@@ -63,13 +63,22 @@ Route::middleware('bos.token')
     Route::post('/lapor', [\App\Http\Controllers\Api\DapodikNilaiController::class, 'lapor']);
   });
 
-Route::get('/validasi-skhu/{nisn}', [ValidasiKelulusan::class, 'validasiSkhu'])
-  ->name('api.skhu')
+// Validasi kelulusan publik: NISN + tanggal lahir di badan
+// permintaan (bukan alamat, agar tidak tercatat di log), dengan
+// batas percobaan per alamat dan per NISN.
+// QR lama pada SKL/SKHU tercetak menunjuk alamat GET ini:
+// arahkan ke halaman cek kelulusan, tanpa membuka data apa pun.
+Route::get('/validasi-skhu/{nisn}', fn () => redirect()->route('validasi-kelulusan.index'))
+  ->where('nisn', '[0-9]{10}');
+Route::get('/validasi-skl/{nisn}', fn () => redirect()->route('validasi-kelulusan.index'))
   ->where('nisn', '[0-9]{10}');
 
-Route::get('/validasi-skl/{nisn}', [ValidasiKelulusan::class, 'validasiSkl'])
-  ->name('api.skl')
-  ->where('nisn', '[0-9]{10}');
+Route::middleware('throttle:validasi-kelulusan')->group(function () {
+  Route::post('/validasi-skhu', [ValidasiKelulusan::class, 'validasiSkhu'])
+    ->name('api.skhu');
+  Route::post('/validasi-skl', [ValidasiKelulusan::class, 'validasiSkl'])
+    ->name('api.skl');
+});
 
 /*
 |--------------------------------------------------------------------------
@@ -80,7 +89,7 @@ Route::get('/validasi-skl/{nisn}', [ValidasiKelulusan::class, 'validasiSkl'])
 */
 Route::post('/login', [AuthApiController::class, 'login']);
 
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['auth:sanctum', 'token.mobile'])->group(function () {
   Route::get('/saya', [AuthApiController::class, 'saya']);
   Route::post('/logout', [AuthApiController::class, 'logout']);
 

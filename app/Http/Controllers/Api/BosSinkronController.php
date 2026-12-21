@@ -32,8 +32,11 @@ use Illuminate\Support\Facades\Schema;
  * (sekolah_id, id_arkas); sekolah_id TIDAK dipercaya
  * dari kiriman — ia berasal dari token
  * (BosSinkronTokenMiddleware). Enam tabel referensi
- * bersifat GLOBAL (Fase 1.13): di-upsert berdasarkan
- * id_arkas saja dan dibagikan ke semua sekolah. Hanya
+ * bersifat GLOBAL (Fase 1.13) dan dibagikan ke semua
+ * sekolah: token sekolah mana pun hanya boleh MENAMBAH
+ * baris referensi yang belum ada, tidak pernah mengubah
+ * baris yang sudah ada (katalog bersama tidak bisa
+ * diracuni satu sekolah). Hanya
  * kolom fillable model yang diterima; kolom lain
  * dibuang diam-diam. Satu baris bos_sinkron_log
  * ditulis per permintaan.
@@ -178,17 +181,29 @@ class BosSinkronController extends Controller
     $semuaKunci = array_fill_keys(array_merge($fillable, ['created_at', 'updated_at']), null);
     $siap = array_map(fn($b) => array_merge($semuaKunci, $b), $siap);
 
-    $kolomPerbarui = array_values(array_diff($fillable, ['sekolah_id', 'id_arkas']));
-    $kolomPerbarui[] = 'updated_at';
-
-    $kunciUpsert = $global ? ['id_arkas'] : ['sekolah_id', 'id_arkas'];
-    foreach (array_chunk($siap, self::POTONGAN) as $potongan) {
-      if ($potongan) {
-        $model::upsert($potongan, $kunciUpsert, $kolomPerbarui);
+    if ($global) {
+      // Referensi global: tambah-baru saja. Baris yang sudah
+      // ada diabaikan apa pun isi kirimannya, supaya token satu
+      // sekolah tidak bisa mengubah katalog semua sekolah.
+      // Katalog tahun baru tetap masuk karena id_arkas-nya baru.
+      $tersimpan = 0;
+      foreach (array_chunk($siap, self::POTONGAN) as $potongan) {
+        if ($potongan) {
+          $tersimpan += $model::insertOrIgnore($potongan);
+        }
       }
-    }
+    } else {
+      $kolomPerbarui = array_values(array_diff($fillable, ['sekolah_id', 'id_arkas']));
+      $kolomPerbarui[] = 'updated_at';
 
-    $tersimpan = count($siap);
+      foreach (array_chunk($siap, self::POTONGAN) as $potongan) {
+        if ($potongan) {
+          $model::upsert($potongan, ['sekolah_id', 'id_arkas'], $kolomPerbarui);
+        }
+      }
+
+      $tersimpan = count($siap);
+    }
 
     BosSinkronLog::create([
       'sekolah_id' => $sekolahId,
@@ -202,6 +217,8 @@ class BosSinkronController extends Controller
       'tabel' => $tabel,
       'diterima' => count($semuaBaris),
       'tersimpan' => $tersimpan,
+      // Baris referensi global yang sudah ada: diabaikan, bukan gagal.
+      'diabaikan' => $global ? count($siap) - $tersimpan : 0,
     ]);
   }
 

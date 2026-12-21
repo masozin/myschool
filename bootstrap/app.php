@@ -31,6 +31,7 @@ return Application::configure(basePath: dirname(__DIR__))
       'semester.lock' => \App\Http\Middleware\CheckSemesterLock::class,
       'fitur' => \App\Http\Middleware\CheckFitur::class,
       'bos.token' => \App\Http\Middleware\BosSinkronTokenMiddleware::class,
+      'token.mobile' => \App\Http\Middleware\TokenMobileMiddleware::class,
       'cek.periodik' => \App\Http\Middleware\CekDataPeriodik::class,
     ]);
   })
