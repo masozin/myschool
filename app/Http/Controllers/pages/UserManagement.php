@@ -28,9 +28,6 @@ use Illuminate\Support\Facades\Hash;
  */
 class UserManagement extends Controller
 {
-  /** Jabatan/peran yang tidak boleh disentuh aktor non-Admin. */
-  private const PERAN_BERKUASA = ['Admin', 'Kepala Sekolah', 'Operator Sekolah'];
-
   private function isAdmin(): bool
   {
     return Auth::user()->hasRole('Admin');
@@ -56,8 +53,10 @@ class UserManagement extends Controller
     $sekolahId = $this->sekolahAktor();
 
     return $query
-      ->whereHas('ptk', fn($q) => $q->where('sekolah_id', $sekolahId))
-      ->whereDoesntHave('roles', fn($q) => $q->whereIn('name', self::PERAN_BERKUASA));
+      ->whereHas('ptk', fn($q) => $q
+        ->where('sekolah_id', $sekolahId)
+        ->whereNotIn('jabatan', Ptk::JABATAN_BERKUASA))
+      ->whereDoesntHave('roles', fn($q) => $q->whereIn('name', Ptk::JABATAN_BERKUASA));
   }
 
   /** Boleh aktor mengubah/menghapus/mereset pengguna sasaran ini? */
@@ -67,15 +66,20 @@ class UserManagement extends Controller
       return true;
     }
 
-    if ($sasaran->hasAnyRole(self::PERAN_BERKUASA)) {
+    // Berkuasa dari jabatan, peran tambahan, ATAU peran
+    // login: yang belum sinkron pun hanya Admin.
+    if ($sasaran->berkuasa()) {
       return false;
     }
 
     $sekolahId = $this->sekolahAktor();
+    $ptkSasaran = Ptk::withoutGlobalScopes()
+      ->where('user_id', $sasaran->id)
+      ->first();
 
     return $sekolahId !== null
-      && $sasaran->ptk !== null
-      && (int) $sasaran->ptk->sekolah_id === (int) $sekolahId;
+      && $ptkSasaran !== null
+      && (int) $ptkSasaran->sekolah_id === (int) $sekolahId;
   }
 
   private function tolak(): JsonResponse

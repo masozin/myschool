@@ -37,8 +37,6 @@ use Spatie\Permission\Models\Role;
  */
 class ManajemenAkunController extends Controller
 {
-  private const PERAN_BERKUASA = ['Admin', 'Kepala Sekolah', 'Operator Sekolah'];
-
   private function isAdmin(): bool
   {
     return Auth::user()->hasRole('Admin');
@@ -202,7 +200,7 @@ class ManajemenAkunController extends Controller
   private function daftarPtk(int $sekolahId): array
   {
     return Ptk::withoutGlobalScopes()
-      ->with('user')
+      ->with('user.roles')
       ->where('sekolah_id', $sekolahId)
       ->orderBy('nama_ptk')
       ->get()
@@ -215,12 +213,9 @@ class ManajemenAkunController extends Controller
         'user_name' => $ptk->user?->user_name,
         'akun_nonaktif' => (bool) ($ptk->user?->akun_nonaktif ?? false),
         'wajib_ganti' => (bool) ($ptk->user?->wajib_ganti_sandi ?? false),
-        'berkuasa' => $ptk->user
-          ? $ptk->user->hasAnyRole(self::PERAN_BERKUASA)
-          : count(array_intersect(
-            array_merge([(string) $ptk->jabatan], $ptk->peran_tambahan ?? []),
-            Ptk::JABATAN_BERKUASA
-          )) > 0,
+        // Jabatan, peran tambahan, atau peran login:
+        // yang belum sinkron pun bertanda hanya Admin.
+        'berkuasa' => $ptk->berkuasa(),
       ])
       ->all();
   }
@@ -423,23 +418,15 @@ class ManajemenAkunController extends Controller
   private function ptkBolehDikelola(int $sekolahId, int $ptkId): ?Ptk
   {
     $ptk = Ptk::withoutGlobalScopes()
-      ->with('user')
+      ->with('user.roles')
       ->where('sekolah_id', $sekolahId)
       ->find($ptkId);
     if (!$ptk) {
       return null;
     }
 
-    if (!$this->isAdmin()) {
-      $berkuasa = $ptk->user
-        ? $ptk->user->hasAnyRole(self::PERAN_BERKUASA)
-        : count(array_intersect(
-          array_merge([(string) $ptk->jabatan], $ptk->peran_tambahan ?? []),
-          Ptk::JABATAN_BERKUASA
-        )) > 0;
-      if ($berkuasa) {
-        return null;
-      }
+    if (!$this->isAdmin() && $ptk->berkuasa()) {
+      return null;
     }
 
     return $ptk;

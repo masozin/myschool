@@ -11,10 +11,6 @@
 @endsection
 
 @section('content')
-  @php
-    $modeUbah = $ptk !== null;
-  @endphp
-
   {{-- ── Kepala Halaman ─────────────────────────────────────────── --}}
   <div class="d-flex align-items-center gap-3 flex-wrap mb-4">
     <a href="{{ route('ptk.index') }}" class="btn btn-icon btn-outline-secondary rounded-pill" title="Kembali ke daftar PTK">
@@ -155,7 +151,7 @@
           </div>
           <div class="col-12 col-md-6 col-lg-4">
             <div class="form-floating form-floating-outline mb-4">
-              <select id="jabatan" name="jabatan" class="form-select">
+              <select id="jabatan" name="jabatan" class="form-select" @disabled($jabatanTerkunci)>
                 <option value="">pilih jabatan</option>
                 <option value="Kepala Sekolah" @selected($ptk && $ptk->jabatan === 'Kepala Sekolah')
                   @disabled(!auth()->user()->hasRole('Admin') && (!$ptk || $ptk->jabatan !== 'Kepala Sekolah'))>Kepala Sekolah</option>
@@ -168,6 +164,13 @@
               </select>
               <label for="jabatan">Jabatan</label>
             </div>
+            @if ($jabatanTerkunci)
+              <input type="hidden" name="jabatan" value="{{ $ptk->jabatan }}" />
+              @foreach ((array) $ptk->peran_tambahan as $peranTerkunci)
+                <input type="hidden" name="peran_tambahan[]" value="{{ $peranTerkunci }}" />
+              @endforeach
+              <small class="text-muted d-block mt-1">Jabatan dan peran tambahan PTK ini hanya dapat diubah Admin. Data lain tetap dapat diubah.</small>
+            @endif
             @if (!auth()->user()->hasRole('Admin'))
               <small class="text-muted d-block mt-1">Jabatan Kepala Sekolah dan Operator Sekolah hanya dapat diberikan atau diubah Admin.</small>
             @endif
@@ -206,8 +209,9 @@
                 <div class="form-check">
                   <input class="form-check-input peran-tambahan-item" type="checkbox" name="peran_tambahan[]"
                     value="{{ $peran }}" id="peran-tambahan-{{ $loop->index }}"
+                    data-terkunci="{{ ($jabatanTerkunci || (!auth()->user()->hasRole('Admin') && in_array($peran, ['Kepala Sekolah', 'Operator Sekolah'], true) && !($ptk && in_array($peran, $ptk->peran_tambahan ?? [], true)))) ? '1' : '0' }}"
                     @checked($ptk && in_array($peran, $ptk->peran_tambahan ?? [], true))
-                    @disabled(!auth()->user()->hasRole('Admin') && in_array($peran, ['Kepala Sekolah', 'Operator Sekolah'], true) && !($ptk && in_array($peran, $ptk->peran_tambahan ?? [], true))) />
+                    @disabled($jabatanTerkunci || (!auth()->user()->hasRole('Admin') && in_array($peran, ['Kepala Sekolah', 'Operator Sekolah'], true) && !($ptk && in_array($peran, $ptk->peran_tambahan ?? [], true)))) />
                   <label class="form-check-label" for="peran-tambahan-{{ $loop->index }}">{{ $peran }}</label>
                 </div>
               @endforeach
@@ -356,7 +360,9 @@
       const segarkanPeranTambahan = () => {
         const jabatan = document.getElementById('jabatan').value;
         document.querySelectorAll('.peran-tambahan-item').forEach(cb => {
-          if (cb.value === jabatan) {
+          if (cb.dataset.terkunci === '1') {
+            cb.disabled = true;
+          } else if (cb.value === jabatan) {
             cb.checked = false;
             cb.disabled = true;
           } else {

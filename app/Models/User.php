@@ -129,6 +129,27 @@ class User extends Authenticatable
     return $this->hasMany(OrangTuaAnak::class, 'user_id');
   }
 
+  /**
+   * Akun berkuasa: peran loginnya, atau jabatan/peran
+   * tambahan PTK yang terhubung ke akun ini, salah satu
+   * Kepala Sekolah, Operator Sekolah, atau Admin.
+   * Data PTK dibaca tanpa lingkup sekolah aktor, agar
+   * jabatan berkuasa di sekolah lain tetap terbaca.
+   * Definisi sama dengan Ptk::berkuasa().
+   */
+  public function berkuasa(): bool
+  {
+    if ($this->hasAnyRole(Ptk::JABATAN_BERKUASA)) {
+      return true;
+    }
+
+    $ptk = Ptk::withoutGlobalScopes()
+      ->where('user_id', $this->id)
+      ->first();
+
+    return $ptk !== null && $ptk->berkuasaDariData();
+  }
+
   /** Akun orang tua murni: berperan Orang Tua, tanpa peran staf. */
   public function orangTuaMurni(): bool
   {

@@ -57,6 +57,7 @@
                     href="{{ url('/ptk') }}/{{ $ptk->id }}/ubah" title="Ubah">
                     <i class="icon-base ri ri-edit-box-line icon-22px"></i>
                   </a>
+                  @if ($isAdmin || !$ptk->akun_berkuasa)
                   <button class="btn btn-icon btn-text-secondary btn-sm rounded-pill dropdown-toggle hide-arrow"
                     data-bs-toggle="dropdown" title="Aksi lain">
                     <i class="icon-base ri ri-more-2-line icon-22px"></i>
@@ -70,18 +71,22 @@
                       data-tanggal="{{ $ptk->tanggal_keluar ? \Illuminate\Support\Carbon::parse($ptk->tanggal_keluar)->format('Y-m-d') : '' }}">
                       <i class="icon-base ri ri-user-follow-line icon-22px me-2"></i>Ubah Status
                     </button>
-                    @if ($ptk->user_id && ($isAdmin || !in_array($ptk->jabatan, ['Admin', 'Kepala Sekolah', 'Operator Sekolah'], true)))
+                    @if ($ptk->user_id)
                       <a href="javascript:;" class="dropdown-item reset-password" data-id="{{ $ptk->id }}"
                         data-name="{{ $ptk->nama_ptk }}">
                         <i class="icon-base ri ri-lock-password-line me-2"></i> Reset Password
                       </a>
                     @endif
-                    @if (!$ptk->user_id && ($isAdmin || !in_array($ptk->jabatan, ['Admin', 'Kepala Sekolah', 'Operator Sekolah'], true)))
+                    @if (!$ptk->user_id)
                       <button class="dropdown-item generate-akun" data-id="{{ $ptk->id }}" data-name="{{ $ptk->nama_ptk }}">
                         <i class="icon-base ri ri-user-add-line icon-22px me-2"></i>Generate Akun
                       </button>
                     @endif
                   </div>
+                  @endif
+                  @if (!$isAdmin && $ptk->akun_berkuasa)
+                    <span class="small text-muted">Hanya dikelola Admin</span>
+                  @endif
                 </div>
               </td>
             </tr>

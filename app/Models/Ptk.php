@@ -70,6 +70,37 @@ class Ptk extends Model
   public const JABATAN_BERKUASA = ['Admin', 'Kepala Sekolah', 'Operator Sekolah'];
 
   /**
+   * Berkuasa menurut data PTK saja: jabatan utama atau
+   * peran tambahan salah satunya Kepala Sekolah, Operator
+   * Sekolah, atau Admin.
+   */
+  public function berkuasaDariData(): bool
+  {
+    $peran = array_merge(
+      [(string) ($this->jabatan ?? '')],
+      is_array($this->peran_tambahan) ? $this->peran_tambahan : []
+    );
+    $peran = array_map(fn ($nama) => trim((string) $nama), $peran);
+
+    return count(array_intersect($peran, self::JABATAN_BERKUASA)) > 0;
+  }
+
+  /**
+   * PTK/akun berkuasa, satu-satunya definisi untuk semua
+   * jalur pengelolaan akun: jabatan, peran tambahan, ATAU
+   * peran login akunnya salah satu Kepala Sekolah,
+   * Operator Sekolah, atau Admin. Ketiganya diperiksa
+   * karena jabatan dan peran login bisa belum sinkron;
+   * yang belum sinkron tetap hanya boleh disentuh Admin.
+   */
+  public function berkuasa(): bool
+  {
+    return $this->berkuasaDariData()
+      || ($this->user !== null
+        && $this->user->hasAnyRole(self::JABATAN_BERKUASA));
+  }
+
+  /**
    * Semua peran akses milik PTK ini: jabatan utama ditambah peran
    * tambahan, tanpa duplikat dan tanpa nilai kosong. Hanya peran
    * terkelola yang lolos — teks jabatan bebas (mis. 'Admin' dari

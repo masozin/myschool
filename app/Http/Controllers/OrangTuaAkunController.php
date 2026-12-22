@@ -378,6 +378,13 @@ class OrangTuaAkunController extends Controller
       return null;
     }
 
+    // Akun yang data PTK-nya berkuasa (jabatan atau peran
+    // tambahan Kepala/Operator) walau peran loginnya baru
+    // Orang Tua tetap hanya disentuh Admin lewat jalur ini.
+    if ($user->berkuasa() && !Auth::user()->hasRole('Admin')) {
+      return null;
+    }
+
     $terhubungDiSini = OrangTuaAnak::where('user_id', $user->id)
       ->where('sekolah_id', $sekolahId)
       ->exists();

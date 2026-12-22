@@ -65,7 +65,7 @@ class ManajemenAkunTest extends TestCase
 
   private function siapkanData(): void
   {
-    foreach (['Admin', 'Operator Sekolah', 'Guru', 'Orang Tua'] as $peran) {
+    foreach (['Admin', 'Kepala Sekolah', 'Operator Sekolah', 'Guru', 'Tata Usaha', 'Orang Tua'] as $peran) {
       Role::firstOrCreate(['name' => $peran, 'guard_name' => 'web']);
     }
 
@@ -171,6 +171,32 @@ class ManajemenAkunTest extends TestCase
     return [$user, $ptk];
   }
 
+  /**
+   * PTK yang jabatan/peran tambahannya dan peran loginnya
+   * sengaja tidak sinkron.
+   *
+   * @return array{0: User, 1: Ptk}
+   */
+  private function buatStafTidakSinkron(
+    string $nama,
+    string $jabatan,
+    string $peranLogin,
+    ?array $peranTambahan = null
+  ): array {
+    $user = User::factory()->create(['name' => $nama]);
+    $user->assignRole($peranLogin);
+    $ptk = Ptk::create([
+      'nama_ptk' => $nama,
+      'jenis_kelamin' => 'L',
+      'jabatan' => $jabatan,
+      'peran_tambahan' => $peranTambahan,
+      'sekolah_id' => $this->sekolahA->id,
+      'user_id' => $user->id,
+    ]);
+
+    return [$user, $ptk];
+  }
+
   private function buatSiswa(string $nama, string $nisn, Sekolah $sekolah): Siswa
   {
     $siswa = Siswa::create([
@@ -260,5 +286,157 @@ class ManajemenAkunTest extends TestCase
     $this->actingAs($this->operatorA)->withSession($sesi)
       ->get('/poin-siswa/orang-tua')
       ->assertRedirect('/manajemen-akun?tab=orang-tua');
+  }
+
+  #[Test]
+  public function operator_tidak_menyentuh_akun_berkuasa_yang_belum_sinkron(): void
+  {
+    $sesi = ['semester_id' => $this->semester->id];
+
+    // Jabatan Kepala Sekolah, peran login masih Guru.
+    [$userKepala, $ptkKepala] = $this->buatStafTidakSinkron(
+      'Kepala Belum Sinkron', 'Kepala Sekolah', 'Guru'
+    );
+
+    // Edit data biasa dengan jabatan yang sama tetap boleh.
+    $this->actingAs($this->operatorA)->withSession($sesi)
+      ->putJson('/ptk/' . $ptkKepala->id, [
+        'nama_ptk' => 'Kepala Belum Sinkron',
+        'jenis_kelamin' => 'L',
+        'jabatan' => 'Kepala Sekolah',
+        'alamat' => 'Alamat baru',
+      ])
+      ->assertOk();
+    // Jabatan Guru, peran tambahan Operator, peran login Guru.
+    [$userPeranTambahan, $ptkPeranTambahan] = $this->buatStafTidakSinkron(
+      'Peran Tambahan Operator', 'Guru', 'Guru', ['Operator Sekolah']
+    );
+    // Jabatan Guru, peran login Kepala Sekolah.
+    [$userPeranLogin, $ptkPeranLogin] = $this->buatStafTidakSinkron(
+      'Peran Login Kepala', 'Guru', 'Kepala Sekolah'
+    );
+    // Jabatan Operator, belum punya akun login.
+    $ptkOperatorBaru = Ptk::create([
+      'nama_ptk' => 'Operator Belum Punya Akun',
+      'jenis_kelamin' => 'L',
+      'jabatan' => 'Operator Sekolah',
+      'sekolah_id' => $this->sekolahA->id,
+    ]);
+
+    $sandiAwal = $userKepala->password;
+
+    foreach ([$ptkKepala, $ptkPeranTambahan, $ptkPeranLogin] as $ptk) {
+      $this->actingAs($this->operatorA)->withSession($sesi)
+        ->postJson('/manajemen-akun/ptk/' . $ptk->id . '/reset-sandi')
+        ->assertForbidden();
+      $this->actingAs($this->operatorA)->withSession($sesi)
+        ->postJson('/manajemen-akun/ptk/' . $ptk->id . '/status', ['nonaktif' => true])
+        ->assertForbidden();
+      $this->actingAs($this->operatorA)->withSession($sesi)
+        ->postJson('/user/reset-password/' . $ptk->id . '?type=ptk')
+        ->assertForbidden();
+      $this->actingAs($this->operatorA)->withSession($sesi)
+        ->deleteJson('/ptk/' . $ptk->id)
+        ->assertForbidden();
+      $this->actingAs($this->operatorA)->withSession($sesi)
+        ->postJson('/ptk/' . $ptk->id . '/status', [
+          'status' => 'tidak_aktif',
+          'tanggal_keluar' => '2026-12-31',
+        ])
+        ->assertForbidden();
+      $this->assertNotNull(Ptk::withoutGlobalScopes()->find($ptk->id));
+      $this->assertFalse((bool) $ptk->user->fresh()->akun_nonaktif);
+    }
+    $this->assertSame($sandiAwal, $userKepala->fresh()->password);
+
+    // Ubah jabatan PTK berkuasa belum sinkron ditolak,
+    // termasuk yang berkuasanya dari peran login saja.
+    $this->actingAs($this->operatorA)->withSession($sesi)
+      ->putJson('/ptk/' . $ptkKepala->id, [
+        'nama_ptk' => 'Kepala Belum Sinkron',
+        'jenis_kelamin' => 'L',
+        'jabatan' => 'Guru',
+      ])
+      ->assertForbidden();
+    $this->actingAs($this->operatorA)->withSession($sesi)
+      ->putJson('/ptk/' . $ptkPeranLogin->id, [
+        'nama_ptk' => 'Peran Login Kepala',
+        'jenis_kelamin' => 'L',
+        'jabatan' => 'Tata Usaha',
+      ])
+      ->assertForbidden();
+    $this->assertSame(
+      'Kepala Sekolah',
+      Ptk::withoutGlobalScopes()->find($ptkKepala->id)->jabatan
+    );
+    $this->assertTrue($userPeranLogin->fresh()->hasRole('Kepala Sekolah'));
+
+
+    // Generate akun PTK berkuasa belum punya akun ditolak
+    // di Manajemen Akun dan halaman PTK lama.
+    $this->actingAs($this->operatorA)->withSession($sesi)
+      ->postJson('/manajemen-akun/ptk/' . $ptkOperatorBaru->id . '/generate')
+      ->assertForbidden();
+    $this->actingAs($this->operatorA)->withSession($sesi)
+      ->postJson('/ptk/' . $ptkOperatorBaru->id . '/generate-akun')
+      ->assertForbidden();
+    $this->assertNull($ptkOperatorBaru->fresh()->user_id);
+
+    // Tanda hanya Admin tampil untuk yang belum sinkron.
+    $this->actingAs($this->operatorA)->withSession($sesi)
+      ->get('/manajemen-akun?tab=ptk')
+      ->assertOk()
+      ->assertSee('Kepala Belum Sinkron')
+      ->assertSee('Hanya dikelola Admin');
+
+    // Admin tetap bisa mereset yang belum sinkron.
+    $this->actingAs($this->admin)
+      ->withSession($sesi + ['admin_sekolah_id' => $this->sekolahA->id])
+      ->postJson('/manajemen-akun/ptk/' . $ptkKepala->id . '/reset-sandi')
+      ->assertOk();
+  }
+
+  #[Test]
+  public function operator_tetap_bisa_mengelola_guru_biasa_sekolahnya(): void
+  {
+    $sesi = ['semester_id' => $this->semester->id];
+
+    [$userGuru, $ptkGuru] = $this->buatStafTidakSinkron(
+      'Guru Biasa', 'Guru', 'Guru'
+    );
+
+    $this->actingAs($this->operatorA)->withSession($sesi)
+      ->postJson('/manajemen-akun/ptk/' . $ptkGuru->id . '/reset-sandi')
+      ->assertOk();
+    $this->actingAs($this->operatorA)->withSession($sesi)
+      ->postJson('/user/reset-password/' . $ptkGuru->id . '?type=ptk')
+      ->assertOk();
+    $this->actingAs($this->operatorA)->withSession($sesi)
+      ->postJson('/manajemen-akun/ptk/' . $ptkGuru->id . '/status', ['nonaktif' => true])
+      ->assertOk();
+    $this->assertTrue((bool) $userGuru->fresh()->akun_nonaktif);
+    $this->actingAs($this->operatorA)->withSession($sesi)
+      ->postJson('/manajemen-akun/ptk/' . $ptkGuru->id . '/status', ['nonaktif' => false])
+      ->assertOk();
+    $this->actingAs($this->operatorA)->withSession($sesi)
+      ->putJson('/ptk/' . $ptkGuru->id, [
+        'nama_ptk' => 'Guru Biasa',
+        'jenis_kelamin' => 'L',
+        'jabatan' => 'Tata Usaha',
+      ])
+      ->assertOk();
+    $this->assertSame(
+      'Tata Usaha',
+      Ptk::withoutGlobalScopes()->find($ptkGuru->id)->jabatan
+    );
+
+    [$userHapus, $ptkHapus] = $this->buatStafTidakSinkron(
+      'Guru Dihapus', 'Guru', 'Guru'
+    );
+    $this->actingAs($this->operatorA)->withSession($sesi)
+      ->deleteJson('/ptk/' . $ptkHapus->id)
+      ->assertOk();
+    $this->assertSoftDeleted('tabel_ptk', ['id' => $ptkHapus->id]);
+    $this->assertDatabaseMissing('users', ['id' => $userHapus->id]);
   }
 }
