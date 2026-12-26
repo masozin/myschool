@@ -129,8 +129,10 @@ class KeamananDuaSekolahTest extends TestCase
       'tahun_berlaku' => 2022,
     ]);
 
-    $fiturSkl = Fitur::create(['kode' => 'skl', 'nama' => 'SKL']);
-    $fiturSkhu = Fitur::create(['kode' => 'skhu', 'nama' => 'SKHU']);
+    // Kode fitur unik: ambil baris yang sudah ada
+    // (mis. dari migrasi/seeder), jangan buat lagi.
+    $fiturSkl = Fitur::firstOrCreate(['kode' => 'skl'], ['nama' => 'SKL']);
+    $fiturSkhu = Fitur::firstOrCreate(['kode' => 'skhu'], ['nama' => 'SKHU']);
 
     $this->sekolahA = $this->buatSekolah('11111111', 'SD Sekolah A', [$fiturSkl, $fiturSkhu]);
     $this->sekolahB = $this->buatSekolah('22222222', 'SD Sekolah B', [$fiturSkl, $fiturSkhu]);
@@ -275,7 +277,8 @@ class KeamananDuaSekolahTest extends TestCase
       'kepala_sekolah' => 'Kepala ' . $nama,
     ]);
     foreach ($fiturs as $fitur) {
-      DB::table('tabel_fitur_sekolah')->insert([
+      DB::table('tabel_fitur_sekolah')->updateOrInsert(
+        ['sekolah_id' => $sekolah->id, 'fitur_id' => $fitur->id], [
         'sekolah_id' => $sekolah->id,
         'fitur_id' => $fitur->id,
         'aktif' => true,

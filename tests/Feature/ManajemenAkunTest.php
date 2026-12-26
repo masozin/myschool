@@ -80,7 +80,12 @@ class ManajemenAkunTest extends TestCase
       'nama' => 'Kurikulum Merdeka',
       'tahun_berlaku' => 2022,
     ]);
-    $fiturPoin = Fitur::create(['kode' => 'sistem-point', 'nama' => 'Poin Siswa']);
+    // Migrasi Poin Siswa sudah mendaftarkan fitur ini,
+    // jadi ambil baris yang ada, jangan buat lagi.
+    $fiturPoin = Fitur::firstOrCreate(
+      ['kode' => 'sistem-point'],
+      ['nama' => 'Poin Siswa']
+    );
 
     $this->sekolahA = $this->buatSekolah('11111111', 'SD Sekolah A', $fiturPoin);
     $this->sekolahB = $this->buatSekolah('22222222', 'SD Sekolah B', $fiturPoin);
@@ -144,7 +149,8 @@ class ManajemenAkunTest extends TestCase
       'nama_sekolah' => $nama,
       'kepala_sekolah' => 'Kepala ' . $nama,
     ]);
-    DB::table('tabel_fitur_sekolah')->insert([
+    DB::table('tabel_fitur_sekolah')->updateOrInsert(
+      ['sekolah_id' => $sekolah->id, 'fitur_id' => $fiturPoin->id], [
       'sekolah_id' => $sekolah->id,
       'fitur_id' => $fiturPoin->id,
       'aktif' => true,
