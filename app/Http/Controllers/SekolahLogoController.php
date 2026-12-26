@@ -178,7 +178,7 @@ class SekolahLogoController extends Controller
 
     abort_if(!$aset || !Storage::disk('public')->exists($aset->path_file), 404);
 
-    return Storage::disk('public')->response($aset->path_file)->header('X-Content-Type-Options', 'nosniff');
+    return Storage::disk('public')->response($aset->path_file, null, ['X-Content-Type-Options' => 'nosniff']);
   }
 
   // ── Hapus aset ────────────────────────────────────────────────────────

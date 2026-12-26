@@ -1061,8 +1061,9 @@ class PoinSiswaController extends Controller
 
     return Storage::disk('local')->response(
       $catatan->bukti_path,
-      $catatan->bukti_nama ?? 'bukti-poin.jpg'
-    )->header('X-Content-Type-Options', 'nosniff');
+      $catatan->bukti_nama ?? 'bukti-poin.jpg',
+      ['X-Content-Type-Options' => 'nosniff']
+    );
   }
 
   /** Halaman pengaturan jenis poin dan batas tindak lanjut. */

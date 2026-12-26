@@ -237,7 +237,7 @@ class WebSekolahController extends Controller
     $web = $this->cariWebPublik($slugWeb);
     abort_if(!$web->foto_hero || !Storage::disk('public')->exists($web->foto_hero), 404);
 
-    return Storage::disk('public')->response($web->foto_hero)->header('X-Content-Type-Options', 'nosniff');
+    return Storage::disk('public')->response($web->foto_hero, null, ['X-Content-Type-Options' => 'nosniff']);
   }
 
   public function logo(string $slugWeb)
@@ -246,7 +246,7 @@ class WebSekolahController extends Controller
     $logo = $web->sekolah->asets->where('tipe', SekolahLogo::TIPE_LOGO_SEKOLAH)->first();
     abort_if(!$logo || !Storage::disk('public')->exists($logo->path_file), 404);
 
-    return Storage::disk('public')->response($logo->path_file)->header('X-Content-Type-Options', 'nosniff');
+    return Storage::disk('public')->response($logo->path_file, null, ['X-Content-Type-Options' => 'nosniff']);
   }
 
   public function fotoBerita(WebBerita $berita)
@@ -255,7 +255,7 @@ class WebSekolahController extends Controller
     abort_if(!$berita->sekolah?->webSekolah?->tampilPublik(), 404);
     abort_if(!$berita->foto || !Storage::disk('public')->exists($berita->foto), 404);
 
-    return Storage::disk('public')->response($berita->foto)->header('X-Content-Type-Options', 'nosniff');
+    return Storage::disk('public')->response($berita->foto, null, ['X-Content-Type-Options' => 'nosniff']);
   }
 
   // ── Halaman publik satu album kegiatan ────────────────────────────
@@ -280,7 +280,7 @@ class WebSekolahController extends Controller
     abort_if($galeri->kegiatan && !$galeri->kegiatan->is_tampil, 404);
     abort_if(!Storage::disk('public')->exists($galeri->foto), 404);
 
-    return Storage::disk('public')->response($galeri->foto)->header('X-Content-Type-Options', 'nosniff');
+    return Storage::disk('public')->response($galeri->foto, null, ['X-Content-Type-Options' => 'nosniff']);
   }
 
   // Foto PTK untuk seksi Dewan Guru di landing page. Dialirkan lewat route
@@ -291,7 +291,7 @@ class WebSekolahController extends Controller
     abort_if(!$ptk->sekolah?->webSekolah?->tampilPublik(), 404);
     abort_if(!$ptk->photo || !Storage::disk('public')->exists($ptk->photo), 404);
 
-    return Storage::disk('public')->response($ptk->photo)->header('X-Content-Type-Options', 'nosniff');
+    return Storage::disk('public')->response($ptk->photo, null, ['X-Content-Type-Options' => 'nosniff']);
   }
 
   // ── Dokumen publik: lihat (inline di browser) & unduh ─────────────
@@ -304,8 +304,7 @@ class WebSekolahController extends Controller
     abort_if(!$dokumen->sekolah?->webSekolah?->tampilPublik(), 404);
 
     return Storage::disk($this->diskDokumen($dokumen))
-      ->response($dokumen->berkas)
-      ->header('X-Content-Type-Options', 'nosniff');
+      ->response($dokumen->berkas, null, ['X-Content-Type-Options' => 'nosniff']);
   }
 
   public function dokumenUnduh(WebDokumen $dokumen)
@@ -315,8 +314,9 @@ class WebSekolahController extends Controller
 
     return Storage::disk($this->diskDokumen($dokumen))->download(
       $dokumen->berkas,
-      $dokumen->nama_berkas ?: basename($dokumen->berkas)
-    )->header('X-Content-Type-Options', 'nosniff');
+      $dokumen->nama_berkas ?: basename($dokumen->berkas),
+      ['X-Content-Type-Options' => 'nosniff']
+    );
   }
 
   /**

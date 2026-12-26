@@ -321,8 +321,7 @@ class FormulirPublikController extends Controller
         abort_unless(Storage::disk($berkas->disk)->exists($berkas->path), 404);
 
         return Storage::disk($berkas->disk)
-            ->response($berkas->path, $berkas->original_name)
-            ->header('X-Content-Type-Options', 'nosniff');
+            ->response($berkas->path, $berkas->original_name, ['X-Content-Type-Options' => 'nosniff']);
     }
 
     protected function storeFiles(Formulir $formulir, FormulirJawaban $submission, array $files, bool $replace = false): void

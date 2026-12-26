@@ -118,7 +118,7 @@ class SiswaController extends Controller
 
     abort_if(! $siswa->photo || ! Storage::disk('public')->exists($siswa->photo), 404);
 
-    return Storage::disk('public')->response($siswa->photo)->header('X-Content-Type-Options', 'nosniff');
+    return Storage::disk('public')->response($siswa->photo, null, ['X-Content-Type-Options' => 'nosniff']);
   }
 
   public function tabel(Request $request): JsonResponse

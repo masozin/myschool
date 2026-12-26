@@ -8,6 +8,7 @@ use App\Models\PoinCatatan;
 use App\Models\PoinPengaturan;
 use App\Models\RombelAnggota;
 use App\Models\Sekolah;
+use App\Models\Scopes\SekolahScope;
 use App\Models\Semester;
 use App\Support\KopSekolah;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -149,7 +150,15 @@ class PantauAnakController extends Controller
       return ['nama' => null, 'tautanWa' => null];
     }
 
-    $anggota = RombelAnggota::with('rombel.ptk')
+    // Saringan sekolah dilepas khusus di sini: akun orang tua tidak punya PTK,
+    // jadi saringan sekolah pada Rombel/Ptk menutup semua
+    // baris (fail-closed) dan wali tidak pernah ketemu.
+    // Penguncian tetap ada: anggota dan rombel wajib dari
+    // sekolah anak yang terhubung ke akun ini.
+    $anggota = RombelAnggota::with(['rombel' => fn ($q) => $q
+        ->withoutGlobalScope(SekolahScope::class)
+        ->where('sekolah_id', $hubungan->sekolah_id)
+        ->with(['ptk' => fn ($q2) => $q2->withoutGlobalScope(SekolahScope::class)])])
       ->where('sekolah_id', $hubungan->sekolah_id)
       ->where('siswa_id', $hubungan->siswa_id)
       ->where('semester_id', $semesterAktif->id)
@@ -196,7 +205,9 @@ class PantauAnakController extends Controller
         $pengaturan = $this->pengaturanSekolah((int) $hubungan->sekolah_id);
         $poinPelanggaran = (int) $catatan->where('kategori', 'pelanggaran')->sum('poin');
 
-        $anggota = RombelAnggota::with('rombel')
+        $anggota = RombelAnggota::with(['rombel' => fn ($q) => $q
+            ->withoutGlobalScope(SekolahScope::class)
+            ->where('sekolah_id', $hubungan->sekolah_id)])
           ->where('sekolah_id', $hubungan->sekolah_id)
           ->where('siswa_id', $hubungan->siswa_id)
           ->where('semester_id', $semester->id)
@@ -270,8 +281,9 @@ class PantauAnakController extends Controller
 
     return Storage::disk('local')->response(
       $catatan->bukti_path,
-      $catatan->bukti_nama ?? 'bukti-poin.jpg'
-    )->header('X-Content-Type-Options', 'nosniff');
+      $catatan->bukti_nama ?? 'bukti-poin.jpg',
+      ['X-Content-Type-Options' => 'nosniff']
+    );
   }
 
   /** Cetak PDF riwayat poin anak terhubung, catatan yang sudah tampil. */
@@ -292,7 +304,9 @@ class PantauAnakController extends Controller
       Semester::where('is_active', true)->first()
     );
 
-    $anggota = RombelAnggota::with('rombel')
+    $anggota = RombelAnggota::with(['rombel' => fn ($q) => $q
+        ->withoutGlobalScope(SekolahScope::class)
+        ->where('sekolah_id', $hubungan->sekolah_id)])
       ->where('sekolah_id', $hubungan->sekolah_id)
       ->where('siswa_id', $hubungan->siswa_id)
       ->where('semester_id', $semester->id)

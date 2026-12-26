@@ -7223,7 +7223,7 @@ class KelolaBosController extends Controller
     abort_unless($bukti, 404);
     abort_unless(Storage::disk('local')->exists($bukti->path), 404);
 
-    return Storage::disk('local')->response($bukti->path, $bukti->nama_asli)->header('X-Content-Type-Options', 'nosniff');
+    return Storage::disk('local')->response($bukti->path, $bukti->nama_asli, ['X-Content-Type-Options' => 'nosniff']);
   }
 
   /** Hapus satu berkas bukti (berkas + catatannya). */

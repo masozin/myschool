@@ -524,7 +524,7 @@ class PtkController extends Controller
   {
     abort_if(!$ptk->photo || !Storage::disk('public')->exists($ptk->photo), 404);
 
-    return Storage::disk('public')->response($ptk->photo)->header('X-Content-Type-Options', 'nosniff');
+    return Storage::disk('public')->response($ptk->photo, null, ['X-Content-Type-Options' => 'nosniff']);
   }
 
   public function destroy($id)

@@ -279,6 +279,10 @@ class OrangTuaPantauPoinTest extends TestCase
       // Catatan baru belum tampil dan tidak ikut total.
       ->assertDontSee('Berkelahi Baru')
       ->assertDontSee('Juara Anak Lain')
+      // Kelas dan wali kelas anak tampil walau akun
+      // orang tua tidak punya PTK/sekolah sendiri.
+      ->assertSee('Kelas 4.A')
+      ->assertSee('Guru A')
       // Tombol WhatsApp wali kelas dari nomor PTK.
       ->assertSee('https://wa.me/6281234567890', false);
   }
@@ -322,7 +326,10 @@ class OrangTuaPantauPoinTest extends TestCase
     $this->actingAs($this->operatorA);
     $this->withSession(['semester_id' => $this->semester->id]);
     $this->get('/pantau-anak')->assertForbidden();
-    $this->get('/poin-siswa/orang-tua')->assertOk();
+    // Alamat lama diarahkan ke tab Orang Tua di
+    // Manajemen Akun sejak halaman itu dibuat.
+    $this->get('/poin-siswa/orang-tua')
+      ->assertRedirect(route('manajemen-akun.index', ['tab' => 'orang-tua']));
   }
 
   #[Test]

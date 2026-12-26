@@ -424,7 +424,7 @@ class SuratKeluarController extends Controller
 
     abort_unless(Storage::disk('local')->exists($berkas->path), 404);
 
-    return Storage::disk('local')->response($berkas->path, $berkas->nama_asli)->header('X-Content-Type-Options', 'nosniff');
+    return Storage::disk('local')->response($berkas->path, $berkas->nama_asli, ['X-Content-Type-Options' => 'nosniff']);
   }
 
   public function berkasHapus(SuratBerkas $berkas)
