@@ -200,7 +200,7 @@
       }
     </style>
   @endif
-  @if (!array_intersect($dokumen, ['kib-b', 'kib-e', 'bpk-2022', 'bpk-2024', 'data-kas']))
+  @if (empty($landscape) && !array_intersect($dokumen, ['kib-b', 'kib-e', 'bpk-2022', 'bpk-2024', 'data-kas']))
     {{-- Margin dokumen potret (disamakan dengan K7B):
          atas & bawah 15mm, kiri 23mm, kanan 15mm.
          Dokumen mendatar memakai margin bawaan. --}}

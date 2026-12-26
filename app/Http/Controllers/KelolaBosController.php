@@ -5147,14 +5147,45 @@ class KelolaBosController extends Controller
   /**
    * Rekap pajak per grup belanja satu tahap: pajak
    * belanja terima (jenis pajak) yang notanya termasuk
-   * grup belanja, dipecah ke kolom SSPD / PPh / PPN
-   * menurut tandanya (prioritas SSPD, lalu PPN, lalu
-   * PPh — satu baris pajak ARKAS umumnya satu pajak).
-   * Hanya grup berpajak yang dikembalikan.
+   * grup belanja, dipecah menurut tanda jenisnya di
+   * baris pajak ARKAS: SSPD, PPh 21, PPh 22, PPh 23,
+   * PPh 4(2), PPh tanpa tanda jenis (ditampilkan apa
+   * adanya sebagai 'PPh'), dan PPN. Prioritas SSPD,
+   * lalu PPN, lalu jenis PPh — satu baris pajak ARKAS
+   * umumnya satu pajak, jadi nominalnya masuk ke satu
+   * kolom saja dan totalnya sama dengan jumlah pajak
+   * sebelumnya. Kolom yang dikembalikan hanya jenis
+   * yang benar-benar ada datanya pada tahap ini agar
+   * tabel cetak tetap terbaca. Tanggal grup adalah
+   * tanggal transaksi anggotanya; grup bertanggal
+   * beragam ditampilkan sebagai rentang tanggal paling
+   * awal s.d. paling akhir. Baris terurut kronologis
+   * menurut tanggal paling awal grup. Hanya grup
+   * berpajak yang dikembalikan.
    */
   private function rekapPajakSpj(int $sekolahId, array $anggaranIds, string $dari, string $sampai): array
   {
-    $kosong = ['baris' => [], 'total' => ['pengeluaran' => 0.0, 'sspd' => 0.0, 'pph' => 0.0, 'ppn' => 0.0]];
+    $definisiKolom = [
+      'sspd' => 'SSPD',
+      'pph_21' => 'PPh 21',
+      'pph_22' => 'PPh 22',
+      'pph_23' => 'PPh 23',
+      'pph_4' => 'PPh 4(2)',
+      'pph' => 'PPh',
+      'ppn' => 'PPN',
+    ];
+    $pajakKosong = array_fill_keys(array_keys($definisiKolom), 0.0);
+    $kosong = [
+      'baris' => [],
+      // Tanpa data, kolom lama SSPD/PPh/PPN tetap tampil.
+      'kolom' => [
+        ['kunci' => 'sspd', 'label' => 'SSPD'],
+        ['kunci' => 'pph', 'label' => 'PPh'],
+        ['kunci' => 'ppn', 'label' => 'PPN'],
+      ],
+      'lebar_kolom_pajak' => 12,
+      'total' => ['pengeluaran' => 0.0, 'sspd' => 0.0, 'pph' => 0.0, 'ppn' => 0.0, 'pajak' => $pajakKosong],
+    ];
     $dasar = fn() => BosKasUmum::query()
       ->where('sekolah_id', $sekolahId)
       ->where('soft_delete', false)
@@ -5181,8 +5212,24 @@ class KelolaBosController extends Controller
     $grupTanpaNota = [];
     foreach ($belanja as $b) {
       $kunci = $this->kunciGrupKwitansi($b, $petaManual);
-      $grup[$kunci] ??= ['uraian' => $b->uraian, 'pengeluaran' => 0.0, 'sspd' => 0.0, 'pph' => 0.0, 'ppn' => 0.0, 'keterangan_siplah' => ''];
+      $grup[$kunci] ??= [
+        'uraian' => $b->uraian,
+        'tanggal_awal' => null,
+        'tanggal_akhir' => null,
+        'pengeluaran' => 0.0,
+        'pajak' => $pajakKosong,
+        'keterangan_siplah' => '',
+      ];
       $grup[$kunci]['pengeluaran'] += (float) $b->saldo;
+      $tanggalBaris = $b->tanggal_transaksi?->format('Y-m-d');
+      if ($tanggalBaris) {
+        if (!$grup[$kunci]['tanggal_awal'] || $tanggalBaris < $grup[$kunci]['tanggal_awal']) {
+          $grup[$kunci]['tanggal_awal'] = $tanggalBaris;
+        }
+        if (!$grup[$kunci]['tanggal_akhir'] || $tanggalBaris > $grup[$kunci]['tanggal_akhir']) {
+          $grup[$kunci]['tanggal_akhir'] = $tanggalBaris;
+        }
+      }
       if (!empty($b->id_kas_nota)) {
         $notaKunci[$b->id_kas_nota] = $kunci;
         $grupNota[$kunci][$b->id_kas_nota] = true;
@@ -5220,8 +5267,13 @@ class KelolaBosController extends Controller
         if (!$kunci) {
           continue;
         }
-        $kolom = $p->is_sspd ? 'sspd' : ($p->is_ppn ? 'ppn' : 'pph');
-        $grup[$kunci][$kolom] += (float) $p->saldo;
+        $kolom = $p->is_sspd ? 'sspd'
+          : ($p->is_ppn ? 'ppn'
+          : ($p->is_pph_21 ? 'pph_21'
+          : ($p->is_pph_22 ? 'pph_22'
+          : ($p->is_pph_23 ? 'pph_23'
+          : ($p->is_pph_4 ? 'pph_4' : 'pph')))));
+        $grup[$kunci]['pajak'][$kolom] += (float) $p->saldo;
       }
     }
     if ($notaKunci) {
@@ -5244,16 +5296,67 @@ class KelolaBosController extends Controller
     }
     $baris = array_values(array_filter(
       $grup,
-      fn($g) => $g['sspd'] + $g['pph'] + $g['ppn'] > 0
+      fn($g) => array_sum($g['pajak']) > 0
     ));
-    $total = ['pengeluaran' => 0.0, 'sspd' => 0.0, 'pph' => 0.0, 'ppn' => 0.0];
-    foreach ($baris as $g) {
-      foreach ($total as $kolom => $v) {
-        $total[$kolom] += $g[$kolom];
+    // Kronologis menurut tanggal paling awal grup;
+    // urutan asal (tanggal lalu id) menjadi penentu
+    // bila tanggal awalnya sama.
+    foreach ($baris as $i => $g) {
+      $baris[$i]['_urut'] = $i;
+    }
+    usort($baris, function ($a, $b) {
+      $banding = strcmp((string) ($a['tanggal_awal'] ?? ''), (string) ($b['tanggal_awal'] ?? ''));
+
+      return $banding !== 0 ? $banding : $a['_urut'] <=> $b['_urut'];
+    });
+    $total = ['pengeluaran' => 0.0, 'sspd' => 0.0, 'pph' => 0.0, 'ppn' => 0.0, 'pajak' => $pajakKosong];
+    foreach ($baris as $i => $g) {
+      unset($baris[$i]['_urut']);
+      $awal = $g['tanggal_awal'] ? \Carbon\Carbon::parse($g['tanggal_awal'])->format('d/m/Y') : '-';
+      $baris[$i]['tanggal'] = $g['tanggal_akhir'] && $g['tanggal_akhir'] !== $g['tanggal_awal']
+        ? $awal . ' s.d. ' . \Carbon\Carbon::parse($g['tanggal_akhir'])->format('d/m/Y')
+        : $awal;
+      // Ringkasan lama tetap disediakan: 'pph' adalah
+      // jumlah seluruh jenis PPh, agar total keseluruhan
+      // cocok dengan jumlah pajak sebelumnya.
+      $baris[$i]['sspd'] = $g['pajak']['sspd'];
+      $baris[$i]['pph'] = $g['pajak']['pph_21'] + $g['pajak']['pph_22']
+        + $g['pajak']['pph_23'] + $g['pajak']['pph_4'] + $g['pajak']['pph'];
+      $baris[$i]['ppn'] = $g['pajak']['ppn'];
+      $total['pengeluaran'] += $g['pengeluaran'];
+      $total['sspd'] += $baris[$i]['sspd'];
+      $total['pph'] += $baris[$i]['pph'];
+      $total['ppn'] += $baris[$i]['ppn'];
+      foreach ($definisiKolom as $kunciKolom => $labelKolom) {
+        $total['pajak'][$kunciKolom] += $g['pajak'][$kunciKolom];
       }
     }
+    $kolom = [];
+    foreach ($definisiKolom as $kunciKolom => $labelKolom) {
+      $adaData = false;
+      foreach ($baris as $g) {
+        if (($g['pajak'][$kunciKolom] ?? 0.0) != 0.0) {
+          $adaData = true;
+          break;
+        }
+      }
+      if ($adaData) {
+        $kolom[] = ['kunci' => $kunciKolom, 'label' => $labelKolom];
+      }
+    }
+    if (!$kolom) {
+      $kolom = $kosong['kolom'];
+    }
 
-    return ['baris' => $baris, 'total' => $total];
+    return [
+      'baris' => $baris,
+      'kolom' => $kolom,
+      // Lebar tiap kolom pajak di cetakan (persen):
+      // makin banyak jenis pajak, makin ramping kolomnya
+      // agar uraian tetap mendapat ruang.
+      'lebar_kolom_pajak' => count($kolom) <= 3 ? 12 : max(7, intdiv(36, count($kolom))),
+      'total' => $total,
+    ];
   }
 
   /**
@@ -5781,10 +5884,20 @@ class KelolaBosController extends Controller
     $dokumen = $jenis === 'paket'
       ? ['sampul', 'pengantar', 'pernyataan', 'sp3b', 'realisasi']
       : [$jenis];
+    // Rekap Pajak dengan banyak jenis pajak (lebih dari
+    // tiga kolom pajak) dicetak mendatar agar tanggal,
+    // uraian, dan tiap jenis PPh tetap terbaca; data
+    // dimuat ulang agar kop mengikuti orientasinya.
+    $mendatar = in_array($jenis, $landscape, true);
+    if ($jenis === 'rekap-pajak' && count($data['pajak_rekap']['kolom'] ?? []) > 3) {
+      $mendatar = true;
+      $data = $this->dataSpjBos($k, SekolahLogo::TIPE_KOP_LANDSCAPE);
+    }
     return Pdf::loadView('content.kelola-bos.spj.cetak', [
       'd' => $data,
       'dokumen' => $dokumen,
-    ])->setPaper('a4', in_array($jenis, $landscape, true) ? 'landscape' : 'portrait')
+      'landscape' => $mendatar,
+    ])->setPaper('a4', $mendatar ? 'landscape' : 'portrait')
       ->stream('spj-bos-' . $jenis . '-tahap-' . $data['tahap_romawi'] . '-' . $data['tahun'] . '.pdf');
   }
 
@@ -5830,30 +5943,33 @@ class KelolaBosController extends Controller
     if ($jenis === 'rekap-pajak') {
       $t = $d['pajak_rekap']['total'];
       $jumlahPajak = $t['sspd'] + $t['pph'] + $t['ppn'];
+      $kolomPajak = $d['pajak_rekap']['kolom'] ?? [];
       $rows = [];
       foreach ($d['pajak_rekap']['baris'] as $i => $g) {
-        $rows[] = [
-          $i + 1,
-          $g['uraian'],
-          (float) $g['pengeluaran'],
-          (float) $g['sspd'],
-          (float) $g['pph'],
-          (float) $g['ppn'],
-          $g['keterangan_siplah'] ?? '',
-        ];
+        $barisExcel = [$i + 1, $g['tanggal'] ?? '-', $g['uraian'], (float) $g['pengeluaran']];
+        foreach ($kolomPajak as $kolom) {
+          $barisExcel[] = (float) ($g['pajak'][$kolom['kunci']] ?? 0);
+        }
+        $barisExcel[] = $g['keterangan_siplah'] ?? '';
+        $rows[] = $barisExcel;
       }
       if (!$rows) {
-        $rows[] = ['', 'Tidak ada belanja kena pajak pada tahap ini.', '', '', '', '', ''];
+        $rows[] = array_merge(
+          ['', '', 'Tidak ada belanja kena pajak pada tahap ini.', ''],
+          array_fill(0, count($kolomPajak), ''),
+          ['']
+        );
       }
-      $rows[] = [
-        '',
-        'JUMLAH',
-        (float) $t['pengeluaran'],
-        (float) $t['sspd'],
-        (float) $t['pph'],
-        (float) $t['ppn'],
-        '',
-      ];
+      $barisTotal = ['', '', 'JUMLAH', (float) $t['pengeluaran']];
+      foreach ($kolomPajak as $kolom) {
+        $barisTotal[] = (float) ($t['pajak'][$kolom['kunci']] ?? 0);
+      }
+      $barisTotal[] = '';
+      $rows[] = $barisTotal;
+      $indeksUang = [3];
+      foreach ($kolomPajak as $i => $kolom) {
+        $indeksUang[] = 4 + $i;
+      }
       $sheet = [
         'nama' => 'Rekap Pajak',
         'judul' => [
@@ -5862,16 +5978,24 @@ class KelolaBosController extends Controller
           'Tahap ' . $d['tahap_romawi'] . ' (' . $d['label_periode'] . ') Tahun Anggaran ' . $d['tahun'],
           'Jumlah Pajak : Rp ' . number_format($jumlahPajak, 0, ',', '.'),
         ],
-        'headings' => ['No', 'Uraian', 'Pengeluaran', 'SSPD', 'PPh', 'PPN', 'Keterangan'],
+        'headings' => array_merge(
+          ['No', 'Tanggal Transaksi', 'Uraian', 'Pengeluaran'],
+          array_column($kolomPajak, 'label'),
+          ['Keterangan']
+        ),
         'rows' => $rows,
-        'widths' => [6, 62, 18, 16, 16, 16, 20],
-        'tengah' => [0, 6],
-        'uang' => [2, 3, 4, 5],
-        'bungkus' => [1],
+        'widths' => array_merge(
+          [6, 24, 52, 18],
+          array_fill(0, count($kolomPajak), 16),
+          [20]
+        ),
+        'tengah' => [0, 1, 4 + count($kolomPajak)],
+        'uang' => $indeksUang,
+        'bungkus' => [1, 2],
         'tebalBaris' => [count($rows) - 1],
         'ttdKiri' => ['', 'Mengetahui,', 'Kepala Sekolah', '', '', $d['ttd']['kepala']['nama'] ?? '', 'NIP. ' . ($d['ttd']['kepala']['nip'] ?? '-')],
         'ttdKanan' => [$d['tempat'] . ', ' . $d['tanggal_laporan'], 'Bendahara', '', '', '', $d['ttd']['bendahara']['nama'] ?? '', 'NIP. ' . ($d['ttd']['bendahara']['nip'] ?? '-')],
-        'orientasi' => 'portrait',
+        'orientasi' => count($kolomPajak) > 3 ? 'landscape' : 'portrait',
       ];
       $namaFile = 'rekap-pajak-tahap-' . $d['tahap_romawi'] . '-' . $d['tahun'] . '.xlsx';
     } elseif ($jenis === 'rekap-kib') {

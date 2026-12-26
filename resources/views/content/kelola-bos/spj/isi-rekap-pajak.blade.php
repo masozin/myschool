@@ -2,6 +2,8 @@
   $rp = fn($n) => $n == 0 ? '-' : number_format($n, 0, ',', '.');
   $t = $d['pajak_rekap']['total'];
   $jumlahPajak = $t['sspd'] + $t['pph'] + $t['ppn'];
+  $kolomPajak = $d['pajak_rekap']['kolom'] ?? [];
+  $lebarPajak = $d['pajak_rekap']['lebar_kolom_pajak'] ?? 12;
 @endphp
 
 <div class="tengah tebal" style="font-size: 12.5pt;">REKAP PAJAK</div>
@@ -11,40 +13,42 @@
 
 <p>Jumlah Pajak : <span class="tebal">Rp {{ number_format($jumlahPajak, 0, ',', '.') }}</span></p>
 
-<table class="data">
+<table class="data {{ count($kolomPajak) > 3 ? 'rapat' : '' }}">
   <thead>
     <tr>
-      <th style="width: 6%;">No</th>
+      <th style="width: 5%;">No</th>
+      <th style="width: 14%;">Tanggal Transaksi</th>
       <th>Uraian</th>
-      <th style="width: 15%;">Pengeluaran</th>
-      <th style="width: 12%;">SSPD</th>
-      <th style="width: 12%;">PPh</th>
-      <th style="width: 12%;">PPN</th>
-      <th style="width: 16%;">Keterangan</th>
+      <th style="width: 13%;">Pengeluaran</th>
+      @foreach ($kolomPajak as $kolom)
+        <th style="width: {{ $lebarPajak }}%;">{{ $kolom['label'] }}</th>
+      @endforeach
+      <th style="width: 12%;">Keterangan</th>
     </tr>
   </thead>
   <tbody>
     @forelse ($d['pajak_rekap']['baris'] as $g)
       <tr>
         <td class="tengah">{{ $loop->iteration }}</td>
+        <td class="tengah">{{ $g['tanggal'] ?? '-' }}</td>
         <td>{{ $g['uraian'] }}</td>
         <td class="kanan">{{ $rp($g['pengeluaran']) }}</td>
-        <td class="kanan">{{ $rp($g['sspd']) }}</td>
-        <td class="kanan">{{ $rp($g['pph']) }}</td>
-        <td class="kanan">{{ $rp($g['ppn']) }}</td>
+        @foreach ($kolomPajak as $kolom)
+          <td class="kanan">{{ $rp($g['pajak'][$kolom['kunci']] ?? 0) }}</td>
+        @endforeach
         <td class="tengah">{{ $g['keterangan_siplah'] ?? '' }}</td>
       </tr>
     @empty
       <tr>
-        <td colspan="7" class="tengah">Tidak ada belanja kena pajak pada tahap ini.</td>
+        <td colspan="{{ 5 + count($kolomPajak) }}" class="tengah">Tidak ada belanja kena pajak pada tahap ini.</td>
       </tr>
     @endforelse
     <tr class="tebal">
-      <td colspan="2">JUMLAH</td>
+      <td colspan="3">JUMLAH</td>
       <td class="kanan">{{ $rp($t['pengeluaran']) }}</td>
-      <td class="kanan">{{ $rp($t['sspd']) }}</td>
-      <td class="kanan">{{ $rp($t['pph']) }}</td>
-      <td class="kanan">{{ $rp($t['ppn']) }}</td>
+      @foreach ($kolomPajak as $kolom)
+        <td class="kanan">{{ $rp($t['pajak'][$kolom['kunci']] ?? 0) }}</td>
+      @endforeach
       <td></td>
     </tr>
   </tbody>

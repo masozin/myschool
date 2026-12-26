@@ -233,7 +233,7 @@
             'kib-b' => ['KIB B — Peralatan dan Mesin', 'Kartu Inventaris Barang peralatan dan mesin dari belanja modal tahap ini (mendatar).', 'ri-tools-line'],
             'kib-e' => ['KIB E — Buku', 'Kartu Inventaris Barang buku dan aset tetap lainnya dari belanja modal tahap ini (mendatar).', 'ri-book-2-line'],
             'rekap-kib' => ['Rekap KIB B dan KIB E', 'Rekapitulasi nilai KIB B dan KIB E tahap ini.', 'ri-archive-line'],
-            'rekap-pajak' => ['Rekap Pajak', 'Rekap pajak belanja (SSPD, PPh, PPN) per grup belanja pada tahap ini.', 'ri-percent-line'],
+            'rekap-pajak' => ['Rekap Pajak', 'Rekap pajak belanja per grup belanja pada tahap ini, lengkap dengan tanggal transaksi dan jenis PPh-nya (PPh 21, 23, dan lainnya).', 'ri-percent-line'],
             'bpk-2022' => ['BPK Format v2022', 'Format BPK versi 2022 untuk laporan ke kabupaten (mendatar).', 'ri-government-line'],
             'bpk-2024' => ['BPK Format v2024', 'Format BPK versi 2024 untuk laporan ke kabupaten (mendatar).', 'ri-government-line'],
         ];
