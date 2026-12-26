@@ -216,6 +216,11 @@ class OrangTuaPantauPoinTest extends TestCase
       'nama_siswa' => $nama,
       'nisn' => $nisn,
       'jenis_kelamin' => 'L',
+      // tempat_lahir, tgl_lahir, agama wajib tanpa
+      // default di tabel_siswa.
+      'tempat_lahir' => 'Kota Uji',
+      'tgl_lahir' => '2016-05-17',
+      'agama' => 'Islam',
       'nama_ibu' => 'Ibu ' . $nama,
       'no_hp_wali' => '081298765432',
       'status' => 'aktif',
