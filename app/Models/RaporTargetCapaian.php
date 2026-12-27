@@ -16,11 +16,28 @@ class RaporTargetCapaian extends Model
 {
   protected $table = 'rapor_target_capaian';
 
-  protected $fillable = ['sekolah_id','mapel_master_id','tingkat','semester_ke','kode','teks','batas','urutan'];
+  protected $fillable = [
+    'sekolah_id', 'mapel_master_id', 'tingkat', 'semester_ke',
+    'kode', 'teks', 'batas', 'urutan',
+    // Kolom Perangkat Pembelajaran tahap 1: CP resmi asal
+    // TP, elemennya, alokasi jam Prota, dan minggu Prosem.
+    'capaian_pembelajaran_id', 'elemen', 'alokasi_jam', 'prosem_minggu',
+  ];
+
+  protected $casts = [
+    'alokasi_jam' => 'integer',
+    'prosem_minggu' => 'date',
+  ];
 
   public function mapelMaster(): BelongsTo
   {
     return $this->belongsTo(MapelMaster::class, 'mapel_master_id');
+  }
+
+  /** CP resmi asal TP ini, bila disusun dari CP pusat. */
+  public function capaianPembelajaran(): BelongsTo
+  {
+    return $this->belongsTo(CapaianPembelajaran::class, 'capaian_pembelajaran_id');
   }
 
   public function sekolah(): BelongsTo

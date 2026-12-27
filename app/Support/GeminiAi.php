@@ -325,6 +325,67 @@ class GeminiAi
     return $hasil;
   }
 
+  /**
+   * Susun draf Tujuan Pembelajaran (TP) dari satu elemen
+   * Capaian Pembelajaran resmi untuk Perangkat
+   * Pembelajaran. Hasilnya draf bercentang di halaman guru,
+   * tidak langsung tersimpan. Yang dikirim hanya teks CP
+   * dan nama mata pelajaran, tanpa nama siswa.
+   *
+   * @return array<int, string> Daftar teks TP.
+   */
+  public static function susunTpDariCp(
+    string $kunci,
+    string $model,
+    string $mapel,
+    string $fase,
+    string $elemen,
+    string $teksCp,
+    int $tingkat
+  ): array {
+    $prompt = "Anda membantu guru SD Indonesia menyusun Alur Tujuan Pembelajaran (ATP) Kurikulum Merdeka.\n"
+      . "Mata pelajaran: {$mapel}. Fase {$fase}, kelas {$tingkat} SD.\n"
+      . "Elemen: {$elemen}.\n"
+      . "Capaian Pembelajaran resmi elemen ini:\n{$teksCp}\n\n"
+      . "Pecah CP di atas menjadi 3 sampai 6 Tujuan Pembelajaran yang berurutan "
+      . "dari yang paling dasar ke yang lebih kompleks, khusus untuk kelas {$tingkat}. "
+      . "Tiap TP satu frasa kompetensi dan konten, ditulis huruf kecil, langsung "
+      . "kata kerja operasionalnya, tanpa awalan peserta didik atau siswa mampu, "
+      . "maksimal 160 karakter, tanpa tanda titik di akhir. "
+      . "Jangan menambah materi di luar CP dan jangan menyebut nama siswa.\n"
+      . "Jawab HANYA JSON persis bentuk ini: {\"tp\": [\"...\", \"...\"]}";
+
+    try {
+      $teks = self::minta($kunci, $model, $prompt, 2048, true);
+    } catch (RuntimeException $e) {
+      if ($e->getCode() !== 400) {
+        throw $e;
+      }
+      $teks = self::minta($kunci, $model, $prompt, 2048);
+    }
+    $bersih = trim($teks);
+    if (preg_match('/\{.*\}/s', $bersih, $cocok)) {
+      $bersih = $cocok[0];
+    }
+    $data = json_decode($bersih, true);
+    if (!is_array($data) || !isset($data['tp']) || !is_array($data['tp'])) {
+      throw new RuntimeException('Jawaban AI tidak terbaca. Coba lagi.');
+    }
+
+    $hasil = [];
+    foreach ($data['tp'] as $tp) {
+      $tp = TeksCapaian::bersihkan((string) $tp);
+      if ($tp !== '') {
+        $hasil[] = mb_substr($tp, 0, 160);
+      }
+    }
+    if ($hasil === []) {
+      throw new RuntimeException('AI tidak memberi draf TP yang terbaca. Coba lagi.');
+    }
+
+    return array_slice($hasil, 0, 8);
+  }
+
   private static function minta(
     string $kunci,
     string $model,

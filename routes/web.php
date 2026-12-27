@@ -45,6 +45,7 @@ use App\Http\Controllers\SekolahLogoController;
 use App\Http\Controllers\PembaruanController;
 use App\Http\Controllers\BackupDataController;
 use App\Http\Controllers\CapaianPembelajaranController;
+use App\Http\Controllers\PerangkatPembelajaranController;
 use App\Http\Controllers\PenyimpananController;
 use App\Http\Controllers\SekolahProfilController;
 use App\Http\Controllers\SemesterController;
@@ -618,6 +619,29 @@ Route::controller(CapaianPembelajaranController::class)
   ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah|Guru|Kepala Sekolah'])
   ->group(function () {
     Route::get('/capaian-pembelajaran', 'index')->name('capaian-pembelajaran.index');
+  });
+
+// Perangkat Pembelajaran tahap 1 (ATP, Prota, Prosem,
+// minggu efektif): guru mengubah pengampunya sendiri,
+// operator/kepala sekolah melihat sekolahnya. Orang tua
+// tidak membuka halaman ini.
+Route::controller(PerangkatPembelajaranController::class)
+  ->prefix('perangkat-pembelajaran')
+  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah|Guru|Kepala Sekolah'])
+  ->group(function () {
+    Route::get('/', 'index')->name('perangkat-pembelajaran.index');
+    Route::get('/{pengampuId}', 'show')->name('perangkat-pembelajaran.show');
+    Route::post('/{pengampuId}/tp', 'storeTp')->name('perangkat-pembelajaran.tp.store');
+    Route::put('/{pengampuId}/tp/{tpId}', 'updateTp')->name('perangkat-pembelajaran.tp.update');
+    Route::delete('/{pengampuId}/tp/{tpId}', 'destroyTp')->name('perangkat-pembelajaran.tp.destroy');
+    Route::post('/{pengampuId}/tp/{tpId}/pindah-semester', 'pindahSemesterTp')->name('perangkat-pembelajaran.tp.pindah');
+    Route::post('/{pengampuId}/tp/{tpId}/jadwalkan', 'jadwalkanTp')->name('perangkat-pembelajaran.tp.jadwalkan');
+    Route::post('/{pengampuId}/tp/urutan', 'urutanTp')->name('perangkat-pembelajaran.tp.urutan');
+    Route::post('/{pengampuId}/ai-tp', 'aiTp')->name('perangkat-pembelajaran.ai');
+    Route::post('/{pengampuId}/ai-tp/terapkan', 'terapkanAiTp')->name('perangkat-pembelajaran.ai.terapkan');
+    Route::post('/{pengampuId}/minggu-manual', 'tandaiMingguManual')->name('perangkat-pembelajaran.minggu.tandai');
+    Route::post('/{pengampuId}/minggu-manual/hapus', 'hapusTandaMingguManual')->name('perangkat-pembelajaran.minggu.hapus');
+    Route::get('/{pengampuId}/cetak/{jenis}', 'cetak')->name('perangkat-pembelajaran.cetak');
   });
 
 // TP: dibuka Admin/Operator (pantau) + Guru; mengubah isinya hanya

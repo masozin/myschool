@@ -252,6 +252,18 @@
       ]
     },
     {
+      "name": "Perangkat Pembelajaran",
+      "icon": "menu-icon icon-base ri ri-folder-open-line",
+      "slug": "perangkat-pembelajaran.index",
+      "url": "perangkat-pembelajaran",
+      "roles": [
+        "Admin",
+        "Operator Sekolah",
+        "Guru",
+        "Kepala Sekolah"
+      ]
+    },
+    {
       "name": "Input Nilai Rapor",
       "icon": "menu-icon icon-base ri ri-edit-2-line",
       "slug": "rapor.nilai",
