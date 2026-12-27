@@ -1,0 +1,962 @@
+[
+  {
+    "kode_mapel": "PAI",
+    "nama_mapel": "Pendidikan Agama Islam dan Budi Pekerti",
+    "fase": "A",
+    "elemen": "Al-Qur’an Hadis",
+    "subelemen": "",
+    "urutan": 1,
+    "teks": "Membaca dan membedakan huruf hijaiah berharakat, huruf hijaiah bersambung; menghafal Surah al-Fātiḥah, beberapa surah pendek Al-Qur’an, dan hadis tentang kebersihan.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAI",
+    "nama_mapel": "Pendidikan Agama Islam dan Budi Pekerti",
+    "fase": "A",
+    "elemen": "Akidah",
+    "subelemen": "",
+    "urutan": 2,
+    "teks": "Menjelaskan dan meyakini rukun iman, iman kepada Allah Swt., beberapa asmaulhusna, dan iman kepada malaikat.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAI",
+    "nama_mapel": "Pendidikan Agama Islam dan Budi Pekerti",
+    "fase": "A",
+    "elemen": "Akhlak",
+    "subelemen": "",
+    "urutan": 3,
+    "teks": "Menerapkan akhlak terhadap Allah Swt. dengan menyucikan dan memuji-Nya, dan akhlak terhadap diri sendiri.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAI",
+    "nama_mapel": "Pendidikan Agama Islam dan Budi Pekerti",
+    "fase": "A",
+    "elemen": "Fikih",
+    "subelemen": "",
+    "urutan": 4,
+    "teks": "Menerapkan rukun Islam, syahadatain, tata cara bersuci, salat fardu, zikir dan berdoa setelah salat.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAI",
+    "nama_mapel": "Pendidikan Agama Islam dan Budi Pekerti",
+    "fase": "A",
+    "elemen": "Sejarah Peradaban Islam",
+    "subelemen": "",
+    "urutan": 5,
+    "teks": "Menceritakan kisah keteladanan beberapa nabi dan rasul.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAI",
+    "nama_mapel": "Pendidikan Agama Islam dan Budi Pekerti",
+    "fase": "B",
+    "elemen": "Al-Qur’an Hadis",
+    "subelemen": "",
+    "urutan": 1,
+    "teks": "Membaca, menulis, dan membedakan huruf hijaiah bersambung; menghafal dan menjelaskan beberapa surah pendek, hadis tentang kewajiban salat dan menjaga hubungan baik dengan sesama.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAI",
+    "nama_mapel": "Pendidikan Agama Islam dan Budi Pekerti",
+    "fase": "B",
+    "elemen": "Akidah",
+    "subelemen": "",
+    "urutan": 2,
+    "teks": "Menjelaskan dan meyakini sifat-sifat Allah Swt., iman kepada kitab-kitab Allah Swt., beberapa asmaulhusna, dan iman kepada rasul-rasul Allah Swt.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAI",
+    "nama_mapel": "Pendidikan Agama Islam dan Budi Pekerti",
+    "fase": "B",
+    "elemen": "Akhlak",
+    "subelemen": "",
+    "urutan": 3,
+    "teks": "Menerapkan akhlak terhadap Allah Swt. dengan berbaik sangka kepada-Nya, akhlak terhadap orang tua, keluarga, dan guru.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAI",
+    "nama_mapel": "Pendidikan Agama Islam dan Budi Pekerti",
+    "fase": "B",
+    "elemen": "Fikih",
+    "subelemen": "",
+    "urutan": 4,
+    "teks": "Menerapkan azan dan ikamah, salat jumat dan salat sunah; menjelaskan balig dan tanggung jawab yang menyertainya (taklīf).",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAI",
+    "nama_mapel": "Pendidikan Agama Islam dan Budi Pekerti",
+    "fase": "B",
+    "elemen": "Sejarah Peradaban Islam",
+    "subelemen": "",
+    "urutan": 5,
+    "teks": "Menceritakan dan menjelaskan kisah Nabi Muhammad saw. sebelum dan sesudah menjadi rasul periode Makkah.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAI",
+    "nama_mapel": "Pendidikan Agama Islam dan Budi Pekerti",
+    "fase": "C",
+    "elemen": "Al-Qur’an Hadis",
+    "subelemen": "",
+    "urutan": 1,
+    "teks": "Membaca, menulis, dan membedakan huruf hijaiah bersambung; menjelaskan beberapa surah pendek dan hadis tentang berbuat baik kepada orang tua, guru, dan teman.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAI",
+    "nama_mapel": "Pendidikan Agama Islam dan Budi Pekerti",
+    "fase": "C",
+    "elemen": "Akidah",
+    "subelemen": "",
+    "urutan": 2,
+    "teks": "Menjelaskan dan meyakini beberapa asmaulhusna, iman kepada hari akhir, iman kepada qadā’ dan qadar.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAI",
+    "nama_mapel": "Pendidikan Agama Islam dan Budi Pekerti",
+    "fase": "C",
+    "elemen": "Akhlak",
+    "subelemen": "",
+    "urutan": 3,
+    "teks": "Menerapkan akhlak terhadap Allah Swt. dengan berdoa dan bertawakal kepada-Nya, akhlak terhadap teman, tetangga, non-muslim, hewan, dan tumbuhan.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAI",
+    "nama_mapel": "Pendidikan Agama Islam dan Budi Pekerti",
+    "fase": "C",
+    "elemen": "Fikih",
+    "subelemen": "",
+    "urutan": 4,
+    "teks": "Menerapkan puasa wajib dan sunah, makanan minuman yang halal dan haram, zakat, infak, sedekah, dan wakaf.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAI",
+    "nama_mapel": "Pendidikan Agama Islam dan Budi Pekerti",
+    "fase": "C",
+    "elemen": "Sejarah Peradaban Islam",
+    "subelemen": "",
+    "urutan": 5,
+    "teks": "Menceritakan dan menjelaskan kisah Nabi Muhammad saw. periode Madinah dan khulafaurasyidin.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAK",
+    "nama_mapel": "Pendidikan Agama Kristen dan Budi Pekerti",
+    "fase": "A",
+    "elemen": "Allah Berkarya",
+    "subelemen": "Allah Pencipta",
+    "urutan": 1,
+    "teks": "Murid memahami Allah menciptakan dirinya sebagai pribadi yang istimewa dan membangun interaksi dengan lingkungan terdekat.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAK",
+    "nama_mapel": "Pendidikan Agama Kristen dan Budi Pekerti",
+    "fase": "A",
+    "elemen": "Allah Berkarya",
+    "subelemen": "Allah Pemelihara",
+    "urutan": 2,
+    "teks": "Murid memahami pemeliharaan Allah pada dirinya melalui kehadiran keluarga.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAK",
+    "nama_mapel": "Pendidikan Agama Kristen dan Budi Pekerti",
+    "fase": "A",
+    "elemen": "Allah Berkarya",
+    "subelemen": "Allah Penyelamat",
+    "urutan": 3,
+    "teks": "-",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAK",
+    "nama_mapel": "Pendidikan Agama Kristen dan Budi Pekerti",
+    "fase": "A",
+    "elemen": "Allah Berkarya",
+    "subelemen": "Allah Pembaru",
+    "urutan": 4,
+    "teks": "-",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAK",
+    "nama_mapel": "Pendidikan Agama Kristen dan Budi Pekerti",
+    "fase": "A",
+    "elemen": "Manusia dan Nilai-nilai Kristiani",
+    "subelemen": "Hakikat Manusia",
+    "urutan": 5,
+    "teks": "Murid memahami diri sebagai pribadi yang bertumbuh dan berkembang.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAK",
+    "nama_mapel": "Pendidikan Agama Kristen dan Budi Pekerti",
+    "fase": "A",
+    "elemen": "Manusia dan Nilai-nilai Kristiani",
+    "subelemen": "Nilai-nilai Kristiani",
+    "urutan": 6,
+    "teks": "Murid memahami makna kebaikan, ramah dan sopan di rumah dan di sekolah.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAK",
+    "nama_mapel": "Pendidikan Agama Kristen dan Budi Pekerti",
+    "fase": "A",
+    "elemen": "Gereja dan Masyarakat Majemuk",
+    "subelemen": "Tugas Panggilan Gereja",
+    "urutan": 7,
+    "teks": "Murid memahami keberadaan gereja sebagai wadah berkumpul dan beribadah serta kewajiban berdoa dan memuji Tuhan.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAK",
+    "nama_mapel": "Pendidikan Agama Kristen dan Budi Pekerti",
+    "fase": "A",
+    "elemen": "Gereja dan Masyarakat Majemuk",
+    "subelemen": "Masyarakat Majemuk",
+    "urutan": 8,
+    "teks": "Murid memahami keragaman suku bangsa sebagai anugerah Allah.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAK",
+    "nama_mapel": "Pendidikan Agama Kristen dan Budi Pekerti",
+    "fase": "A",
+    "elemen": "Alam dan Lingkungan Hidup",
+    "subelemen": "Alam Ciptaan Allah",
+    "urutan": 9,
+    "teks": "Murid memahami alam dan lingkungan hidup sebagai ciptaan Allah.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAK",
+    "nama_mapel": "Pendidikan Agama Kristen dan Budi Pekerti",
+    "fase": "A",
+    "elemen": "Alam dan Lingkungan Hidup",
+    "subelemen": "Tanggung Jawab Manusia Terhadap Alam",
+    "urutan": 10,
+    "teks": "Murid memahami tugas memelihara alam dan lingkungan hidup di rumah dan di sekolah.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAK",
+    "nama_mapel": "Pendidikan Agama Kristen dan Budi Pekerti",
+    "fase": "B",
+    "elemen": "Allah Berkarya",
+    "subelemen": "Allah Pencipta",
+    "urutan": 1,
+    "teks": "Murid memahami Allah menciptakan flora dan fauna, serta manusia (perempuan dan laki-laki).",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAK",
+    "nama_mapel": "Pendidikan Agama Kristen dan Budi Pekerti",
+    "fase": "B",
+    "elemen": "Allah Berkarya",
+    "subelemen": "Allah Pemelihara",
+    "urutan": 2,
+    "teks": "Murid memahami pemeliharaan Allah pada dirinya dan melalui kehadiran orang-orang di sekitarnya.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAK",
+    "nama_mapel": "Pendidikan Agama Kristen dan Budi Pekerti",
+    "fase": "B",
+    "elemen": "Allah Berkarya",
+    "subelemen": "Allah Penyelamat",
+    "urutan": 3,
+    "teks": "Murid memahami Allah sebagai penyelamat.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAK",
+    "nama_mapel": "Pendidikan Agama Kristen dan Budi Pekerti",
+    "fase": "B",
+    "elemen": "Allah Berkarya",
+    "subelemen": "Allah Pembaru",
+    "urutan": 4,
+    "teks": "Murid mengenal Allah pembaru.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAK",
+    "nama_mapel": "Pendidikan Agama Kristen dan Budi Pekerti",
+    "fase": "B",
+    "elemen": "Manusia dan Nilai-nilai Kristiani",
+    "subelemen": "Hakikat Manusia",
+    "urutan": 5,
+    "teks": "Murid memahami diri sebagai makhluk individu dan sosial yang dapat bergaul dan bekerja sama dengan teman, saudara, dan orang tua.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAK",
+    "nama_mapel": "Pendidikan Agama Kristen dan Budi Pekerti",
+    "fase": "B",
+    "elemen": "Manusia dan Nilai-nilai Kristiani",
+    "subelemen": "Nilai-nilai Kristiani",
+    "urutan": 6,
+    "teks": "Murid memahami sikap disiplin di rumah dan di sekolah.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAK",
+    "nama_mapel": "Pendidikan Agama Kristen dan Budi Pekerti",
+    "fase": "B",
+    "elemen": "Gereja dan Masyarakat Majemuk",
+    "subelemen": "Tugas Panggilan Gereja",
+    "urutan": 7,
+    "teks": "Murid memahami tugas panggilan gereja untuk bersekutu, bersaksi, dan melayani.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAK",
+    "nama_mapel": "Pendidikan Agama Kristen dan Budi Pekerti",
+    "fase": "B",
+    "elemen": "Gereja dan Masyarakat Majemuk",
+    "subelemen": "Masyarakat Majemuk",
+    "urutan": 8,
+    "teks": "Murid memahami keragaman budaya dan agama sebagai anugerah Allah.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAK",
+    "nama_mapel": "Pendidikan Agama Kristen dan Budi Pekerti",
+    "fase": "B",
+    "elemen": "Alam dan Lingkungan Hidup",
+    "subelemen": "Alam Ciptaan Allah",
+    "urutan": 9,
+    "teks": "Murid memahami Allah hadir dalam berbagai fenomena alam.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAK",
+    "nama_mapel": "Pendidikan Agama Kristen dan Budi Pekerti",
+    "fase": "B",
+    "elemen": "Alam dan Lingkungan Hidup",
+    "subelemen": "Tanggung Jawab Manusia Terhadap Alam",
+    "urutan": 10,
+    "teks": "Murid memahami upaya memelihara alam dan lingkungan sekitarnya.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAK",
+    "nama_mapel": "Pendidikan Agama Kristen dan Budi Pekerti",
+    "fase": "C",
+    "elemen": "Allah Berkarya",
+    "subelemen": "Allah Pencipta",
+    "urutan": 1,
+    "teks": "Murid memahami Allah Pencipta berkarya melalui keluarga, sekolah, dan masyarakat.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAK",
+    "nama_mapel": "Pendidikan Agama Kristen dan Budi Pekerti",
+    "fase": "C",
+    "elemen": "Allah Berkarya",
+    "subelemen": "Allah Pemelihara",
+    "urutan": 2,
+    "teks": "Murid memahami Allah memelihara seluruh umat manusia termasuk mereka yang berkebutuhan khusus.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAK",
+    "nama_mapel": "Pendidikan Agama Kristen dan Budi Pekerti",
+    "fase": "C",
+    "elemen": "Allah Berkarya",
+    "subelemen": "Allah Penyelamat",
+    "urutan": 3,
+    "teks": "Murid memahami Allah menyelamatkan manusia melalui Yesus Kristus.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAK",
+    "nama_mapel": "Pendidikan Agama Kristen dan Budi Pekerti",
+    "fase": "C",
+    "elemen": "Allah Berkarya",
+    "subelemen": "Allah Pembaru",
+    "urutan": 4,
+    "teks": "Murid memahami Allah membarui hidup Manusia.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAK",
+    "nama_mapel": "Pendidikan Agama Kristen dan Budi Pekerti",
+    "fase": "C",
+    "elemen": "Manusia dan Nilai-nilai Kristiani",
+    "subelemen": "Hakikat Manusia",
+    "urutan": 5,
+    "teks": "Murid memahami bahwa manusia adalah makhluk terbatas.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAK",
+    "nama_mapel": "Pendidikan Agama Kristen dan Budi Pekerti",
+    "fase": "C",
+    "elemen": "Manusia dan Nilai-nilai Kristiani",
+    "subelemen": "Nilai-nilai Kristiani",
+    "urutan": 6,
+    "teks": "Murid memahami buah Roh dalam interaksi antar sesama.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAK",
+    "nama_mapel": "Pendidikan Agama Kristen dan Budi Pekerti",
+    "fase": "C",
+    "elemen": "Gereja dan Masyarakat Majemuk",
+    "subelemen": "Tugas Panggilan Gereja",
+    "urutan": 7,
+    "teks": "Murid memahami pelayanan terhadap sesama sebagai tanggung jawab orang beriman dalam kehidupan.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAK",
+    "nama_mapel": "Pendidikan Agama Kristen dan Budi Pekerti",
+    "fase": "C",
+    "elemen": "Gereja dan Masyarakat Majemuk",
+    "subelemen": "Masyarakat Majemuk",
+    "urutan": 8,
+    "teks": "Murid memahami hidup rukun dan toleransi dalam masyarakat majemuk.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAK",
+    "nama_mapel": "Pendidikan Agama Kristen dan Budi Pekerti",
+    "fase": "C",
+    "elemen": "Alam dan Lingkungan Hidup",
+    "subelemen": "Alam Ciptaan Allah",
+    "urutan": 9,
+    "teks": "Murid memahami Allah hadir melalui alam ciptaan.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAK",
+    "nama_mapel": "Pendidikan Agama Kristen dan Budi Pekerti",
+    "fase": "C",
+    "elemen": "Alam dan Lingkungan Hidup",
+    "subelemen": "Tanggung Jawab Manusia Terhadap Alam",
+    "urutan": 10,
+    "teks": "Murid memahami tanggung jawab orang beriman dalam memelihara alam dan lingkungan hidup.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAKAT",
+    "nama_mapel": "Pendidikan Agama Katolik dan Budi Pekerti",
+    "fase": "A",
+    "elemen": "Pribadi murid",
+    "subelemen": "",
+    "urutan": 1,
+    "teks": "Murid memahami dirinya sebagai pribadi yang dicintai Tuhan, memiliki anggota tubuh yang berguna, memahami cara merawat tubuhnya; memahami teman-teman, lingkungan rumah dan sekolah sebagai tempat mengembangkan potensi diri.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAKAT",
+    "nama_mapel": "Pendidikan Agama Katolik dan Budi Pekerti",
+    "fase": "A",
+    "elemen": "Yesus Kristus",
+    "subelemen": "",
+    "urutan": 2,
+    "teks": "Murid memahami bahwa Tuhan menciptakan langit, bumi, dan seluruh isinya; memahami tokoh-tokoh iman di dalam Perjanjian Lama (Nuh, Abraham, Ishak dan Yakub); memahami kisah kelahiran Tuhan Yesus, kisah tiga orang Majus, masa kanak-kanak Yesus di Nazaret, Yesus dipersembahkan di Bait Allah, dan berada di Bait Allah pada umur 12 tahun.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAKAT",
+    "nama_mapel": "Pendidikan Agama Katolik dan Budi Pekerti",
+    "fase": "A",
+    "elemen": "Gereja",
+    "subelemen": "",
+    "urutan": 3,
+    "teks": "Murid memahami imannya dengan cara membuat tanda salib, berdoa Bapa Kami, Salam Maria, dan Kemuliaan; memahami iman dengan melaksanakan perintah Allah, dan membiasakan diri dengan berdoa pujian, syukur dan permohonan.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAKAT",
+    "nama_mapel": "Pendidikan Agama Katolik dan Budi Pekerti",
+    "fase": "A",
+    "elemen": "Masyarakat",
+    "subelemen": "",
+    "urutan": 4,
+    "teks": "Murid memahami lingkungan keluarga, dan teman-teman, memiliki kebiasaan bekerja sama dengan anggota keluarga dan teman-teman; memahami iman di tengah masyarakat melalui kebiasaan hidup rukun dengan tetangga dan bergotong royong merawat lingkungan.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAKAT",
+    "nama_mapel": "Pendidikan Agama Katolik dan Budi Pekerti",
+    "fase": "B",
+    "elemen": "Pribadi murid",
+    "subelemen": "",
+    "urutan": 1,
+    "teks": "Murid memahami dirinya sebagai pribadi yang tumbuh dan berkembang, mewujudkan iman dengan cara melakukan perbuatan baik; memahami diri sebagai pribadi yang unik, bersyukur dan bersedia mengembangkan keunikan diri bersama orang lain dan lingkungan sekitar.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAKAT",
+    "nama_mapel": "Pendidikan Agama Katolik dan Budi Pekerti",
+    "fase": "B",
+    "elemen": "Yesus Kristus",
+    "subelemen": "",
+    "urutan": 2,
+    "teks": "Murid memahami karya keselamatan Allah melalui tokoh-tokoh Yusuf, Musa, dan Yosua; memahami Sepuluh Perintah Allah sebagai pedoman hidup; memahami bangsa Israel memasuki tanah terjanji, Allah memberkati pemimpin Israel (Samuel, Saul, dan Daud); memahami Yesus sebagai pemenuhan janji Allah yang mewartakan Kerajaan Allah melalui perkataan, perbuatan, dan mukjizat.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAKAT",
+    "nama_mapel": "Pendidikan Agama Katolik dan Budi Pekerti",
+    "fase": "B",
+    "elemen": "Gereja",
+    "subelemen": "",
+    "urutan": 3,
+    "teks": "Murid memahami Sakramen Baptis, Sakramen Ekaristi, dan Sakramen Tobat; mengungkapkan rasa syukur dalam doa pribadi dan doa bersama, mewujudkan makna doa melalui sikap dan tindakan dalam kehidupan sehari-hari.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAKAT",
+    "nama_mapel": "Pendidikan Agama Katolik dan Budi Pekerti",
+    "fase": "B",
+    "elemen": "Masyarakat",
+    "subelemen": "",
+    "urutan": 4,
+    "teks": "Murid mewujudkan imannya di tengah masyarakat melalui kebiasaan menghormati pemimpin masyarakat, menghargai tradisi masyarakat, melestarikan lingkungan alam; mewujudkan rasa hormat terhadap orang tua, menghormati hidup pribadi, menghormati milik orang lain.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAKAT",
+    "nama_mapel": "Pendidikan Agama Katolik dan Budi Pekerti",
+    "fase": "C",
+    "elemen": "Pribadi murid",
+    "subelemen": "",
+    "urutan": 1,
+    "teks": "Murid memahami diri sebagai perempuan atau laki-laki sebagai citra Allah yang sederajat dan saling melengkapi; memahami hak dan kewajiban dirinya sebagai warga negara dan bangga sebagai bangsa Indonesia; memahami diri sebagai warga dunia.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAKAT",
+    "nama_mapel": "Pendidikan Agama Katolik dan Budi Pekerti",
+    "fase": "C",
+    "elemen": "Yesus Kristus",
+    "subelemen": "",
+    "urutan": 2,
+    "teks": "Murid memahami perjuangan tokoh-tokoh Kitab Suci: Daud sebagai pemimpin yang tangguh; Salomo yang bijaksana, dan Ester perempuan pemberani, serta tokoh Maria dan Elisabet yang setia dan berserah kepada Allah; meneladani Yesus yang taat kepada Allah; mengajarkan pengampunan, memanggil orang berdosa; menderita, wafat, dan bangkit; mengutus Roh Kudus untuk menguatkan para rasul, dan orang yang beriman kepada-Nya; memahami perjuangan Nabi Elia yang menobatkan bangsa Israel; Nabi Amos sebagai pejuang keadilan; dan Nabi Yesaya yang me-nubuat-kan kedatangan Juru Selamat; memahami Yesus yang mewartakan kerajaan Allah dengan perkataan dan perbuatan.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAKAT",
+    "nama_mapel": "Pendidikan Agama Katolik dan Budi Pekerti",
+    "fase": "C",
+    "elemen": "Gereja",
+    "subelemen": "",
+    "urutan": 3,
+    "teks": "Murid mewujudkan iman dalam kehidupan sehari-hari, melibatkan diri dalam kehidupan menggereja, sebagai wujud kehidupan bersama yang dijiwai oleh Roh Kudus; memahami gereja yang satu, kudus, katolik, dan apostolik; persekutuan para kudus; pengampunan dosa, kebangkitan badan dan kehidupan kekal.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAKAT",
+    "nama_mapel": "Pendidikan Agama Katolik dan Budi Pekerti",
+    "fase": "C",
+    "elemen": "Masyarakat",
+    "subelemen": "",
+    "urutan": 4,
+    "teks": "Murid memahami pentingnya terlibat aktif dalam pelestarian lingkungan, bersikap jujur, bertindak menurut hati nurani, menegakkan keadilan dalam hidup sehari-hari sebagai orang beriman Kristiani, melakukan dialog antarumat beragama.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAH",
+    "nama_mapel": "Pendidikan Agama Hindu dan Budi Pekerti",
+    "fase": "A",
+    "elemen": "Kitab Suci Weda",
+    "subelemen": "",
+    "urutan": 1,
+    "teks": "Mengenali Kitab Rāmāyaṇa dan Kitab Mahābhārata.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAH",
+    "nama_mapel": "Pendidikan Agama Hindu dan Budi Pekerti",
+    "fase": "A",
+    "elemen": "Śraddhā dan Bhākti",
+    "subelemen": "",
+    "urutan": 2,
+    "teks": "Memahami Hyang Widhi Wasa sebagai pencipta dan sumber hidup.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAH",
+    "nama_mapel": "Pendidikan Agama Hindu dan Budi Pekerti",
+    "fase": "A",
+    "elemen": "Susila",
+    "subelemen": "",
+    "urutan": 3,
+    "teks": "Mengenali Subha Karma dan Asubha Karma, serta Tri Kaya Parisudha.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAH",
+    "nama_mapel": "Pendidikan Agama Hindu dan Budi Pekerti",
+    "fase": "A",
+    "elemen": "Acara",
+    "subelemen": "",
+    "urutan": 4,
+    "teks": "Mengenali Dainika Upasana dan sarana persembahyangan.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAH",
+    "nama_mapel": "Pendidikan Agama Hindu dan Budi Pekerti",
+    "fase": "A",
+    "elemen": "Sejarah Agama Hindu",
+    "subelemen": "",
+    "urutan": 5,
+    "teks": "Mengenali Kerajaan-kerajaan Hindu di Indonesia.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAH",
+    "nama_mapel": "Pendidikan Agama Hindu dan Budi Pekerti",
+    "fase": "B",
+    "elemen": "Kitab Suci Weda",
+    "subelemen": "",
+    "urutan": 1,
+    "teks": "Mengenali Kitab Purāṇa",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAH",
+    "nama_mapel": "Pendidikan Agama Hindu dan Budi Pekerti",
+    "fase": "B",
+    "elemen": "Śraddhā dan Bhākti",
+    "subelemen": "",
+    "urutan": 2,
+    "teks": "Memahami Hyang Widhi Wasa sebagai Tri Murti dan Cadu Sakti.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAH",
+    "nama_mapel": "Pendidikan Agama Hindu dan Budi Pekerti",
+    "fase": "B",
+    "elemen": "Susila",
+    "subelemen": "",
+    "urutan": 3,
+    "teks": "Menerapkan Ajaran Tri Parartha dan Catur Paramitha.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAH",
+    "nama_mapel": "Pendidikan Agama Hindu dan Budi Pekerti",
+    "fase": "B",
+    "elemen": "Acara",
+    "subelemen": "",
+    "urutan": 4,
+    "teks": "Mengenali Hari Suci dan Tempat Suci Agama Hindu sesuai kearifan lokal.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAH",
+    "nama_mapel": "Pendidikan Agama Hindu dan Budi Pekerti",
+    "fase": "B",
+    "elemen": "Sejarah Agama Hindu",
+    "subelemen": "",
+    "urutan": 5,
+    "teks": "Mengenali Tokoh Penyebar Agama Hindu di Indonesia.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAH",
+    "nama_mapel": "Pendidikan Agama Hindu dan Budi Pekerti",
+    "fase": "C",
+    "elemen": "Kitab Suci Weda",
+    "subelemen": "",
+    "urutan": 1,
+    "teks": "Memahami Kitab Weda Śruti dan Kitab Weda Smṛti.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAH",
+    "nama_mapel": "Pendidikan Agama Hindu dan Budi Pekerti",
+    "fase": "C",
+    "elemen": "Śraddhā dan Bhākti",
+    "subelemen": "",
+    "urutan": 2,
+    "teks": "Memahami Bhuana Agung dan Bhuana Alit.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAH",
+    "nama_mapel": "Pendidikan Agama Hindu dan Budi Pekerti",
+    "fase": "C",
+    "elemen": "Susila",
+    "subelemen": "",
+    "urutan": 3,
+    "teks": "Menerapkan ajaran Catur Guru dan Catur Asrama.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAH",
+    "nama_mapel": "Pendidikan Agama Hindu dan Budi Pekerti",
+    "fase": "C",
+    "elemen": "Acara",
+    "subelemen": "",
+    "urutan": 4,
+    "teks": "Menjelaskan Pañca Yajña dan Manggalaning Yajña.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAH",
+    "nama_mapel": "Pendidikan Agama Hindu dan Budi Pekerti",
+    "fase": "C",
+    "elemen": "Sejarah Agama Hindu",
+    "subelemen": "",
+    "urutan": 5,
+    "teks": "Menceritakan Sejarah Perkembangan Agama Hindu di Indonesia.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAB",
+    "nama_mapel": "Pendidikan Agama Buddha dan Budi Pekerti",
+    "fase": "A",
+    "elemen": "Sejarah",
+    "subelemen": "",
+    "urutan": 1,
+    "teks": "Memadukan pemahaman identitas diri dan keluarga dengan apresiasi terhadap keragaman identitas dan budaya teman-teman di lingkungan rumah, sekolah, dan rumah ibadah untuk meninjau dan menulis ulang paradigma pluralisme yang inklusif dan harmonis dalam perbedaan identitas dan budaya teman-temannya di lingkungan rumah, sekolah, dan rumah ibadah. Merefleksikan sifat-sifat kehidupan para bodhisattva, para Buddha, murid Buddha, dan tokoh buddhis inspiratif untuk menghasilkan pola pikir dan perilaku dalam menyayangi diri sendiri melalui pemeliharaan kesehatan fisik dan batin yang holistik, serta menemukan budaya komunikasi yang hormat dan bijaksana di lingkungannya berdasarkan kebijaksanaan dari kisah jataka yang dapat diterapkan dalam konteks kehidupan kontemporer.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAB",
+    "nama_mapel": "Pendidikan Agama Buddha dan Budi Pekerti",
+    "fase": "A",
+    "elemen": "Ritual",
+    "subelemen": "",
+    "urutan": 2,
+    "teks": "Menyimpulkan identitas agama Buddha dengan keberadaan beragam identitas agama dan kepercayaan lain dalam konteks kelompok sosialnya. Meninjau dan menulis ulang makna simbol-simbol keagamaan Buddha dengan simbol agama dan kepercayaan lain yang ditemui di lingkungan rumah dan sekolahnya, sehingga dapat membangun pemahaman tentang keragaman.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAB",
+    "nama_mapel": "Pendidikan Agama Buddha dan Budi Pekerti",
+    "fase": "A",
+    "elemen": "Etika",
+    "subelemen": "",
+    "urutan": 3,
+    "teks": "Memadukan praktik aturan dan sopan santun dengan prinsip-prinsip pergaulan yang harmonis di lingkungan rumah, sekolah, dan tempat ibadah. Merefleksikan proses musyawarah sederhana untuk mufakat di lingkungan sekolah dengan nilai-nilai empat sifat luhur, hukum karma, dan Pancasila dasar negara, guna merefleksikan perilaku moderat yang mendukung kehidupan bersama.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAB",
+    "nama_mapel": "Pendidikan Agama Buddha dan Budi Pekerti",
+    "fase": "B",
+    "elemen": "Sejarah",
+    "subelemen": "",
+    "urutan": 1,
+    "teks": "Menganalisis identitas Buddha Sakyamuni, sebagai dasar keyakinan terhadap Agama Buddha. Mengevaluasi dengan membandingkan secara hormat budaya dan bahasa dalam agama Buddha serta memiliki keterbukaan untuk menghargai perbedaan identitas dan budaya orang lain di lingkungan tempat tinggalnya. Mengadaptasi keteladanan Buddha Sakyamuni dalam menghargai sesama manusia untuk mengkreasi strategi inovatif dalam menyelesaikan masalah pergaulan di lingkungan terdekatnya, lingkungan sekolah dan rumah ibadah.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAB",
+    "nama_mapel": "Pendidikan Agama Buddha dan Budi Pekerti",
+    "fase": "B",
+    "elemen": "Ritual",
+    "subelemen": "",
+    "urutan": 2,
+    "teks": "Mengklasifikasi doa Buddhis dalam kegiatan sehari-hari menganalisis keterkaitan mendasar dengan keyakinan kepada Ketuhanan Yang Maha Esa dan Triratna. Mengevaluasi identitas masing-masing aliran atau tradisi dalam agama Buddha dengan membandingkan keunikan dan persamaan nilai-nilainya, dan mensintesis pemahaman satu kesatuan untuk mengkreasi model praktis bersatu dalam perbedaan yang dapat diimplementasikan dalam komunitas yang beragam.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAB",
+    "nama_mapel": "Pendidikan Agama Buddha dan Budi Pekerti",
+    "fase": "B",
+    "elemen": "Etika",
+    "subelemen": "",
+    "urutan": 3,
+    "teks": "Merefleksikan nilai-nilai Pancasila Buddhis dengan menganalisis keterkaitan fundamental berlandaskan pada nilai-nilai Hukum Sebab Akibat yang Saling Bergantungan untuk mengintegrasikan prinsip-prinsip tersebut dalam melaksanakan aturan dan sopan santun secara konsisten dan bermakna. Mengevaluasi efektivitas implementasi kesempurnaan (pāramī), sikap tolong menolong antarsesama kemudian mensintesis pendekatan holistik untuk menyelesaikan masalah sosial, kebersihan, dan kelestarian lingkungan secara musyawarah mufakat di rumah, sekolah, dan rumah ibadah yang mengkreasi model kehidupan moderat dan ramah anak di rumah, sekolah, dan rumah ibadah sebagai manifestasi autentik keyakinan terhadap agama Buddha.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAB",
+    "nama_mapel": "Pendidikan Agama Buddha dan Budi Pekerti",
+    "fase": "C",
+    "elemen": "Sejarah",
+    "subelemen": "",
+    "urutan": 1,
+    "teks": "Menganalisis strategi Buddha Sakyamuni dalam menghadapi hambatan untuk meraih kesuksesan dan mengadaptasi pendekatan tersebut untuk mengatasi tantangan personal mereka. Mengevaluasi efektivitas cara Buddha Sakyamuni menyelesaikan masalah kehidupan individu dan sosial, kemudian mengkreasi solusi inovatif berdasarkan kebijaksanaan tersebut untuk konteks modern. Mengintegrasikan konsep dasar musyawarah mufakat dalam kehidupan Buddha Sakyamuni dengan mensintesis prinsip tersebut dalam praktik pengambilan keputusan demokratis di lingkungan keluarga, sekolah, dan masyarakat.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAB",
+    "nama_mapel": "Pendidikan Agama Buddha dan Budi Pekerti",
+    "fase": "C",
+    "elemen": "Ritual",
+    "subelemen": "",
+    "urutan": 2,
+    "teks": "Menganalisis keragaman upacara puja dan meditasi ketenangan dari berbagai aliran atau tradisi agama Buddha. Merefleksikan sikap bersatu dalam perbedaan dengan berperan serta melakukan dialog moderasi beragama.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAB",
+    "nama_mapel": "Pendidikan Agama Buddha dan Budi Pekerti",
+    "fase": "C",
+    "elemen": "Etika",
+    "subelemen": "",
+    "urutan": 3,
+    "teks": "Menganalisis nilai-nilai Buddhadharma, Pancasila Buddhis, dan nilai-nilai Pancasila dasar negara berlandaskan pada nilai-nilai Hukum Sebab Akibat yang Saling Bergantungan. Menerapkan hak dan kewajiban, permasalahan dan solusinya di rumah, sekolah, dan rumah ibadah sebagai dasar keyakinan terhadap agama Buddha, melalui pembelajaran ramah anak serta mencerminkan kehidupan yang moderat.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAKH",
+    "nama_mapel": "Pendidikan Agama Khonghucu dan Budi Pekerti",
+    "fase": "A",
+    "elemen": "Sejarah Suci",
+    "subelemen": "",
+    "urutan": 1,
+    "teks": "Menjelaskan riwayat dan keluarga Nabi Kōngzǐ (孔子); menginterpretasikan Kisah Keteladanan Anak Berbakti.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAKH",
+    "nama_mapel": "Pendidikan Agama Khonghucu dan Budi Pekerti",
+    "fase": "A",
+    "elemen": "Kitab Suci",
+    "subelemen": "",
+    "urutan": 2,
+    "teks": "Menjelaskan ayat-ayat suci yang terdapat dalam kitab Bakti (Xiàojīng 孝经), Sìshū (四书) dan Wǔjīng (五经) yang berkaitan dengan kisah anak berbakti dan keteladanan Nabi Kōngzǐ (孔).",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAKH",
+    "nama_mapel": "Pendidikan Agama Khonghucu dan Budi Pekerti",
+    "fase": "A",
+    "elemen": "Keimanan",
+    "subelemen": "",
+    "urutan": 3,
+    "teks": "Menjelaskan konsep Tiān (天) dalam agama Khonghucu bahwa manusia diciptakan Tiān (天) melalui kedua orang tua; menginterpretasikan peran keberadaan leluhur dalam kehidupan manusia serta Nabi Kōngzǐ (孔子) sebagai genta rohani Tiān (天), Tiān Zhī Mùduó (天之木铎).",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAKH",
+    "nama_mapel": "Pendidikan Agama Khonghucu dan Budi Pekerti",
+    "fase": "A",
+    "elemen": "Tata Ibadah",
+    "subelemen": "",
+    "urutan": 4,
+    "teks": "Menerapkan sikap dalam berdoa dan menghormat, sembahyang kepada Tiān (天), Nabi Kōngzǐ (孔子), dan leluhur serta perlengkapan sembahyang di altar.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAKH",
+    "nama_mapel": "Pendidikan Agama Khonghucu dan Budi Pekerti",
+    "fase": "A",
+    "elemen": "Perilaku Junzi (君子)",
+    "subelemen": "",
+    "urutan": 5,
+    "teks": "Menerapkan sikap bakti dan hormat kepada orang tua sebagai wujud hormat kepada Tiān (天), pembiasaan berdoa sebelum maupun sesudah beraktivitas, dan sikap toleransi dengan teman, serta sikap tanggung jawab terhadap kebutuhan diri sendiri.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAKH",
+    "nama_mapel": "Pendidikan Agama Khonghucu dan Budi Pekerti",
+    "fase": "B",
+    "elemen": "Sejarah Suci",
+    "subelemen": "",
+    "urutan": 1,
+    "teks": "Menjelaskan tentang watak sejati (xìng 性) menurut pendapat Mèngzǐ (孟子), Zhū Xī (朱熹) sebagai tokoh pembaharuan agama Khonghucu (Rújiào 儒教), keteladanan ibunda Nabi Kōngzǐ (孔子), ibunda Mèngzǐ (孟子), ibunda Ōuyáng Xiū (欧阳修), dan ibunda Yuè Fēi (岳飛); menginterpretasikan sikap teladan dari murid-murid Nabi Kōngzǐ (孔子), riwayat Nabi Kōngzǐ (孔子) sebagai Genta Rohani Tiān (天) (Tiān Zhī Mùduó 天之木铎),",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAKH",
+    "nama_mapel": "Pendidikan Agama Khonghucu dan Budi Pekerti",
+    "fase": "B",
+    "elemen": "Kitab Suci",
+    "subelemen": "",
+    "urutan": 2,
+    "teks": "Menjelaskan bagian-bagian kitab suci yang pokok (Sìshū 四书) dan yang mendasari (Wǔjīng 五经), ayat dalam kitab Sìshū (四书) yang berkaitan dengan delapan kebajikan (bādé 八德); menginterpretasikan tiga kesukaan yang membawa faedah dan tiga kesukaan yang membawa celaka.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAKH",
+    "nama_mapel": "Pendidikan Agama Khonghucu dan Budi Pekerti",
+    "fase": "B",
+    "elemen": "Keimanan",
+    "subelemen": "",
+    "urutan": 3,
+    "teks": "Menjelaskan makna persembahyangan kepada Tiān (天), Nabi Kōngzǐ (孔子), para suci (shénmíng 神明) dan leluhur, tanda-tanda khusus menjelang wafat Nabi Kōngzǐ (孔子); menginterpretasikan cita-cita mulia dan semangat belajar Nabi Kōngzǐ (孔子); menerapkan nilai-nilai delapan keimanan (bāchéngzhēnguī 八诚箴规).",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAKH",
+    "nama_mapel": "Pendidikan Agama Khonghucu dan Budi Pekerti",
+    "fase": "B",
+    "elemen": "Tata Ibadah",
+    "subelemen": "",
+    "urutan": 4,
+    "teks": "Menjelaskan peralatan dan perlengkapan sembahyang, penataan altar leluhur; menerapkan sikap berdoa (bào xīn bādé 抱心八德), tata cara pelaksanaan ibadah kepada Tiān (天), Nabi Kōngzǐ (孔子), para suci (shénmíng 神明) dan leluhur di kelenteng/klenteng/bio/miào (庙) dan lǐtáng (礼堂).",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAKH",
+    "nama_mapel": "Pendidikan Agama Khonghucu dan Budi Pekerti",
+    "fase": "B",
+    "elemen": "Perilaku Junzi (君子)",
+    "subelemen": "",
+    "urutan": 5,
+    "teks": "Menerapkan sikap dan perilaku luhur Nabi Kōngzǐ (孔子), teladan murid-murid Nabi Kōngzǐ (孔子), menghargai waktu, berhati-hati, saling mengasihi sesama manusia, perilaku sesuai dengan delapan kebajikan (bādé八德), mudah bergaul tanpa membeda-bedakan, berani mengakui kesalahan dan memperbaiki diri.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAKH",
+    "nama_mapel": "Pendidikan Agama Khonghucu dan Budi Pekerti",
+    "fase": "C",
+    "elemen": "Sejarah Suci",
+    "subelemen": "",
+    "urutan": 1,
+    "teks": "Menjelaskan wahyu Tiān (天) yang diterima oleh para nabi dan raja suci, tokoh-tokoh Rújiào (儒教) serta sumbangsih pemikirannya, sejarah perkembangan agama Khonghucu di Indonesia.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAKH",
+    "nama_mapel": "Pendidikan Agama Khonghucu dan Budi Pekerti",
+    "fase": "C",
+    "elemen": "Kitab Suci",
+    "subelemen": "",
+    "urutan": 2,
+    "teks": "Menginterpretasikan ayat-ayat dalam kitab Sìshū (四书) dan Wǔjīng(五经) tentang Nabi Kōngzǐ (孔子) sebagai Tiān Zhī Mùduó (天之木铎), persaudaraan dalam pergaulan, rasa cinta tanah air, empat pantangan sìwù (四勿), dan yang berhubungan dengan konsep sāncái (三才).",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAKH",
+    "nama_mapel": "Pendidikan Agama Khonghucu dan Budi Pekerti",
+    "fase": "C",
+    "elemen": "Keimanan",
+    "subelemen": "",
+    "urutan": 3,
+    "teks": "Menginterpretasikan bahwa sembahyang adalah pokok dari agama, definisi iman, hukum yīnyáng (阴阳) sebagai dasar hukum alam semesta, konsep Tiga Dasar Kenyataan (sāncái 三才).",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAKH",
+    "nama_mapel": "Pendidikan Agama Khonghucu dan Budi Pekerti",
+    "fase": "C",
+    "elemen": "Tata Ibadah",
+    "subelemen": "",
+    "urutan": 4,
+    "teks": "Menginterpretasikan hari raya/sembahyang kepada Tiān (天), Nabi Kōngzǐ (孔子), shénmíng (神明), dan leluhur sebagai wujud kesusilaan (lǐ 礼); menjelaskan perlengkapan dan peralatan sembahyang sehingga menumbuhkan keimanan dan kepribadian luhur.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  },
+  {
+    "kode_mapel": "PAKH",
+    "nama_mapel": "Pendidikan Agama Khonghucu dan Budi Pekerti",
+    "fase": "C",
+    "elemen": "Perilaku Junzi (君子)",
+    "subelemen": "",
+    "urutan": 5,
+    "teks": "Menerapkan sikap cinta kasih kepada seluruh makhluk ciptaan Tiān (天), cinta tanah air, hidup tepasalira dan harmonis kepada sesama, bakti kepada Tiāndìrén (天地人), prinsip empat pantangan (sìwù 四勿) dan lima hubungan kemasyarakatan (wǔlún 五伦) dalam keseharian.",
+    "sumber": "Keputusan Kepala BKPDM Nomor 020 Tahun 2026"
+  }
+]

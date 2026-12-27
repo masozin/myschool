@@ -240,6 +240,18 @@
       "menuHeader": "eRapor"
     },
     {
+      "name": "Capaian Pembelajaran",
+      "icon": "menu-icon icon-base ri ri-book-open-line",
+      "slug": "capaian-pembelajaran.index",
+      "url": "capaian-pembelajaran",
+      "roles": [
+        "Admin",
+        "Operator Sekolah",
+        "Guru",
+        "Kepala Sekolah"
+      ]
+    },
+    {
       "name": "Input Nilai Rapor",
       "icon": "menu-icon icon-base ri ri-edit-2-line",
       "slug": "rapor.nilai",

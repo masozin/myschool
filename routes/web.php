@@ -44,6 +44,7 @@ use App\Http\Controllers\SekolahController;
 use App\Http\Controllers\SekolahLogoController;
 use App\Http\Controllers\PembaruanController;
 use App\Http\Controllers\BackupDataController;
+use App\Http\Controllers\CapaianPembelajaranController;
 use App\Http\Controllers\PenyimpananController;
 use App\Http\Controllers\SekolahProfilController;
 use App\Http\Controllers\SemesterController;
@@ -611,6 +612,14 @@ Route::controller(MapelDapodikController::class)
 | ERAPOR FASE 1A — Tujuan Pembelajaran & Pengaturan Rapor
 |--------------------------------------------------------------------------
 */
+// CP SD bawaan pusat (BSKAP 046/H/KR/2025): hanya lihat,
+// untuk Admin/Operator/Guru/Kepala Sekolah. Orang tua tidak.
+Route::controller(CapaianPembelajaranController::class)
+  ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah|Guru|Kepala Sekolah'])
+  ->group(function () {
+    Route::get('/capaian-pembelajaran', 'index')->name('capaian-pembelajaran.index');
+  });
+
 // TP: dibuka Admin/Operator (pantau) + Guru; mengubah isinya hanya
 // guru pengampu mapelnya (dijaga di RaporTpController).
 Route::controller(RaporTpController::class)
