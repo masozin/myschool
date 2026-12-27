@@ -47,6 +47,9 @@ class CapaianPembelajaranTest extends TestCase
   public function migrasi_mengisi_cp_sd_lengkap(): void
   {
     $this->assertSame(221, CapaianPembelajaran::count());
+    // Sidik keunikan terisi semua dan tidak ada yang dobel.
+    $this->assertSame(0, CapaianPembelajaran::whereNull('sidik_unik')->count());
+    $this->assertSame(221, CapaianPembelajaran::distinct()->count('sidik_unik'));
     $this->assertSame(17, CapaianPembelajaran::distinct()->count('kode_mapel'));
     // Bahasa Inggris dan IPAS mulai Fase B, Koding hanya Fase C.
     $this->assertSame(0, CapaianPembelajaran::where('kode_mapel', 'BING')->where('fase', 'A')->count());

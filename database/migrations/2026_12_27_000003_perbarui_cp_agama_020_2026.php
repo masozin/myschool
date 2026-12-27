@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -36,6 +37,11 @@ return new class extends Migration
     if (!Schema::hasTable('capaian_pembelajaran')) {
       return;
     }
+    if (!Schema::hasColumn('capaian_pembelajaran', 'sidik_unik')) {
+      Schema::table('capaian_pembelajaran', function (Blueprint $table) {
+        $table->char('sidik_unik', 64)->nullable();
+      });
+    }
 
     $berkas = database_path('data/cp-agama-sd-020-2026.json');
     if (!is_file($berkas)) {
@@ -55,14 +61,13 @@ return new class extends Migration
       $sekarang = now();
       foreach ($baris as $row) {
         DB::table('capaian_pembelajaran')->updateOrInsert(
+          ['sidik_unik' => $this->sidik($row)],
           [
             'sumber' => $row['sumber'],
             'kode_mapel' => $row['kode_mapel'],
             'fase' => $row['fase'],
             'elemen' => $row['elemen'],
             'subelemen' => $row['subelemen'] ?? '',
-          ],
-          [
             'nama_mapel' => $row['nama_mapel'],
             'mapel_master_id' => $masterPerKode[$row['kode_mapel']] ?? null,
             'teks' => $row['teks'],
@@ -73,6 +78,22 @@ return new class extends Migration
         );
       }
     });
+  }
+
+  /**
+   * Sidik keunikan satu baris CP, sama persis dengan migrasi
+   * CP pertama: SHA-256 dari sumber, kode mapel, fase,
+   * elemen, dan subelemen.
+   */
+  private function sidik(array $row): string
+  {
+    return hash('sha256', (string) json_encode([
+      $row['sumber'] ?? '',
+      $row['kode_mapel'] ?? '',
+      $row['fase'] ?? '',
+      $row['elemen'] ?? '',
+      $row['subelemen'] ?? '',
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
   }
 
   /**

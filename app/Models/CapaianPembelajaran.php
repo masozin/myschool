@@ -21,7 +21,7 @@ class CapaianPembelajaran extends Model
 
   protected $fillable = [
     'kode_mapel', 'nama_mapel', 'mapel_master_id', 'fase',
-    'elemen', 'subelemen', 'teks', 'sumber', 'urutan',
+    'elemen', 'subelemen', 'teks', 'sumber', 'sidik_unik', 'urutan',
   ];
 
   protected $casts = [
