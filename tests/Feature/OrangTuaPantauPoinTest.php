@@ -117,8 +117,10 @@ class OrangTuaPantauPoinTest extends TestCase
       'ptk_id' => $ptkGuruA->id,
       'sekolah_id' => $this->sekolahA->id,
     ]);
+    // Nama rombel ala Dapodik sudah berawalan "Kelas";
+    // labelnya tidak boleh menjadi "Kelas Kelas 5".
     $rombelB = Rombel::create([
-      'nama_rombel' => '5.B', 'tingkat' => 5,
+      'nama_rombel' => 'Kelas 5', 'tingkat' => 5,
       'kurikulum_id' => $kurikulum->id,
       'semester_id' => $this->semester->id,
       'ptk_id' => $ptkGuruB->id,
@@ -282,6 +284,8 @@ class OrangTuaPantauPoinTest extends TestCase
       // Kelas dan wali kelas anak tampil walau akun
       // orang tua tidak punya PTK/sekolah sendiri.
       ->assertSee('Kelas 4.A')
+      ->assertSee('Kelas 5')
+      ->assertDontSee('Kelas Kelas')
       ->assertSee('Guru A')
       // Tombol WhatsApp wali kelas dari nomor PTK.
       ->assertSee('https://wa.me/6281234567890', false);

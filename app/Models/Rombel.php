@@ -16,6 +16,24 @@ class Rombel extends Model
   protected $table = 'tabel_rombel';
   protected $fillable = ['dapodik_id', 'gk_pembelajaran_id', 'gk_ptk_id', 'nama_rombel', 'tingkat', 'kurikulum_id', 'jadwal_pengaturan_id', 'semester_id', 'ptk_id', 'sekolah_id'];
 
+  /**
+   * Label kelas untuk ditampilkan: nama rombel dari
+   * Dapodik kerap sudah berawalan "Kelas" (mis. "Kelas 5"),
+   * sedangkan rombel buatan sendiri bisa hanya "4.A".
+   * Awalan ditambah hanya bila belum ada, supaya tidak
+   * tampil "Kelas Kelas 5" (tangkapan layar pantauan
+   * orang tua 2026-12-27).
+   */
+  public static function labelKelas(?string $namaRombel): string
+  {
+    $nama = trim((string) $namaRombel);
+    if ($nama === '' || $nama === '-') {
+      return '-';
+    }
+
+    return preg_match('/^kelas\b/i', $nama) ? $nama : 'Kelas ' . $nama;
+  }
+
   public function semester(): BelongsTo
   {
     return $this->belongsTo(Semester::class);

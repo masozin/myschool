@@ -82,66 +82,45 @@
 
   @if ($sekolah && $tab === 'orang-tua')
     <div class="card mb-4">
-      <div class="card-header">
-        <h5 class="mb-0">Generate Akun Orang Tua Massal per Rombel</h5>
-      </div>
-      <div class="card-body">
-        <div class="row g-3 align-items-end">
-          <div class="col-md-5">
-            <label class="form-label" for="massal-rombel">Rombel Semester Aktif</label>
-            <select class="form-select" id="massal-rombel">
-              <option value="">Pilih rombel...</option>
-              @foreach ($daftarRombel as $rombel)
-                <option value="{{ $rombel['id'] }}">
-                  {{ $rombel['nama'] }} — {{ count($rombel['siswa']) }} siswa,
-                  {{ $rombel['belum_punya_akun'] }} belum punya akun
-                </option>
-              @endforeach
-            </select>
-          </div>
-          <div class="col-md-7">
-            <button type="button" class="btn btn-primary" id="massal-jalankan" disabled>
-              <i class="icon-base ri ri-download-line me-1"></i>
-              Generate &amp; Unduh Daftar Akun
-            </button>
-            <div class="form-text mt-1">
-              Siswa yang sudah punya akun orang tua dilewati. Hasilnya berkas
-              daftar nama pengguna dan kata sandi awal per siswa.
-              Bagikan pribadi ke orang tua masing-masing, jangan di grup.
-            </div>
-          </div>
+      <div class="card-body d-flex flex-wrap align-items-center gap-4 py-3">
+        <div>
+          <div class="fs-4 fw-bold lh-1">{{ $ringkasanOrangTua['total'] }}</div>
+          <small class="text-body-secondary">akun orang tua terhubung</small>
         </div>
-        <div class="table-responsive mt-3" id="massal-pratinjau" hidden>
-          <table class="table table-hover mb-0">
-            <thead>
-              <tr>
-                <th>Siswa</th>
-                <th>NISN</th>
-                <th>Nama Wali</th>
-                <th>Status Akun</th>
-              </tr>
-            </thead>
-            <tbody id="massal-pratinjau-isi"></tbody>
-          </table>
+        <div>
+          <div class="fs-4 fw-bold lh-1">{{ $ringkasanOrangTua['belum_ganti'] }}</div>
+          <small class="text-body-secondary">belum ganti kata sandi awal</small>
+        </div>
+        <div>
+          <div class="fs-4 fw-bold lh-1">{{ $ringkasanOrangTua['nonaktif'] }}</div>
+          <small class="text-body-secondary">akun nonaktif</small>
+        </div>
+        <div class="ms-auto d-flex flex-wrap gap-2">
+          <button type="button" class="btn btn-outline-primary"
+            data-bs-toggle="modal" data-bs-target="#modal-massal">
+            <i class="icon-base ri ri-download-line me-1"></i>Generate Massal
+          </button>
+          <button type="button" class="btn btn-primary"
+            data-bs-toggle="modal" data-bs-target="#modal-buat-akun">
+            <i class="icon-base ri ri-user-add-line me-1"></i>Buat Akun Baru
+          </button>
         </div>
       </div>
     </div>
 
-    <div class="row g-4">
-      <div class="col-lg-7">
-        <div class="card">
-          <div class="card-header d-flex flex-wrap gap-2 align-items-center">
-            <h5 class="mb-0 flex-grow-1">Akun Orang Tua Terhubung</h5>
-            <input type="search" class="form-control w-auto cari-baris"
-              data-target="tabel-orang-tua" placeholder="Cari nama atau anak...">
-            <select class="form-select w-auto saring-status" data-target="tabel-orang-tua">
-              <option value="">Semua status</option>
-              <option value="aktif">Aktif</option>
-              <option value="nonaktif">Nonaktif</option>
-              <option value="belum-ganti">Belum ganti kata sandi awal</option>
-            </select>
-          </div>
-          <div class="table-responsive">
+    <div class="card">
+      <div class="card-header d-flex flex-wrap gap-2 align-items-center">
+        <h5 class="mb-0 flex-grow-1">Akun Orang Tua Terhubung</h5>
+        <input type="search" class="form-control w-auto cari-baris"
+          data-target="tabel-orang-tua" placeholder="Cari nama atau anak...">
+        <select class="form-select w-auto saring-status" data-target="tabel-orang-tua">
+          <option value="">Semua status</option>
+          <option value="aktif">Aktif</option>
+          <option value="nonaktif">Nonaktif</option>
+          <option value="belum-ganti">Belum ganti kata sandi awal</option>
+        </select>
+      </div>
+      <div class="table-responsive">
             <table class="table table-hover mb-0" id="tabel-orang-tua">
               <thead>
                 <tr>
@@ -243,16 +222,88 @@
                 @endif
               </tbody>
             </table>
+      </div>
+    </div>
+    <div class="modal fade" id="modal-massal" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title">Generate Akun Orang Tua Massal per Rombel</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"
+              aria-label="Tutup"></button>
+          </div>
+          <div class="modal-body">
+            <div class="alert alert-warning" role="alert">
+              <i class="icon-base ri ri-error-warning-line me-1"></i>
+              Berkas daftar akun berisi kata sandi awal dan hanya keluar
+              satu kali. Simpan baik-baik, bagikan pribadi ke orang tua
+              masing-masing, jangan di grup.
+            </div>
+        <div class="row g-3 align-items-end">
+          <div class="col-md-5">
+            <label class="form-label" for="massal-rombel">Rombel Semester Aktif</label>
+            <select class="form-select" id="massal-rombel">
+              <option value="">Pilih rombel...</option>
+              @foreach ($daftarRombel as $rombel)
+                <option value="{{ $rombel['id'] }}">
+                  {{ $rombel['nama'] }} — {{ count($rombel['siswa']) }} siswa,
+                  {{ $rombel['belum_punya_akun'] }} belum punya akun
+                </option>
+              @endforeach
+            </select>
+          </div>
+          <div class="col-md-7">
+            <button type="button" class="btn btn-primary" id="massal-jalankan" disabled>
+              <i class="icon-base ri ri-download-line me-1"></i>
+              Generate &amp; Unduh Daftar Akun
+            </button>
+            <div class="form-text mt-1">
+              Siswa yang sudah punya akun orang tua dilewati. Hasilnya berkas
+              daftar nama pengguna dan kata sandi awal per siswa.
+              Bagikan pribadi ke orang tua masing-masing, jangan di grup.
+            </div>
+          </div>
+        </div>
+        <div class="table-responsive mt-3" id="massal-pratinjau" hidden>
+          <table class="table table-hover mb-0">
+            <thead>
+              <tr>
+                <th>Siswa</th>
+                <th>NISN</th>
+                <th>Nama Wali</th>
+                <th>Status Akun</th>
+              </tr>
+            </thead>
+            <tbody id="massal-pratinjau-isi"></tbody>
+          </table>
+        </div>
           </div>
         </div>
       </div>
+    </div>
 
-      <div class="col-lg-5">
-        <div class="card mb-4">
-          <div class="card-header">
-            <h5 class="mb-0">Buat Akun Orang Tua Baru</h5>
+    <div class="modal fade" id="modal-buat-akun" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title">Akun Orang Tua</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"
+              aria-label="Tutup"></button>
           </div>
-          <div class="card-body">
+          <div class="modal-body">
+            <ul class="nav nav-pills mb-4" id="pilihan-buat-akun">
+              <li class="nav-item">
+                <button type="button" class="nav-link active" data-bagian="bagian-buat-baru">
+                  Buat Akun Baru
+                </button>
+              </li>
+              <li class="nav-item">
+                <button type="button" class="nav-link" data-bagian="bagian-hubungkan">
+                  Hubungkan Anak ke Akun yang Sudah Ada
+                </button>
+              </li>
+            </ul>
+            <div id="bagian-buat-baru">
             <form id="form-buat">
               <div class="mb-3">
                 <label class="form-label" for="buat-siswa">Anak</label>
@@ -299,14 +350,8 @@
                 ditampilkan sekali untuk diteruskan ke orang tua.
               </div>
             </form>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-header">
-            <h5 class="mb-0">Hubungkan Anak ke Akun yang Sudah Ada</h5>
-          </div>
-          <div class="card-body">
+            </div>
+            <div id="bagian-hubungkan" hidden>
             <form id="form-hubungkan">
               <div class="mb-3">
                 <label class="form-label" for="hubung-akun">Akun Orang Tua di Sekolah Ini</label>
@@ -366,10 +411,33 @@
           </div>
         </div>
       </div>
-    </div>
+            </div>
+          </div>
+
   @endif
 
   @if ($sekolah && $tab === 'ptk')
+    <div class="card mb-4">
+      <div class="card-body d-flex flex-wrap align-items-center gap-4 py-3">
+        <div>
+          <div class="fs-4 fw-bold lh-1">{{ $ringkasanPtk['total'] }}</div>
+          <small class="text-body-secondary">PTK di sekolah ini</small>
+        </div>
+        <div>
+          <div class="fs-4 fw-bold lh-1">{{ $ringkasanPtk['punya_akun'] }}</div>
+          <small class="text-body-secondary">sudah punya akun</small>
+        </div>
+        <div>
+          <div class="fs-4 fw-bold lh-1">{{ $ringkasanPtk['belum_punya'] }}</div>
+          <small class="text-body-secondary">belum punya akun</small>
+        </div>
+        <div>
+          <div class="fs-4 fw-bold lh-1">{{ $ringkasanPtk['belum_ganti'] }}</div>
+          <small class="text-body-secondary">belum ganti kata sandi awal</small>
+        </div>
+      </div>
+    </div>
+
     <div class="card">
       <div class="card-header d-flex flex-wrap gap-2 align-items-center">
         <h5 class="mb-0 flex-grow-1">Akun PTK</h5>
@@ -492,6 +560,23 @@
   @endif
 
   @if ($isAdmin && $tab === 'sekolah')
+    <div class="card mb-4">
+      <div class="card-body d-flex flex-wrap align-items-center gap-4 py-3">
+        <div>
+          <div class="fs-4 fw-bold lh-1">{{ $totalSekolah['sekolah'] }}</div>
+          <small class="text-body-secondary">sekolah</small>
+        </div>
+        <div>
+          <div class="fs-4 fw-bold lh-1">{{ $totalSekolah['akun_ptk'] }}</div>
+          <small class="text-body-secondary">akun PTK</small>
+        </div>
+        <div>
+          <div class="fs-4 fw-bold lh-1">{{ $totalSekolah['akun_orang_tua'] }}</div>
+          <small class="text-body-secondary">akun orang tua</small>
+        </div>
+      </div>
+    </div>
+
     <div class="card">
       <div class="card-header d-flex flex-wrap gap-2 align-items-center">
         <h5 class="mb-0 flex-grow-1">Daftar Akun per Sekolah</h5>
@@ -623,8 +708,24 @@
       }
 
       if (window.jQuery && jQuery.fn.select2) {
-        jQuery('.pilih-siswa').select2({ width: '100%' });
+        jQuery('.pilih-siswa').each(function() {
+          const modal = jQuery(this).closest('.modal');
+          jQuery(this).select2({
+            width: '100%',
+            dropdownParent: modal.length ? modal : jQuery(document.body)
+          });
+        });
       }
+
+      // Pilihan Buat Akun Baru / Hubungkan Anak di dalam modal.
+      document.querySelectorAll('#pilihan-buat-akun [data-bagian]').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+          document.querySelectorAll('#pilihan-buat-akun [data-bagian]').forEach(function(b) {
+            b.classList.toggle('active', b === btn);
+            document.getElementById(b.dataset.bagian).hidden = b !== btn;
+          });
+        });
+      });
 
       // Pencarian dan saringan status tabel biasa.
       function saringTabel(tabelId) {

@@ -87,7 +87,7 @@
           </div>
           @if ($panelGuru['sedang'])
             <h5 class="mb-1">Anda sedang mengajar: {{ $panelGuru['sedang']['keterangan'] }}</h5>
-            <div class="text-muted">Kelas {{ $panelGuru['sedang']['rombel'] }} <span class="mx-1">•</span> Jam
+            <div class="text-muted">{{ $panelGuru['sedang']['label_rombel'] }} <span class="mx-1">•</span> Jam
               ke-{{ $panelGuru['sedang']['jam_ke'] }} <span class="mx-1">•</span>
               {{ $panelGuru['sedang']['mulai'] }}–{{ $panelGuru['sedang']['selesai'] }}</div>
           @elseif ($panelGuru['kelas_sekarang'])

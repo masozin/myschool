@@ -83,7 +83,7 @@
           <div class="flex-grow-1">
             <h5 class="mb-1">{{ $a['nama'] }}</h5>
             <div class="small text-body-secondary">
-              {{ $a['nama_sekolah'] }} — Kelas {{ $a['nama_rombel'] }}
+              {{ $a['nama_sekolah'] }} — {{ $a['label_rombel'] }}
               @if ($a['hubungan'])
                 — Anda terhubung sebagai {{ $a['hubungan'] }}
               @endif

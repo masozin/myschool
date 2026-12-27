@@ -270,7 +270,7 @@ class RaporLegerController extends Controller
     $kepala = fn (string $judul) => array_filter([
       $judul,
       $namaSekolah,
-      'Kelas ' . $rombel->nama_rombel . ' — Semester ' . ($semester?->semester ?? '')
+      Rombel::labelKelas($rombel->nama_rombel) . ' — Semester ' . ($semester?->semester ?? '')
         . ' Tahun Pelajaran ' . ($semester?->tahun_pelajaran ?? ''),
       'Wali Kelas: ' . ($rombel->ptk?->nama_ptk ?? '-'),
     ]);

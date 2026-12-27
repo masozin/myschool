@@ -6,6 +6,7 @@ use App\Helpers\FiturHelper;
 use App\Models\OrangTuaAnak;
 use App\Models\PoinCatatan;
 use App\Models\PoinPengaturan;
+use App\Models\Rombel;
 use App\Models\RombelAnggota;
 use App\Models\Sekolah;
 use App\Models\Scopes\SekolahScope;
@@ -224,6 +225,10 @@ class PantauAnakController extends Controller
           'nama_rombel' => $anggota?->rombel?->nama_rombel
             ?? $catatan->first()?->nama_rombel
             ?? '-',
+          'label_rombel' => Rombel::labelKelas(
+            $anggota?->rombel?->nama_rombel
+              ?? $catatan->first()?->nama_rombel
+          ),
           'poin_prestasi' => (int) $catatan->where('kategori', 'prestasi')->sum('poin'),
           'poin_pelanggaran' => $poinPelanggaran,
           'tindak_lanjut' => $pengaturan->tindakLanjut($poinPelanggaran),

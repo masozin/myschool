@@ -53,6 +53,10 @@ class ManajemenAkunController extends Controller
       $tab = 'orang-tua';
     }
 
+    $daftarAkunOrangTua = $sekolahId ? $this->daftarAkunOrangTua($sekolahId) : [];
+    $daftarPtk = $sekolahId ? $this->daftarPtk($sekolahId) : [];
+    $ringkasanSekolah = $this->isAdmin() ? $this->ringkasanSekolah() : [];
+
     return view('content.manajemen-akun.index', [
       'tab' => $tab,
       'isAdmin' => $this->isAdmin(),
@@ -62,11 +66,32 @@ class ManajemenAkunController extends Controller
       'daftarSekolah' => $this->isAdmin()
         ? Sekolah::with('detailTerbaru')->orderBy('id')->get()
         : collect(),
-      'daftarAkunOrangTua' => $sekolahId ? $this->daftarAkunOrangTua($sekolahId) : [],
+      'daftarAkunOrangTua' => $daftarAkunOrangTua,
+      'ringkasanOrangTua' => [
+        'total' => count($daftarAkunOrangTua),
+        'belum_ganti' => collect($daftarAkunOrangTua)
+          ->where('wajib_ganti', true)->count(),
+        'nonaktif' => collect($daftarAkunOrangTua)
+          ->where('nonaktif', true)->count(),
+      ],
       'daftarSiswa' => $sekolahId ? $this->daftarSiswa($sekolahId) : [],
       'daftarRombel' => $sekolahId ? $this->daftarRombel($sekolahId) : [],
-      'daftarPtk' => $sekolahId ? $this->daftarPtk($sekolahId) : [],
-      'ringkasanSekolah' => $this->isAdmin() ? $this->ringkasanSekolah() : [],
+      'daftarPtk' => $daftarPtk,
+      'ringkasanPtk' => [
+        'total' => count($daftarPtk),
+        'punya_akun' => collect($daftarPtk)
+          ->filter(fn ($ptk) => $ptk['user_id'])->count(),
+        'belum_punya' => collect($daftarPtk)
+          ->filter(fn ($ptk) => !$ptk['user_id'])->count(),
+        'belum_ganti' => collect($daftarPtk)
+          ->where('wajib_ganti', true)->count(),
+      ],
+      'ringkasanSekolah' => $ringkasanSekolah,
+      'totalSekolah' => [
+        'sekolah' => count($ringkasanSekolah),
+        'akun_ptk' => collect($ringkasanSekolah)->sum('akun_ptk'),
+        'akun_orang_tua' => collect($ringkasanSekolah)->sum('akun_orang_tua'),
+      ],
     ]);
   }
 

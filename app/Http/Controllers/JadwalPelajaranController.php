@@ -103,6 +103,7 @@ class JadwalPelajaranController extends Controller
         'mulai_menit' => $keMenit($rentang[0]),
         'selesai_menit' => $keMenit($rentang[1]),
         'rombel' => $b->rombel->nama_rombel,
+        'label_rombel' => Rombel::labelKelas($b->rombel->nama_rombel),
         'keterangan' => $b->pengampu
           ? ($b->pengampu->mapping?->masterMapel?->nama ?? 'Pelajaran')
           : ('Kegiatan: ' . ($b->nama_kegiatan ?? '-')),
@@ -1353,7 +1354,7 @@ class JadwalPelajaranController extends Controller
         'mulai' => $w[0],
         'selesai' => $w[1],
         'jenis' => 'pelajaran',
-        'label' => $rombel->nama_rombel,
+        'label' => Rombel::labelKelas($rombel->nama_rombel),
         'sub' => $b->pengampu
           ? ($b->pengampu->mapping?->masterMapel?->nama ?? '-')
           : ('Kegiatan: ' . ($b->nama_kegiatan ?? '-')),

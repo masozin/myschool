@@ -127,7 +127,7 @@
                   @if ($b)
                     <td>
                       <div class="waktu">{{ $b['mulai'] }}&ndash;{{ $b['selesai'] }}</div>
-                      <div class="label">Kelas {{ $b['label'] }}</div>
+                      <div class="label">{{ $b['label'] }}</div>
                       <div class="mapel">{{ $b['sub'] }}</div>
                     </td>
                   @else
