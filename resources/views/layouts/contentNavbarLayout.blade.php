@@ -95,6 +95,8 @@ isset($configData['contentLayout']) && $configData['contentLayout'] === 'compact
                             @endif
                         @endauth
 
+                        @include('_partials.sambutan-semester')
+
                         @yield('content')
 
                         @include('_partials.modal-umpan-balik')

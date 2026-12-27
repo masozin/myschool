@@ -283,24 +283,36 @@
       }).join('');
       byId('info-naik-kelas').classList.toggle('d-none', !s.naik_kelas);
 
-      // Ketersediaan checkbox
-      aturCheckbox(byId('salin-rombel'), byId('note-rombel'),
-        adaRombel, statusTarget.hasRombel,
-        'Tidak tersedia di semester sumber ini.');
+      // Ketersediaan checkbox: rombel yang sudah ada di semester
+      // ini dilewati satu per satu, yang belum ada tetap disalin,
+      // jadi centangnya tetap hidup untuk susulan.
+      const cbRombel = byId('salin-rombel');
+      const noteRombel = byId('note-rombel');
+      if (!adaRombel) {
+        cbRombel.checked = false;
+        cbRombel.disabled = true;
+        noteRombel.textContent = 'Tidak tersedia di semester sumber ini.';
+      } else {
+        cbRombel.disabled = false;
+        cbRombel.checked = true;
+        noteRombel.textContent = statusTarget.hasRombel
+          ? 'Sebagian rombel sudah ada di semester ini — yang sudah ada dilewati, yang belum ada tetap disalin.'
+          : 'Akan disalin dari semester sumber.';
+      }
 
       const cbAnggota = byId('salin-anggota');
       const noteAnggota = byId('note-anggota');
-      if (!adaRombel || statusTarget.hasRombel) {
+      if (!adaRombel) {
         cbAnggota.checked = false;
         cbAnggota.disabled = true;
-        noteAnggota.textContent = 'Mengikuti rombel — hanya bisa disalin bila rombel ikut disalin.';
+        noteAnggota.textContent = 'Tidak tersedia di semester sumber ini.';
       } else {
         cbAnggota.disabled = false;
         cbAnggota.checked = true;
         const total = s.rombel.filter(r => !r.lulus).reduce((n, r) => n + r.jumlah_anggota, 0);
         noteAnggota.textContent =
-          `${total} siswa aktif akan dimasukkan ke rombel barunya. ` +
-          'Tanggal mulai anggota = tanggal mulai semester tujuan.';
+          `${total} siswa aktif akan dimasukkan ke rombel padanannya. ` +
+          'Yang sudah menjadi anggota dilewati, yang sudah di rombel lain tidak dipindahkan.';
       }
     }
 

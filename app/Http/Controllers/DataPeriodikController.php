@@ -191,9 +191,9 @@ class DataPeriodikController extends Controller
       return back()->with('error', 'Semester asal tidak boleh sama dengan semester aktif.');
     }
 
-    if (in_array('anggota', $pilihan) && !in_array('rombel', $pilihan)) {
-      return back()->with('error', 'Anggota rombel hanya bisa disalin bersama rombelnya. Centang juga pilihan Rombel.');
-    }
+    // Anggota boleh disalin tanpa centang Rombel: anggota
+    // disusulkan ke rombel padanan yang sudah ada di semester
+    // tujuan (mis. rombel tersalin lebih dulu, anggotanya terlewat).
 
     $status         = SekolahDetail::status($sekolahId, $semesterSekarang);
     $semesterTarget = Semester::find($semesterSekarang);
@@ -265,90 +265,138 @@ class DataPeriodikController extends Controller
       }
 
       // ── Rombel ──────────────────────────────────────────────────────
-      $petaRombel  = []; // id rombel lama => id rombel baru
+      // Rombel yang belum ada tetap disalin walau sebagian sudah ada
+      // di semester tujuan (mis. dibuat manual lebih dulu); yang
+      // sudah ada dilewati, tidak ditimpa, dan tetap dipetakan agar
+      // anggota/pengampu/jadwal bisa menempel padanya.
+      $petaRombel  = []; // id rombel lama => id rombel baru/padanan
       $rombelLulus = []; // id rombel tingkat akhir yang tidak disalin
       if (in_array('rombel', $pilihan)) {
-        if ($status['hasRombel']) {
-          $catatan[] = 'rombel sudah ada di semester ini';
+        $oldRombels = Rombel::where('sekolah_id', $sekolahId)
+          ->where('semester_id', $semesterLalu)
+          ->get();
+
+        if ($oldRombels->isEmpty()) {
+          $catatan[] = 'rombel tidak ditemukan di semester asal';
         } else {
-          $oldRombels = Rombel::where('sekolah_id', $sekolahId)
-            ->where('semester_id', $semesterLalu)
+          $naikKelas = $selisih > 0;
+          $tingkatAkhirSumber = $naikKelas ? $this->tingkatAkhirSekolah($sekolahId) : null;
+          $namaTakBerubah = [];
+          $tersalinRombel = 0;
+          $sudahAdaRombel = 0;
+          $gandaRombel = 0;
+
+          $rombelTujuan = Rombel::where('sekolah_id', $sekolahId)
+            ->where('semester_id', $semesterSekarang)
             ->get();
 
-          if ($oldRombels->isEmpty()) {
-            $catatan[] = 'rombel tidak ditemukan di semester asal';
-          } else {
-            // Mode naik kelas: tingkat naik sesuai selisih tahun
-            // pelajaran sumber ke tujuan (di sini 0 atau 1)
-            $naikKelas = $selisih > 0;
-            $tingkatAkhirSumber = $naikKelas ? $this->tingkatAkhirSekolah($sekolahId) : null;
-            $namaTakBerubah = [];
-
-            foreach ($oldRombels as $rombel) {
-              if ($naikKelas && $tingkatAkhirSumber && (int) $rombel->tingkat + $selisih > $tingkatAkhirSumber) {
-                // Rombel tingkat akhir tidak disalin: siswanya lulus
-                $rombelLulus[] = $rombel->id;
-                continue;
-              }
-
-              $data = $rombel->toArray();
-              unset($data['id'], $data['created_at'], $data['updated_at'], $data['deleted_at']);
-              $data['sekolah_id']  = $sekolahId;
-              $data['semester_id'] = $semesterSekarang;
-
-              if ($naikKelas) {
-                $data['tingkat']     = (int) $rombel->tingkat + $selisih;
-                $data['nama_rombel'] = $this->namaNaikKelas($rombel->nama_rombel, (int) $rombel->tingkat, $selisih);
-                if ($data['nama_rombel'] === $rombel->nama_rombel) {
-                  $namaTakBerubah[] = $rombel->nama_rombel;
-                }
-              }
-
-              $baru = Rombel::create($data);
-              $petaRombel[$rombel->id] = $baru->id;
+          foreach ($oldRombels as $rombel) {
+            if ($naikKelas && $tingkatAkhirSumber && (int) $rombel->tingkat + $selisih > $tingkatAkhirSumber) {
+              $rombelLulus[] = $rombel->id;
+              continue;
             }
 
-            if (!empty($petaRombel)) {
-              $hasil[] = count($petaRombel) . ' rombel' . ($naikKelas ? ' (naik ' . $selisih . ' tingkat)' : '');
+            $tingkatBaru = $naikKelas ? (int) $rombel->tingkat + $selisih : (int) $rombel->tingkat;
+            $namaBaru = $naikKelas
+              ? $this->namaNaikKelas($rombel->nama_rombel, (int) $rombel->tingkat, $selisih)
+              : $rombel->nama_rombel;
+
+            $cocok = $rombelTujuan->filter(
+              fn($r) => (int) $r->tingkat === $tingkatBaru && $r->nama_rombel === $namaBaru
+            );
+            if ($cocok->count() === 1) {
+              $petaRombel[$rombel->id] = $cocok->first()->id;
+              $sudahAdaRombel++;
+              continue;
             }
-            if (!empty($rombelLulus)) {
-              $catatan[] = count($rombelLulus) . ' rombel tingkat akhir tidak disalin (siswa lulus)';
+            if ($cocok->count() > 1) {
+              $gandaRombel++;
+              continue;
             }
-            if ($naikKelas && !$tingkatAkhirSumber) {
-              $catatan[] = 'tingkat akhir jenjang ini tidak dikenal — semua rombel dinaikkan tanpa pengecualian kelas akhir';
+
+            $data = $rombel->toArray();
+            unset($data['id'], $data['created_at'], $data['updated_at'], $data['deleted_at']);
+            $data['sekolah_id']  = $sekolahId;
+            $data['semester_id'] = $semesterSekarang;
+            $data['tingkat']     = $tingkatBaru;
+            $data['nama_rombel'] = $namaBaru;
+            if ($naikKelas && $namaBaru === $rombel->nama_rombel) {
+              $namaTakBerubah[] = $rombel->nama_rombel;
             }
-            if (!empty($namaTakBerubah)) {
-              $catatan[] = 'nama rombel berikut tidak berubah otomatis (sesuaikan manual): ' . implode(', ', $namaTakBerubah);
-            }
+
+            $baru = Rombel::create($data);
+            $petaRombel[$rombel->id] = $baru->id;
+            $rombelTujuan->push($baru);
+            $tersalinRombel++;
+          }
+
+          if ($tersalinRombel) {
+            $hasil[] = $tersalinRombel . ' rombel' . ($naikKelas ? ' (naik ' . $selisih . ' tingkat)' : '');
+          }
+          if ($sudahAdaRombel) {
+            $catatan[] = $sudahAdaRombel . ' rombel sudah ada di semester ini (dilewati, tidak ditimpa)';
+          }
+          if ($gandaRombel) {
+            $catatan[] = $gandaRombel . ' rombel dilewati (nama dan tingkatnya ganda di semester ini — rapikan dulu)';
+          }
+          if (!empty($rombelLulus)) {
+            $catatan[] = count($rombelLulus) . ' rombel tingkat akhir tidak disalin (siswa lulus)';
+          }
+          if ($naikKelas && !$tingkatAkhirSumber) {
+            $catatan[] = 'tingkat akhir jenjang ini tidak dikenal — semua rombel dinaikkan tanpa pengecualian kelas akhir';
+          }
+          if (!empty($namaTakBerubah)) {
+            $catatan[] = 'nama rombel berikut tidak berubah otomatis (sesuaikan manual): ' . implode(', ', $namaTakBerubah);
           }
         }
       }
 
-      // ── Anggota rombel (yang registrasinya masih aktif) ────
-      if (in_array('anggota', $pilihan)) {
+      // Peta padanan lengkap (baru dibuat + yang sudah ada) dipakai
+      // anggota dan pilihan baru di bawah.
+      $petaPadanan = $this->petaRombelPadanan($sekolahId, $semesterLalu, $semesterSekarang, $selisih, $petaRombel);
 
-        if (empty($petaRombel)) {
-          $catatan[] = 'anggota tidak disalin karena rombel tidak tersalin';
+      // ── Anggota rombel (yang registrasinya masih aktif) ────
+      // Anggota disusulkan ke rombel padanan yang sudah ada di
+      // semester tujuan, jadi centang ini tetap berguna walau
+      // rombelnya tersalin pada putaran sebelumnya. Yang sudah
+      // menjadi anggota rombel padanannya dilewati; yang sudah
+      // berada di rombel lain TIDAK dipindahkan, hanya dilaporkan.
+      if (in_array('anggota', $pilihan)) {
+        $rombelAsal = Rombel::where('sekolah_id', $sekolahId)
+          ->where('semester_id', $semesterLalu)
+          ->pluck('id');
+
+        if ($rombelAsal->isEmpty()) {
+          $catatan[] = 'anggota tidak disalin karena rombel tidak ditemukan di semester asal';
         } else {
           $tersalin = 0;
-          $dilewati = 0;
+          $sudahAnggota = 0;
+          $diRombelLain = 0;
+          $tanpaPadanan = 0;
 
-          foreach ($petaRombel as $rombelLamaId => $rombelBaruId) {
-            // Yang disalin: anggota rombel sumber yang registrasinya
-            // di sekolah ini masih aktif — yang sudah keluar/lulus
-            // tidak dihidupkan lagi di semester baru
+          foreach ($rombelAsal as $rombelLamaId) {
             $anggotaAktif = RombelAnggota::where('rombel_id', $rombelLamaId)
               ->whereHas('siswa.registrasiTerbaru', fn($q) => $q->where('sekolah_id', $sekolahId)->where('status', 'aktif'))
               ->get();
 
+            $rombelBaruId = $petaPadanan[$rombelLamaId] ?? null;
+            if (!$rombelBaruId) {
+              $tanpaPadanan += $anggotaAktif->count();
+              continue;
+            }
+
             foreach ($anggotaAktif as $anggota) {
-              $sudahAktif = RombelAnggota::where('siswa_id', $anggota->siswa_id)
+              $sudahAda = RombelAnggota::where('siswa_id', $anggota->siswa_id)
                 ->where('semester_id', $semesterSekarang)
                 ->where('sekolah_id', $sekolahId)
-                ->exists();
+                ->first();
 
-              if ($sudahAktif) {
-                $dilewati++;
+              if ($sudahAda) {
+                if ((int) $sudahAda->rombel_id === (int) $rombelBaruId) {
+                  $sudahAnggota++;
+                } else {
+                  $diRombelLain++;
+                }
                 continue;
               }
 
@@ -366,8 +414,14 @@ class DataPeriodikController extends Controller
           if ($tersalin) {
             $hasil[] = $tersalin . ' anggota rombel';
           }
-          if ($dilewati) {
-            $catatan[] = $dilewati . ' anggota dilewati (sudah punya rombel di semester ini)';
+          if ($sudahAnggota) {
+            $catatan[] = $sudahAnggota . ' anggota dilewati (sudah menjadi anggota rombel padanannya)';
+          }
+          if ($diRombelLain) {
+            $catatan[] = $diRombelLain . ' anggota dilewati (sudah berada di rombel lain semester ini — tidak dipindahkan)';
+          }
+          if ($tanpaPadanan) {
+            $catatan[] = $tanpaPadanan . ' anggota dilewati (rombel padanannya tidak ada di semester ini — centang juga Rombel)';
           }
         }
       }
@@ -434,7 +488,6 @@ class DataPeriodikController extends Controller
       // kokurikuler menempel anggota rombel semester ini.
       $pilihanBaru = array_intersect($pilihan, ['pengampu', 'jadwal', 'ekskul_koku', 'pengaturan_kaldik']);
       if (!empty($pilihanBaru)) {
-        $petaPadanan = $this->petaRombelPadanan($sekolahId, $semesterLalu, $semesterSekarang, $selisih, $petaRombel);
         $petaPengampu = [];
 
         if (in_array('pengampu', $pilihan)) {
