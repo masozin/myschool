@@ -164,6 +164,14 @@
           width: '100%',
           dropdownParent: modal ? window.jQuery(modal) : window.jQuery(document.body)
         });
+        // Wadah Select2 membawa kelas "select2" polos.
+        // Skrip halaman yang menginisialisasi $('.select2')
+        // sesudahnya akan ikut menangkap wadah ini dan
+        // menginisialisasi ulang wadahnya (tanpa opsi),
+        // sehingga daftar bank tampil kosong "No results
+        // found" dengan placeholder halaman. Lepas kelas
+        // polosnya; gaya tema memakai .select2-container.
+        window.jQuery(select).next('.select2-container').removeClass('select2');
       }
       window.sinkronPilihanBank(id);
     }

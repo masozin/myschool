@@ -197,7 +197,10 @@
     document.addEventListener('DOMContentLoaded', function() {
       const csrf = () => document.querySelector('meta[name="csrf-token"]').content;
 
-      $('.select2').select2({
+      // Hanya elemen select: wadah Select2 juga membawa
+      // kelas select2, menginisialisasi wadahnya membuat
+      // daftar pilihannya kosong.
+      $('select.select2').select2({
         placeholder: '-- pilih --'
       });
 

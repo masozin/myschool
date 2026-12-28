@@ -351,8 +351,11 @@
       }
 
       // --- Select2 untuk pilihan sekolah (Admin) ---
-      if (window.jQuery && $('.select2').length) {
-        $('.select2').select2({
+      // Hanya elemen select: wadah Select2 dropdown bank
+      // juga membawa kelas select2, menginisialisasi
+      // wadahnya membuat daftar banknya kosong.
+      if (window.jQuery && $('select.select2').length) {
+        $('select.select2').select2({
           placeholder: '-- pilih --'
         });
       }
