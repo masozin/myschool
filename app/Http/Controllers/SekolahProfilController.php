@@ -45,6 +45,10 @@ class SekolahProfilController extends Controller
       'kode_pos'         => 'nullable|string|max:10',
       'libur_mingguan'   => 'nullable|array',
       'libur_mingguan.*' => 'in:Senin,Selasa,Rabu,Kamis,Jumat,Sabtu,Minggu',
+      'bos_nama_bank'    => 'nullable|string|max:100',
+      'bos_no_rekening'  => 'nullable|string|max:30',
+      'bos_nama_pemilik' => 'nullable|string|max:255',
+      'bos_tarif_bifast' => 'nullable|integer|min:0|max:1000000',
     ]);
 
     if ($validator->fails()) {
@@ -77,6 +81,18 @@ class SekolahProfilController extends Controller
       $dataDetail['semester_id'] = $semesterId;
       $sekolah->sekolahDetail()->create($dataDetail);
     }
+
+    // Rekening BOS menetap di data sekolah (lintas
+    // semester), bukan di detail per semester. Tarif
+    // kosong kembali ke bawaan Rp2.500.
+    $sekolah->update([
+      'bos_nama_bank'    => trim((string) $request->bos_nama_bank) ?: null,
+      'bos_no_rekening'  => trim((string) $request->bos_no_rekening) ?: null,
+      'bos_nama_pemilik' => trim((string) $request->bos_nama_pemilik) ?: null,
+      'bos_tarif_bifast' => $request->filled('bos_tarif_bifast')
+        ? (int) $request->bos_tarif_bifast
+        : 2500,
+    ]);
 
     return response()->json(['message' => 'Data sekolah berhasil diperbarui.']);
   }

@@ -15,10 +15,18 @@ class Sekolah extends Model
 
   protected $table = 'tabel_sekolah';
 
-  protected $fillable = ['npsn', 'jenjang'];
+  protected $fillable = [
+    'npsn',
+    'jenjang',
+    'bos_nama_bank',
+    'bos_no_rekening',
+    'bos_nama_pemilik',
+    'bos_tarif_bifast',
+  ];
 
   protected $casts = [
     'npsn' => 'string',
+    'bos_tarif_bifast' => 'integer',
   ];
 
   public function rombel(): HasMany

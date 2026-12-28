@@ -6448,6 +6448,15 @@ class KelolaBosController extends Controller
       ],
       'bisa_tulis' => $this->bisaTulisAlias(),
       'bisa_status' => $this->bisaUbahStatus(),
+      // Rekening BOS sekolah aktif untuk biaya admin
+      // otomatis di formulir penerima: bank penerima
+      // yang berbeda dikenai tarif BI-FAST sekolah.
+      // Bank kosong berarti otomatisasi mati dan biaya
+      // admin tetap manual seperti sebelumnya.
+      'rekening_bos' => [
+        'nama_bank' => Sekolah::whereKey($sekolahId)->value('bos_nama_bank'),
+        'tarif_bifast' => (int) (Sekolah::whereKey($sekolahId)->value('bos_tarif_bifast') ?? 2500),
+      ],
       'penerima' => $penerima,
       'sumber_ptk' => $sumberPtk,
       'sumber_penerima' => $sumberPenerima,

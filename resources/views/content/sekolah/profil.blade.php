@@ -121,6 +121,67 @@
 
         <div class="fi-hr"></div>
 
+        {{-- Rekening BOS: dipakai biaya admin otomatis
+             penerima SPJ. Bila bank penerima berbeda
+             dari bank ini, biaya admin terisi tarif
+             BI-FAST sendiri; bank sama atau tunai nol.
+             Kosongkan nama bank bila belum mau memakai
+             otomatisasi itu. --}}
+        <div class="col-12">
+          <label class="form-label fw-medium">Rekening BOS</label>
+          <div class="small text-muted">Dipakai untuk biaya admin otomatis pada penerima SPJ:
+            penerima yang banknya berbeda dari bank BOS dikenai tarif BI-FAST,
+            yang banknya sama atau dibayar tunai tidak dikenai.</div>
+        </div>
+        <div class="col-12 col-md-6">
+          <div class="form-floating form-floating-outline">
+            <input type="text" id="bos_nama_bank" name="bos_nama_bank" class="form-control"
+              list="daftar-nama-bank" maxlength="100"
+              value="{{ old('bos_nama_bank', $sekolah->bos_nama_bank ?? '') }}" placeholder="Bank Sumsel Babel" />
+            <label for="bos_nama_bank">Nama Bank BOS</label>
+          </div>
+          <datalist id="daftar-nama-bank">
+            <option value="Bank Sumsel Babel"></option>
+            <option value="BRI"></option>
+            <option value="BNI"></option>
+            <option value="Bank Mandiri"></option>
+            <option value="BCA"></option>
+            <option value="BTN"></option>
+            <option value="BSI"></option>
+            <option value="Bank Muamalat"></option>
+            <option value="CIMB Niaga"></option>
+            <option value="Danamon"></option>
+            <option value="Permata"></option>
+            <option value="OCBC"></option>
+          </datalist>
+        </div>
+        <div class="col-12 col-md-6">
+          <div class="form-floating form-floating-outline">
+            <input type="text" id="bos_no_rekening" name="bos_no_rekening" class="form-control"
+              maxlength="30"
+              value="{{ old('bos_no_rekening', $sekolah->bos_no_rekening ?? '') }}" placeholder="Nomor rekening BOS" />
+            <label for="bos_no_rekening">Nomor Rekening BOS</label>
+          </div>
+        </div>
+        <div class="col-12 col-md-6">
+          <div class="form-floating form-floating-outline">
+            <input type="text" id="bos_nama_pemilik" name="bos_nama_pemilik" class="form-control"
+              maxlength="255"
+              value="{{ old('bos_nama_pemilik', $sekolah->bos_nama_pemilik ?? '') }}" placeholder="Nama pemilik rekening" />
+            <label for="bos_nama_pemilik">Nama Pemilik Rekening</label>
+          </div>
+        </div>
+        <div class="col-12 col-md-6">
+          <div class="form-floating form-floating-outline">
+            <input type="number" id="bos_tarif_bifast" name="bos_tarif_bifast" class="form-control text-end"
+              min="0" step="1"
+              value="{{ old('bos_tarif_bifast', $sekolah->bos_tarif_bifast ?? 2500) }}" placeholder="2500" />
+            <label for="bos_tarif_bifast">Tarif BI-FAST (Rp)</label>
+          </div>
+        </div>
+
+        <div class="fi-hr"></div>
+
         {{-- Libur Mingguan --}}
         <div class="col-12">
           <label class="form-label fw-medium">Hari Libur Mingguan</label>

@@ -295,6 +295,7 @@
               <input type="number" class="form-control text-end" id="form-admin" min="0" step="0.01" value="0" placeholder="Biaya Admin (Rp)">
               <label for="form-admin">Biaya Admin (Rp)</label>
             </div>
+            <div class="form-text" id="form-admin-info"></div>
           </div>
           <div class="col-12">
             <div class="d-flex justify-content-between border-top pt-2">
@@ -311,9 +312,24 @@
           </div>
           <div class="col-md-6">
             <div class="form-floating form-floating-outline">
-              <input type="text" class="form-control" id="form-bank" placeholder="Nama Bank">
+              <input type="text" class="form-control" id="form-bank" placeholder="Nama Bank"
+                list="daftar-nama-bank-penerima" maxlength="100">
               <label for="form-bank">Nama Bank</label>
             </div>
+            <datalist id="daftar-nama-bank-penerima">
+              <option value="Bank Sumsel Babel"></option>
+              <option value="BRI"></option>
+              <option value="BNI"></option>
+              <option value="Bank Mandiri"></option>
+              <option value="BCA"></option>
+              <option value="BTN"></option>
+              <option value="BSI"></option>
+              <option value="Bank Muamalat"></option>
+              <option value="CIMB Niaga"></option>
+              <option value="Danamon"></option>
+              <option value="Permata"></option>
+              <option value="OCBC"></option>
+            </datalist>
           </div>
         </div>
       </div>
@@ -571,6 +587,10 @@
     var pphPersenAktif = false;
     var ppnPersenAktif = false;
     var formBawaan = false;
+    // Biaya admin: true bila angka terakhir diketik
+    // manual (atau baris tersimpan yang dibuka) —
+    // otomatisasi BI-FAST tidak menimpanya lagi.
+    var adminManual = false;
 
     // Penanda modal Daftar Penerima dibuka dari ikon
     // tambah di formulir penerimaan: setelah induk
@@ -1265,6 +1285,75 @@
       $('form-diterima-tampil').textContent = fmtRp(diterima);
     }
 
+    // Samakan nama bank untuk perbandingan: huruf
+    // kecil, spasi berlebih dibuang, awalan PT dan
+    // kata Bank dibuang, lalu nama panjang yang umum
+    // dipetakan ke singkatannya. Jadi "Bank BRI",
+    // "bri", dan "Bank Rakyat Indonesia" terbaca sama,
+    // begitu pula "Bank Sumsel Babel" dan
+    // "BPD Sumsel Babel".
+    function samakanNamaBank(nama) {
+      var s = String(nama || '').toLowerCase()
+        .replace(/[^a-z0-9 ]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .replace(/^pt /, '')
+        .replace(/^bank /, '')
+        .replace(/^bpd /, '');
+      var peta = {
+        'rakyat indonesia': 'bri',
+        'negara indonesia': 'bni',
+        'central asia': 'bca',
+        'tabungan negara': 'btn',
+        'syariah indonesia': 'bsi',
+        'sumsel babel': 'sumselbabel',
+        'sumatera selatan dan bangka belitung': 'sumselbabel',
+        'sumsel dan babel': 'sumselbabel'
+      };
+      return peta[s] || s.replace(/ /g, '');
+    }
+
+    // Biaya admin otomatis BI-FAST: hanya untuk baris
+    // baru yang belum diubah manual. Rekening BOS
+    // belum diisi -> perilaku lama, angka tidak
+    // disentuh. Penerima tanpa bank atau tanpa nomor
+    // rekening (tunai) -> nol. Bank sama dengan bank
+    // BOS -> nol. Bank berbeda -> tarif sekolah.
+    function terapkanBiayaAdminOtomatis() {
+      var info = $('form-admin-info');
+      var bos = (data && data.rekening_bos) || {};
+      var bankBos = samakanNamaBank(bos.nama_bank);
+      if (!bankBos) {
+        if (info) info.textContent = '';
+        return;
+      }
+      var tarif = Number(bos.tarif_bifast);
+      if (!isFinite(tarif) || tarif < 0) tarif = 2500;
+      if (adminManual) {
+        if (info) {
+          info.textContent = 'Diisi manual — tidak diubah otomatis. ' +
+            'Bank BOS: ' + bos.nama_bank + ', tarif BI-FAST ' + fmtRp(tarif) + '.';
+        }
+        return;
+      }
+      var bankPenerima = samakanNamaBank($('form-bank').value);
+      var rekening = $('form-rekening').value.trim();
+      var nilai = 0;
+      var pesan;
+      if (!bankPenerima || !rekening) {
+        pesan = 'Tunai / tanpa rekening: biaya admin nol.';
+      } else if (bankPenerima === bankBos) {
+        pesan = 'Bank sama dengan bank BOS (' + bos.nama_bank + '): biaya admin nol.';
+      } else {
+        nilai = tarif;
+        pesan = 'Bank berbeda dari bank BOS (' + bos.nama_bank +
+          '): biaya admin BI-FAST ' + fmtRp(tarif) + ', bisa diubah manual.';
+      }
+      $('form-admin').value = nilai;
+      if (info) info.textContent = pesan;
+      hitungForm();
+    }
+
     // Segarkan tampilan formulir menurut jenis &
     // tautan sumbernya: penerima tertaut PTK / induk
     // ber-lencana asal dan pemilih jenisnya
@@ -1376,7 +1465,12 @@
       $('form-admin').value = Number(d.biaya_admin || 0);
       $('form-rekening').value = d.no_rekening || '';
       $('form-bank').value = d.nama_bank || '';
+      // Baris tersimpan tidak diubah otomatis: angka
+      // tersimpannya dianggap pilihan manual. Baris
+      // baru mengikuti bank penerima yang dipilih.
+      adminManual = !!formEditId;
       segarkanSubJenisForm();
+      terapkanBiayaAdminOtomatis();
       terapkanKolomPajak();
       hitungForm();
       bootstrap.Modal.getOrCreateInstance(formEl).show();
@@ -1706,6 +1800,7 @@
           formTautan.namaTertaut = m.nama || '';
           pasangJenisForm(m.jenis || indukJenis);
           segarkanSubJenisForm();
+          terapkanBiayaAdminOtomatis();
           var modalDaftar = bootstrap.Modal.getInstance(daftarEl);
           if (modalDaftar) modalDaftar.hide();
         }
@@ -1815,6 +1910,7 @@
       formTautan.namaTertaut = s.nama || '';
       pasangJenisForm(s.jenis);
       segarkanSubJenisForm();
+      terapkanBiayaAdminOtomatis();
       sembunyikanPanelNama();
     }
 
@@ -1992,6 +2088,17 @@
         .forEach(function(id) {
           $(id).addEventListener('input', hitungForm);
         });
+      // Mengetik biaya admin sendiri mematikan
+      // otomatisasi BI-FAST untuk formulir ini;
+      // mengubah bank / rekening penerima menghitung
+      // ulang selama belum diubah manual.
+      $('form-admin').addEventListener('input', function() {
+        adminManual = true;
+        terapkanBiayaAdminOtomatis();
+      });
+      ['form-bank', 'form-rekening'].forEach(function(id) {
+        $(id).addEventListener('input', terapkanBiayaAdminOtomatis);
+      });
       // Isian % PPh & PPN: mengetik persen mengisi
       // isian (Rp) pasangannya dari Jumlah dan
       // mengaktifkan mode persen bidang itu; mengetik
