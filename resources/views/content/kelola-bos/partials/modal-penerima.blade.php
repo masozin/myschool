@@ -283,6 +283,14 @@
                 step="0.01" placeholder="%" style="max-width: 84px;" title="Isi persen untuk menghitung PPh dari Jumlah">
               <span class="small text-muted">% dari Jumlah</span>
             </div>
+            <select class="form-select form-select-sm mt-1" id="form-pph-jenis"
+              title="Jenis PPh untuk Rekap Pajak">
+              <option value="">Jenis PPh belum dipilih</option>
+              <option value="21">PPh 21</option>
+              <option value="22">PPh 22</option>
+              <option value="23">PPh 23</option>
+              <option value="4">PPh 4(2)</option>
+            </select>
           </div>
           <div class="col-md-3" data-kolom-pajak="sspd">
             <div class="form-floating form-floating-outline">
@@ -1016,7 +1024,11 @@
     function rincianPajak(p) {
       var bagian = [];
       if (Number(p.ppn || 0) > 0) bagian.push('PPN ' + fmtAngka(p.ppn));
-      if (Number(p.pph || 0) > 0) bagian.push('PPh ' + fmtAngka(p.pph));
+      if (Number(p.pph || 0) > 0) {
+        var labelPph = p.pph_jenis === '4' ? 'PPh 4(2)' :
+          (p.pph_jenis ? 'PPh ' + p.pph_jenis : 'PPh');
+        bagian.push(labelPph + ' ' + fmtAngka(p.pph));
+      }
       if (Number(p.sspd || 0) > 0) bagian.push('SSPD ' + fmtAngka(p.sspd));
       return bagian.join(' &bull; ');
     }
@@ -1211,6 +1223,7 @@
         satuan: Math.max(0, Number(g.total || 0) - terpakai),
         ppn: Math.max(0, Number(pajakBku.ppn || 0) - alokasi.ppn),
         pph: Math.max(0, Number(pajakBku.pph || 0) - alokasi.pph),
+        pph_jenis: pajakBku.pph_jenis || null,
         sspd: Math.max(0, Number(pajakBku.sspd || 0) - alokasi.sspd),
         biaya_admin: 0,
         jenis: namaToko ? 'toko' : 'orang',
@@ -1444,6 +1457,7 @@
       $('form-satuan').value = Number(d.satuan || 0);
       $('form-ppn').value = Number(d.ppn || 0);
       $('form-pph').value = Number(d.pph || 0);
+      $('form-pph-jenis').value = d.pph_jenis || '';
       pphPersenAktif = false;
       segarkanPersen('form-pph', 'form-pph-persen');
       ppnPersenAktif = false;
@@ -1490,6 +1504,7 @@
         satuan: angka('form-satuan'),
         ppn_rp: angka('form-ppn'),
         pph_rp: angka('form-pph'),
+        pph_jenis: teks('form-pph-jenis') || null,
         sspd_rp: angka('form-sspd'),
         admin_rp: angka('form-admin'),
         jenis: jenisFormAktif(),

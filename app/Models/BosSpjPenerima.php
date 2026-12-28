@@ -18,6 +18,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * komponen (ppn_rp, pph_rp, sspd_rp, admin_rp — isian
  * bawaan dari pajak nota di BKU, dapat diubah manual);
  * diterima = jumlah − ppn − pph − sspd − biaya admin.
+ * Kolom pph_jenis menyimpan jenis PPh pilihan
+ * pengisi ('21', '22', '23', '4' untuk PPh 4(2);
+ * kosong = belum dipilih) agar pajak isian penerima
+ * yang tidak tercatat di BKU bisa dipisahkan per
+ * jenis di Rekap Pajak.
  * Kolom pph_persen lama tidak dipakai lagi (potongan
  * persen sebelum migrasi 2026_11_27_000005 yang mengisi
  * pph_rp dari persen itu).
@@ -55,6 +60,7 @@ class BosSpjPenerima extends Model
     'pph_persen',
     'ppn_rp',
     'pph_rp',
+    'pph_jenis',
     'sspd_rp',
     'admin_rp',
     'urutan',

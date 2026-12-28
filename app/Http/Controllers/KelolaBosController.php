@@ -2120,6 +2120,21 @@ class KelolaBosController extends Controller
         ->sum('bos_kas_umum.saldo');
 
       $pajak = max(0.0, $pajak - $pajakSiplah);
+
+      // Pajak yang ditambahkan sendiri di formulir
+      // penerima dan belum tercatat sebagai baris
+      // pajak BKU juga tanggungan sekolah, jadi ikut
+      // kartu ini. Yang ditambah hanya kelebihannya
+      // di atas pajak BKU non-SIPLah grup yang sama
+      // (lihat grupPajakBelanja), supaya pajak yang
+      // sudah tercatat di BKU tidak dihitung dua kali
+      // dan pajak SIPLah tetap tidak ikut.
+      $pajak += $this->kelebihanPajakPenerima(
+        $sekolahId,
+        null,
+        $awalTahun->format('Y-m-d H:i:s'),
+        $batas
+      );
     }
 
     return ['tahun' => $tahun, 'bulan' => $bulanSampai] + $this->ringkasDana($perJenis, $pajak);
@@ -4991,6 +5006,7 @@ class KelolaBosController extends Controller
       'jumlah' => $p->jumlah,
       'ppn' => $p->ppn,
       'pph' => $p->pph,
+      'pph_jenis' => $p->pph_jenis ?? null,
       'sspd' => $p->sspd,
       'biaya_admin' => $p->biaya_admin,
       'diterima' => $p->diterima,
@@ -5022,6 +5038,7 @@ class KelolaBosController extends Controller
       'satuan' => 'required|numeric|min:0',
       'ppn_rp' => 'nullable|numeric|min:0',
       'pph_rp' => 'nullable|numeric|min:0',
+      'pph_jenis' => 'nullable|in:21,22,23,4',
       'sspd_rp' => 'nullable|numeric|min:0',
       'admin_rp' => 'nullable|numeric|min:0',
       'jenis' => 'nullable|in:orang,toko',
@@ -5273,57 +5290,107 @@ class KelolaBosController extends Controller
     ];
   }
 
-  /**
-   * Rekap pajak per grup belanja satu tahap: pajak
-   * belanja terima (jenis pajak) yang notanya termasuk
-   * grup belanja, dipecah menurut tanda jenisnya di
-   * baris pajak ARKAS: SSPD, PPh 21, PPh 22, PPh 23,
-   * PPh 4(2), PPh tanpa tanda jenis (ditampilkan apa
-   * adanya sebagai 'PPh'), dan PPN. Prioritas SSPD,
-   * lalu PPN, lalu jenis PPh — satu baris pajak ARKAS
-   * umumnya satu pajak, jadi nominalnya masuk ke satu
-   * kolom saja dan totalnya sama dengan jumlah pajak
-   * sebelumnya. Kolom yang dikembalikan hanya jenis
-   * yang benar-benar ada datanya pada tahap ini agar
-   * tabel cetak tetap terbaca. Tanggal grup adalah
-   * tanggal transaksi anggotanya; grup bertanggal
-   * beragam ditampilkan sebagai rentang tanggal paling
-   * awal s.d. paling akhir. Baris terurut kronologis
-   * menurut tanggal paling awal grup. Hanya grup
-   * berpajak yang dikembalikan. Nota yang dipecah
-   * beberapa grup manual pajaknya dibagi sebanding
-   * belanja tiap grup dari nota itu pada tahap ini
-   * (lihat bagiPajakNota); grup gabungan beberapa nota
-   * menerima bagian dari tiap notanya lalu dijumlah,
-   * dan total tahapnya tetap sama.
-   */
-  private function rekapPajakSpj(int $sekolahId, array $anggaranIds, string $dari, string $sampai): array
+  /** Kolom pajak Rekap Pajak dalam keadaan kosong. */
+  private function kolomPajakKosong(): array
   {
-    $definisiKolom = [
-      'sspd' => 'SSPD',
-      'pph_21' => 'PPh 21',
-      'pph_22' => 'PPh 22',
-      'pph_23' => 'PPh 23',
-      'pph_4' => 'PPh 4(2)',
-      'pph' => 'PPh',
-      'ppn' => 'PPN',
+    return array_fill_keys(
+      ['sspd', 'pph_21', 'pph_22', 'pph_23', 'pph_4', 'pph', 'ppn'],
+      0.0
+    );
+  }
+
+  /**
+   * Pajak isian penerima per grup, dipetakan ke kolom
+   * Rekap Pajak: ppn_rp ke PPN, sspd_rp ke SSPD, dan
+   * pph_rp ke kolom jenisnya menurut pph_jenis
+   * ('21', '22', '23', '4' untuk PPh 4(2)); penerima
+   * lama tanpa jenis masuk kolom PPh apa adanya.
+   */
+  private function pajakPenerimaPerGrup(int $sekolahId, array $kunciList): array
+  {
+    if (!$kunciList) {
+      return [];
+    }
+    $adaJenis = \Illuminate\Support\Facades\Schema::hasColumn(
+      'bos_spj_penerima',
+      'pph_jenis'
+    );
+    $kolom = ['grup_kunci', 'ppn_rp', 'pph_rp', 'sspd_rp'];
+    if ($adaJenis) {
+      $kolom[] = 'pph_jenis';
+    }
+    $petaJenis = [
+      '21' => 'pph_21',
+      '22' => 'pph_22',
+      '23' => 'pph_23',
+      '4' => 'pph_4',
     ];
-    $pajakKosong = array_fill_keys(array_keys($definisiKolom), 0.0);
-    $kosong = [
-      'baris' => [],
-      // Tanpa data, kolom lama SSPD/PPh/PPN tetap tampil.
-      'kolom' => [
-        ['kunci' => 'sspd', 'label' => 'SSPD'],
-        ['kunci' => 'pph', 'label' => 'PPh'],
-        ['kunci' => 'ppn', 'label' => 'PPN'],
-      ],
-      'lebar_kolom_pajak' => 12,
-      'total' => ['pengeluaran' => 0.0, 'sspd' => 0.0, 'pph' => 0.0, 'ppn' => 0.0, 'pajak' => $pajakKosong],
-    ];
+    $hasil = [];
+    $baris = BosSpjPenerima::where('sekolah_id', $sekolahId)
+      ->whereIn('grup_kunci', $kunciList)
+      ->get($kolom);
+    foreach ($baris as $r) {
+      $hasil[$r->grup_kunci] ??= $this->kolomPajakKosong();
+      $hasil[$r->grup_kunci]['ppn'] += (float) ($r->ppn_rp ?? 0);
+      $hasil[$r->grup_kunci]['sspd'] += (float) ($r->sspd_rp ?? 0);
+      $kolomPph = $petaJenis[(string) ($r->pph_jenis ?? '')] ?? 'pph';
+      $hasil[$r->grup_kunci][$kolomPph] += (float) ($r->pph_rp ?? 0);
+    }
+
+    return $hasil;
+  }
+
+  /**
+   * Grup belanja beserta pajaknya untuk satu cakupan
+   * (anggaran tertentu, atau semua anggaran bila
+   * $anggaranIds null) dan rentang tanggal.
+   *
+   * Pajak grup berasal dari dua sumber yang tidak
+   * boleh dihitung dua kali:
+   * 1. Baris Pajak Belanja Terima BKU ARKAS yang
+   *    notanya termasuk grup ini, dipecah menurut
+   *    tanda jenisnya (SSPD, PPh 21/22/23/4(2), PPh
+   *    tanpa tanda, PPN; prioritas SSPD, lalu PPN,
+   *    lalu jenis PPh). Nota yang dipecah beberapa
+   *    grup manual pajaknya dibagi sebanding belanja
+   *    tiap grup dari nota itu (lihat bagiPajakNota).
+   * 2. Pajak yang ditambahkan sendiri di formulir
+   *    penerima MySchool (potongan tersimpan per
+   *    penerima), yang belum tentu tercatat di BKU.
+   *
+   * Aturan anti-dobelnya: isian penerima pada dasarnya
+   * adalah alokasi pajak yang sama, jadi yang
+   * ditambahkan hanya KELEBIHAN isian penerima di
+   * atas pajak BKU non-SIPLah, dihitung per keluarga
+   * pajak (SSPD sendiri, PPN sendiri, seluruh PPh
+   * satu keluarga) dan per kelompok grup yang
+   * berbagi nota yang sama. Kelompok berbagi nota
+   * penting untuk grup manual pecahan satu nota:
+   * bila seluruh pajak nota terlanjur tersimpan di
+   * satu grup pecahan, total kelompoknya tetap sama
+   * dengan pajak BKU sehingga tidak ada tambahan,
+   * dan tampilan per grup tetap mengikuti pembagian
+   * BKU. Kelebihan yang ada dibagikan ke grup dan
+   * kolom jenis tempat isian penerima melebihi BKU,
+   * sebanding kelebihannya, totalnya persis sebesar
+   * kelebihan itu. Grup yang seluruh notanya SIPLah
+   * tidak pernah ditambah dari isian penerima,
+   * karena pajaknya diselesaikan marketplace; pajak
+   * BKU dari nota SIPLah juga tidak dipakai menutup
+   * isian penerima grup campuran.
+   *
+   * Tiap grup membawa 'pajak' (hasil akhir),
+   * 'pajak_bku' (bagian BKU saja, untuk menghitung
+   * kelebihan), tanggal awal/akhir, pengeluaran, dan
+   * keterangan SIPLah.
+   */
+  private function grupPajakBelanja(int $sekolahId, ?array $anggaranIds, string $dari, string $sampai): array
+  {
+    $pajakKosong = $this->kolomPajakKosong();
     $dasar = fn() => BosKasUmum::query()
       ->where('sekolah_id', $sekolahId)
       ->where('soft_delete', false)
-      ->whereIn('id_anggaran_arkas', $anggaranIds)
+      ->when($anggaranIds !== null, fn($q) => $q->whereIn('id_anggaran_arkas', $anggaranIds))
       ->where('tanggal_transaksi', '>=', $dari)
       ->where('tanggal_transaksi', '<', $sampai);
     $belanja = $dasar()
@@ -5332,7 +5399,7 @@ class KelolaBosController extends Controller
       ->orderBy('id')
       ->get();
     if ($belanja->isEmpty()) {
-      return $kosong;
+      return [];
     }
     $petaManual = $this->petaGrupManual($sekolahId, $belanja->pluck('id')->all());
     $grup = [];
@@ -5344,7 +5411,7 @@ class KelolaBosController extends Controller
     // 'SIPLah (sebagian)' apa adanya.
     $grupNota = [];
     $grupTanpaNota = [];
-    // Bobot belanja per nota per grup pada tahap ini,
+    // Bobot belanja per nota per grup pada cakupan ini,
     // untuk membagi pajak nota yang dipecah grup manual.
     $bobotNotaGrup = [];
     foreach ($belanja as $b) {
@@ -5355,6 +5422,8 @@ class KelolaBosController extends Controller
         'tanggal_akhir' => null,
         'pengeluaran' => 0.0,
         'pajak' => $pajakKosong,
+        'pajak_bku' => $pajakKosong,
+        'pajak_bku_non_siplah' => $pajakKosong,
         'keterangan_siplah' => '',
       ];
       $grup[$kunci]['pengeluaran'] += (float) $b->saldo;
@@ -5396,7 +5465,15 @@ class KelolaBosController extends Controller
       }
       $grup[$kunci]['uraian'] = $nama ?? $namaMeta[$kunci] ?? $alias[$g['uraian']] ?? $g['uraian'];
     }
+    $notaSiplah = [];
     if ($notaKunci) {
+      $notaSiplah = BosKasNota::where('sekolah_id', $sekolahId)
+        ->where('soft_delete', false)
+        ->whereIn('id_arkas', array_keys($notaKunci))
+        ->where('is_beli_di_siplah', true)
+        ->pluck('id_arkas')
+        ->flip()
+        ->all();
       $pajak = $dasar()
         ->where('id_ref_bku', self::JENIS_PAJAK)
         ->whereIn('id_kas_nota', array_keys($notaKunci))
@@ -5425,19 +5502,14 @@ class KelolaBosController extends Controller
           foreach ($this->bagiPajakNota($total, $bobot) as $kunci => $bagian) {
             if (isset($grup[$kunci])) {
               $grup[$kunci]['pajak'][$kolom] += $bagian;
+              $grup[$kunci]['pajak_bku'][$kolom] += $bagian;
+              if (!isset($notaSiplah[$notaId])) {
+                $grup[$kunci]['pajak_bku_non_siplah'][$kolom] += $bagian;
+              }
             }
           }
         }
       }
-    }
-    if ($notaKunci) {
-      $notaSiplah = BosKasNota::where('sekolah_id', $sekolahId)
-        ->where('soft_delete', false)
-        ->whereIn('id_arkas', array_keys($notaKunci))
-        ->where('is_beli_di_siplah', true)
-        ->pluck('id_arkas')
-        ->flip()
-        ->all();
       foreach ($grup as $kunci => $g) {
         $notaIds = array_keys($grupNota[$kunci] ?? []);
         $jmlSiplah = count(array_filter($notaIds, fn($id) => isset($notaSiplah[$id])));
@@ -5447,6 +5519,164 @@ class KelolaBosController extends Controller
         $campuran = $jmlSiplah < count($notaIds) || !empty($grupTanpaNota[$kunci]);
         $grup[$kunci]['keterangan_siplah'] = $campuran ? 'SIPLah (sebagian)' : 'SIPLah';
       }
+    }
+
+    // Tambahkan kelebihan pajak isian penerima di atas
+    // pajak BKU non-SIPLah, per keluarga pajak dan per
+    // kelompok grup yang berbagi nota (aturan
+    // anti-dobel di keterangan method ini).
+    $pajakPenerima = $this->pajakPenerimaPerGrup($sekolahId, array_keys($grup));
+    if ($pajakPenerima) {
+      $siplahPenuh = [];
+      foreach ($grup as $kunci => $g) {
+        $notaIds = array_keys($grupNota[$kunci] ?? []);
+        $siplahPenuh[$kunci] = $notaIds !== []
+          && empty($grupTanpaNota[$kunci])
+          && count(array_filter($notaIds, fn($id) => isset($notaSiplah[$id]))) === count($notaIds);
+      }
+      $notaKeGrup = [];
+      foreach ($grupNota as $kunci => $notaSet) {
+        foreach (array_keys($notaSet) as $notaId) {
+          $notaKeGrup[$notaId][] = $kunci;
+        }
+      }
+      $keluarga = [
+        ['sspd'],
+        ['ppn'],
+        ['pph_21', 'pph_22', 'pph_23', 'pph_4', 'pph'],
+      ];
+      $terkunjungi = [];
+      foreach (array_keys($grup) as $kunciAwal) {
+        if (isset($terkunjungi[$kunciAwal])) {
+          continue;
+        }
+        // Kelompok grup yang terhubung lewat nota yang
+        // sama (pecahan satu nota, gabungan beberapa
+        // nota, dan sambungannya).
+        $komponen = [];
+        $tumpukan = [$kunciAwal];
+        $terkunjungi[$kunciAwal] = true;
+        while ($tumpukan) {
+          $kunci = array_pop($tumpukan);
+          $komponen[] = $kunci;
+          foreach (array_keys($grupNota[$kunci] ?? []) as $notaId) {
+            foreach ($notaKeGrup[$notaId] ?? [] as $kunciLain) {
+              if (!isset($terkunjungi[$kunciLain])) {
+                $terkunjungi[$kunciLain] = true;
+                $tumpukan[] = $kunciLain;
+              }
+            }
+          }
+        }
+        foreach ($keluarga as $kolomKeluarga) {
+          $totalBku = 0.0;
+          $totalPenerima = 0.0;
+          foreach ($komponen as $kunci) {
+            foreach ($kolomKeluarga as $kolom) {
+              $totalBku += $grup[$kunci]['pajak_bku_non_siplah'][$kolom];
+              if (!$siplahPenuh[$kunci]) {
+                $totalPenerima += $pajakPenerima[$kunci][$kolom] ?? 0.0;
+              }
+            }
+          }
+          $kelebihan = round($totalPenerima - $totalBku, 2);
+          if ($kelebihan <= 0) {
+            continue;
+          }
+          $bobotSel = [];
+          foreach ($komponen as $kunci) {
+            if ($siplahPenuh[$kunci]) {
+              continue;
+            }
+            foreach ($kolomKeluarga as $kolom) {
+              $selisih = ($pajakPenerima[$kunci][$kolom] ?? 0.0)
+                - $grup[$kunci]['pajak_bku_non_siplah'][$kolom];
+              if ($selisih > 0) {
+                $bobotSel[$kunci . "\x1F" . $kolom] = $selisih;
+              }
+            }
+          }
+          foreach ($this->bagiPajakNota($kelebihan, $bobotSel) as $kunciSel => $bagian) {
+            [$kunci, $kolom] = explode("\x1F", $kunciSel, 2);
+            $grup[$kunci]['pajak'][$kolom] += $bagian;
+          }
+        }
+      }
+    }
+
+    return $grup;
+  }
+
+  /**
+   * Kelebihan pajak isian penerima di atas pajak BKU
+   * pada satu cakupan, per kolom Rekap Pajak — yaitu
+   * pajak tanggungan sekolah yang belum tercatat
+   * sebagai baris pajak BKU. Dipakai Kartu Jumlah
+   * Pajak Belanja dan total pajak BPK agar ketiganya
+   * sama dengan Rekap Pajak.
+   */
+  private function kelebihanPajakPenerimaPerJenis(int $sekolahId, ?array $anggaranIds, string $dari, string $sampai): array
+  {
+    $kelebihan = $this->kolomPajakKosong();
+    foreach ($this->grupPajakBelanja($sekolahId, $anggaranIds, $dari, $sampai) as $g) {
+      foreach ($kelebihan as $kolom => $nilai) {
+        $selisih = $g['pajak'][$kolom] - $g['pajak_bku'][$kolom];
+        if ($selisih > 0) {
+          $kelebihan[$kolom] += $selisih;
+        }
+      }
+    }
+
+    return $kelebihan;
+  }
+
+  /** Total kelebihan pajak isian penerima, semua jenis. */
+  private function kelebihanPajakPenerima(int $sekolahId, ?array $anggaranIds, string $dari, string $sampai): float
+  {
+    return array_sum(
+      $this->kelebihanPajakPenerimaPerJenis($sekolahId, $anggaranIds, $dari, $sampai)
+    );
+  }
+
+  /**
+   * Rekap pajak per grup belanja satu tahap, dari
+   * grupPajakBelanja: pajak BKU ditambah kelebihan
+   * pajak isian penerima yang belum tercatat di BKU.
+   * Kolom yang dikembalikan hanya jenis yang
+   * benar-benar ada datanya pada tahap ini agar tabel
+   * cetak tetap terbaca. Tanggal grup adalah tanggal
+   * transaksi anggotanya; grup bertanggal beragam
+   * ditampilkan sebagai rentang. Baris terurut
+   * kronologis menurut tanggal paling awal grup.
+   * Hanya grup berpajak yang dikembalikan, termasuk
+   * grup yang pajaknya hanya dari isian penerima.
+   */
+  private function rekapPajakSpj(int $sekolahId, array $anggaranIds, string $dari, string $sampai): array
+  {
+    $definisiKolom = [
+      'sspd' => 'SSPD',
+      'pph_21' => 'PPh 21',
+      'pph_22' => 'PPh 22',
+      'pph_23' => 'PPh 23',
+      'pph_4' => 'PPh 4(2)',
+      'pph' => 'PPh',
+      'ppn' => 'PPN',
+    ];
+    $pajakKosong = $this->kolomPajakKosong();
+    $kosong = [
+      'baris' => [],
+      // Tanpa data, kolom lama SSPD/PPh/PPN tetap tampil.
+      'kolom' => [
+        ['kunci' => 'sspd', 'label' => 'SSPD'],
+        ['kunci' => 'pph', 'label' => 'PPh'],
+        ['kunci' => 'ppn', 'label' => 'PPN'],
+      ],
+      'lebar_kolom_pajak' => 12,
+      'total' => ['pengeluaran' => 0.0, 'sspd' => 0.0, 'pph' => 0.0, 'ppn' => 0.0, 'pajak' => $pajakKosong],
+    ];
+    $grup = $this->grupPajakBelanja($sekolahId, $anggaranIds, $dari, $sampai);
+    if (!$grup) {
+      return $kosong;
     }
     $baris = array_values(array_filter(
       $grup,
@@ -5465,7 +5695,7 @@ class KelolaBosController extends Controller
     });
     $total = ['pengeluaran' => 0.0, 'sspd' => 0.0, 'pph' => 0.0, 'ppn' => 0.0, 'pajak' => $pajakKosong];
     foreach ($baris as $i => $g) {
-      unset($baris[$i]['_urut']);
+      unset($baris[$i]['_urut'], $baris[$i]['pajak_bku'], $baris[$i]['pajak_bku_non_siplah']);
       $awal = $g['tanggal_awal'] ? \Carbon\Carbon::parse($g['tanggal_awal'])->format('d/m/Y') : '-';
       $baris[$i]['tanggal'] = $g['tanggal_akhir'] && $g['tanggal_akhir'] !== $g['tanggal_awal']
         ? $awal . ' s.d. ' . \Carbon\Carbon::parse($g['tanggal_akhir'])->format('d/m/Y')
@@ -5515,7 +5745,11 @@ class KelolaBosController extends Controller
 
   /**
    * Total pajak belanja terima satu tahap per jenis
-   * (untuk BPK) + total pajak belanja setor.
+   * (untuk BPK) + total pajak belanja setor. Pajak
+   * BKU ditambah kelebihan pajak isian penerima yang
+   * belum tercatat di BKU, sama dengan Rekap Pajak,
+   * agar pajak diterima dan disetor di BPK mencakup
+   * pajak yang dipotong sendiri sekolah.
    */
   private function pajakTotalSpj(int $sekolahId, array $anggaranIds, string $dari, string $sampai): array
   {
@@ -5537,6 +5771,16 @@ class KelolaBosController extends Controller
         $pph += (float) $p->saldo;
       }
     }
+    $kelebihan = $this->kelebihanPajakPenerimaPerJenis(
+      $sekolahId,
+      $anggaranIds,
+      $dari,
+      $sampai
+    );
+    $ppn += $kelebihan['ppn'];
+    $sspd += $kelebihan['sspd'];
+    $pph += $kelebihan['pph_21'] + $kelebihan['pph_22']
+      + $kelebihan['pph_23'] + $kelebihan['pph_4'] + $kelebihan['pph'];
 
     return [
       'ppn' => $ppn,
@@ -6361,7 +6605,7 @@ class KelolaBosController extends Controller
     // bagian pajaknya sendiri, sama dengan kolom Pajak
     // BKU dan Rekap Pajak. Grup gabungan beberapa nota
     // menerima bagian dari tiap notanya lalu dijumlah.
-    $pajakBku = ['ppn' => 0.0, 'pph' => 0.0, 'sspd' => 0.0];
+    $pajakBku = ['ppn' => 0.0, 'pph' => 0.0, 'pph_jenis' => null, 'sspd' => 0.0];
     $notaIds = collect($grup)->pluck('id_kas_nota')->filter()->unique()->values();
     if ($notaIds->isNotEmpty()) {
       $bobotPerNota = $this->bobotBelanjaPerNota($sekolahId, $notaIds->all());
@@ -6371,19 +6615,30 @@ class KelolaBosController extends Controller
         ->where('id_ref_bku', self::JENIS_PAJAK)
         ->whereIn('id_kas_nota', $notaIds)
         ->get();
+      $jenisPphBku = [];
       foreach ($barisPajak as $rp) {
-        if ($rp->is_ppn) {
-          $pajakPerNotaBidang[$rp->id_kas_nota]['ppn'] =
-            ($pajakPerNotaBidang[$rp->id_kas_nota]['ppn'] ?? 0.0) + (float) $rp->saldo;
+        // Satu baris pajak masuk satu bidang saja,
+        // prioritas sama dengan Rekap Pajak: SSPD,
+        // lalu PPN, lalu PPh (termasuk PPh tanpa
+        // tanda jenis).
+        $bidang = $rp->is_sspd ? 'sspd' : ($rp->is_ppn ? 'ppn' : 'pph');
+        $pajakPerNotaBidang[$rp->id_kas_nota][$bidang] =
+          ($pajakPerNotaBidang[$rp->id_kas_nota][$bidang] ?? 0.0) + (float) $rp->saldo;
+        if ($bidang === 'pph') {
+          $jenis = $rp->is_pph_21 ? '21'
+            : ($rp->is_pph_22 ? '22'
+            : ($rp->is_pph_23 ? '23'
+            : ($rp->is_pph_4 ? '4' : null)));
+          if ($jenis !== null) {
+            $jenisPphBku[$jenis] = true;
+          }
         }
-        if ($rp->is_pph_21 || $rp->is_pph_22 || $rp->is_pph_23 || $rp->is_pph_4) {
-          $pajakPerNotaBidang[$rp->id_kas_nota]['pph'] =
-            ($pajakPerNotaBidang[$rp->id_kas_nota]['pph'] ?? 0.0) + (float) $rp->saldo;
-        }
-        if ($rp->is_sspd) {
-          $pajakPerNotaBidang[$rp->id_kas_nota]['sspd'] =
-            ($pajakPerNotaBidang[$rp->id_kas_nota]['sspd'] ?? 0.0) + (float) $rp->saldo;
-        }
+      }
+      // Jenis PPh bawaan formulir hanya bila pajak
+      // BKU grup ini satu jenis; campuran atau tanpa
+      // tanda dibiarkan belum dipilih.
+      if (count($jenisPphBku) === 1) {
+        $pajakBku['pph_jenis'] = array_key_first($jenisPphBku);
       }
       foreach ($pajakPerNotaBidang as $notaId => $perBidang) {
         $bobot = $bobotPerNota[$notaId] ?? [];
@@ -8090,6 +8345,7 @@ class KelolaBosController extends Controller
       'satuan' => $validated['satuan'],
       'ppn_rp' => $validated['ppn_rp'] ?? 0,
       'pph_rp' => $validated['pph_rp'] ?? 0,
+      'pph_jenis' => $validated['pph_jenis'] ?? null,
       'sspd_rp' => $validated['sspd_rp'] ?? 0,
       'admin_rp' => $validated['admin_rp'] ?? 0,
       'urutan' => $this->urutanBerikutnya($sekolahId, $kunci),
@@ -8141,6 +8397,7 @@ class KelolaBosController extends Controller
       'satuan' => $validated['satuan'],
       'ppn_rp' => $validated['ppn_rp'] ?? 0,
       'pph_rp' => $validated['pph_rp'] ?? 0,
+      'pph_jenis' => $validated['pph_jenis'] ?? null,
       'sspd_rp' => $validated['sspd_rp'] ?? 0,
       'admin_rp' => $validated['admin_rp'] ?? 0,
     ]);

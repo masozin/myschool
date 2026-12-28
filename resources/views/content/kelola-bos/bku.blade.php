@@ -259,7 +259,7 @@
           <div class="card-body py-3 position-relative">
             <button type="button" class="btn btn-icon btn-sm text-warning position-absolute top-0 end-0 mt-1 me-1"
               data-bs-toggle="popover" data-bs-trigger="focus" data-bs-placement="left"
-              title="Jumlah Pajak Belanja" data-bs-content="Pajak belanja yang tercatat sejak Januari s.d. posisi ini, dikurangi pajak belanja SIPLah (diselesaikan marketplace). Pajak tidak memengaruhi dana.">
+              title="Jumlah Pajak Belanja" data-bs-content="Pajak belanja yang tercatat sejak Januari s.d. posisi ini, dikurangi pajak belanja SIPLah (diselesaikan marketplace), ditambah pajak isian penerima yang belum tercatat di BKU. Pajak tidak memengaruhi dana.">
               <i class="icon-base ri ri-information-line"></i>
             </button>
             <div class="d-flex align-items-center gap-2">
