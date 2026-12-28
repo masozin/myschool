@@ -93,6 +93,28 @@ Route::get('/dashboard', fn() => redirect()->route('home'));
 // tengah pekerjaan. Tanpa isi; kehadirannya yang penting.
 Route::get('/sesi-ping', fn() => response()->noContent())->name('sesi.ping');
 
+// Membuka alamat /logout dengan GET (klik tengah pada
+// tombol Logout lama, mengetik alamatnya, atau tautan
+// lama) TIDAK mengeluarkan pengguna: keluar tetap hanya
+// lewat POST + CSRF Fortify (rute 'logout'), supaya
+// tautan dari situs lain tidak bisa mengeluarkan orang.
+// GET ini hanya mengantar ke halaman yang masuk akal:
+// tamu ke login, orang tua murni ke pantauan anaknya,
+// pengguna login lain ke home.
+Route::get('/logout', function () {
+  $user = auth()->user();
+
+  if (!$user) {
+    return redirect()->route('login');
+  }
+
+  if ($user->orangTuaMurni()) {
+    return redirect()->route('pantau-anak.index');
+  }
+
+  return redirect()->route('home');
+})->name('logout.get');
+
 // Registrasi Sekolah via WhatsApp (halaman publik). Ini BUKAN
 // pendaftaran akun: fitur registration Fortify dimatikan, jadi
 // POST /register tidak ada dan tidak membuat akun apa pun.

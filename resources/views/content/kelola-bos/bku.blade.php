@@ -556,9 +556,15 @@
                      grup. Grup manual beralias dan berwarna khusus. --}}
                 <tr @if ($gm) class="table-primary" @endif>
                   <td>
-                    @if ($bisaTulisPenerima && empty($b->is_beli_di_siplah))
+                    @if ($bisaTulisPenerima)
+                      {{-- Nota SIPLah boleh dicentang untuk
+                           digabung sesama nota SIPLah (satu
+                           pembelian marketplace, satu VA);
+                           campuran dengan belanja biasa
+                           ditolak di tampilan dan server. --}}
                       <input class="form-check-input centang-baris" type="checkbox" value="{{ $b->id }}"
                         data-kunci="{{ $grupTampil['kunci'] }}"
+                        data-siplah="{{ !empty($b->is_beli_di_siplah) ? '1' : '0' }}"
                         data-anggota="{{ collect($grupTampil['anggota'])->pluck('id')->implode(',') }}"
                         @if ($gm) data-grup-manual="{{ $gm['id'] }}" @endif>
                     @endif
@@ -775,9 +781,11 @@
               @else
               <tr>
                 <td>
-                  @if ($bisaTulisPenerima && in_array((int) $b->id_ref_bku, [4, 15, 24, 35], true) && empty($b->is_beli_di_siplah))
+                  @if ($bisaTulisPenerima && in_array((int) $b->id_ref_bku, [4, 15, 24, 35], true))
                     <input class="form-check-input centang-baris" type="checkbox" value="{{ $b->id }}"
-                      data-kunci="{{ $kunciPerBaris[$b->id] ?? '' }}" data-anggota="{{ $b->id }}">
+                      data-kunci="{{ $kunciPerBaris[$b->id] ?? '' }}"
+                      data-siplah="{{ !empty($b->is_beli_di_siplah) ? '1' : '0' }}"
+                      data-anggota="{{ $b->id }}">
                   @endif
                 </td>
                 <td class="text-nowrap">{{ $b->tanggal_transaksi->format('d-m-Y') }}</td>

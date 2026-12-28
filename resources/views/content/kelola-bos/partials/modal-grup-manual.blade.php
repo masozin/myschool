@@ -30,7 +30,8 @@
       <div class="modal-body">
         <div class="alert alert-danger d-none" id="gabung-galat"></div>
         <p class="small text-muted">Seluruh baris dari setiap nota/grup yang tersentuh pilihan akan ikut digabung
-          menjadi satu grup SPJ. Penerima dari grup-grup asal ikut digabung.</p>
+          menjadi satu grup SPJ. Penerima dari grup-grup asal ikut digabung. Nota SIPLah hanya dapat digabung
+          sesama nota SIPLah menjadi satu grup dengan satu nomor VA dan satu toko penerima.</p>
         <p class="small" id="gabung-ringkasan"></p>
         <div class="mb-2">
           <div class="form-floating form-floating-outline">
@@ -376,6 +377,7 @@
         hasil.push({
           id: parseInt(cb.value, 10),
           kunci: cb.getAttribute('data-kunci') || '',
+          siplah: cb.getAttribute('data-siplah') === '1',
           anggota: anggota
         });
       });
@@ -397,8 +399,15 @@
       if (!info || !btnGabung || !btnPecah) return;
       var pilihan = pilihanSaatIni();
       var jmlGrup = kunciUnikPilihan(pilihan).length;
+      // Nota SIPLah hanya boleh digabung sesama nota
+      // SIPLah (satu pembelian marketplace, satu VA);
+      // campuran dengan belanja biasa ditolak server.
+      var campuranSiplah = pilihan.some(function(p) { return p.siplah; }) &&
+        pilihan.some(function(p) { return !p.siplah; });
       if (!pilihan.length) {
-        info.textContent = 'Centang baris belanja untuk menggabung atau memecah nota.';
+        info.textContent = 'Centang baris belanja untuk menggabung atau memecah nota. Nota SIPLah dapat digabung sesama nota SIPLah.';
+      } else if (campuranSiplah) {
+        info.textContent = 'Pilihan tercampur nota SIPLah dan belanja biasa — nota SIPLah hanya bisa digabung sesama nota SIPLah (satu VA). Lepas salah satu jenisnya.';
       } else if (jmlGrup < 2) {
         info.textContent = '1 grup dipilih (' + pilihan.length + ' baris tampilan) — baris-baris dalam satu ' +
           'nota sudah menjadi satu grup, jadi Gabung Nota perlu centang dari minimal 2 nota/grup berbeda. ' +
@@ -407,7 +416,7 @@
         info.textContent = jmlGrup + ' grup dipilih (' + pilihan.length +
           ' baris tampilan) — siap digabung menjadi satu grup.';
       }
-      btnGabung.disabled = jmlGrup < 2;
+      btnGabung.disabled = jmlGrup < 2 || campuranSiplah;
       btnPecah.disabled = jmlGrup !== 1;
     }
 

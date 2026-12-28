@@ -6432,7 +6432,7 @@ class KelolaBosController extends Controller
         'uraian' => $ringkas['uraian'],
         'tanggal' => $ringkas['tanggal'],
         'total' => $ringkas['total'],
-        'siplah' => (bool) ($nota?->is_beli_di_siplah ?? false),
+        'siplah' => $this->statusSiplahBaris($sekolahId, $grup)['semua_siplah'],
         'invoice_siplah' => $invoiceSiplah,
         'nomor_va' => $meta?->nomor_va,
         'status' => $meta?->status ?? 'belum',
@@ -6573,14 +6573,10 @@ class KelolaBosController extends Controller
     }
     ['sekolahId' => $sekolahId, 'kunci' => $kunci, 'grup' => $grupBaris] = $konteks;
 
-    $barisNota = collect($grupBaris)->first(fn($b) => !empty($b->id_kas_nota));
-    $nota = $barisNota
-      ? BosKasNota::where('id_arkas', $barisNota->id_kas_nota)
-        ->where('sekolah_id', $sekolahId)
-        ->where('soft_delete', false)
-        ->first()
-      : null;
-    if (!($nota?->is_beli_di_siplah)) {
+    // Grup SIPLah gabungan berisi beberapa nota SIPLah:
+    // keterangan berlaku untuk seluruh grup selama semua
+    // barisnya ber-nota SIPLah.
+    if (!$this->statusSiplahBaris($sekolahId, $grupBaris)['semua_siplah']) {
       return response()->json(['message' => 'Grup ini bukan belanja SIPLah.'], 422);
     }
 
@@ -6935,7 +6931,7 @@ class KelolaBosController extends Controller
       ->orderBy('id')
       ->get();
     $tokoTerpasang = $penerimaGrup->first(fn(BosSpjPenerima $p) => ($p->jenis ?? 'orang') === 'toko');
-    $siplahGrup = (bool) ($notaGrup?->is_beli_di_siplah ?? false);
+    $siplahGrup = $this->statusSiplahBaris($sekolahId, $grup)['semua_siplah'];
     $daftarToko = $siplahGrup
       ? Penerima::where('sekolah_id', $sekolahId)
         ->where('jenis', 'toko')
@@ -6959,7 +6955,7 @@ class KelolaBosController extends Controller
         'total' => array_sum(array_map(fn($r) => (float) $r->saldo, $grup)),
         'jumlah_baris' => count($grup),
         'baris_id' => $barisKonteks->id,
-        'siplah' => (bool) ($notaGrup?->is_beli_di_siplah ?? false),
+        'siplah' => $siplahGrup,
         'nama' => $metaGrup?->nama,
         'status' => $metaGrup?->status ?? 'belum',
         'nomor_va' => $metaGrup?->nomor_va,
@@ -7257,6 +7253,46 @@ class KelolaBosController extends Controller
   }
 
   /**
+   * Klasifikasi SIPLah sekumpulan baris belanja: baris
+   * ber-nota SIPLah, baris biasa (nota bukan SIPLah,
+   * nota tidak ditemukan, atau tanpa nota), dan apakah
+   * seluruhnya SIPLah. Satu pembelian SIPLah bisa pecah
+   * menjadi beberapa nota ARKAS (per rekening) dengan
+   * satu VA, jadi grup SIPLah gabungan adalah grup yang
+   * semua barisnya ber-nota SIPLah.
+   *
+   * @param array<int, BosKasUmum> $baris
+   * @return array{ada_siplah: bool, ada_biasa: bool, semua_siplah: bool}
+   */
+  private function statusSiplahBaris(int $sekolahId, array $baris): array
+  {
+    $notaIds = collect($baris)->pluck('id_kas_nota')->filter()->unique()->values();
+    $notaSiplah = $notaIds->isEmpty()
+      ? collect()
+      : BosKasNota::where('sekolah_id', $sekolahId)
+        ->where('soft_delete', false)
+        ->whereIn('id_arkas', $notaIds)
+        ->where('is_beli_di_siplah', true)
+        ->pluck('id_arkas')
+        ->flip();
+    $adaSiplah = false;
+    $adaBiasa = false;
+    foreach ($baris as $r) {
+      if (!empty($r->id_kas_nota) && $notaSiplah->has($r->id_kas_nota)) {
+        $adaSiplah = true;
+      } else {
+        $adaBiasa = true;
+      }
+    }
+
+    return [
+      'ada_siplah' => $adaSiplah,
+      'ada_biasa' => $adaBiasa,
+      'semua_siplah' => $adaSiplah && !$adaBiasa,
+    ];
+  }
+
+  /**
    * Gabung beberapa grup transaksi BKU menjadi satu grup
    * manual bernama alias. Seluruh anggota tiap grup yang
    * tersentuh pilihan ikut digabung (ekspansi grup utuh).
@@ -7265,6 +7301,15 @@ class KelolaBosController extends Controller
    * hanya bila semua asal selesai, nomor VA dipertahankan
    * hanya bila unik, kategori manual hanya bila semua
    * asal sama.
+   *
+   * Nota SIPLah boleh digabung dengan nota SIPLah lain
+   * (satu pembelian marketplace yang di ARKAS pecah per
+   * rekening, satu VA): hasilnya satu grup dengan satu
+   * VA, satu toko penerima, satu status. Nota SIPLah
+   * tidak boleh digabung dengan belanja biasa, dan
+   * gabungan ditolak bila nota-nota asal membawa nomor
+   * VA atau toko penerima yang berbeda — tidak ada yang
+   * ditimpa diam-diam.
    */
   public function grupManualGabung(Request $request)
   {
@@ -7311,17 +7356,46 @@ class KelolaBosController extends Controller
     }
     $semua = array_values($semua);
 
-    // Baris SIPLah tidak ikut digabung/dipecah:
-    // pengelompokannya mengikuti nota marketplace (status
-    // & VA diisi inline per nota). Dicek pada seluruh
-    // baris hasil ekspansi, bukan hanya yang terpilih.
-    $notaIds = collect($semua)->pluck('id_kas_nota')->filter()->unique()->values();
-    if ($notaIds->isNotEmpty()
-      && BosKasNota::where('sekolah_id', $sekolahId)
-        ->whereIn('id_arkas', $notaIds)
-        ->where('is_beli_di_siplah', true)
-        ->exists()) {
-      return response()->json(['message' => 'Baris SIPLah tidak bisa digabung/dipecah — pengelompokannya mengikuti nota marketplace.'], 422);
+    // Nota SIPLah hanya boleh digabung dengan nota
+    // SIPLah lain: satu pembelian marketplace yang di
+    // ARKAS pecah per rekening menjadi satu grup satu
+    // VA. Campuran SIPLah dan belanja biasa ditolak,
+    // karena pajak SIPLah diselesaikan marketplace dan
+    // keterangan VA/toko/statusnya akan campur. Dicek
+    // pada seluruh baris hasil ekspansi, bukan hanya
+    // yang terpilih.
+    $statusSiplah = $this->statusSiplahBaris($sekolahId, $semua);
+    if ($statusSiplah['ada_siplah'] && $statusSiplah['ada_biasa']) {
+      return response()->json(['message' => 'Nota SIPLah tidak bisa digabung dengan belanja biasa — gabungkan hanya sesama nota SIPLah (satu pembelian marketplace, satu VA), atau sesama belanja biasa.'], 422);
+    }
+    $grupSiplah = $statusSiplah['semua_siplah'];
+    if ($grupSiplah) {
+      // VA dan toko yang sudah terisi pada nota asal
+      // tidak boleh hilang atau tertimpa diam-diam:
+      // bila nota-nota asal membawa VA berbeda atau
+      // toko penerima berbeda, gabungan ditolak dan
+      // operator menyamakannya dulu lewat lencana
+      // SIPLah tiap nota.
+      $vaAsal = BosSpjGrup::where('sekolah_id', $sekolahId)
+        ->whereIn('grup_kunci', array_keys($grupSumber))
+        ->pluck('nomor_va')
+        ->map(fn($v) => trim((string) $v))
+        ->filter(fn($v) => $v !== '')
+        ->unique()
+        ->values();
+      if ($vaAsal->count() > 1) {
+        return response()->json(['message' => 'Nota-nota SIPLah ini membawa nomor VA berbeda (' . $vaAsal->implode(', ') . ') — samakan dulu nomor VA-nya lewat lencana SIPLah tiap nota, baru digabung.'], 422);
+      }
+      $tokoAsal = BosSpjPenerima::where('sekolah_id', $sekolahId)
+        ->whereIn('grup_kunci', array_keys($grupSumber))
+        ->where('jenis', 'toko')
+        ->get()
+        ->unique(fn(BosSpjPenerima $p) => $p->penerima_id
+          ? 'id:' . $p->penerima_id
+          : 'nama:' . mb_strtolower(trim((string) $p->nama)));
+      if ($tokoAsal->count() > 1) {
+        return response()->json(['message' => 'Nota-nota SIPLah ini membawa toko penerima berbeda (' . $tokoAsal->pluck('nama')->implode(', ') . ') — samakan dulu toko penerimanya lewat lencana SIPLah tiap nota, baru digabung.'], 422);
+      }
     }
 
     // Satu tahun anggaran + satu sumber dana: tanda tangan
@@ -7348,7 +7422,7 @@ class KelolaBosController extends Controller
 
     $nama = trim($validated['nama']);
 
-    $hasil = \Illuminate\Support\Facades\DB::transaction(function () use ($sekolahId, $nama, $grupSumber, $semua) {
+    $hasil = \Illuminate\Support\Facades\DB::transaction(function () use ($sekolahId, $nama, $grupSumber, $semua, $grupSiplah) {
       $gm = BosSpjGrupManual::create(['sekolah_id' => $sekolahId, 'nama' => $nama]);
       $kunciBaru = $gm->kunci();
 
@@ -7366,6 +7440,32 @@ class KelolaBosController extends Controller
           $p->grup_kunci = $kunciBaru;
           $p->urutan = ++$urutan;
           $p->save();
+        }
+      }
+
+      // Grup SIPLah gabungan hanya punya satu toko
+      // penerima: snapshot toko yang sama dari beberapa
+      // nota asal dilebur menjadi satu, nilainya total
+      // grup gabungan (snapshot SIPLah memang volume 1
+      // kali total grupnya), dan penanda selesainya
+      // hanya menyala bila semua snapshot asal selesai.
+      // Toko berbeda sudah ditolak sebelum transaksi.
+      if ($grupSiplah) {
+        $snapshotToko = BosSpjPenerima::where('sekolah_id', $sekolahId)
+          ->where('grup_kunci', $kunciBaru)
+          ->where('jenis', 'toko')
+          ->orderBy('urutan')
+          ->orderBy('id')
+          ->get();
+        if ($snapshotToko->isNotEmpty()) {
+          $tokoTetap = $snapshotToko->first();
+          $tokoTetap->volume = 1;
+          $tokoTetap->satuan = array_sum(array_map(fn($r) => (float) $r->saldo, $semua));
+          $tokoTetap->selesai = $snapshotToko->every(fn(BosSpjPenerima $p) => (bool) $p->selesai);
+          $tokoTetap->save();
+          foreach ($snapshotToko->slice(1) as $tokoLain) {
+            $tokoLain->delete();
+          }
         }
       }
 
@@ -7466,6 +7566,15 @@ class KelolaBosController extends Controller
    * Penerima & meta grup sumber diwariskan ke bagian
    * yang memuat baris pertama grup sumber (urut tanggal,
    * id).
+   *
+   * Grup SIPLah gabungan hanya boleh dipecah per nota
+   * utuh (kembali ke nota asalnya): satu nota SIPLah
+   * tidak boleh terbelah ke beberapa bagian, karena
+   * VA, toko, dan statusnya satu. Saat dipecah, VA,
+   * status, dan toko penerima diwariskan ke setiap
+   * bagian dengan nilai toko sebesar total bagiannya;
+   * penerima orang dan bukti lampiran mengikuti bagian
+   * pewaris seperti biasa.
    */
   public function grupManualPecah(Request $request)
   {
@@ -7497,10 +7606,28 @@ class KelolaBosController extends Controller
       return response()->json(['message' => 'Pembagian harus mencakup seluruh baris grup tepat satu kali.'], 422);
     }
 
+    $statusSiplah = $this->statusSiplahBaris($sekolahId, $sumber);
+    $grupSiplah = $statusSiplah['semua_siplah'];
+    if ($grupSiplah) {
+      // Satu nota SIPLah tidak boleh terbelah: tiap nota
+      // asal harus utuh dalam satu bagian.
+      $notaPerBaris = collect($sumber)->keyBy('id');
+      $bagianPerNota = [];
+      foreach ($validated['bagian'] as $indeks => $bg) {
+        foreach ($bg['baris_ids'] as $bid) {
+          $notaId = $notaPerBaris->get((int) $bid)?->id_kas_nota;
+          if ($notaId !== null && isset($bagianPerNota[$notaId]) && $bagianPerNota[$notaId] !== $indeks) {
+            return response()->json(['message' => 'Grup SIPLah hanya bisa dipecah per nota utuh — baris-baris satu nota SIPLah harus tetap dalam satu bagian, karena nomor VA, toko, dan statusnya satu.'], 422);
+          }
+          $bagianPerNota[$notaId] = $indeks;
+        }
+      }
+    }
+
     $idPertama = (int) $sumber[0]->id;
     $bagian = $validated['bagian'];
 
-    $jumlahBagian = \Illuminate\Support\Facades\DB::transaction(function () use ($sekolahId, $kunciSumber, $sumber, $bagian, $idPertama) {
+    $jumlahBagian = \Illuminate\Support\Facades\DB::transaction(function () use ($sekolahId, $kunciSumber, $sumber, $bagian, $idPertama, $grupSiplah) {
       // Lepas keanggotaan lama dulu (bila sumbernya grup
       // manual) agar insert bagian tidak melanggar unik
       // bos_kas_umum_id.
@@ -7509,6 +7636,8 @@ class KelolaBosController extends Controller
         ->delete();
 
       $kunciPewaris = null;
+      $kunciBagian = []; // kunci bagian => total belanja bagian itu
+      $saldoPerBaris = collect($sumber)->mapWithKeys(fn($r) => [(int) $r->id => (float) $r->saldo]);
       $sekarang = now();
       foreach ($bagian as $bg) {
         $gm = BosSpjGrupManual::create([
@@ -7527,15 +7656,66 @@ class KelolaBosController extends Controller
           ];
         }
         BosSpjGrupAnggota::insert($anggotaBaru);
+        $kunciBagian[$gm->kunci()] = array_sum(array_map(fn($bid) => $saldoPerBaris->get($bid, 0.0), $idsBagian));
         if (in_array($idPertama, $idsBagian, true)) {
           $kunciPewaris = $gm->kunci();
         }
       }
 
-      // Warisan penerima & meta sumber → bagian pewaris
-      // (kunci pewaris selalu kunci manual baru, tidak
-      // pernah sama dengan kunci sumber).
-      if ($kunciPewaris && $kunciPewaris !== $kunciSumber) {
+      if ($grupSiplah && $kunciPewaris) {
+        // Keterangan SIPLah sumber (VA, status, toko)
+        // diwariskan ke SETIAP bagian, bukan hanya
+        // pewaris, agar tidak ada bagian yang kehilangan
+        // VA/tokonya. Nilai snapshot toko tiap bagian
+        // sebesar total bagian itu. Penerima orang dan
+        // bukti lampiran tetap mengikuti bagian pewaris.
+        $metaSumber = BosSpjGrup::where('sekolah_id', $sekolahId)
+          ->where('grup_kunci', $kunciSumber)
+          ->first();
+        $tokoSumber = BosSpjPenerima::where('sekolah_id', $sekolahId)
+          ->where('grup_kunci', $kunciSumber)
+          ->where('jenis', 'toko')
+          ->orderBy('urutan')
+          ->orderBy('id')
+          ->first();
+        foreach ($kunciBagian as $kunciBag => $totalBag) {
+          if ($metaSumber) {
+            BosSpjGrup::updateOrCreate(
+              ['sekolah_id' => $sekolahId, 'grup_kunci' => $kunciBag],
+              [
+                'status' => $metaSumber->status,
+                'nomor_va' => $metaSumber->nomor_va,
+                'kategori' => $metaSumber->kategori,
+                'nama' => $kunciBag === $kunciPewaris ? $metaSumber->nama : null,
+              ]
+            );
+          }
+          if ($tokoSumber) {
+            $salinanToko = $tokoSumber->replicate();
+            $salinanToko->grup_kunci = $kunciBag;
+            $salinanToko->volume = 1;
+            $salinanToko->satuan = $totalBag;
+            $salinanToko->urutan = $this->urutanBerikutnya($sekolahId, $kunciBag);
+            $salinanToko->save();
+          }
+        }
+        BosSpjPenerima::where('sekolah_id', $sekolahId)
+          ->where('grup_kunci', $kunciSumber)
+          ->where('jenis', '!=', 'toko')
+          ->update(['grup_kunci' => $kunciPewaris]);
+        BosSpjPenerima::where('sekolah_id', $sekolahId)
+          ->where('grup_kunci', $kunciSumber)
+          ->delete();
+        BosSpjGrup::where('sekolah_id', $sekolahId)
+          ->where('grup_kunci', $kunciSumber)
+          ->delete();
+        BosSpjBukti::where('sekolah_id', $sekolahId)
+          ->where('grup_kunci', $kunciSumber)
+          ->update(['grup_kunci' => $kunciPewaris]);
+      } elseif ($kunciPewaris && $kunciPewaris !== $kunciSumber) {
+        // Warisan penerima & meta sumber → bagian pewaris
+        // (kunci pewaris selalu kunci manual baru, tidak
+        // pernah sama dengan kunci sumber).
         BosSpjPenerima::where('sekolah_id', $sekolahId)
           ->where('grup_kunci', $kunciSumber)
           ->update(['grup_kunci' => $kunciPewaris]);
@@ -7570,6 +7750,10 @@ class KelolaBosController extends Controller
    * pengelompokan bawaan ARKAS. Penerima & meta grup
    * manual dipindahkan ke grup bawaan baris pertamanya
    * (urut tanggal, id) agar pekerjaan SPJ tidak hilang.
+   * Khusus grup SIPLah gabungan, keterangan SIPLah
+   * (VA, status, toko) diwariskan ke setiap nota asal
+   * dengan nilai toko sebesar total nota itu; penerima
+   * orang dan bukti lampiran mengikuti nota pertama.
    */
   public function grupManualBatal(Request $request)
   {
@@ -7588,8 +7772,17 @@ class KelolaBosController extends Controller
     }
     $grupManualId = (int) substr($kunci, 7);
     $target = $this->kunciGrupKwitansi($anggota[0]);
+    $grupSiplah = $this->statusSiplahBaris($sekolahId, $anggota)['semua_siplah'];
+    // Total belanja per grup bawaan asal (per nota),
+    // untuk nilai snapshot toko tiap nota saat grup
+    // SIPLah gabungan dibubarkan.
+    $totalPerTarget = [];
+    foreach ($anggota as $r) {
+      $kunciAsal = $this->kunciGrupKwitansi($r);
+      $totalPerTarget[$kunciAsal] = ($totalPerTarget[$kunciAsal] ?? 0.0) + (float) $r->saldo;
+    }
 
-    \Illuminate\Support\Facades\DB::transaction(function () use ($sekolahId, $kunci, $target, $grupManualId) {
+    \Illuminate\Support\Facades\DB::transaction(function () use ($sekolahId, $kunci, $target, $grupManualId, $grupSiplah, $totalPerTarget) {
       // Penerima pindah ke grup target; urutannya
       // melanjutkan urutan yang sudah ada di target.
       $urutan = (int) BosSpjPenerima::where('sekolah_id', $sekolahId)
@@ -7601,6 +7794,9 @@ class KelolaBosController extends Controller
         ->orderBy('id')
         ->get();
       foreach ($penerima as $p) {
+        if ($grupSiplah && ($p->jenis ?? 'orang') === 'toko') {
+          continue; // snapshot toko diwariskan per nota di bawah
+        }
         $p->grup_kunci = $target;
         $p->urutan = ++$urutan;
         $p->save();
@@ -7611,7 +7807,40 @@ class KelolaBosController extends Controller
       $metaManual = BosSpjGrup::where('sekolah_id', $sekolahId)
         ->where('grup_kunci', $kunci)
         ->first();
-      if ($metaManual) {
+      if ($grupSiplah) {
+        // Keterangan SIPLah (VA, status, toko) kembali
+        // ke setiap nota asal agar tidak ada nota yang
+        // kehilangan VA/tokonya; meta nota yang sudah
+        // ada tidak ditimpa.
+        $tokoManual = $penerima->first(fn(BosSpjPenerima $p) => ($p->jenis ?? 'orang') === 'toko');
+        foreach ($totalPerTarget as $kunciTarget => $totalTarget) {
+          if ($metaManual && !BosSpjGrup::where('sekolah_id', $sekolahId)
+            ->where('grup_kunci', $kunciTarget)->exists()) {
+            BosSpjGrup::create([
+              'sekolah_id' => $sekolahId,
+              'grup_kunci' => $kunciTarget,
+              'status' => $metaManual->status,
+              'nomor_va' => $metaManual->nomor_va,
+              'kategori' => $metaManual->kategori,
+              'nama' => $kunciTarget === $target ? $metaManual->nama : null,
+            ]);
+          }
+          $tokoTargetAda = BosSpjPenerima::where('sekolah_id', $sekolahId)
+            ->where('grup_kunci', $kunciTarget)
+            ->where('jenis', 'toko')
+            ->exists();
+          if ($tokoManual && !$tokoTargetAda) {
+            $salinanToko = $tokoManual->replicate();
+            $salinanToko->grup_kunci = $kunciTarget;
+            $salinanToko->volume = 1;
+            $salinanToko->satuan = $totalTarget;
+            $salinanToko->urutan = $this->urutanBerikutnya($sekolahId, $kunciTarget);
+            $salinanToko->save();
+          }
+        }
+        $tokoManual?->delete();
+        $metaManual?->delete();
+      } elseif ($metaManual) {
         $metaTargetAda = BosSpjGrup::where('sekolah_id', $sekolahId)
           ->where('grup_kunci', $target)
           ->exists();

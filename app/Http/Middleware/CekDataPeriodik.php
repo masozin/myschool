@@ -18,7 +18,7 @@ class CekDataPeriodik
 
     if ($user && $user->ptk) {
 
-      if ($request->routeIs('periodic.copy-form', 'periodic.copy', 'sekolah.belum-aktif', 'logout')) {
+      if ($request->routeIs('periodic.copy-form', 'periodic.copy', 'sekolah.belum-aktif', 'logout', 'logout.get')) {
         return $next($request);
       }
 

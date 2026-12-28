@@ -93,16 +93,15 @@
             @if (Auth::check())
               <li>
                 <div class="d-grid px-4 pt-2 pb-1">
-                  <a class="btn btn-danger d-flex" href="{{ route('logout') }}"
-                    onclick="event.preventDefault(); document.getElementById('logout-form').submit();">
-                    <small class=" align-middle">Logout</small>
-                    <i class="icon-base ri ri-logout-box-r-line ms-2 icon-16px"></i>
-                  </a>
+                  <form method="POST" class="d-grid" action="{{ route('logout') }}">
+                    @csrf
+                    <button type="submit" class="btn btn-danger d-flex">
+                      <small class=" align-middle">Logout</small>
+                      <i class="icon-base ri ri-logout-box-r-line ms-2 icon-16px"></i>
+                    </button>
+                  </form>
                 </div>
               </li>
-              <form method="POST" id="logout-form" action="{{ route('logout') }}">
-                @csrf
-              </form>
             @endif
           </ul>
         </li>
