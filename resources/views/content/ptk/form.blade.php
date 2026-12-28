@@ -238,10 +238,13 @@
             </div>
           </div>
           <div class="col-12 col-md-6">
-            <div class="form-floating form-floating-outline mb-4">
-              <input type="text" class="form-control" id="nama_bank" name="nama_bank"
-                placeholder="Nama Bank" maxlength="100" value="{{ $ptk->nama_bank ?? '' }}" />
-              <label for="nama_bank">Nama Bank (SPJ)</label>
+            <div class="mb-4">
+              @include('_partials.pilihan-bank', [
+                'id' => 'nama_bank',
+                'nama' => 'nama_bank',
+                'label' => 'Nama Bank (SPJ)',
+                'nilai' => $ptk->nama_bank ?? '',
+              ])
             </div>
           </div>
         </div>

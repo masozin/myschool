@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Sekolah;
+use App\Support\DaftarBank;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\Test;
@@ -59,5 +60,19 @@ class RekeningBosTest extends TestCase
     $this->assertSame('1234567890', $segar->bos_no_rekening);
     $this->assertSame('SDN 01 Toto Rejo', $segar->bos_nama_pemilik);
     $this->assertSame(3000, (int) $segar->bos_tarif_bifast);
+  }
+
+  #[Test]
+  public function daftar_bank_dropdown_lengkap_dan_tidak_dobel(): void
+  {
+    $semua = DaftarBank::semua();
+    $this->assertSame($semua, array_values(array_unique($semua)));
+    foreach (['Bank Sumsel Babel', 'BRI', 'BNI', 'Bank Mandiri', 'BCA', 'BTN', 'BSI'] as $bank) {
+      $this->assertContains($bank, $semua);
+    }
+    $this->assertCount(27, DaftarBank::kelompok()['Bank Pembangunan Daerah']);
+    foreach ($semua as $bank) {
+      $this->assertLessThanOrEqual(100, strlen($bank), $bank);
+    }
   }
 }

@@ -3,11 +3,11 @@
 @section('title', 'Profil Pengguna')
 
 @section('vendor-style')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/notyf/notyf.scss', 'resources/assets/vendor/libs/flatpickr/flatpickr.scss'])
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss', 'resources/assets/vendor/libs/notyf/notyf.scss', 'resources/assets/vendor/libs/flatpickr/flatpickr.scss', 'resources/assets/vendor/libs/select2/select2.scss'])
 @endsection
 
 @section('vendor-script')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/notyf/notyf.js', 'resources/assets/vendor/libs/flatpickr/flatpickr.js'])
+  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js', 'resources/assets/vendor/libs/notyf/notyf.js', 'resources/assets/vendor/libs/flatpickr/flatpickr.js', 'resources/assets/vendor/libs/select2/select2.js'])
 @endsection
 
 @section('content')
@@ -356,11 +356,12 @@
                       </div>
                     </div>
                     <div class="col-md-6 mb-4">
-                      <div class="form-floating form-floating-outline">
-                        <input class="form-control" type="text" id="nama_bank" name="nama_bank"
-                          value="{{ old('nama_bank', $user->Ptk->nama_bank) }}" />
-                        <label for="nama_bank">Nama Bank</label>
-                      </div>
+                      @include('_partials.pilihan-bank', [
+                        'id' => 'nama_bank',
+                        'nama' => 'nama_bank',
+                        'label' => 'Nama Bank',
+                        'nilai' => old('nama_bank', $user->Ptk->nama_bank),
+                      ])
                     </div>
 
                     <div class="col-md-12 mt-3 mb-4">

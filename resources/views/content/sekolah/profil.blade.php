@@ -134,26 +134,12 @@
             yang banknya sama atau dibayar tunai tidak dikenai.</div>
         </div>
         <div class="col-12 col-md-6">
-          <div class="form-floating form-floating-outline">
-            <input type="text" id="bos_nama_bank" name="bos_nama_bank" class="form-control"
-              list="daftar-nama-bank" maxlength="100"
-              value="{{ old('bos_nama_bank', $sekolah->bos_nama_bank ?? '') }}" placeholder="Bank Sumsel Babel" />
-            <label for="bos_nama_bank">Nama Bank BOS</label>
-          </div>
-          <datalist id="daftar-nama-bank">
-            <option value="Bank Sumsel Babel"></option>
-            <option value="BRI"></option>
-            <option value="BNI"></option>
-            <option value="Bank Mandiri"></option>
-            <option value="BCA"></option>
-            <option value="BTN"></option>
-            <option value="BSI"></option>
-            <option value="Bank Muamalat"></option>
-            <option value="CIMB Niaga"></option>
-            <option value="Danamon"></option>
-            <option value="Permata"></option>
-            <option value="OCBC"></option>
-          </datalist>
+          @include('_partials.pilihan-bank', [
+            'id' => 'bos_nama_bank',
+            'nama' => 'bos_nama_bank',
+            'label' => 'Nama Bank BOS',
+            'nilai' => old('bos_nama_bank', $sekolah->bos_nama_bank ?? ''),
+          ])
         </div>
         <div class="col-12 col-md-6">
           <div class="form-floating form-floating-outline">

@@ -311,25 +311,11 @@
             </div>
           </div>
           <div class="col-md-6">
-            <div class="form-floating form-floating-outline">
-              <input type="text" class="form-control" id="form-bank" placeholder="Nama Bank"
-                list="daftar-nama-bank-penerima" maxlength="100">
-              <label for="form-bank">Nama Bank</label>
-            </div>
-            <datalist id="daftar-nama-bank-penerima">
-              <option value="Bank Sumsel Babel"></option>
-              <option value="BRI"></option>
-              <option value="BNI"></option>
-              <option value="Bank Mandiri"></option>
-              <option value="BCA"></option>
-              <option value="BTN"></option>
-              <option value="BSI"></option>
-              <option value="Bank Muamalat"></option>
-              <option value="CIMB Niaga"></option>
-              <option value="Danamon"></option>
-              <option value="Permata"></option>
-              <option value="OCBC"></option>
-            </datalist>
+            @include('_partials.pilihan-bank', [
+              'id' => 'form-bank',
+              'label' => 'Nama Bank',
+              'nilai' => '',
+            ])
           </div>
         </div>
       </div>
@@ -512,10 +498,11 @@
                   </div>
                 </div>
                 <div class="col-md-3">
-                  <div class="form-floating form-floating-outline">
-                    <input type="text" class="form-control" id="induk-bank" autocomplete="off" placeholder="Nama Bank">
-                    <label for="induk-bank">Nama Bank</label>
-                  </div>
+                  @include('_partials.pilihan-bank', [
+                    'id' => 'induk-bank',
+                    'label' => 'Nama Bank',
+                    'nilai' => '',
+                  ])
                 </div>
               </div>
               <div class="d-flex justify-content-end gap-2 mt-3">
@@ -1465,6 +1452,7 @@
       $('form-admin').value = Number(d.biaya_admin || 0);
       $('form-rekening').value = d.no_rekening || '';
       $('form-bank').value = d.nama_bank || '';
+      if (window.sinkronPilihanBank) sinkronPilihanBank('form-bank');
       // Baris tersimpan tidak diubah otomatis: angka
       // tersimpannya dianggap pilihan manual. Baris
       // baru mengikuti bank penerima yang dipilih.
@@ -1637,6 +1625,7 @@
       }
       $('induk-rekening').value = $('form-rekening').value.trim();
       $('induk-bank').value = $('form-bank').value.trim();
+      if (window.sinkronPilihanBank) sinkronPilihanBank('induk-bank');
       $('induk-nama').focus();
     }
 
@@ -1725,6 +1714,7 @@
       $('induk-alamat').value = d.alamat || '';
       $('induk-rekening').value = d.no_rekening || '';
       $('induk-bank').value = d.nama_bank || '';
+      if (window.sinkronPilihanBank) sinkronPilihanBank('induk-bank');
       $('induk-nama').classList.remove('is-invalid');
       $('induk-nama-galat').classList.add('d-none');
       $('induk-form-wrap').classList.remove('d-none');
@@ -1795,6 +1785,7 @@
           $('form-npwp').value = m.npwp || '';
           $('form-rekening').value = m.no_rekening || '';
           $('form-bank').value = m.nama_bank || '';
+          if (window.sinkronPilihanBank) sinkronPilihanBank('form-bank');
           formTautan.ptkId = '';
           formTautan.penerimaId = m.id ? String(m.id) : '';
           formTautan.namaTertaut = m.nama || '';
@@ -1905,6 +1896,7 @@
       $('form-npwp').value = s.npwp || '';
       $('form-rekening').value = s.no_rekening || '';
       $('form-bank').value = s.nama_bank || '';
+      if (window.sinkronPilihanBank) sinkronPilihanBank('form-bank');
       formTautan.ptkId = s.sumber === 'PTK' ? String(s.id) : '';
       formTautan.penerimaId = s.penerimaId ? String(s.penerimaId) : '';
       formTautan.namaTertaut = s.nama || '';
