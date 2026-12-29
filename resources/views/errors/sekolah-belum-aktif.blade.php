@@ -25,7 +25,7 @@
           class="img-fluid z-1" width="160" />
         <div>
           @auth
-            <form method="POST" action="{{ route('logout') }}">
+            <form method="POST" class="form-logout" action="{{ route('logout') }}">
               @csrf
               <button type="submit" class="btn btn-primary text-center my-10">Logout</button>
             </form>

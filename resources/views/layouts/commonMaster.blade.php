@@ -94,7 +94,10 @@
        dikecualikan dari gaya sembunyi menyeluruh ini --}}
   @if (!str_starts_with(request()->path(), 'skhu') && !str_starts_with(request()->path(), 'skl') && !str_starts_with(request()->path(), 'semester'))
     <style>
-      /* Sembunyikan tombol aksi utama jika semester terkunci */
+      /* Sembunyikan tombol aksi utama jika semester terkunci.
+         Formulir Logout dikecualikan (.form-logout): keluar
+         harus selalu bisa, termasuk mode lihat saja — sama
+         seperti CheckSemesterLock yang meloloskan rute logout. */
       .semester-locked .btn-tambah,
       .semester-locked .tambah-data,
       .semester-locked .btn-edit,
@@ -105,8 +108,8 @@
       .semester-locked .delete-data,
       .semester-locked .btn-simpan,
       .semester-locked .smt-lock,
-      .semester-locked form[method="post" i] button[type="submit"],
-      .semester-locked form[method="post" i] input[type="submit"] {
+      .semester-locked form[method="post" i]:not(.form-logout) button[type="submit"],
+      .semester-locked form[method="post" i]:not(.form-logout) input[type="submit"] {
         display: none !important;
       }
 

@@ -144,7 +144,7 @@
         @if (Auth::check())
           <li>
             <div class="d-grid px-4 pt-2 pb-1">
-              <form method="POST" class="d-grid" action="{{ route('logout') }}">
+              <form method="POST" class="d-grid form-logout" action="{{ route('logout') }}">
                 @csrf
                 <button type="submit" class="btn btn-danger d-flex">
                   <small class=" align-middle">Logout</small>

@@ -57,7 +57,7 @@ $customizerHidden = 'customizer-hide';
               another</button>
           </form>
 
-          <form method="POST" action="{{ route('logout') }}">
+          <form method="POST" class="form-logout" action="{{ route('logout') }}">
             @csrf
             <button type="submit" class="w-100 btn btn-danger">Log Out</button>
           </form>
