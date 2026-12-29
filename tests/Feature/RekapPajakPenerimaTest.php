@@ -65,15 +65,19 @@ class RekapPajakPenerimaTest extends TestCase
     ]);
   }
 
-  private function pajakBku(string $nota, float $saldo, array $tanda): void
-  {
+  private function pajakBku(
+    string $nota,
+    float $saldo,
+    array $tanda,
+    string $tanggal = '2026-02-10 00:00:00'
+  ): void {
     BosKasUmum::create([
       'sekolah_id' => $this->sekolah->id,
       'id_arkas' => 'P' . (++$this->urutArkas),
       'id_kas_nota' => $nota,
       'id_anggaran_arkas' => 'ANG1',
       'id_ref_bku' => 10,
-      'tanggal_transaksi' => '2026-02-10 00:00:00',
+      'tanggal_transaksi' => $tanggal,
       'uraian' => 'Pajak Belanja Terima',
       'saldo' => $saldo,
       'soft_delete' => false,
@@ -91,8 +95,10 @@ class RekapPajakPenerimaTest extends TestCase
     ] + $potongan);
   }
 
-  private function rekap(): array
-  {
+  private function rekap(
+    string $dari = '2026-01-01 00:00:00',
+    string $sampai = '2026-07-01 00:00:00'
+  ): array {
     $method = new ReflectionMethod(KelolaBosController::class, 'rekapPajakSpj');
     $method->setAccessible(true);
 
@@ -100,9 +106,45 @@ class RekapPajakPenerimaTest extends TestCase
       new KelolaBosController(),
       $this->sekolah->id,
       ['ANG1'],
-      '2026-01-01 00:00:00',
-      '2026-07-01 00:00:00'
+      $dari,
+      $sampai
     );
+  }
+
+  private function kelebihan(
+    string $dari = '2026-01-01 00:00:00',
+    string $sampai = '2026-07-01 00:00:00'
+  ): float {
+    $method = new ReflectionMethod(
+      KelolaBosController::class,
+      'kelebihanPajakPenerima'
+    );
+    $method->setAccessible(true);
+
+    return $method->invoke(
+      new KelolaBosController(),
+      $this->sekolah->id,
+      ['ANG1'],
+      $dari,
+      $sampai
+    );
+  }
+
+  private function grupManual(string $nama, BosKasUmum ...$baris): BosSpjGrupManual
+  {
+    $grup = BosSpjGrupManual::create([
+      'sekolah_id' => $this->sekolah->id,
+      'nama' => $nama,
+    ]);
+    foreach ($baris as $b) {
+      BosSpjGrupAnggota::create([
+        'grup_manual_id' => $grup->id,
+        'sekolah_id' => $this->sekolah->id,
+        'bos_kas_umum_id' => $b->id,
+      ]);
+    }
+
+    return $grup;
   }
 
   private function barisUraian(array $rekap, string $uraian): ?array
@@ -214,5 +256,91 @@ class RekapPajakPenerimaTest extends TestCase
     $this->assertSame(55000.0, $total['pajak']['pph_23']);
     $this->assertSame(30000.0, $total['pajak']['pph']);
     $this->assertSame(110000.0, $total['pajak']['ppn']);
+  }
+
+  #[Test]
+  public function grup_campuran_siplah_lama_tidak_dobel(): void
+  {
+    // Grup manual lama berisi nota SIPLah dan nota
+    // biasa. Isian penerima sama dengan total pajak
+    // BKU grup: bagian SIPLah tidak terhitung lagi
+    // sebagai kelebihan.
+    BosKasNota::create([
+      'sekolah_id' => $this->sekolah->id,
+      'id_arkas' => 'NS1',
+      'is_beli_di_siplah' => true,
+      'soft_delete' => false,
+    ]);
+    $siplah = $this->belanja('NS1', 'Belanja SIPLah Campur', 1100000);
+    $biasa = $this->belanja('NB1', 'Belanja Biasa Campur', 1000000);
+    $this->pajakBku('NS1', 110000, ['is_ppn' => true]);
+    $this->pajakBku('NB1', 100000, ['is_ppn' => true]);
+    $grup = $this->grupManual('Grup Campuran Lama', $siplah, $biasa);
+    $this->penerima('manual:' . $grup->id, ['ppn_rp' => 210000]);
+
+    $rekap = $this->rekap();
+    $baris = $this->barisUraian($rekap, 'Grup Campuran Lama');
+    $this->assertNotNull($baris);
+    $this->assertSame(210000.0, $baris['pajak']['ppn']);
+    $this->assertSame('SIPLah (sebagian)', $baris['keterangan_siplah']);
+    $this->assertSame(0.0, $this->kelebihan());
+  }
+
+  #[Test]
+  public function nota_pecah_dua_tahap_tidak_dobel(): void
+  {
+    // Satu nota dipecah grup manual tahap 1 dan
+    // tahap 2; pajak BKU bertanggal tahap 1, isian
+    // penerima terbagi dua grup. Tahap 2 tidak
+    // menampilkan lagi separuh pajak yang sudah
+    // tampil penuh di tahap 1.
+    $awal = $this->belanja('NT1', 'Honor Awal', 500000, '2026-02-10 00:00:00');
+    $akhir = $this->belanja('NT1', 'Honor Akhir', 500000, '2026-08-10 00:00:00');
+    $this->pajakBku('NT1', 100000, ['is_pph_21' => true], '2026-02-10 00:00:00');
+    $grupAwal = $this->grupManual('Honor Tahap Satu', $awal);
+    $grupAkhir = $this->grupManual('Honor Tahap Dua', $akhir);
+    $this->penerima('manual:' . $grupAwal->id, ['pph_rp' => 50000, 'pph_jenis' => '21']);
+    $this->penerima('manual:' . $grupAkhir->id, ['pph_rp' => 50000, 'pph_jenis' => '21']);
+
+    $tahap1 = $this->rekap('2026-01-01 00:00:00', '2026-07-01 00:00:00');
+    $baris1 = $this->barisUraian($tahap1, 'Honor Tahap Satu');
+    $this->assertSame(100000.0, $baris1['pajak']['pph_21']);
+    $this->assertSame(0.0, $this->kelebihan('2026-01-01 00:00:00', '2026-07-01 00:00:00'));
+
+    $tahap2 = $this->rekap('2026-07-01 00:00:00', '2027-01-01 00:00:00');
+    $this->assertNull($this->barisUraian($tahap2, 'Honor Tahap Dua'));
+    $this->assertSame(0.0, $this->kelebihan('2026-07-01 00:00:00', '2027-01-01 00:00:00'));
+  }
+
+  #[Test]
+  public function kelebihan_global_lintas_tahap_muncul_di_tahap_grupnya(): void
+  {
+    // Isian penerima total melebihi pajak BKU nota
+    // pecah dua tahap: kelebihannya muncul pada
+    // tahap grup tempat isian berlebih itu berada.
+    $awal = $this->belanja('NT2', 'Jasa Awal', 500000, '2026-02-10 00:00:00');
+    $akhir = $this->belanja('NT2', 'Jasa Akhir', 500000, '2026-08-10 00:00:00');
+    $this->pajakBku('NT2', 100000, ['is_pph_21' => true], '2026-02-10 00:00:00');
+    $grupAwal = $this->grupManual('Jasa Tahap Satu', $awal);
+    $grupAkhir = $this->grupManual('Jasa Tahap Dua', $akhir);
+    $this->penerima('manual:' . $grupAwal->id, ['pph_rp' => 50000, 'pph_jenis' => '21']);
+    $this->penerima('manual:' . $grupAkhir->id, ['pph_rp' => 70000, 'pph_jenis' => '21']);
+
+    $tahap1 = $this->rekap('2026-01-01 00:00:00', '2026-07-01 00:00:00');
+    $this->assertSame(
+      100000.0,
+      $this->barisUraian($tahap1, 'Jasa Tahap Satu')['pajak']['pph_21']
+    );
+    $this->assertSame(0.0, $this->kelebihan('2026-01-01 00:00:00', '2026-07-01 00:00:00'));
+
+    $tahap2 = $this->rekap('2026-07-01 00:00:00', '2027-01-01 00:00:00');
+    $this->assertSame(
+      20000.0,
+      $this->barisUraian($tahap2, 'Jasa Tahap Dua')['pajak']['pph_21']
+    );
+    $this->assertSame(
+      20000.0,
+      $this->kelebihan('2026-07-01 00:00:00', '2027-01-01 00:00:00')
+    );
   }
 }

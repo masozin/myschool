@@ -75,4 +75,21 @@ class RekeningBosTest extends TestCase
       $this->assertLessThanOrEqual(100, strlen($bank), $bank);
     }
   }
+
+  #[Test]
+  public function nilai_bank_tersimpan_cocok_ke_opsi_dropdown(): void
+  {
+    // Nama baku dan nama lama yang dikenal memilih
+    // opsi yang sama saat halaman dibuka lagi; nama
+    // di luar daftar dan nilai kosong tidak cocok
+    // ke opsi mana pun (bank lain ketik sendiri).
+    $this->assertSame('Bank Sumsel Babel', DaftarBank::cocok('Bank Sumsel Babel'));
+    $this->assertSame('Bank Sumsel Babel', DaftarBank::cocok('BPD Sumsel Babel'));
+    $this->assertSame('BRI', DaftarBank::cocok('bri'));
+    $this->assertSame('BRI', DaftarBank::cocok('Bank Rakyat Indonesia'));
+    $this->assertSame('Bank Mandiri', DaftarBank::cocok('mandiri'));
+    $this->assertNull(DaftarBank::cocok('Bank Contoh Sejahtera'));
+    $this->assertNull(DaftarBank::cocok(''));
+    $this->assertNull(DaftarBank::cocok(null));
+  }
 }

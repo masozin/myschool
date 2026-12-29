@@ -582,10 +582,16 @@
     var pphPersenAktif = false;
     var ppnPersenAktif = false;
     var formBawaan = false;
-    // Biaya admin: true bila angka terakhir diketik
-    // manual (atau baris tersimpan yang dibuka) —
-    // otomatisasi BI-FAST tidak menimpanya lagi.
+    // Biaya admin: true bila angka diketik manual
+    // pada sesi formulir ini — otomatisasi BI-FAST
+    // tidak menimpanya lagi. adminAwalEdit menyimpan
+    // bank, rekening, jenis, dan angka baris
+    // tersimpan saat dibuka: selama ketiganya belum
+    // diganti, angka tersimpan dipertahankan;
+    // mengganti bank/rekening/jenis menghitung ulang
+    // mengikuti keadaan baru.
     var adminManual = false;
+    var adminAwalEdit = null;
 
     // Penanda modal Daftar Penerima dibuka dari ikon
     // tambah di formulir penerimaan: setelah induk
@@ -1313,27 +1319,58 @@
       return peta[s] || s.replace(/ /g, '');
     }
 
-    // Biaya admin otomatis BI-FAST: hanya untuk baris
-    // baru yang belum diubah manual. Rekening BOS
+    // Biaya admin otomatis BI-FAST. Angka yang
+    // diketik manual pada sesi ini tidak ditimpa.
+    // Baris tersimpan yang bank, rekening, dan
+    // jenisnya belum diganti mempertahankan angka
+    // tersimpannya; mengganti salah satunya
+    // menghitung ulang. Toko pada grup SIPLah bebas
+    // biaya admin (sama dengan modal Keterangan
+    // SIPLah) walau banknya berbeda. Rekening BOS
     // belum diisi -> perilaku lama, angka tidak
     // disentuh. Penerima tanpa bank atau tanpa nomor
     // rekening (tunai) -> nol. Bank sama dengan bank
     // BOS -> nol. Bank berbeda -> tarif sekolah.
+    function adminEditBelumBerubah() {
+      return !!adminAwalEdit &&
+        samakanNamaBank($('form-bank').value) === adminAwalEdit.bank &&
+        $('form-rekening').value.trim() === adminAwalEdit.rekening &&
+        jenisFormAktif() === adminAwalEdit.jenis;
+    }
+
     function terapkanBiayaAdminOtomatis() {
       var info = $('form-admin-info');
       var bos = (data && data.rekening_bos) || {};
       var bankBos = samakanNamaBank(bos.nama_bank);
-      if (!bankBos) {
-        if (info) info.textContent = '';
-        return;
-      }
       var tarif = Number(bos.tarif_bifast);
       if (!isFinite(tarif) || tarif < 0) tarif = 2500;
       if (adminManual) {
         if (info) {
-          info.textContent = 'Diisi manual — tidak diubah otomatis. ' +
-            'Bank BOS: ' + bos.nama_bank + ', tarif BI-FAST ' + fmtRp(tarif) + '.';
+          info.textContent = 'Diisi manual — tidak diubah otomatis.' +
+            (bankBos ? ' Bank BOS: ' + bos.nama_bank +
+              ', tarif BI-FAST ' + fmtRp(tarif) + '.' : '');
         }
+        return;
+      }
+      if (adminEditBelumBerubah()) {
+        $('form-admin').value = adminAwalEdit.nilai;
+        if (info) {
+          info.textContent = 'Angka tersimpan dipertahankan. ' +
+            'Mengganti bank atau rekening menghitung ulang biaya admin.';
+        }
+        hitungForm();
+        return;
+      }
+      var siplahToko = !!(data && data.grup && data.grup.siplah) &&
+        jenisFormAktif() === 'toko';
+      if (siplahToko) {
+        $('form-admin').value = 0;
+        if (info) info.textContent = 'Toko SIPLah: bebas biaya admin.';
+        hitungForm();
+        return;
+      }
+      if (!bankBos) {
+        if (info) info.textContent = '';
         return;
       }
       var bankPenerima = samakanNamaBank($('form-bank').value);
@@ -1467,10 +1504,20 @@
       $('form-rekening').value = d.no_rekening || '';
       $('form-bank').value = d.nama_bank || '';
       if (window.sinkronPilihanBank) sinkronPilihanBank('form-bank');
-      // Baris tersimpan tidak diubah otomatis: angka
-      // tersimpannya dianggap pilihan manual. Baris
-      // baru mengikuti bank penerima yang dipilih.
-      adminManual = !!formEditId;
+      // Baris tersimpan mempertahankan angka
+      // tersimpannya selama bank, rekening, dan
+      // jenisnya tidak diganti; mengganti salah
+      // satunya menghitung ulang. Baris baru
+      // mengikuti bank penerima yang dipilih.
+      // Mengetik angka sendiri pada sesi ini selalu
+      // menang atas otomatisasi.
+      adminManual = false;
+      adminAwalEdit = formEditId ? {
+        bank: samakanNamaBank(d.nama_bank),
+        rekening: String(d.no_rekening || '').trim(),
+        jenis: d.jenis || 'orang',
+        nilai: Number(d.biaya_admin || 0)
+      } : null;
       segarkanSubJenisForm();
       terapkanBiayaAdminOtomatis();
       terapkanKolomPajak();
@@ -2148,6 +2195,9 @@
           formTautan.namaTertaut = $('form-nama').value.trim();
         }
         segarkanSubJenisForm();
+        // Jenis ikut menentukan biaya admin: toko
+        // SIPLah bebas admin, orang mengikuti bank.
+        terapkanBiayaAdminOtomatis();
       });
 
       // Ikon tambah di samping nama: membuka modal

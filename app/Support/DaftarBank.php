@@ -121,4 +121,79 @@ class DaftarBank
 
     return $semua;
   }
+
+  /**
+   * Samakan nama bank untuk mencocokkan nilai lama
+   * dengan daftar: huruf kecil, awalan PT/Bank/BPD
+   * dibuang, nama panjang yang umum dipetakan ke
+   * singkatannya. Cermin samakan() di partial
+   * pilihan-bank agar tampilan server dan JavaScript
+   * memilih opsi yang sama.
+   */
+  public static function samakan(?string $nama): string
+  {
+    $s = mb_strtolower((string) $nama);
+    $s = preg_replace('/[^a-z0-9 ]/', ' ', $s);
+    $s = trim(preg_replace('/\s+/', ' ', $s));
+    $s = preg_replace('/^pt /', '', $s);
+    $s = preg_replace('/^bank /', '', $s);
+    $s = preg_replace('/^bpd /', '', $s);
+    $peta = [
+      'rakyat indonesia' => 'bri',
+      'negara indonesia' => 'bni',
+      'central asia' => 'bca',
+      'tabungan negara' => 'btn',
+      'syariah indonesia' => 'bsi',
+      'sumsel babel' => 'sumselbabel',
+      'sumatera selatan dan bangka belitung' => 'sumselbabel',
+      'sumsel dan babel' => 'sumselbabel',
+      'pembangunan daerah jawa barat dan banten' => 'bjb',
+      'jawa barat dan banten' => 'bjb',
+      'pembangunan daerah jawa tengah' => 'jateng',
+      'pembangunan daerah jawa timur' => 'jatim',
+      'pembangunan daerah di yogyakarta' => 'diy',
+      'daerah istimewa yogyakarta' => 'diy',
+      'pembangunan daerah bali' => 'bali',
+      'sumatera utara' => 'sumut',
+      'sumatera barat' => 'nagari',
+      'riau kepulauan riau' => 'riaukeprisyariah',
+      'riau kepri' => 'riaukeprisyariah',
+      'kalimantan barat' => 'kalbar',
+      'kalimantan tengah' => 'kalteng',
+      'kalimantan selatan' => 'kalsel',
+      'kalimantan timur dan utara' => 'kaltimtara',
+      'sulawesi utara dan gorontalo' => 'sulutgo',
+      'sulawesi tengah' => 'sulteng',
+      'sulawesi selatan dan barat' => 'sulselbar',
+      'sulawesi tenggara' => 'sultra',
+      'nusa tenggara barat' => 'ntbsyariah',
+      'nusa tenggara timur' => 'ntt',
+      'maluku dan maluku utara' => 'malukumalut',
+    ];
+
+    return $peta[$s] ?? str_replace(' ', '', $s);
+  }
+
+  /**
+   * Nama baku di daftar yang cocok dengan nilai
+   * tersimpan, atau null bila nilai kosong / bank
+   * lain ketik sendiri. Dipakai partial pilihan-bank
+   * untuk merender opsi terpilih dari server, agar
+   * nilai tersimpan tampil walau JavaScript belum
+   * atau gagal berjalan.
+   */
+  public static function cocok(?string $nilai): ?string
+  {
+    $kunci = self::samakan($nilai);
+    if ($kunci === '') {
+      return null;
+    }
+    foreach (self::semua() as $nama) {
+      if (self::samakan($nama) === $kunci) {
+        return $nama;
+      }
+    }
+
+    return null;
+  }
 }

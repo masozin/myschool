@@ -16,15 +16,18 @@
       @foreach (\App\Support\DaftarBank::kelompok() as $kelompokBank => $daftarBank)
         <optgroup label="{{ $kelompokBank }}">
           @foreach ($daftarBank as $namaBankPilihan)
-            <option value="{{ $namaBankPilihan }}">{{ $namaBankPilihan }}</option>
+            <option value="{{ $namaBankPilihan }}"
+              @selected(\App\Support\DaftarBank::cocok($nilai ?? '') === $namaBankPilihan)>{{ $namaBankPilihan }}</option>
           @endforeach
         </optgroup>
       @endforeach
-      <option value="__lainnya__">Bank lain (ketik sendiri)</option>
+      <option value="__lainnya__"
+        @selected(trim((string) ($nilai ?? '')) !== '' && \App\Support\DaftarBank::cocok($nilai ?? '') === null)>Bank lain (ketik sendiri)</option>
     </select>
     <label for="{{ $id }}-pilihan">{{ $label }}</label>
   </div>
-  <div class="mt-2 d-none" id="{{ $id }}-lainnya-wadah">
+  <div class="mt-2 @if (trim((string) ($nilai ?? '')) === '' || \App\Support\DaftarBank::cocok($nilai ?? '') !== null) d-none @endif"
+    id="{{ $id }}-lainnya-wadah">
     <input type="text" class="form-control" id="{{ $id }}"
       @if (!empty($nama)) name="{{ $nama }}" @endif
       maxlength="100" autocomplete="off" placeholder="Nama bank lain"
@@ -138,7 +141,14 @@
       select.dataset.bankTerpasang = '1';
       var id = select.getAttribute('data-bank-target');
       var teks = document.getElementById(id);
-      select.addEventListener('change', function() {
+      // Select2 memicu change lewat jQuery, dan
+      // pendengar native addEventListener tidak
+      // menangkapnya — isian teks tersembunyi yang
+      // dikirim formulir jadi tidak pernah terisi dan
+      // nama bank hilang saat disimpan. Pasang lewat
+      // jQuery bila ada; native hanya cadangan bila
+      // jQuery belum termuat (dropdown tampil biasa).
+      var saatBerubah = function() {
         if (!teks) return;
         if (select.value === '__lainnya__') {
           // Beralih dari bank terdaftar ke ketik bebas:
@@ -155,7 +165,16 @@
         }
         teks.dispatchEvent(new Event('input', { bubbles: true }));
         teks.dispatchEvent(new Event('change', { bubbles: true }));
-      });
+      };
+      if (window.jQuery) {
+        window.jQuery(select).on('change', saatBerubah);
+      } else {
+        select.addEventListener('change', saatBerubah);
+      }
+      // Nilai tersimpan dipasang ke dropdown SEBELUM
+      // Select2 diinisialisasi, agar tampilan Select2
+      // langsung membaca pilihan yang benar.
+      window.sinkronPilihanBank(id);
       if (window.jQuery && window.jQuery.fn && window.jQuery.fn.select2) {
         var modal = select.closest ? select.closest('.modal') : null;
         window.jQuery(select).select2({

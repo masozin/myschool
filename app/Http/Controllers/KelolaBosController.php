@@ -31,6 +31,7 @@ use App\Models\Ptk;
 use App\Models\RombelAnggota;
 use App\Models\Sekolah;
 use App\Models\SekolahLogo;
+use App\Support\DaftarBank;
 use App\Support\KompresGambar;
 use App\Support\KopSekolah;
 use App\Support\Terbilang;
@@ -5375,9 +5376,18 @@ class KelolaBosController extends Controller
    * sebanding kelebihannya, totalnya persis sebesar
    * kelebihan itu. Grup yang seluruh notanya SIPLah
    * tidak pernah ditambah dari isian penerima,
-   * karena pajaknya diselesaikan marketplace; pajak
-   * BKU dari nota SIPLah juga tidak dipakai menutup
-   * isian penerima grup campuran.
+   * karena pajaknya diselesaikan marketplace. Pada
+   * grup campuran lama (SIPLah dan biasa dalam satu
+   * grup), isian penerima dianggap menutup bagian
+   * SIPLah dulu sebelum dibandingkan dengan pajak
+   * BKU biasa, agar bagian SIPLah tidak terhitung
+   * dua kali. Kelebihan dihitung dari komponen nota
+   * yang utuh tanpa saring tanggal, lalu hanya
+   * bagian grup dalam cakupan panggilan ini yang
+   * ditambahkan: satu nota yang dipecah ke grup
+   * manual dua tahap berbeda tidak dobel antar
+   * tahap, dan pajak BKU tetap milik tahap tanggal
+   * baris pajaknya.
    *
    * Tiap grup membawa 'pajak' (hasil akhir),
    * 'pajak_bku' (bagian BKU saja, untuk menghitung
@@ -5521,21 +5531,119 @@ class KelolaBosController extends Controller
       }
     }
 
-    // Tambahkan kelebihan pajak isian penerima di atas
-    // pajak BKU non-SIPLah, per keluarga pajak dan per
+    // Tambahkan kelebihan pajak isian penerima di
+    // atas pajak BKU, per keluarga pajak dan per
     // kelompok grup yang berbagi nota (aturan
     // anti-dobel di keterangan method ini).
-    $pajakPenerima = $this->pajakPenerimaPerGrup($sekolahId, array_keys($grup));
-    if ($pajakPenerima) {
-      $siplahPenuh = [];
-      foreach ($grup as $kunci => $g) {
-        $notaIds = array_keys($grupNota[$kunci] ?? []);
-        $siplahPenuh[$kunci] = $notaIds !== []
-          && empty($grupTanpaNota[$kunci])
-          && count(array_filter($notaIds, fn($id) => isset($notaSiplah[$id]))) === count($notaIds);
+    // Kelebihan dihitung dari komponen nota yang
+    // UTUH tanpa saring tanggal: nota yang dipecah
+    // ke grup manual dua tahap berbeda, dan grup
+    // campuran SIPLah lama, tidak dobel. Yang
+    // ditambahkan ke tampilan cakupan ini hanya
+    // bagian grup yang belanjanya ada di cakupan
+    // ini; bagian grup tahap lain muncul pada
+    // panggilan cakupan grup itu.
+    $pajakPenerimaCakupan = $this->pajakPenerimaPerGrup($sekolahId, array_keys($grup));
+    if ($pajakPenerimaCakupan) {
+      $belanjaGlobal = BosKasUmum::query()
+        ->where('sekolah_id', $sekolahId)
+        ->where('soft_delete', false)
+        ->when($anggaranIds !== null, fn($q) => $q->whereIn('id_anggaran_arkas', $anggaranIds))
+        ->whereIn('id_ref_bku', self::JENIS_BELANJA)
+        ->get();
+      $petaManualGlobal = $this->petaGrupManual(
+        $sekolahId,
+        $belanjaGlobal->pluck('id')->all()
+      );
+      $grupNotaGlobal = [];
+      $grupTanpaNotaGlobal = [];
+      $bobotNotaGrupGlobal = [];
+      $pengeluaranGlobal = [];
+      foreach ($belanjaGlobal as $b) {
+        $kunci = $this->kunciGrupKwitansi($b, $petaManualGlobal);
+        $pengeluaranGlobal[$kunci] =
+          ($pengeluaranGlobal[$kunci] ?? 0.0) + (float) $b->saldo;
+        if (!empty($b->id_kas_nota)) {
+          $grupNotaGlobal[$kunci][$b->id_kas_nota] = true;
+          $bobotNotaGrupGlobal[$b->id_kas_nota][$kunci] =
+            ($bobotNotaGrupGlobal[$b->id_kas_nota][$kunci] ?? 0.0)
+            + max(0.0, (float) $b->saldo);
+        } else {
+          $grupTanpaNotaGlobal[$kunci] = true;
+          $grupNotaGlobal[$kunci] ??= [];
+        }
       }
+      $notaGlobal = array_keys($bobotNotaGrupGlobal);
+      $notaSiplahGlobal = $notaGlobal
+        ? BosKasNota::where('sekolah_id', $sekolahId)
+          ->where('soft_delete', false)
+          ->whereIn('id_arkas', $notaGlobal)
+          ->where('is_beli_di_siplah', true)
+          ->pluck('id_arkas')
+          ->flip()
+          ->all()
+        : [];
+      // Alokasi pajak BKU utuh per grup per kolom,
+      // dipisah bagian nota SIPLah dan nota biasa,
+      // menurut bobot belanja global tiap nota.
+      $alokasiNonSiplah = [];
+      $alokasiSiplah = [];
+      foreach (array_keys($grupNotaGlobal) as $kunci) {
+        $alokasiNonSiplah[$kunci] = $pajakKosong;
+        $alokasiSiplah[$kunci] = $pajakKosong;
+      }
+      if ($notaGlobal) {
+        $pajakGlobal = BosKasUmum::query()
+          ->where('sekolah_id', $sekolahId)
+          ->where('soft_delete', false)
+          ->when($anggaranIds !== null, fn($q) => $q->whereIn('id_anggaran_arkas', $anggaranIds))
+          ->where('id_ref_bku', self::JENIS_PAJAK)
+          ->whereIn('id_kas_nota', $notaGlobal)
+          ->get();
+        $pajakPerNotaKolomGlobal = [];
+        foreach ($pajakGlobal as $p) {
+          $kolom = $p->is_sspd ? 'sspd'
+            : ($p->is_ppn ? 'ppn'
+            : ($p->is_pph_21 ? 'pph_21'
+            : ($p->is_pph_22 ? 'pph_22'
+            : ($p->is_pph_23 ? 'pph_23'
+            : ($p->is_pph_4 ? 'pph_4' : 'pph')))));
+          $pajakPerNotaKolomGlobal[$p->id_kas_nota][$kolom] =
+            ($pajakPerNotaKolomGlobal[$p->id_kas_nota][$kolom] ?? 0.0)
+            + (float) $p->saldo;
+        }
+        foreach ($pajakPerNotaKolomGlobal as $notaId => $perKolom) {
+          $bobot = $bobotNotaGrupGlobal[$notaId] ?? [];
+          if (!$bobot) {
+            continue;
+          }
+          foreach ($perKolom as $kolom => $total) {
+            foreach ($this->bagiPajakNota($total, $bobot) as $kunci => $bagian) {
+              if (isset($notaSiplahGlobal[$notaId])) {
+                $alokasiSiplah[$kunci][$kolom] += $bagian;
+              } else {
+                $alokasiNonSiplah[$kunci][$kolom] += $bagian;
+              }
+            }
+          }
+        }
+      }
+      $siplahPenuh = [];
+      foreach ($grupNotaGlobal as $kunci => $notaSet) {
+        $notaIds = array_keys($notaSet);
+        $siplahPenuh[$kunci] = $notaIds !== []
+          && empty($grupTanpaNotaGlobal[$kunci])
+          && count(array_filter(
+            $notaIds,
+            fn($id) => isset($notaSiplahGlobal[$id])
+          )) === count($notaIds);
+      }
+      $pajakPenerima = $this->pajakPenerimaPerGrup(
+        $sekolahId,
+        array_keys($grupNotaGlobal)
+      );
       $notaKeGrup = [];
-      foreach ($grupNota as $kunci => $notaSet) {
+      foreach ($grupNotaGlobal as $kunci => $notaSet) {
         foreach (array_keys($notaSet) as $notaId) {
           $notaKeGrup[$notaId][] = $kunci;
         }
@@ -5546,20 +5654,21 @@ class KelolaBosController extends Controller
         ['pph_21', 'pph_22', 'pph_23', 'pph_4', 'pph'],
       ];
       $terkunjungi = [];
-      foreach (array_keys($grup) as $kunciAwal) {
+      foreach (array_keys($grupNotaGlobal) as $kunciAwal) {
         if (isset($terkunjungi[$kunciAwal])) {
           continue;
         }
-        // Kelompok grup yang terhubung lewat nota yang
-        // sama (pecahan satu nota, gabungan beberapa
-        // nota, dan sambungannya).
+        // Kelompok grup yang terhubung lewat nota
+        // yang sama (pecahan satu nota, gabungan
+        // beberapa nota, dan sambungannya), utuh
+        // tanpa saring tanggal.
         $komponen = [];
         $tumpukan = [$kunciAwal];
         $terkunjungi[$kunciAwal] = true;
         while ($tumpukan) {
           $kunci = array_pop($tumpukan);
           $komponen[] = $kunci;
-          foreach (array_keys($grupNota[$kunci] ?? []) as $notaId) {
+          foreach (array_keys($grupNotaGlobal[$kunci] ?? []) as $notaId) {
             foreach ($notaKeGrup[$notaId] ?? [] as $kunciLain) {
               if (!isset($terkunjungi[$kunciLain])) {
                 $terkunjungi[$kunciLain] = true;
@@ -5569,17 +5678,26 @@ class KelolaBosController extends Controller
           }
         }
         foreach ($keluarga as $kolomKeluarga) {
-          $totalBku = 0.0;
+          $totalBkuNonSiplah = 0.0;
+          $totalAlokasiSiplah = 0.0;
           $totalPenerima = 0.0;
           foreach ($komponen as $kunci) {
             foreach ($kolomKeluarga as $kolom) {
-              $totalBku += $grup[$kunci]['pajak_bku_non_siplah'][$kolom];
+              $totalBkuNonSiplah += $alokasiNonSiplah[$kunci][$kolom];
               if (!$siplahPenuh[$kunci]) {
+                // Isian grup campuran dianggap
+                // menutup bagian SIPLah-nya dulu,
+                // agar bagian itu tidak terhitung
+                // lagi sebagai kelebihan.
+                $totalAlokasiSiplah += $alokasiSiplah[$kunci][$kolom];
                 $totalPenerima += $pajakPenerima[$kunci][$kolom] ?? 0.0;
               }
             }
           }
-          $kelebihan = round($totalPenerima - $totalBku, 2);
+          $kelebihan = round(
+            $totalPenerima - $totalAlokasiSiplah - $totalBkuNonSiplah,
+            2
+          );
           if ($kelebihan <= 0) {
             continue;
           }
@@ -5590,7 +5708,8 @@ class KelolaBosController extends Controller
             }
             foreach ($kolomKeluarga as $kolom) {
               $selisih = ($pajakPenerima[$kunci][$kolom] ?? 0.0)
-                - $grup[$kunci]['pajak_bku_non_siplah'][$kolom];
+                - $alokasiNonSiplah[$kunci][$kolom]
+                - $alokasiSiplah[$kunci][$kolom];
               if ($selisih > 0) {
                 $bobotSel[$kunci . "\x1F" . $kolom] = $selisih;
               }
@@ -5598,7 +5717,19 @@ class KelolaBosController extends Controller
           }
           foreach ($this->bagiPajakNota($kelebihan, $bobotSel) as $kunciSel => $bagian) {
             [$kunci, $kolom] = explode("\x1F", $kunciSel, 2);
-            $grup[$kunci]['pajak'][$kolom] += $bagian;
+            if (!isset($grup[$kunci])) {
+              continue;
+            }
+            // Grup manual yang belanjanya membentang
+            // dua cakupan hanya menerima bagian
+            // sebanding belanja cakupan ini, agar
+            // jumlah antar tahap tetap sebesar
+            // kelebihan utuhnya.
+            $totalGlobal = $pengeluaranGlobal[$kunci] ?? 0.0;
+            $proporsi = $totalGlobal > 0
+              ? min(1.0, $grup[$kunci]['pengeluaran'] / $totalGlobal)
+              : 1.0;
+            $grup[$kunci]['pajak'][$kolom] += round($bagian * $proporsi, 2);
           }
         }
       }
@@ -7687,6 +7818,40 @@ class KelolaBosController extends Controller
     $nama = trim($validated['nama']);
 
     $hasil = \Illuminate\Support\Facades\DB::transaction(function () use ($sekolahId, $nama, $grupSumber, $semua, $grupSiplah) {
+      // Status selesai gabungan hanya menyala bila
+      // SEMUA grup asal selesai menurut status
+      // turunannya: grup berpenerima semua penerimanya
+      // selesai, grup tanpa penerima status metanya
+      // selesai. Nota yang belum disentuh (tanpa
+      // penerima dan tanpa meta) berarti belum
+      // selesai, walau nota lain sudah selesai —
+      // sebelumnya snapshot toko nota yang selesai
+      // saja yang dinilai, sehingga gabungan tampil
+      // Selesai padahal satu nota belum selesai.
+      $metas = BosSpjGrup::where('sekolah_id', $sekolahId)
+        ->whereIn('grup_kunci', array_keys($grupSumber))
+        ->get()
+        ->keyBy('grup_kunci');
+      $semuaAsalSelesai = true;
+      foreach (array_keys($grupSumber) as $kunciSumber) {
+        $jumlahPenerimaAsal = BosSpjPenerima::where('sekolah_id', $sekolahId)
+          ->where('grup_kunci', $kunciSumber)
+          ->count();
+        if ($jumlahPenerimaAsal > 0) {
+          $jumlahSelesaiAsal = BosSpjPenerima::where('sekolah_id', $sekolahId)
+            ->where('grup_kunci', $kunciSumber)
+            ->where('selesai', true)
+            ->count();
+          $asalSelesai = $jumlahSelesaiAsal >= $jumlahPenerimaAsal;
+        } else {
+          $asalSelesai = ($metas->get($kunciSumber)?->status ?? 'belum') === 'selesai';
+        }
+        if (!$asalSelesai) {
+          $semuaAsalSelesai = false;
+          break;
+        }
+      }
+
       $gm = BosSpjGrupManual::create(['sekolah_id' => $sekolahId, 'nama' => $nama]);
       $kunciBaru = $gm->kunci();
 
@@ -7712,8 +7877,10 @@ class KelolaBosController extends Controller
       // nota asal dilebur menjadi satu, nilainya total
       // grup gabungan (snapshot SIPLah memang volume 1
       // kali total grupnya), dan penanda selesainya
-      // hanya menyala bila semua snapshot asal selesai.
-      // Toko berbeda sudah ditolak sebelum transaksi.
+      // hanya menyala bila semua grup asal selesai —
+      // nota belum disentuh tanpa snapshot ikut
+      // menahan. Toko berbeda sudah ditolak sebelum
+      // transaksi.
       if ($grupSiplah) {
         $snapshotToko = BosSpjPenerima::where('sekolah_id', $sekolahId)
           ->where('grup_kunci', $kunciBaru)
@@ -7725,11 +7892,23 @@ class KelolaBosController extends Controller
           $tokoTetap = $snapshotToko->first();
           $tokoTetap->volume = 1;
           $tokoTetap->satuan = array_sum(array_map(fn($r) => (float) $r->saldo, $semua));
-          $tokoTetap->selesai = $snapshotToko->every(fn(BosSpjPenerima $p) => (bool) $p->selesai);
+          $tokoTetap->selesai = $semuaAsalSelesai;
           $tokoTetap->save();
           foreach ($snapshotToko->slice(1) as $tokoLain) {
             $tokoLain->delete();
           }
+        } elseif (!$semuaAsalSelesai) {
+          // Belum ada snapshot toko, tetapi penerima
+          // asal sebagian sudah selesai dan nota lain
+          // belum: tanpa penanda belum pada penerima,
+          // status turunan gabungan menyala Selesai
+          // padahal satu nota belum selesai. Penanda
+          // penerima gabungan dimatikan; selesai
+          // gabungan diatur lagi lewat saklar
+          // Keterangan SIPLah.
+          BosSpjPenerima::where('sekolah_id', $sekolahId)
+            ->where('grup_kunci', $kunciBaru)
+            ->update(['selesai' => false]);
         }
       }
 
@@ -7741,19 +7920,13 @@ class KelolaBosController extends Controller
         ->whereIn('grup_kunci', array_keys($grupSumber))
         ->update(['grup_kunci' => $kunciBaru]);
 
-      // Meta digabung menurut aturan di docblock method.
-      $metas = BosSpjGrup::where('sekolah_id', $sekolahId)
-        ->whereIn('grup_kunci', array_keys($grupSumber))
-        ->get()
-        ->keyBy('grup_kunci');
-      $semuaSelesai = true;
-      foreach (array_keys($grupSumber) as $kunciSumber) {
-        if (($metas->get($kunciSumber)?->status ?? 'belum') !== 'selesai') {
-          $semuaSelesai = false;
-          break;
-        }
-      }
-      $statusBaru = $semuaSelesai ? 'selesai' : 'belum';
+      // Meta digabung menurut aturan di docblock
+      // method. Statusnya mengikuti status turunan
+      // semua grup asal yang dihitung di awal
+      // transaksi, bukan status meta asal saja: grup
+      // asal berpenerima bisa sudah selesai lewat
+      // penanda penerimanya walau metanya belum.
+      $statusBaru = $semuaAsalSelesai ? 'selesai' : 'belum';
       $vaUnik = $metas->map(fn($m) => $m->nomor_va)
         ->filter(fn($v) => $v !== null && trim((string) $v) !== '')
         ->unique()
@@ -8299,11 +8472,22 @@ class KelolaBosController extends Controller
     if (!$konteks) {
       return response()->json(['message' => 'Baris BKU belanja tidak ditemukan di sekolah aktif.'], 404);
     }
-    ['sekolahId' => $sekolahId, 'kunci' => $kunci] = $konteks;
+    ['sekolahId' => $sekolahId, 'kunci' => $kunci, 'grup' => $grup] = $konteks;
 
     $validated = $request->validate($this->aturanSnapshot() + [
       'simpan_master' => 'nullable|boolean',
     ]);
+
+    // Toko SIPLah bebas biaya admin di kedua pintu:
+    // modal Keterangan SIPLah dan formulir penerima.
+    // Penerima toko baru pada grup yang seluruh
+    // notanya SIPLah disimpan dengan admin nol walau
+    // banknya berbeda dari bank BOS.
+    $adminRp = $validated['admin_rp'] ?? 0;
+    if (($validated['jenis'] ?? 'orang') === 'toko'
+      && $this->statusSiplahBaris($sekolahId, $grup)['semua_siplah']) {
+      $adminRp = 0;
+    }
 
     $penerimaId = null;
     if (!empty($validated['simpan_master'])) {
@@ -8347,7 +8531,7 @@ class KelolaBosController extends Controller
       'pph_rp' => $validated['pph_rp'] ?? 0,
       'pph_jenis' => $validated['pph_jenis'] ?? null,
       'sspd_rp' => $validated['sspd_rp'] ?? 0,
-      'admin_rp' => $validated['admin_rp'] ?? 0,
+      'admin_rp' => $adminRp,
       'urutan' => $this->urutanBerikutnya($sekolahId, $kunci),
     ]);
 
@@ -8365,7 +8549,7 @@ class KelolaBosController extends Controller
     if (!$konteks) {
       return response()->json(['message' => 'Baris BKU belanja tidak ditemukan di sekolah aktif.'], 404);
     }
-    ['sekolahId' => $sekolahId, 'kunci' => $kunci] = $konteks;
+    ['sekolahId' => $sekolahId, 'kunci' => $kunci, 'grup' => $grup] = $konteks;
 
     $snapshot = BosSpjPenerima::where('id', $penerimaId)
       ->where('sekolah_id', $sekolahId)
@@ -8376,6 +8560,22 @@ class KelolaBosController extends Controller
     }
 
     $validated = $request->validate($this->aturanSnapshot());
+
+    // Toko SIPLah bebas biaya admin, tetapi data
+    // tersimpan lama tidak berubah sendiri: admin
+    // hanya dinolkan bila jenis, bank, atau rekening
+    // penerima ini memang diganti pada ubahan ini.
+    // Membuka lalu menyimpan tanpa mengganti ketiganya
+    // mempertahankan angka tersimpan.
+    $adminRp = $validated['admin_rp'] ?? 0;
+    $berubahAdmin = ($snapshot->jenis ?? 'orang') !== ($validated['jenis'] ?? 'orang')
+      || DaftarBank::samakan($snapshot->nama_bank) !== DaftarBank::samakan($validated['nama_bank'] ?? null)
+      || trim((string) $snapshot->no_rekening) !== trim((string) ($validated['no_rekening'] ?? ''));
+    if ($berubahAdmin
+      && ($validated['jenis'] ?? 'orang') === 'toko'
+      && $this->statusSiplahBaris($sekolahId, $grup)['semua_siplah']) {
+      $adminRp = 0;
+    }
 
     // Tautan sumber mengikuti isian editor inline saat
     // ini (combobox): mengganti nama bebas melepaskan
@@ -8399,7 +8599,7 @@ class KelolaBosController extends Controller
       'pph_rp' => $validated['pph_rp'] ?? 0,
       'pph_jenis' => $validated['pph_jenis'] ?? null,
       'sspd_rp' => $validated['sspd_rp'] ?? 0,
-      'admin_rp' => $validated['admin_rp'] ?? 0,
+      'admin_rp' => $adminRp,
     ]);
 
     return response()->json([
