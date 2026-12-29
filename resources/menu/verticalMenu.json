@@ -237,7 +237,7 @@
       "fitur": "kaldik"
     },
     {
-      "menuHeader": "eRapor"
+      "menuHeader": "Pembelajaran"
     },
     {
       "name": "Capaian Pembelajaran",
@@ -264,27 +264,15 @@
       ]
     },
     {
+      "menuHeader": "eRapor"
+    },
+    {
       "name": "Input Nilai Rapor",
       "icon": "menu-icon icon-base ri ri-edit-2-line",
       "slug": "rapor.nilai",
       "url": "rapor/nilai",
       "roles": [
         "Guru"
-      ]
-    },
-    {
-      "name": "Rapor Kelas",
-      "icon": "menu-icon icon-base ri ri-book-open-line",
-      "slug": [
-        "rapor.kelas",
-        "rapor.leger"
-      ],
-      "url": "rapor/kelas",
-      "roles": [
-        "Admin",
-        "Operator Sekolah",
-        "Guru",
-        "Kepala Sekolah"
       ]
     },
     {
@@ -379,6 +367,21 @@
         "Pustakawan",
         "Bendahara",
         "Pembina Ekskul"
+      ]
+    },
+    {
+      "name": "Rapor Kelas",
+      "icon": "menu-icon icon-base ri ri-book-open-line",
+      "slug": [
+        "rapor.kelas",
+        "rapor.leger"
+      ],
+      "url": "rapor/kelas",
+      "roles": [
+        "Admin",
+        "Operator Sekolah",
+        "Guru",
+        "Kepala Sekolah"
       ]
     },
     {

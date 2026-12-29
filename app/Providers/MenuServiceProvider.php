@@ -110,9 +110,11 @@ class MenuServiceProvider extends ServiceProvider
           if ($semesterId) {
             // Grup Wali Kelas TIDAK per rombel (perintah pemilik
             // 2026-12-09): pilihan rombelnya ada di halaman
-            // tujuannya masing-masing — Presensi, Rekap Presensi,
-            // dan Rapor Kelas memang sudah membatasi pilihan
-            // rombel guru ke rombel yang ia wali kelasi.
+            // tujuannya masing-masing — Presensi dan Rekap
+            // Presensi memang sudah membatasi pilihan rombel
+            // guru ke rombel yang ia wali kelasi. Rapor Kelas
+            // tidak lagi di grup ini (perintah pemilik
+            // 2026-12-29): letaknya di grup eRapor paling bawah.
             $punyaRombelWali = Rombel::where('ptk_id', $user->ptk->id)
               ->where('semester_id', $semesterId)
               ->exists();
@@ -139,10 +141,8 @@ class MenuServiceProvider extends ServiceProvider
           $horizontalMenuData->menu = $this->pasangTandaPoin($horizontalMenuData->menu, $tandaPoin);
         }
 
-        // Menu Rapor Kelas & Leger Rapor hanya untuk Guru yang
-        // benar-benar wali kelas di semester aktif (leger pun
-        // halamannya hanya melayani rombel wali sendiri), dan
-        // Nilai Kokurikuler
+        // Menu Rapor Kelas hanya untuk Guru yang benar-benar
+        // wali kelas di semester aktif, dan Nilai Kokurikuler
         // hanya untuk Guru yang mengoordinasikan kelompok
         // kokurikuler semester ini (perintah pemilik 2026-12-09):
         // bagi guru lain kedua halaman itu selalu kosong. Peran
@@ -152,12 +152,16 @@ class MenuServiceProvider extends ServiceProvider
           && !$user->hasAnyRole(['Admin', 'Operator Sekolah', 'Kepala Sekolah'])
         ) {
           $cabut = [];
-          // Satu tempat saja (perintah pemilik 2026-12-12):
-          // wali kelas memakai Rapor Kelas di grup Wali Kelas
-          // dan leger dari tombol di halaman Rapor Kelas,
-          // jadi item dasarnya di grup eRapor dicabut; guru
-          // bukan wali memang tidak mendapat keduanya.
-          $cabut[] = 'rapor.kelas';
+          // Satu tempat saja: Rapor Kelas untuk wali kelas ada
+          // di grup eRapor paling bawah (perintah pemilik
+          // 2026-12-29, menggantikan letaknya di grup Wali
+          // Kelas sejak 2026-12-12), dan leger dibuka dari
+          // tombol di halaman Rapor Kelas, jadi item Leger
+          // Rapor dicabut untuk semua Guru; guru bukan wali
+          // juga tidak mendapat Rapor Kelas.
+          if (!$this->guruAdalahWaliKelas($user)) {
+            $cabut[] = 'rapor.kelas';
+          }
           $cabut[] = 'rapor.leger';
           if (!$this->guruKoordinatorKoku($user)) {
             $cabut[] = 'rapor.koku.nilai';
@@ -355,9 +359,10 @@ class MenuServiceProvider extends ServiceProvider
   }
 
   /**
-   * Grup Wali Kelas: satu kepala grup + tiga menu datar
-   * (Presensi, Rekap Presensi, Rapor Kelas). Pilihan rombel
-   * ada di halaman tujuannya, bukan di menu.
+   * Grup Wali Kelas: satu kepala grup + dua menu datar
+   * (Presensi dan Rekap Presensi). Pilihan rombel ada di
+   * halaman tujuannya, bukan di menu. Rapor Kelas wali
+   * kelas ada di grup eRapor paling bawah, bukan di sini.
    */
   private function menuGrupWaliKelas(): array
   {
@@ -376,17 +381,6 @@ class MenuServiceProvider extends ServiceProvider
         'slug' => 'presensi.rekap',
         'url' => '/presensi/rekap',
         'url_check' => '/presensi/rekap',
-      ],
-      (object) [
-        'icon' => 'menu-icon icon-base ri ri-book-open-line',
-        'name' => 'Rapor Kelas',
-        // Slug ganda: halaman leger (rapor.leger.*) ikut
-        // menyorot menu ini, karena leger kini hanya dibuka
-        // dari tombol di halaman Rapor Kelas.
-        'slug' => ['rapor.kelas', 'rapor.leger'],
-        'url' => '/rapor/kelas',
-        'url_check' => '/rapor/kelas',
-        'pintasan_wali' => true,
       ],
     ];
   }
@@ -603,12 +597,13 @@ class MenuServiceProvider extends ServiceProvider
   private function cabutMenuSlug(array $menu, array $slugs): array
   {
     $menu = array_values(array_filter($menu, function ($item) use ($slugs) {
-      if (!empty($item->pintasan_wali)) {
-        return true;
-      }
+      // Slug bisa ganda untuk sorotan halaman terkait (mis.
+      // Rapor Kelas ikut tersorot di halaman leger); yang
+      // menentukan item ini dicabut atau tidak hanya slug
+      // pertamanya, identitas menunya sendiri.
       $slugItem = $item->slug ?? '';
-      $slugItem = is_array($slugItem) ? $slugItem : [$slugItem];
-      return array_intersect($slugItem, $slugs) === [];
+      $slugItem = is_array($slugItem) ? ($slugItem[0] ?? '') : $slugItem;
+      return !in_array($slugItem, $slugs, true);
     }));
 
     foreach ($menu as $item) {
