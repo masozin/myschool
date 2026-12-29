@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Support\TeksCapaian;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * Target Capaian (Perbaikan Rapor #3) — unit penilaian sumatif
@@ -38,6 +39,12 @@ class RaporTargetCapaian extends Model
   public function capaianPembelajaran(): BelongsTo
   {
     return $this->belongsTo(CapaianPembelajaran::class, 'capaian_pembelajaran_id');
+  }
+
+  /** Rencana pembelajaran mendalam TP ini, bila sudah disusun. */
+  public function rencana(): HasOne
+  {
+    return $this->hasOne(PerangkatRencana::class, 'target_id');
   }
 
   public function sekolah(): BelongsTo

@@ -85,6 +85,35 @@
       font-weight: bold;
       text-decoration: underline;
     }
+
+    .halaman-baru {
+      page-break-before: always;
+    }
+
+    .bagian {
+      font-size: 12pt;
+      font-weight: bold;
+      text-transform: uppercase;
+      margin: 0 0 8px;
+    }
+
+    .rencana {
+      margin-bottom: 16px;
+    }
+
+    .rencana h3 {
+      font-size: 10.5pt;
+      margin: 0 0 4px;
+    }
+
+    .rencana p {
+      margin: 0 0 6px;
+      white-space: pre-line;
+    }
+
+    .label {
+      font-weight: bold;
+    }
   </style>
 </head>
 
@@ -94,8 +123,12 @@
   <div class="judul">{{ $judul }}</div>
   <div class="subjudul">
     Tahun Pelajaran {{ $semester->tahun_pelajaran }}
-    @if ($jenis !== 'prota')
+    @if ($jenis === 'prosem' || $jenis === 'minggu')
       — Semester {{ $semesterKeCetak === 1 ? 'Ganjil' : 'Genap' }}
+    @endif
+    @if ($jenis === 'paket')
+      — Program Tahunan, Program Semester, Minggu Efektif,
+      Rencana Pembelajaran dan Asesmen Semester {{ $semesterKeCetak === 1 ? 'Ganjil' : 'Genap' }}
     @endif
   </div>
 
@@ -114,7 +147,10 @@
     </tr>
   </table>
 
-  @if ($jenis === 'prota')
+  @if ($jenis === 'prota' || $jenis === 'paket')
+    @if ($jenis === 'paket')
+      <div class="bagian">Program Tahunan</div>
+    @endif
     @foreach ([1, 2] as $ke)
       <p class="tebal">
         Semester {{ $ke === 1 ? 'Ganjil' : 'Genap' }} —
@@ -154,7 +190,12 @@
     @endforeach
   @endif
 
-  @if ($jenis === 'prosem')
+  @if ($jenis === 'prosem' || $jenis === 'paket')
+    @if ($jenis === 'paket')
+      <div class="bagian halaman-baru">
+        Program Semester {{ $semesterKeCetak === 1 ? 'Ganjil' : 'Genap' }}
+      </div>
+    @endif
     <table class="data">
       <thead>
         <tr>
@@ -200,7 +241,12 @@
     </p>
   @endif
 
-  @if ($jenis === 'minggu')
+  @if ($jenis === 'minggu' || $jenis === 'paket')
+    @if ($jenis === 'paket')
+      <div class="bagian halaman-baru">
+        Rincian Minggu Efektif Semester {{ $semesterKeCetak === 1 ? 'Ganjil' : 'Genap' }}
+      </div>
+    @endif
     <table class="data">
       <thead>
         <tr>
@@ -263,6 +309,56 @@
         @endforeach
       </tbody>
     </table>
+  @endif
+
+  @if ($jenis === 'paket')
+    <div class="bagian halaman-baru">
+      Rencana Pembelajaran dan Asesmen Semester {{ $semesterKeCetak === 1 ? 'Ganjil' : 'Genap' }}
+    </div>
+    @if ($tp[$semesterKeCetak]->isEmpty())
+      <p>Belum ada TP semester ini.</p>
+    @endif
+    @foreach ($tp[$semesterKeCetak] as $t)
+      <div class="rencana">
+        <h3>
+          {{ $loop->iteration }}. {{ $t->teks }}
+          ({{ $t->elemen ?: 'Tanpa elemen' }}, alokasi {{ $t->alokasi_jam }} jam)
+        </h3>
+        @if (!($t->relationLoaded('rencana') && $t->rencana))
+          <p>Rencana pembelajaran TP ini belum disusun.</p>
+        @endif
+        @if ($t->relationLoaded('rencana') && $t->rencana)
+          @if ($t->rencana->tujuan)
+            <p><span class="label">Tujuan:</span> {{ $t->rencana->tujuan }}</p>
+          @endif
+          @if ($t->rencana->profil_lulusan)
+            <p><span class="label">Profil lulusan:</span> {{ $t->rencana->profil_lulusan }}</p>
+          @endif
+          @if ($t->rencana->kegiatan_awal)
+            <p><span class="label">Kegiatan awal:</span>
+{{ $t->rencana->kegiatan_awal }}</p>
+          @endif
+          @if ($t->rencana->kegiatan_inti)
+            <p><span class="label">Kegiatan inti:</span>
+{{ $t->rencana->kegiatan_inti }}</p>
+          @endif
+          @if ($t->rencana->kegiatan_penutup)
+            <p><span class="label">Kegiatan penutup:</span>
+{{ $t->rencana->kegiatan_penutup }}</p>
+          @endif
+          @if ($t->rencana->asesmen_bentuk || $t->rencana->asesmen_teks)
+            <p>
+              <span class="label">Asesmen{{ $t->rencana->asesmen_bentuk ? ' (' . $t->rencana->asesmen_bentuk . ')' : '' }}:</span>
+{{ $t->rencana->asesmen_teks }}
+            </p>
+          @endif
+          @if ($t->rencana->rubrik)
+            <p><span class="label">Rubrik:</span>
+{{ $t->rencana->rubrik }}</p>
+          @endif
+        @endif
+      </div>
+    @endforeach
   @endif
 
   <table class="ttd">

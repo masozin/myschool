@@ -7,6 +7,7 @@ use App\Models\CapaianPembelajaran;
 use App\Models\JadwalPelajaran;
 use App\Models\Pengampu;
 use App\Models\PerangkatMingguTidakEfektif;
+use App\Models\PerangkatRencana;
 use App\Models\Ptk;
 use App\Models\RaporFinalisasiRombel;
 use App\Models\RaporNilaiAkhir;
@@ -27,9 +28,13 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 /**
- * Perangkat Pembelajaran tahap 1: ATP, Prota, Prosem, dan
- * rincian minggu efektif. Satuan kerjanya satu pengampu
- * (rombel + mata pelajaran) pada semester sesi.
+ * Perangkat Pembelajaran: ATP, Prota, Prosem, rincian
+ * minggu efektif (tahap 1), serta rencana pembelajaran
+ * mendalam dan asesmen per TP (tahap 2). Satuan kerjanya
+ * satu pengampu (rombel + mata pelajaran) pada semester
+ * sesi. Rencana menempel pada TP bank rapor yang sama,
+ * dan asesmennya dapat dijadikan penilaian sumatif
+ * pengampu ini dari halaman perangkat.
  *
  * TP yang disusun di sini adalah baris bank target capaian
  * rapor yang sama (rapor_target_capaian per sekolah +
@@ -78,7 +83,7 @@ class PerangkatPembelajaranController extends Controller
   {
     $konteks = $this->konteks($pengampuId);
     $tab = (string) $request->query('tab', 'atp');
-    if (!in_array($tab, ['atp', 'prota', 'prosem', 'minggu'], true)) {
+    if (!in_array($tab, ['atp', 'prota', 'prosem', 'minggu', 'rencana'], true)) {
       $tab = 'atp';
     }
 
@@ -364,6 +369,163 @@ class PerangkatPembelajaranController extends Controller
     ]);
   }
 
+  /**
+   * Simpan rencana pembelajaran satu TP. Semua bagian
+   * kosong berarti rencananya dihapus, supaya tidak ada
+   * rencana kosong yang tampil seolah sudah disusun.
+   */
+  public function storeRencana(Request $request, int $pengampuId, int $tpId)
+  {
+    $konteks = $this->konteks($pengampuId, true);
+    $tp = $this->tpSah($konteks, $tpId);
+    $data = $request->validate([
+      'tujuan' => ['nullable', 'string', 'max:2000'],
+      'profil_lulusan' => ['nullable', 'string', 'max:500'],
+      'kegiatan_awal' => ['nullable', 'string', 'max:5000'],
+      'kegiatan_inti' => ['nullable', 'string', 'max:5000'],
+      'kegiatan_penutup' => ['nullable', 'string', 'max:5000'],
+      'asesmen_bentuk' => ['nullable', 'string', 'max:120'],
+      'asesmen_teks' => ['nullable', 'string', 'max:5000'],
+      'rubrik' => ['nullable', 'string', 'max:5000'],
+    ]);
+
+    $isi = [];
+    foreach ([
+      'tujuan', 'profil_lulusan', 'kegiatan_awal',
+      'kegiatan_inti', 'kegiatan_penutup',
+      'asesmen_bentuk', 'asesmen_teks', 'rubrik',
+    ] as $kolom) {
+      $nilai = trim((string) ($data[$kolom] ?? ''));
+      $isi[$kolom] = $nilai !== '' ? $nilai : null;
+    }
+    if (implode('', array_map(fn ($v) => (string) $v, $isi)) === '') {
+      PerangkatRencana::where('target_id', $tp->id)->delete();
+
+      return response()->json([
+        'ok' => true,
+        'message' => 'Rencana dikosongkan. TP ini belum mempunyai rencana pembelajaran.',
+      ]);
+    }
+
+    PerangkatRencana::updateOrCreate(
+      ['target_id' => $tp->id],
+      $isi + ['dibuat_oleh' => Auth::id()]
+    );
+
+    return response()->json([
+      'ok' => true,
+      'message' => 'Rencana pembelajaran tersimpan untuk TP ini.',
+    ]);
+  }
+
+  /** Hapus rencana pembelajaran satu TP. */
+  public function destroyRencana(int $pengampuId, int $tpId)
+  {
+    $konteks = $this->konteks($pengampuId, true);
+    $tp = $this->tpSah($konteks, $tpId);
+    PerangkatRencana::where('target_id', $tp->id)->delete();
+
+    return response()->json([
+      'ok' => true,
+      'message' => 'Rencana pembelajaran TP ini dihapus.',
+    ]);
+  }
+
+  /**
+   * Draf rencana pembelajaran dari satu TP memakai AI
+   * sekolah. Hasilnya hanya draf di halaman guru, tidak
+   * langsung tersimpan. Nama siswa tidak dikirim.
+   */
+  public function aiRencana(int $pengampuId, int $tpId)
+  {
+    $konteks = $this->konteks($pengampuId, true);
+    $tp = $this->tpSah($konteks, $tpId);
+    $ai = AiPengaturan::ambil($konteks['pengampu']->sekolah_id);
+    if (!$ai || !$ai->siap()) {
+      return $this->galat('AI belum diaktifkan untuk sekolah ini. Hubungi Admin/Operator, atau tulis rencana manual.');
+    }
+
+    try {
+      $draf = GeminiAi::susunRencanaDariTp(
+        $ai->kunci_api,
+        $ai->model,
+        $konteks['master']->nama,
+        $konteks['fase'],
+        $konteks['tingkat'],
+        (string) ($tp->elemen ?? ''),
+        (string) ($tp->capaianPembelajaran?->teks ?? ''),
+        $tp->teks,
+        (int) $tp->alokasi_jam
+      );
+    } catch (\Throwable $e) {
+      return $this->galat($e->getMessage());
+    }
+
+    return response()->json([
+      'ok' => true,
+      'message' => 'Draf rencana siap. Periksa dan ubah seperlunya, lalu simpan.',
+      'rencana' => $draf,
+    ]);
+  }
+
+  /**
+   * Jadikan asesmen rencana TP ini penilaian sumatif
+   * pengampu ini, dengan batas dan bobot pilihan guru.
+   * Aturan nilai rapor tidak berubah: penilaian yang
+   * terbentuk sama persis dengan penilaian yang dibuat
+   * dari Input Nilai Rapor, dan sesudah itu dikelola
+   * dari sana.
+   */
+  public function buatPenilaianDariAsesmen(Request $request, int $pengampuId, int $tpId)
+  {
+    $konteks = $this->konteks($pengampuId, true);
+    $tp = $this->tpSah($konteks, $tpId);
+    if ((int) $tp->semester_ke !== (int) $konteks['semesterKe']) {
+      return $this->galat(
+        'TP ini untuk semester lain, jadi penilaiannya dibuat saat semester itu berjalan. '
+        . 'Rencana dan asesmennya tetap tersimpan di sini.'
+      );
+    }
+    $rencana = PerangkatRencana::where('target_id', $tp->id)->first();
+    if (!$rencana || !$rencana->asesmenTerisi()) {
+      return $this->galat(
+        'Asesmen TP ini belum ditulis. Isi bentuk atau uraian asesmen pada rencana, '
+        . 'simpan, lalu buat penilaian sumatifnya.'
+      );
+    }
+    if ($galat = $this->galatKunciRapor($konteks, $tp, 'membuat penilaian sumatif')) {
+      return $this->galat($galat);
+    }
+    $pengampu = $konteks['pengampu'];
+    if (RaporPenilaian::where('pengampu_id', $pengampu->id)
+      ->where('target_id', $tp->id)->exists()) {
+      return $this->galat(
+        'TP ini sudah mempunyai penilaian sumatif di kelas ini. '
+        . 'Kelola batas, bobot, dan nilainya dari Input Nilai Rapor.'
+      );
+    }
+    $data = $request->validate([
+      'batas' => ['required', 'numeric', 'min:0', 'max:100'],
+      'bobot' => ['required', 'numeric', 'min:0.01', 'max:100'],
+    ]);
+
+    RaporPenilaian::create([
+      'sekolah_id' => $pengampu->sekolah_id,
+      'semester_id' => $pengampu->semester_id,
+      'pengampu_id' => $pengampu->id,
+      'target_id' => $tp->id,
+      'target_teks' => $tp->teks,
+      'batas' => $data['batas'],
+      'bobot' => $data['bobot'],
+      'urutan' => RaporPenilaian::where('pengampu_id', $pengampu->id)->count(),
+    ]);
+
+    return response()->json([
+      'ok' => true,
+      'message' => 'Penilaian sumatif TP ini terbentuk. Kolom nilainya sudah ada di Input Nilai Rapor.',
+    ]);
+  }
+
   /** Tandai satu minggu tidak efektif secara manual beserta alasannya. */
   public function tandaiMingguManual(Request $request, int $pengampuId)
   {
@@ -426,10 +588,15 @@ class PerangkatPembelajaranController extends Controller
     return response()->json(['ok' => true, 'message' => 'Tanda minggu tidak efektif dicabut.']);
   }
 
-  /** Cetak PDF Prota, Prosem, atau rincian minggu efektif. */
+  /**
+   * Cetak PDF Prota, Prosem, rincian minggu efektif,
+   * atau satu paket perangkat guru (Prota, Prosem dan
+   * minggu efektif semester ini, lalu rencana
+   * pembelajaran dan asesmen tiap TP semester ini).
+   */
   public function cetak(Request $request, int $pengampuId, string $jenis)
   {
-    if (!in_array($jenis, ['prota', 'prosem', 'minggu'], true)) {
+    if (!in_array($jenis, ['prota', 'prosem', 'minggu', 'paket'], true)) {
       abort(404);
     }
     $konteks = $this->konteks($pengampuId);
@@ -443,6 +610,7 @@ class PerangkatPembelajaranController extends Controller
       'prota' => 'Program Tahunan',
       'prosem' => 'Program Semester',
       'minggu' => 'Rincian Minggu Efektif',
+      'paket' => 'Perangkat Pembelajaran',
     ][$jenis];
 
     $pdf = Pdf::loadView('content.perangkat-pembelajaran.cetak', $konteks + [
@@ -454,7 +622,7 @@ class PerangkatPembelajaranController extends Controller
       'nipKepala' => $sekolah?->detailTerbaru?->nip,
       'tanggalCetak' => Carbon::now()->locale('id')->translatedFormat('d F Y'),
       'tempatCetak' => $this->tempatCetak($sekolah),
-    ])->setPaper('a4', $jenis === 'minggu' ? 'portrait' : 'landscape');
+    ])->setPaper('a4', in_array($jenis, ['minggu', 'paket'], true) ? 'portrait' : 'landscape');
 
     $namaBerkas = Str::slug($judul . ' ' . $konteks['master']->nama
       . ' ' . ($konteks['pengampu']->rombel?->nama_rombel ?? '')) . '.pdf';
@@ -523,10 +691,18 @@ class PerangkatPembelajaranController extends Controller
         ->get();
     }
 
-    // TP bank rapor kedua semester tahun ini.
+    // TP bank rapor kedua semester tahun ini, beserta
+    // rencana pembelajarannya bila tabel tahap 2 sudah
+    // ada. Sebelum migrasi jalan, halaman tetap terbuka
+    // tanpa rencana.
+    $adaRencana = Schema::hasTable('perangkat_rencana');
     $tp = [1 => collect(), 2 => collect()];
     foreach ([1, 2] as $ke) {
-      $tp[$ke] = RaporTargetCapaian::with('capaianPembelajaran')
+      $tp[$ke] = RaporTargetCapaian::with(
+        $adaRencana
+          ? ['capaianPembelajaran', 'rencana']
+          : ['capaianPembelajaran']
+      )
         ->where('sekolah_id', $pengampu->sekolah_id)
         ->where('mapel_master_id', $master->id)
         ->where('tingkat', $tingkat)
@@ -538,6 +714,29 @@ class PerangkatPembelajaranController extends Controller
       'target_id',
       $tp[1]->pluck('id')->merge($tp[2]->pluck('id'))->all()
     )->pluck('target_id')->map(fn ($id) => (int) $id)->all();
+
+    // Penilaian sumatif pengampu ini per TP, untuk tanda
+    // asesmen rencana yang sudah menjadi penilaian.
+    $penilaianPengampu = RaporPenilaian::where('pengampu_id', $pengampu->id)
+      ->pluck('id', 'target_id')
+      ->map(fn ($id) => (int) $id)
+      ->all();
+
+    // Isi rencana tiap TP untuk modal halaman perangkat.
+    $rencanaTp = [];
+    foreach ($tp[1]->merge($tp[2]) as $t) {
+      $rencana = $t->relationLoaded('rencana') ? $t->rencana : null;
+      $rencanaTp[$t->id] = [
+        'teks' => $t->teks,
+        'semester_ke' => (int) $t->semester_ke,
+        'rencana' => $rencana ? $rencana->only([
+          'tujuan', 'profil_lulusan', 'kegiatan_awal',
+          'kegiatan_inti', 'kegiatan_penutup',
+          'asesmen_bentuk', 'asesmen_teks', 'rubrik',
+        ]) : null,
+        'penilaian' => isset($penilaianPengampu[$t->id]),
+      ];
+    }
 
     // Jam pelajaran mingguan dari jadwal, dan minggu
     // efektif kedua semester.
@@ -598,6 +797,8 @@ class PerangkatPembelajaranController extends Controller
       'cp' => $cp,
       'tp' => $tp,
       'terpakaiPenilaian' => $terpakaiPenilaian,
+      'penilaianPengampu' => $penilaianPengampu,
+      'rencanaTp' => $rencanaTp,
       'mingguEfektif' => $mingguEfektif,
       'jpPerkiraan' => $jpPerkiraan,
       'peringatan' => $peringatan,

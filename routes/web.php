@@ -643,10 +643,11 @@ Route::controller(CapaianPembelajaranController::class)
     Route::get('/capaian-pembelajaran', 'index')->name('capaian-pembelajaran.index');
   });
 
-// Perangkat Pembelajaran tahap 1 (ATP, Prota, Prosem,
-// minggu efektif): guru mengubah pengampunya sendiri,
-// operator/kepala sekolah melihat sekolahnya. Orang tua
-// tidak membuka halaman ini.
+// Perangkat Pembelajaran (ATP, Prota, Prosem, minggu
+// efektif, rencana pembelajaran dan asesmen per TP):
+// guru mengubah pengampunya sendiri, operator/kepala
+// sekolah melihat sekolahnya. Orang tua tidak membuka
+// halaman ini.
 Route::controller(PerangkatPembelajaranController::class)
   ->prefix('perangkat-pembelajaran')
   ->middleware(['auth:sanctum', 'role:Admin|Operator Sekolah|Guru|Kepala Sekolah'])
@@ -661,6 +662,10 @@ Route::controller(PerangkatPembelajaranController::class)
     Route::post('/{pengampuId}/tp/urutan', 'urutanTp')->name('perangkat-pembelajaran.tp.urutan');
     Route::post('/{pengampuId}/ai-tp', 'aiTp')->name('perangkat-pembelajaran.ai');
     Route::post('/{pengampuId}/ai-tp/terapkan', 'terapkanAiTp')->name('perangkat-pembelajaran.ai.terapkan');
+    Route::post('/{pengampuId}/tp/{tpId}/rencana', 'storeRencana')->name('perangkat-pembelajaran.rencana.store');
+    Route::delete('/{pengampuId}/tp/{tpId}/rencana', 'destroyRencana')->name('perangkat-pembelajaran.rencana.destroy');
+    Route::post('/{pengampuId}/tp/{tpId}/rencana/ai', 'aiRencana')->name('perangkat-pembelajaran.rencana.ai');
+    Route::post('/{pengampuId}/tp/{tpId}/asesmen/penilaian', 'buatPenilaianDariAsesmen')->name('perangkat-pembelajaran.asesmen.penilaian');
     Route::post('/{pengampuId}/minggu-manual', 'tandaiMingguManual')->name('perangkat-pembelajaran.minggu.tandai');
     Route::post('/{pengampuId}/minggu-manual/hapus', 'hapusTandaMingguManual')->name('perangkat-pembelajaran.minggu.hapus');
     Route::get('/{pengampuId}/cetak/{jenis}', 'cetak')->name('perangkat-pembelajaran.cetak');

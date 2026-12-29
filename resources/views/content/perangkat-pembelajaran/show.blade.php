@@ -35,9 +35,17 @@
             </div>
           @endif
         </div>
-        <a href="{{ route('perangkat-pembelajaran.index') }}" class="btn btn-outline-secondary btn-sm">
-          <i class="ri ri-arrow-left-line me-1"></i>Daftar Pengampu
-        </a>
+        <div class="d-flex flex-wrap gap-2">
+          @if (!$indukPayung)
+            <a class="btn btn-primary btn-sm" target="_blank"
+              href="{{ route('perangkat-pembelajaran.cetak', [$pengampu->id, 'paket', 'semester_ke' => $semesterKe]) }}">
+              <i class="ri ri-printer-line me-1"></i>Cetak Satu Paket
+            </a>
+          @endif
+          <a href="{{ route('perangkat-pembelajaran.index') }}" class="btn btn-outline-secondary btn-sm">
+            <i class="ri ri-arrow-left-line me-1"></i>Daftar Pengampu
+          </a>
+        </div>
       </div>
 
       <ul class="nav nav-pills mt-3" role="tablist">
@@ -56,6 +64,10 @@
         <li class="nav-item">
           <a class="nav-link @if ($tab === 'minggu') active @endif"
             href="{{ route('perangkat-pembelajaran.show', [$pengampu->id, 'tab' => 'minggu']) }}">Minggu Efektif</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link @if ($tab === 'rencana') active @endif"
+            href="{{ route('perangkat-pembelajaran.show', [$pengampu->id, 'tab' => 'rencana']) }}">Rencana Pembelajaran</a>
         </li>
       </ul>
     </div>
@@ -186,9 +198,7 @@
                     <th style="width:20%">Elemen</th>
                     <th>Tujuan Pembelajaran</th>
                     <th style="width:6rem" class="text-center">Jam</th>
-                    @if ($bisaUbah)
-                      <th style="width:13rem" class="text-end">Aksi</th>
-                    @endif
+                    <th style="width:16rem" class="text-end">Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -201,10 +211,17 @@
                         @if (in_array($t->id, $terpakaiPenilaian, true))
                           <span class="badge bg-label-success ms-1">Dipakai penilaian</span>
                         @endif
+                        @if ($t->relationLoaded('rencana') && $t->rencana)
+                          <span class="badge bg-label-info ms-1">Ada rencana</span>
+                        @endif
                       </td>
                       <td class="text-center">{{ $t->alokasi_jam }}</td>
-                      @if ($bisaUbah)
-                        <td class="text-end">
+                      <td class="text-end">
+                        <button type="button" class="btn btn-outline-info btn-sm" title="Rencana pembelajaran TP ini"
+                          data-rencana-tp="{{ $t->id }}">
+                          <i class="ri ri-file-list-3-line me-1"></i>Rencana
+                        </button>
+                        @if ($bisaUbah)
                           <button type="button" class="btn btn-outline-secondary btn-sm" title="Naikkan urutan"
                             data-geser-tp="{{ $t->id }}" data-arah="-1" data-semester="{{ $ke }}">
                             <i class="ri ri-arrow-up-line"></i>
@@ -222,8 +239,8 @@
                             data-hapus-tp="{{ $t->id }}">
                             <i class="ri ri-delete-bin-line"></i>
                           </button>
-                        </td>
-                      @endif
+                        @endif
+                      </td>
                     </tr>
                   @endforeach
                 </tbody>
@@ -496,6 +513,65 @@
     @endforeach
   @endif
 
+  @if ($tab === 'rencana' && !$indukPayung)
+    <div class="d-flex justify-content-end mb-3">
+      <a class="btn btn-primary btn-sm" target="_blank"
+        href="{{ route('perangkat-pembelajaran.cetak', [$pengampu->id, 'paket', 'semester_ke' => $semesterKe]) }}">
+        <i class="ri ri-printer-line me-1"></i>Cetak Satu Paket Perangkat
+      </a>
+    </div>
+    @foreach ([1, 2] as $ke)
+      <div class="card mb-4">
+        <div class="card-header">
+          <h5 class="card-title mb-1">Rencana Pembelajaran Semester {{ $ke === 1 ? 'Ganjil' : 'Genap' }}</h5>
+          <div class="small text-body-secondary">
+            Tiap TP mempunyai satu rencana: tujuan, profil lulusan, kegiatan awal, inti,
+            dan penutup, beserta asesmen dan rubriknya. Asesmen TP semester yang sedang
+            berjalan dapat dijadikan penilaian sumatif dari tombol Rencana, jadi TP tidak
+            ditulis dua kali di Input Nilai Rapor.
+          </div>
+        </div>
+        <div class="card-body">
+          @if ($tp[$ke]->isEmpty())
+            <p class="text-body-secondary mb-0">
+              Belum ada TP semester ini. Susun dulu di tab ATP.
+            </p>
+          @endif
+          @foreach ($tp[$ke] as $t)
+            <div class="border rounded p-2 mb-2">
+              <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+                <div class="flex-grow-1">
+                  <div class="small text-body-secondary">
+                    {{ $t->elemen ?: 'Tanpa elemen' }} — alokasi {{ $t->alokasi_jam }} jam
+                  </div>
+                  <div>{{ $t->teks }}</div>
+                  <div class="mt-1">
+                    @if ($t->relationLoaded('rencana') && $t->rencana)
+                      <span class="badge bg-label-info">Ada rencana</span>
+                    @endif
+                    @if (!($t->relationLoaded('rencana') && $t->rencana))
+                      <span class="badge bg-label-secondary">Belum ada rencana</span>
+                    @endif
+                    @if ($t->relationLoaded('rencana') && $t->rencana && $t->rencana->asesmenTerisi())
+                      <span class="badge bg-label-primary">Asesmen terisi</span>
+                    @endif
+                    @if (isset($penilaianPengampu[$t->id]))
+                      <span class="badge bg-label-success">Sudah jadi penilaian sumatif</span>
+                    @endif
+                  </div>
+                </div>
+                <button type="button" class="btn btn-outline-info btn-sm"
+                  data-rencana-tp="{{ $t->id }}">
+                  <i class="ri ri-file-list-3-line me-1"></i>Rencana
+                </button>
+              </div>
+            </div>
+          @endforeach
+        </div>
+      </div>
+    @endforeach
+  @endif
+
   {{-- Modal tambah dan ubah TP --}}
   <div class="modal fade" id="modal-tp" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
@@ -575,6 +651,134 @@
       </div>
     </div>
   </div>
+  {{-- Modal rencana pembelajaran satu TP --}}
+  <div class="modal fade" id="modal-rencana" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Rencana Pembelajaran</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="rencana-tp-id">
+          <div class="alert alert-light border py-2">
+            <div class="small text-body-secondary">Tujuan Pembelajaran</div>
+            <div id="rencana-tp-teks" class="fw-semibold"></div>
+          </div>
+          <div id="rencana-catatan-ai" class="alert alert-info py-2 d-none">
+            Ini draf dari AI dan belum tersimpan. Periksa dan ubah seperlunya, lalu tekan Simpan Rencana.
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="rencana-tujuan">Tujuan</label>
+            <textarea class="form-control" id="rencana-tujuan" rows="2" maxlength="2000"
+              data-rencana-isi="tujuan"></textarea>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="rencana-profil">Profil Lulusan</label>
+            <input type="text" class="form-control" id="rencana-profil" maxlength="500"
+              data-rencana-isi="profil_lulusan"
+              placeholder="mis. penalaran kritis, kolaborasi, komunikasi">
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="rencana-awal">Kegiatan Awal</label>
+            <textarea class="form-control" id="rencana-awal" rows="3" maxlength="5000"
+              data-rencana-isi="kegiatan_awal"></textarea>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="rencana-inti">Kegiatan Inti</label>
+            <textarea class="form-control" id="rencana-inti" rows="5" maxlength="5000"
+              data-rencana-isi="kegiatan_inti"></textarea>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="rencana-penutup">Kegiatan Penutup</label>
+            <textarea class="form-control" id="rencana-penutup" rows="3" maxlength="5000"
+              data-rencana-isi="kegiatan_penutup"></textarea>
+          </div>
+          <hr>
+          <h6>Asesmen</h6>
+          <div class="mb-3">
+            <label class="form-label" for="rencana-asesmen-bentuk">Bentuk Asesmen</label>
+            <input type="text" class="form-control" id="rencana-asesmen-bentuk" maxlength="120"
+              data-rencana-isi="asesmen_bentuk" list="daftar-bentuk-asesmen"
+              placeholder="mis. tes tertulis">
+            <datalist id="daftar-bentuk-asesmen">
+              <option value="Tes tertulis"></option>
+              <option value="Tes lisan"></option>
+              <option value="Unjuk kerja"></option>
+              <option value="Proyek"></option>
+              <option value="Portofolio"></option>
+              <option value="Observasi"></option>
+              <option value="Penugasan"></option>
+            </datalist>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="rencana-asesmen-teks">Uraian Asesmen</label>
+            <textarea class="form-control" id="rencana-asesmen-teks" rows="3" maxlength="5000"
+              data-rencana-isi="asesmen_teks"></textarea>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="rencana-rubrik">Rubrik</label>
+            <textarea class="form-control" id="rencana-rubrik" rows="4" maxlength="5000"
+              data-rencana-isi="rubrik"></textarea>
+            @if ($bisaUbah)
+              <div class="form-text">
+                Simpan rencana dulu. Sesudah asesmen tersimpan, TP semester yang sedang
+                berjalan dapat dijadikan penilaian sumatif dari jendela ini.
+              </div>
+            @endif
+          </div>
+          @if ($bisaUbah)
+            <div id="rencana-penilaian" class="border rounded p-3 d-none">
+              <h6 class="mb-1">Jadikan Penilaian Sumatif</h6>
+              <p class="small text-body-secondary">
+                Asesmen TP ini menjadi satu penilaian sumatif di Input Nilai Rapor kelas ini,
+                dengan batas dan bobot yang Anda tentukan. Sesudah terbentuk, batas, bobot,
+                dan nilainya dikelola dari Input Nilai Rapor.
+              </p>
+              <div class="row g-3 align-items-end">
+                <div class="col-md-4">
+                  <label class="form-label" for="rencana-batas">Batas</label>
+                  <input type="number" class="form-control" id="rencana-batas"
+                    min="0" max="100" step="0.01" placeholder="mis. 70">
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label" for="rencana-bobot">Bobot</label>
+                  <input type="number" class="form-control" id="rencana-bobot"
+                    min="0.01" max="100" step="0.01" value="1">
+                </div>
+                <div class="col-md-4">
+                  <button type="button" class="btn btn-outline-success w-100" id="rencana-buat-penilaian">
+                    <i class="ri ri-check-line me-1"></i>Buat Penilaian
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div id="rencana-sudah-penilaian" class="alert alert-success py-2 d-none">
+              TP ini sudah mempunyai penilaian sumatif di kelas ini. Kelola dari Input Nilai Rapor.
+            </div>
+          @endif
+        </div>
+        <div class="modal-footer">
+          @if ($bisaUbah && $aiSiap)
+            <button type="button" class="btn btn-outline-info me-auto" id="rencana-draf-ai">
+              <i class="ri ri-sparkling-line me-1"></i>Draf AI
+            </button>
+          @endif
+          @if ($bisaUbah)
+            <button type="button" class="btn btn-outline-danger d-none" id="rencana-hapus">
+              <i class="ri ri-delete-bin-line me-1"></i>Hapus Rencana
+            </button>
+          @endif
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Tutup</button>
+          @if ($bisaUbah)
+            <button type="button" class="btn btn-primary" id="rencana-simpan">
+              <i class="ri ri-save-line me-1"></i>Simpan Rencana
+            </button>
+          @endif
+        </div>
+      </div>
+    </div>
+  </div>
 @endsection
 
 @section('page-script')
@@ -586,6 +790,9 @@
         1: @json($tp[1]->pluck('id')->all()),
         2: @json($tp[2]->pluck('id')->all())
       };
+      const rencanaTp = @json($rencanaTp);
+      const bisaUbah = @json($bisaUbah);
+      const semesterKeSesi = @json($semesterKe);
       let notyf = null;
       if (typeof Notyf !== 'undefined') {
         notyf = new Notyf({ duration: 3000, ripple: true, dismissible: true, position: { x: 'right', y: 'top' } });
@@ -913,6 +1120,119 @@
           tampilGalat(e.message);
         }
       });
+
+      // Rencana pembelajaran satu TP: buka, simpan, hapus,
+      // draf AI, dan jadikan asesmennya penilaian sumatif.
+      function isiRencana(rencana) {
+        document.querySelectorAll('[data-rencana-isi]').forEach(function (el) {
+          el.value = (rencana && rencana[el.dataset.rencanaIsi]) || '';
+          el.disabled = !bisaUbah;
+        });
+      }
+
+      document.querySelectorAll('[data-rencana-tp]').forEach(function (tombol) {
+        tombol.addEventListener('click', function () {
+          const id = tombol.dataset.rencanaTp;
+          const data = rencanaTp[id] || {};
+          document.getElementById('rencana-tp-id').value = id;
+          document.getElementById('rencana-tp-teks').textContent = data.teks || '';
+          document.getElementById('rencana-catatan-ai').classList.add('d-none');
+          isiRencana(data.rencana);
+          const hapus = document.getElementById('rencana-hapus');
+          if (hapus) {
+            hapus.classList.toggle('d-none', !data.rencana);
+          }
+          const kotakPenilaian = document.getElementById('rencana-penilaian');
+          if (kotakPenilaian) {
+            const asesmenAda = !!(data.rencana
+              && ((data.rencana.asesmen_bentuk || '').trim()
+                || (data.rencana.asesmen_teks || '').trim()));
+            kotakPenilaian.classList.toggle(
+              'd-none',
+              !(asesmenAda && !data.penilaian && data.semester_ke === semesterKeSesi)
+            );
+          }
+          const sudahPenilaian = document.getElementById('rencana-sudah-penilaian');
+          if (sudahPenilaian) {
+            sudahPenilaian.classList.toggle('d-none', !data.penilaian);
+          }
+          bukaModal('modal-rencana');
+        });
+      });
+
+      const tombolSimpanRencana = document.getElementById('rencana-simpan');
+      if (tombolSimpanRencana) {
+        tombolSimpanRencana.addEventListener('click', async function () {
+          const id = document.getElementById('rencana-tp-id').value;
+          const isi = {};
+          document.querySelectorAll('[data-rencana-isi]').forEach(function (el) {
+            isi[el.dataset.rencanaIsi] = el.value || null;
+          });
+          try {
+            const data = await kirim(dasar + '/tp/' + id + '/rencana', 'POST', isi);
+            tutupModal('modal-rencana');
+            tampilSukses(data.message);
+          } catch (e) {
+            tampilGalat(e.message);
+          }
+        });
+      }
+
+      const tombolHapusRencana = document.getElementById('rencana-hapus');
+      if (tombolHapusRencana) {
+        tombolHapusRencana.addEventListener('click', async function () {
+          if (!(await konfirmasi('Hapus Rencana', 'Rencana pembelajaran TP ini dihapus. TP dan penilaiannya tidak ikut terhapus. Lanjutkan?', 'Ya, Hapus'))) return;
+          const id = document.getElementById('rencana-tp-id').value;
+          try {
+            const data = await kirim(dasar + '/tp/' + id + '/rencana', 'DELETE', null);
+            tutupModal('modal-rencana');
+            tampilSukses(data.message);
+          } catch (e) {
+            tampilGalat(e.message);
+          }
+        });
+      }
+
+      const tombolDrafAiRencana = document.getElementById('rencana-draf-ai');
+      if (tombolDrafAiRencana) {
+        tombolDrafAiRencana.addEventListener('click', async function () {
+          const id = document.getElementById('rencana-tp-id').value;
+          tombolDrafAiRencana.disabled = true;
+          try {
+            const data = await kirim(dasar + '/tp/' + id + '/rencana/ai', 'POST', {});
+            isiRencana(data.rencana);
+            document.getElementById('rencana-catatan-ai').classList.remove('d-none');
+            if (notyf) notyf.success(data.message);
+          } catch (e) {
+            tampilGalat(e.message);
+          } finally {
+            tombolDrafAiRencana.disabled = false;
+          }
+        });
+      }
+
+      const tombolBuatPenilaian = document.getElementById('rencana-buat-penilaian');
+      if (tombolBuatPenilaian) {
+        tombolBuatPenilaian.addEventListener('click', async function () {
+          const id = document.getElementById('rencana-tp-id').value;
+          const batas = document.getElementById('rencana-batas').value;
+          const bobot = document.getElementById('rencana-bobot').value;
+          if (batas === '' || bobot === '') {
+            tampilGalat('Isi batas dan bobot penilaian dulu.');
+            return;
+          }
+          try {
+            const data = await kirim(dasar + '/tp/' + id + '/asesmen/penilaian', 'POST', {
+              batas: parseFloat(batas),
+              bobot: parseFloat(bobot)
+            });
+            tutupModal('modal-rencana');
+            tampilSukses(data.message);
+          } catch (e) {
+            tampilGalat(e.message);
+          }
+        });
+      }
     });
   </script>
 @endsection

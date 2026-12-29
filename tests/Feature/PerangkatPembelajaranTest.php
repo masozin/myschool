@@ -320,6 +320,116 @@ class PerangkatPembelajaranTest extends TestCase
   }
 
   #[Test]
+  public function guru_menyusun_rencana_dan_asesmen_menjadi_penilaian_sumatif(): void
+  {
+    $respons = $this->actingAs($this->guruA)
+      ->postJson('/perangkat-pembelajaran/' . $this->pengampuA->id . '/tp', [
+        'teks' => 'memahami isi teks narasi sederhana',
+        'semester_ke' => 1,
+        'alokasi_jam' => 8,
+      ])
+      ->assertOk();
+    $tpId = $respons->json('tp_id');
+
+    // Penilaian belum bisa dibuat sebelum asesmen ditulis.
+    $this->actingAs($this->guruA)
+      ->postJson('/perangkat-pembelajaran/' . $this->pengampuA->id . '/tp/' . $tpId . '/asesmen/penilaian', [
+        'batas' => 70,
+        'bobot' => 1,
+      ])
+      ->assertStatus(422);
+
+    // Draf AI ditolak jelas bila AI sekolah belum aktif,
+    // bukan galat dan bukan tersimpan diam-diam.
+    $this->actingAs($this->guruA)
+      ->postJson('/perangkat-pembelajaran/' . $this->pengampuA->id . '/tp/' . $tpId . '/rencana/ai')
+      ->assertStatus(422);
+    $this->assertDatabaseMissing('perangkat_rencana', ['target_id' => $tpId]);
+
+    // Guru menyimpan rencana beserta asesmen dan rubrik.
+    $this->actingAs($this->guruA)
+      ->postJson('/perangkat-pembelajaran/' . $this->pengampuA->id . '/tp/' . $tpId . '/rencana', [
+        'tujuan' => 'Siswa memahami isi teks narasi sederhana.',
+        'profil_lulusan' => 'penalaran kritis, komunikasi',
+        'kegiatan_awal' => '1. Apersepsi dengan gambar cerita.',
+        'kegiatan_inti' => '1. Siswa membaca teks berpasangan.',
+        'kegiatan_penutup' => '1. Refleksi dan simpulan.',
+        'asesmen_bentuk' => 'Tes tertulis',
+        'asesmen_teks' => 'Menjawab pertanyaan isi teks narasi.',
+        'rubrik' => 'Ketepatan isi: sangat baik, baik, perlu bimbingan.',
+      ])
+      ->assertOk();
+    $this->assertDatabaseHas('perangkat_rencana', [
+      'target_id' => $tpId,
+      'asesmen_bentuk' => 'Tes tertulis',
+    ]);
+
+    // Asesmen menjadi penilaian sumatif pengampu ini,
+    // sama seperti dibuat dari Input Nilai Rapor.
+    $this->actingAs($this->guruA)
+      ->postJson('/perangkat-pembelajaran/' . $this->pengampuA->id . '/tp/' . $tpId . '/asesmen/penilaian', [
+        'batas' => 70,
+        'bobot' => 2,
+      ])
+      ->assertOk();
+    $this->assertDatabaseHas('rapor_penilaian', [
+      'pengampu_id' => $this->pengampuA->id,
+      'target_id' => $tpId,
+      'batas' => 70,
+      'bobot' => 2,
+    ]);
+
+    // Membuatnya kedua kali ditolak, tidak dobel.
+    $this->actingAs($this->guruA)
+      ->postJson('/perangkat-pembelajaran/' . $this->pengampuA->id . '/tp/' . $tpId . '/asesmen/penilaian', [
+        'batas' => 70,
+        'bobot' => 1,
+      ])
+      ->assertStatus(422);
+    $this->assertDatabaseCount('rapor_penilaian', 1);
+
+    // Operator hanya melihat: tidak menyimpan rencana dan
+    // tidak membuat penilaian. Guru sekolah lain dan
+    // orang tua ditolak.
+    $this->actingAs($this->operatorA)
+      ->get('/perangkat-pembelajaran/' . $this->pengampuA->id . '?tab=rencana')
+      ->assertOk()
+      ->assertSee('Sudah jadi penilaian sumatif');
+    $this->actingAs($this->operatorA)
+      ->postJson('/perangkat-pembelajaran/' . $this->pengampuA->id . '/tp/' . $tpId . '/rencana', [
+        'tujuan' => 'rencana dari operator',
+      ])
+      ->assertForbidden();
+    $this->actingAs($this->guruB)
+      ->postJson('/perangkat-pembelajaran/' . $this->pengampuA->id . '/tp/' . $tpId . '/rencana', [
+        'tujuan' => 'rencana sekolah lain',
+      ])
+      ->assertForbidden();
+    $this->actingAs($this->orangTua)
+      ->postJson('/perangkat-pembelajaran/' . $this->pengampuA->id . '/tp/' . $tpId . '/rencana', [
+        'tujuan' => 'rencana orang tua',
+      ])
+      ->assertForbidden();
+    $this->assertDatabaseMissing('perangkat_rencana', [
+      'tujuan' => 'rencana dari operator',
+    ]);
+
+    // Cetak satu paket perangkat berisi rencana ini.
+    $this->actingAs($this->guruA)
+      ->get('/perangkat-pembelajaran/' . $this->pengampuA->id . '/cetak/paket')
+      ->assertOk()
+      ->assertHeader('Content-Type', 'application/pdf');
+
+    // Hapus rencana tidak menghapus TP dan penilaiannya.
+    $this->actingAs($this->guruA)
+      ->deleteJson('/perangkat-pembelajaran/' . $this->pengampuA->id . '/tp/' . $tpId . '/rencana')
+      ->assertOk();
+    $this->assertDatabaseMissing('perangkat_rencana', ['target_id' => $tpId]);
+    $this->assertDatabaseHas('rapor_target_capaian', ['id' => $tpId]);
+    $this->assertDatabaseHas('rapor_penilaian', ['target_id' => $tpId]);
+  }
+
+  #[Test]
   public function minggu_efektif_dihitung_dari_kaldik_dan_jadwal(): void
   {
     $hasil = MingguEfektif::hitung(

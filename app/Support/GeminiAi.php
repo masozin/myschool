@@ -386,6 +386,91 @@ class GeminiAi
     return array_slice($hasil, 0, 8);
   }
 
+  /**
+   * Susun draf rencana pembelajaran mendalam dari satu TP
+   * untuk Perangkat Pembelajaran tahap 2. Hasilnya draf
+   * di halaman guru, tidak langsung tersimpan; guru
+   * mengubah lalu menyimpannya sendiri. Yang dikirim
+   * hanya teks CP, teks TP, dan nama mata pelajaran,
+   * tanpa nama siswa.
+   *
+   * @return array{tujuan: string, profil_lulusan: string,
+   *   kegiatan_awal: string, kegiatan_inti: string,
+   *   kegiatan_penutup: string, asesmen_bentuk: string,
+   *   asesmen_teks: string, rubrik: string}
+   */
+  public static function susunRencanaDariTp(
+    string $kunci,
+    string $model,
+    string $mapel,
+    string $fase,
+    int $tingkat,
+    string $elemen,
+    string $teksCp,
+    string $teksTp,
+    int $alokasiJam
+  ): array {
+    $prompt = "Anda membantu guru SD Indonesia menyusun rencana pembelajaran mendalam "
+      . "Kurikulum Merdeka untuk satu Tujuan Pembelajaran.\n"
+      . "Mata pelajaran: {$mapel}. Fase {$fase}, kelas {$tingkat} SD.\n"
+      . ($elemen !== '' ? "Elemen: {$elemen}.\n" : '')
+      . ($teksCp !== '' ? "Capaian Pembelajaran resmi elemen ini:\n{$teksCp}\n" : '')
+      . "Tujuan Pembelajaran: {$teksTp}\n"
+      . ($alokasiJam > 0 ? "Alokasi waktu: {$alokasiJam} jam pelajaran.\n" : '')
+      . "\nSusun rencana yang berkesadaran, bermakna, dan menggembirakan, "
+      . "sesuai usia kelas {$tingkat} SD, memakai bahan dan alat yang wajar ada di sekolah dasar. "
+      . "Jangan menambah materi di luar TP dan jangan menyebut nama siswa.\n"
+      . "Isi tiap bagian:\n"
+      . "- tujuan: satu dua kalimat tujuan pembelajaran dari TP di atas.\n"
+      . "- profil_lulusan: dimensi profil lulusan yang paling terkait, sebutkan namanya saja, "
+      . "dipisah koma, pilih dari keimanan dan ketakwaan, kewargaan, penalaran kritis, "
+      . "kreativitas, kolaborasi, kemandirian, kesehatan, komunikasi.\n"
+      . "- kegiatan_awal: langkah pembuka bernomor, termasuk apersepsi dan penyampaian tujuan.\n"
+      . "- kegiatan_inti: langkah inti bernomor, siswa aktif mengalami, menalar, dan "
+      . "menerapkan, guru memfasilitasi.\n"
+      . "- kegiatan_penutup: langkah penutup bernomor, termasuk refleksi dan simpulan.\n"
+      . "- asesmen_bentuk: bentuk asesmen sumatif yang cocok, misalnya tes tertulis, "
+      . "unjuk kerja, proyek, portofolio, atau observasi.\n"
+      . "- asesmen_teks: uraian singkat asesmennya, apa yang dikerjakan siswa dan dinilai.\n"
+      . "- rubrik: rubrik sederhana per aspek dengan tingkat capaian, ditulis baris per aspek.\n"
+      . "Tiap bagian ringkas, langsung dapat dipakai guru.\n"
+      . "Jawab HANYA JSON persis bentuk ini: {\"tujuan\": \"...\", \"profil_lulusan\": \"...\", "
+      . "\"kegiatan_awal\": \"...\", \"kegiatan_inti\": \"...\", \"kegiatan_penutup\": \"...\", "
+      . "\"asesmen_bentuk\": \"...\", \"asesmen_teks\": \"...\", \"rubrik\": \"...\"}";
+
+    try {
+      $teks = self::minta($kunci, $model, $prompt, 4096, true);
+    } catch (RuntimeException $e) {
+      if ($e->getCode() !== 400) {
+        throw $e;
+      }
+      $teks = self::minta($kunci, $model, $prompt, 4096);
+    }
+    $bersih = trim($teks);
+    if (preg_match('/\{.*\}/s', $bersih, $cocok)) {
+      $bersih = $cocok[0];
+    }
+    $data = json_decode($bersih, true);
+    if (!is_array($data)) {
+      throw new RuntimeException('Jawaban AI tidak terbaca. Coba lagi.');
+    }
+
+    $hasil = [];
+    foreach ([
+      'tujuan' => 2000, 'profil_lulusan' => 500,
+      'kegiatan_awal' => 5000, 'kegiatan_inti' => 5000,
+      'kegiatan_penutup' => 5000, 'asesmen_bentuk' => 120,
+      'asesmen_teks' => 5000, 'rubrik' => 5000,
+    ] as $kolom => $maks) {
+      $hasil[$kolom] = mb_substr(trim((string) ($data[$kolom] ?? '')), 0, $maks);
+    }
+    if (implode('', $hasil) === '') {
+      throw new RuntimeException('AI tidak memberi draf rencana yang terbaca. Coba lagi.');
+    }
+
+    return $hasil;
+  }
+
   private static function minta(
     string $kunci,
     string $model,
