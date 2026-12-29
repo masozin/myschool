@@ -60,6 +60,7 @@ class CheckSemesterLock
     // kata sandinya tidak terkait semester sesi.
     'pantau-anak',
     'umpan-balik',
+    'sinkron-desktop',
     'up',
   ];
 

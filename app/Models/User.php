@@ -101,15 +101,21 @@ class User extends Authenticatable
   {
     // Kata sandi berubah lewat jalur mana pun (ganti sendiri,
     // reset operator/Admin, lupa kata sandi): semua token
-    // mobile lama dicabut, perangkat harus masuk lagi.
+    // mobile dan sesi sinkron desktop lama dicabut,
+    // perangkat harus masuk lagi.
     static::updated(function (User $user) {
       if ($user->wasChanged('password')) {
         $user->tokens()->delete();
+        SinkronSesiPerangkat::cabutUntukPengguna($user->id);
+      }
+      if ($user->wasChanged('akun_nonaktif') && $user->akun_nonaktif) {
+        SinkronSesiPerangkat::cabutUntukPengguna($user->id);
       }
     });
 
     static::deleting(function (User $user) {
       $user->tokens()->delete();
+      SinkronSesiPerangkat::cabutUntukPengguna($user->id);
     });
   }
 

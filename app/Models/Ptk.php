@@ -255,12 +255,14 @@ class Ptk extends Model
         $userIdLama = $ptk->getOriginal('user_id');
         foreach (array_unique(array_filter([$userIdLama, $ptk->user_id])) as $userId) {
           User::find($userId)?->tokens()->delete();
+          SinkronSesiPerangkat::cabutUntukPengguna((int) $userId);
         }
       }
     });
 
     static::deleting(function (Ptk $ptk) {
       $ptk->user?->tokens()->delete();
+      SinkronSesiPerangkat::cabutUntukPengguna($ptk->user_id);
     });
   }
 }

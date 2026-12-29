@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\DapodikSinkronController;
 use App\Http\Controllers\Api\InfoApiController;
 use App\Http\Controllers\Api\JadwalApiController;
 use App\Http\Controllers\Api\PresensiApiController;
+use App\Http\Controllers\Api\SinkronDesktopController;
 use App\Http\Controllers\Api\SiswaApiController;
 use App\Http\Controllers\ValidasiKelulusan;
 use Illuminate\Http\Request;
@@ -62,6 +63,23 @@ Route::middleware('bos.token')
     Route::get('/', [\App\Http\Controllers\Api\DapodikNilaiController::class, 'paket']);
     Route::post('/lapor', [\App\Http\Controllers\Api\DapodikNilaiController::class, 'lapor']);
   });
+
+/*
+|--------------------------------------------------------------------------
+| LOGIN OPERATOR APLIKASI DESKTOP SINKRON MYSCHOOL — operator
+| masuk memakai akun MySchool-nya, server tahu sekolahnya
+| dari data PTK dan menerbitkan token sesi per perangkat.
+| Token sesi itu dipakai sinkron Dapodik/ARKAS lewat
+| middleware bos.token; sandi database ARKAS diambil
+| terpisah hanya sesudah sesi sah dan tercatat.
+|--------------------------------------------------------------------------
+*/
+Route::prefix('sinkron')->group(function () {
+  Route::post('/login', [SinkronDesktopController::class, 'login']);
+  Route::get('/saya', [SinkronDesktopController::class, 'saya']);
+  Route::post('/arkas-sandi', [SinkronDesktopController::class, 'ambilSandiArkas']);
+  Route::post('/logout', [SinkronDesktopController::class, 'logout']);
+});
 
 // Validasi kelulusan publik: NISN + tanggal lahir di badan
 // permintaan (bukan alamat, agar tidak tercatat di log), dengan

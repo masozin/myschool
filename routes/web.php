@@ -18,6 +18,7 @@ use App\Http\Controllers\LearningModuleController;
 use App\Http\Controllers\MapelMappingController;
 use App\Http\Controllers\MapelDapodikController;
 use App\Http\Controllers\RaporCetakController;
+use App\Http\Controllers\SinkronDesktopAdminController;
 use App\Http\Controllers\RaporLegerController;
 use App\Http\Controllers\RaporKirimDapodikController;
 use App\Http\Controllers\RaporMigrasiController;
@@ -368,6 +369,26 @@ Route::controller(UmpanBalikController::class)
   ->group(function () {
     Route::post('/', 'simpan')->name('simpan');
     Route::get('/', 'index')->name('index')->middleware('role:Admin');
+  });
+
+/*
+|--------------------------------------------------------------------------
+| SINKRON DESKTOP (Admin) — sandi database ARKAS di server,
+| akses sinkron per sekolah, sesi perangkat operator, dan
+| catatan pengambilan sandi. Path 'sinkron-desktop'
+| dikecualikan dari kunci semester global.
+|--------------------------------------------------------------------------
+*/
+Route::controller(SinkronDesktopAdminController::class)
+  ->prefix('sinkron-desktop')
+  ->name('sinkron-desktop.')
+  ->middleware(['auth:sanctum', 'role:Admin'])
+  ->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::post('/sandi', 'simpanSandi')->name('sandi');
+    Route::post('/lokasi', 'simpanLokasi')->name('lokasi');
+    Route::post('/akses/{sekolah}', 'aksesSekolah')->name('akses');
+    Route::post('/cabut-sesi/{sesi}', 'cabutSesi')->name('cabut-sesi');
   });
 
 /*
