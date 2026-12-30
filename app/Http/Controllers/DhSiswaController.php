@@ -261,12 +261,12 @@ class DhSiswaController extends Controller
       ->first();
 
     $logoPath = $logo && is_file($logo->absolute_path) ? $logo->absolute_path : null;
-    $logoLebar = 36;
-    $logoTinggi = 36;
+    $logoLebar = 40;
+    $logoTinggi = 40;
     if ($logoPath) {
       $ukuran = @getimagesize($logoPath);
       if ($ukuran && $ukuran[0] > 0 && $ukuran[1] > 0) {
-        $skala = min(36 / $ukuran[0], 36 / $ukuran[1]);
+        $skala = min(40 / $ukuran[0], 40 / $ukuran[1]);
         $logoLebar = round($ukuran[0] * $skala, 1);
         $logoTinggi = round($ukuran[1] * $skala, 1);
       }
@@ -276,7 +276,8 @@ class DhSiswaController extends Controller
       'semester'       => $rombel->semester->semester ?? '-',
       'tahunPelajaran' => $rombel->semester->tahun_pelajaran ?? '-',
       'namaRombel'     => $rombel->nama_rombel,
-      'waliKelas'      => $rombel->ptk->nama_ptk ?? '-',
+      // Nama lengkap beserta gelar depan dan belakang.
+      'waliKelas'      => $rombel->ptk->nama_lengkap ?? '-',
       'nipWaliKelas'   => $rombel->ptk->nip ?? '-',
       'namaSekolah'    => $detail->nama_sekolah ?? '-',
       'kecamatan'      => $detail?->district?->name,

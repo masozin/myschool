@@ -147,18 +147,19 @@
       padding: 0;
     }
 
-    /* Jarak di atas dan di bawah logo diperlebar
-       supaya isi tersebar lebih merata ke bawah dan
-       ruang kosong di bawah identitas sekolah tidak
-       terlalu lebar. */
+    /* Jarak di atas dan di bawah logo cukup lega
+       supaya isi tersebar merata ke bawah. Logo
+       maksimal 40mm; jaraknya dikurangi sepadan
+       dengan tambahan tinggi logo supaya tetap satu
+       halaman dan ruang kosong bawah tidak lebar. */
     .logo {
-      margin: 8mm 0 0;
+      margin: 6mm 0 0;
     }
 
     /* Panel info kelas: latar ungu sangat muda, garis
        tepi tipis, aksen keemasan di sisi kiri. */
     table.info {
-      margin: 8.5mm auto 0;
+      margin: 6.5mm auto 0;
       border-collapse: collapse;
       background-color: #f2f2ff;
       border: 1px solid #c5c6ff;
