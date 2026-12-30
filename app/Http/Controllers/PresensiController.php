@@ -71,6 +71,17 @@ class PresensiController extends Controller
         ->orderBy('tanggal_mulai')
         ->get()
       : collect();
+    // Bentuk datanya disiapkan di sini, bukan dipetakan di
+    // dalam @json(...) pada blade: ekspresi multi-baris
+    // dengan kurung siku di sana terpotong compiler Blade
+    // dan halaman presensi ParseError di hosting.
+    $kegiatanSemester = $kegiatanSemester->map(fn($k) => [
+      'kegiatan' => $k->kegiatan,
+      'mulai' => $k->tanggal_mulai->format('Y-m-d'),
+      'selesai' => $k->tanggal_selesai->format('Y-m-d'),
+      'libur' => (bool) $k->is_libur,
+      'sekolah_id' => $k->sekolah_id ? (int) $k->sekolah_id : null,
+    ])->values();
     $sekolahPerRombel = $rombelList->mapWithKeys(fn($r) => [$r->id => (int) $r->sekolah_id]);
 
     // Libur mingguan per rombel, dari detail sekolah pemilik

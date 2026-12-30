@@ -556,13 +556,7 @@
       // semester sesi dan libur mingguan per rombel. Tanggal libur
       // (keduanya), tanggal masa depan, dan tanggal di luar
       // rentang semester tidak dapat diklik.
-      const KEGIATAN_SEMESTER = @json($kegiatanSemester->map(fn($k) => [
-        'kegiatan' => $k->kegiatan,
-        'mulai' => $k->tanggal_mulai->format('Y-m-d'),
-        'selesai' => $k->tanggal_selesai->format('Y-m-d'),
-        'libur' => (bool) $k->is_libur,
-        'sekolah_id' => $k->sekolah_id ? (int) $k->sekolah_id : null,
-      ])->values());
+      const KEGIATAN_SEMESTER = @json($kegiatanSemester);
       const SEKOLAH_PER_ROMBEL = @json($sekolahPerRombel ?? []);
 
       // Kegiatan yang berlaku untuk rombel terpilih: agenda
