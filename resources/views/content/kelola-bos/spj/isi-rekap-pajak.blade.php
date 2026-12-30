@@ -16,14 +16,15 @@
 <table class="data {{ count($kolomPajak) > 3 ? 'rapat' : '' }}">
   <thead>
     <tr>
-      <th style="width: 5%;">No</th>
-      <th style="width: 14%;">Tanggal Transaksi</th>
+      <th style="width: 4%;">No</th>
+      <th style="width: 12%;">Tanggal Transaksi</th>
+      <th style="width: 11%;">No. Kode Bukti</th>
       <th>Uraian</th>
-      <th style="width: 13%;">Pengeluaran</th>
+      <th style="width: 12%;">Pengeluaran</th>
       @foreach ($kolomPajak as $kolom)
         <th style="width: {{ $lebarPajak }}%;">{{ $kolom['label'] }}</th>
       @endforeach
-      <th style="width: 12%;">Keterangan</th>
+      <th style="width: 11%;">Keterangan</th>
     </tr>
   </thead>
   <tbody>
@@ -31,6 +32,7 @@
       <tr>
         <td class="tengah">{{ $loop->iteration }}</td>
         <td class="tengah">{{ $g['tanggal'] ?? '-' }}</td>
+        <td class="tengah">{{ $g['no_bukti'] ?? '-' }}</td>
         <td>{{ $g['uraian'] }}</td>
         <td class="kanan">{{ $rp($g['pengeluaran']) }}</td>
         @foreach ($kolomPajak as $kolom)
@@ -40,11 +42,11 @@
       </tr>
     @empty
       <tr>
-        <td colspan="{{ 5 + count($kolomPajak) }}" class="tengah">Tidak ada belanja kena pajak pada tahap ini.</td>
+        <td colspan="{{ 6 + count($kolomPajak) }}" class="tengah">Tidak ada belanja kena pajak pada tahap ini.</td>
       </tr>
     @endforelse
     <tr class="tebal">
-      <td colspan="3">JUMLAH</td>
+      <td colspan="4">JUMLAH</td>
       <td class="kanan">{{ $rp($t['pengeluaran']) }}</td>
       @foreach ($kolomPajak as $kolom)
         <td class="kanan">{{ $rp($t['pajak'][$kolom['kunci']] ?? 0) }}</td>

@@ -230,6 +230,7 @@ class RekapPajakPenerimaTest extends TestCase
     $this->assertNotNull($honor);
     $this->assertSame(50000.0, $honor['pajak']['pph_21']);
     $this->assertSame('10/02/2026', $honor['tanggal']);
+    $this->assertSame('BPU1', $honor['no_bukti']);
 
     $dobel = $this->barisUraian($rekap, 'Belanja Dobel');
     $this->assertSame(100000.0, $dobel['pajak']['pph_21']);
@@ -282,6 +283,7 @@ class RekapPajakPenerimaTest extends TestCase
     $baris = $this->barisUraian($rekap, 'Grup Campuran Lama');
     $this->assertNotNull($baris);
     $this->assertSame(210000.0, $baris['pajak']['ppn']);
+    $this->assertSame('BPU1, BPU2', $baris['no_bukti']);
     $this->assertSame('SIPLah (sebagian)', $baris['keterangan_siplah']);
     $this->assertSame(0.0, $this->kelebihan());
   }

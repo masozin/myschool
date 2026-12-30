@@ -5391,8 +5391,8 @@ class KelolaBosController extends Controller
    *
    * Tiap grup membawa 'pajak' (hasil akhir),
    * 'pajak_bku' (bagian BKU saja, untuk menghitung
-   * kelebihan), tanggal awal/akhir, pengeluaran, dan
-   * keterangan SIPLah.
+   * kelebihan), nomor kode bukti BKU, tanggal
+   * awal/akhir, pengeluaran, dan keterangan SIPLah.
    */
   private function grupPajakBelanja(int $sekolahId, ?array $anggaranIds, string $dari, string $sampai): array
   {
@@ -5428,6 +5428,7 @@ class KelolaBosController extends Controller
       $kunci = $this->kunciGrupKwitansi($b, $petaManual);
       $grup[$kunci] ??= [
         'uraian' => $b->uraian,
+        'no_bukti_set' => [],
         'tanggal_awal' => null,
         'tanggal_akhir' => null,
         'pengeluaran' => 0.0,
@@ -5437,6 +5438,10 @@ class KelolaBosController extends Controller
         'keterangan_siplah' => '',
       ];
       $grup[$kunci]['pengeluaran'] += (float) $b->saldo;
+      $noBukti = trim((string) ($b->no_bukti ?? ''));
+      if ($noBukti !== '') {
+        $grup[$kunci]['no_bukti_set'][$noBukti] = true;
+      }
       $tanggalBaris = $b->tanggal_transaksi?->format('Y-m-d');
       if ($tanggalBaris) {
         if (!$grup[$kunci]['tanggal_awal'] || $tanggalBaris < $grup[$kunci]['tanggal_awal']) {
@@ -5733,6 +5738,14 @@ class KelolaBosController extends Controller
           }
         }
       }
+    }
+
+    foreach ($grup as $kunci => $g) {
+      $daftarBukti = array_keys($g['no_bukti_set'] ?? []);
+      $grup[$kunci]['no_bukti'] = $daftarBukti
+        ? implode(', ', $daftarBukti)
+        : '-';
+      unset($grup[$kunci]['no_bukti_set']);
     }
 
     return $grup;
@@ -6475,7 +6488,7 @@ class KelolaBosController extends Controller
       $kolomPajak = $d['pajak_rekap']['kolom'] ?? [];
       $rows = [];
       foreach ($d['pajak_rekap']['baris'] as $i => $g) {
-        $barisExcel = [$i + 1, $g['tanggal'] ?? '-', $g['uraian'], (float) $g['pengeluaran']];
+        $barisExcel = [$i + 1, $g['tanggal'] ?? '-', $g['no_bukti'] ?? '-', $g['uraian'], (float) $g['pengeluaran']];
         foreach ($kolomPajak as $kolom) {
           $barisExcel[] = (float) ($g['pajak'][$kolom['kunci']] ?? 0);
         }
@@ -6484,20 +6497,20 @@ class KelolaBosController extends Controller
       }
       if (!$rows) {
         $rows[] = array_merge(
-          ['', '', 'Tidak ada belanja kena pajak pada tahap ini.', ''],
+          ['', '', '', 'Tidak ada belanja kena pajak pada tahap ini.', ''],
           array_fill(0, count($kolomPajak), ''),
           ['']
         );
       }
-      $barisTotal = ['', '', 'JUMLAH', (float) $t['pengeluaran']];
+      $barisTotal = ['', '', '', 'JUMLAH', (float) $t['pengeluaran']];
       foreach ($kolomPajak as $kolom) {
         $barisTotal[] = (float) ($t['pajak'][$kolom['kunci']] ?? 0);
       }
       $barisTotal[] = '';
       $rows[] = $barisTotal;
-      $indeksUang = [3];
+      $indeksUang = [4];
       foreach ($kolomPajak as $i => $kolom) {
-        $indeksUang[] = 4 + $i;
+        $indeksUang[] = 5 + $i;
       }
       $sheet = [
         'nama' => 'Rekap Pajak',
@@ -6508,19 +6521,19 @@ class KelolaBosController extends Controller
           'Jumlah Pajak : Rp ' . number_format($jumlahPajak, 0, ',', '.'),
         ],
         'headings' => array_merge(
-          ['No', 'Tanggal Transaksi', 'Uraian', 'Pengeluaran'],
+          ['No', 'Tanggal Transaksi', 'No. Kode Bukti', 'Uraian', 'Pengeluaran'],
           array_column($kolomPajak, 'label'),
           ['Keterangan']
         ),
         'rows' => $rows,
         'widths' => array_merge(
-          [6, 24, 52, 18],
+          [6, 22, 18, 48, 18],
           array_fill(0, count($kolomPajak), 16),
           [20]
         ),
-        'tengah' => [0, 1, 4 + count($kolomPajak)],
+        'tengah' => [0, 1, 2, 5 + count($kolomPajak)],
         'uang' => $indeksUang,
-        'bungkus' => [1, 2],
+        'bungkus' => [1, 2, 3],
         'tebalBaris' => [count($rows) - 1],
         'ttdKiri' => ['', 'Mengetahui,', 'Kepala Sekolah', '', '', $d['ttd']['kepala']['nama'] ?? '', 'NIP. ' . ($d['ttd']['kepala']['nip'] ?? '-')],
         'ttdKanan' => [$d['tempat'] . ', ' . $d['tanggal_laporan'], 'Bendahara', '', '', '', $d['ttd']['bendahara']['nama'] ?? '', 'NIP. ' . ($d['ttd']['bendahara']['nip'] ?? '-')],
