@@ -54,6 +54,11 @@
         <i class="ri ri-settings-3-line me-1"></i> Pengaturan Presensi
       </button>
     @endhasanyrole
+    @if ($bolehLembarManual)
+      <a href="{{ route('dh-siswa.index') }}" class="btn btn-label-secondary">
+        <i class="ri ri-printer-line me-1"></i> Lembar Presensi Manual
+      </a>
+    @endif
     <a href="{{ route('presensi.rekap') }}" class="btn btn-label-primary">
       <i class="ri ri-bar-chart-2-line me-1"></i> Rekap Presensi
     </a>

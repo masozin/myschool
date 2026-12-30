@@ -10,6 +10,7 @@ use App\Models\Sekolah;
 use App\Models\Semester;
 use App\Models\SiswaRegistrasi;
 use App\Models\KalenderPendidikan;
+use App\Helpers\FiturHelper;
 use App\Support\PresensiLayanan;
 use Barryvdh\DomPDF\Facade\Pdf;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -50,6 +51,15 @@ class PresensiController extends Controller
       ->get();
     $semester     = Semester::find(session('semester_id'));
     $batasKoreksi = PresensiPengaturan::batasUntuk($user->ptk?->sekolah_id);
+
+    // Tombol Lembar Presensi Manual membuka fitur Daftar
+    // Hadir Siswa (/dh-siswa) yang tidak terpasang di menu.
+    // Kewenangannya mengikuti rute itu: hanya penjaga fitur
+    // dh-siswa, tanpa batasan peran, jadi tombol hanya
+    // tampil bila fitur itu aktif untuk sekolah pengguna
+    // (Admin selalu bisa) supaya tidak mengantar ke halaman
+    // fitur nonaktif.
+    $bolehLembarManual = FiturHelper::punya('dh-siswa');
 
     // Data kalender sebulan pada halaman presensi: kegiatan
     // Kalender Pendidikan yang bersinggungan dengan rentang
@@ -108,7 +118,8 @@ class PresensiController extends Controller
       'batasKoreksi',
       'kegiatanSemester',
       'liburMingguanPerRombel',
-      'sekolahPerRombel'
+      'sekolahPerRombel',
+      'bolehLembarManual'
     ));
   }
 
