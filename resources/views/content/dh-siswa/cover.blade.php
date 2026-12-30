@@ -24,6 +24,10 @@
        tipis keemasan. Bentuk sederhana yang pasti
        dirender dompdf. */
     .bingkai-luar {
+      /* Margin atas dan bawah sama: tinggi bingkai
+         190,6mm, ruang isi halaman 198mm, sisa 7,4mm
+         dibagi dua di atas dan di bawah bingkai. */
+      margin-top: 3.7mm;
       border: 3px solid #696cff;
       padding: 2.5mm;
       height: 184mm;
@@ -93,7 +97,7 @@
       position: absolute;
       left: 0;
       right: 0;
-      bottom: 5mm;
+      bottom: 3.5mm;
     }
 
     .pita-bawah table.pita {
@@ -101,17 +105,19 @@
     }
 
     .judul {
-      font-size: 27pt;
+      font-size: 24pt;
       font-weight: bold;
       letter-spacing: 1px;
+      line-height: 1.15;
       color: #3d3fa8;
-      margin: 5mm 0 2mm;
+      margin: 3.5mm 0 1.5mm;
       text-transform: uppercase;
     }
 
     .subjudul {
-      font-size: 16pt;
+      font-size: 14pt;
       font-weight: bold;
+      line-height: 1.2;
       color: #55506e;
       margin: 0;
       text-transform: uppercase;
@@ -121,7 +127,7 @@
        ketupat di tengah, garis keemasan lagi. */
     table.pemisah {
       width: 95mm;
-      margin: 3.5mm auto 0;
+      margin: 2.5mm auto 0;
       border-collapse: collapse;
     }
 
@@ -142,23 +148,24 @@
     }
 
     .logo {
-      margin: 4mm 0 0;
+      margin: 3mm 0 0;
     }
 
     /* Panel info kelas: latar ungu sangat muda, garis
        tepi tipis, aksen keemasan di sisi kiri. */
     table.info {
-      margin: 5mm auto 0;
+      margin: 3.5mm auto 0;
       border-collapse: collapse;
       background-color: #f2f2ff;
       border: 1px solid #c5c6ff;
       border-left: 3px solid #c9a227;
       text-align: left;
-      font-size: 14pt;
+      font-size: 13pt;
     }
 
     table.info td {
-      padding: 1.5mm 3.5mm;
+      padding: 0.9mm 3.5mm;
+      line-height: 1.2;
       vertical-align: top;
     }
 
@@ -170,28 +177,29 @@
 
     .hiasan-kecil {
       color: #c9a227;
-      font-size: 11pt;
+      font-size: 10pt;
       letter-spacing: 6px;
-      margin: 5mm 0 0;
+      margin: 3mm 0 0;
     }
 
     .sekolah {
-      margin-top: 3mm;
+      margin-top: 2mm;
       text-transform: uppercase;
     }
 
     .nama-sekolah {
       font-size: 20pt;
       font-weight: bold;
+      line-height: 1.15;
       color: #3d3fa8;
-      margin: 0 0 1.5mm;
+      margin: 0 0 0.8mm;
     }
 
     .wilayah {
-      font-size: 14pt;
+      font-size: 13pt;
       font-weight: bold;
       margin: 0;
-      line-height: 1.4;
+      line-height: 1.25;
     }
   </style>
 </head>
