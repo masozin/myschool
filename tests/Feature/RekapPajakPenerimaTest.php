@@ -396,6 +396,8 @@ class RekapPajakPenerimaTest extends TestCase
     $this->pajakBku('NR3', 40000, ['is_pph_21' => true]);
     $this->belanja('NR4', 'Konsumsi Kombel', 280000);
     $this->pajakBku('NR4', 28000, ['is_sspd' => true]);
+    $this->belanja('NR7', 'Belanja Barang', 500000);
+    $this->pajakBku('NR7', 55000, ['is_ppn' => true]);
 
     // Kunci grup ikut terbawa baris Rekap Pajak,
     // kunci yang sama dengan bukti BKU.
@@ -411,12 +413,27 @@ class RekapPajakPenerimaTest extends TestCase
       'id_billing' => 'BILL456',
       'kode_ebupot' => 'EBUPOT789',
     ]);
+    // Isian lama yang melanggar aturan: SSPD tidak
+    // memakai NTPN, ID billing, dan e-Bupot, PPN
+    // tidak memakai
+    // e-Bupot. Nilai itu tidak boleh tampil lagi.
     BosSpjRekonPajak::create([
       'sekolah_id' => $this->sekolah->id,
       'grup_kunci' => 'nota:NR4',
       'jenis_pajak' => 'sspd',
       'tanggal_bayar' => '2026-03-06',
       'nomor_ntpn' => 'SSPD123',
+      'id_billing' => 'BILLSSPD',
+      'kode_ebupot' => 'EBSSPD',
+    ]);
+    BosSpjRekonPajak::create([
+      'sekolah_id' => $this->sekolah->id,
+      'grup_kunci' => 'nota:NR7',
+      'jenis_pajak' => 'ppn',
+      'tanggal_bayar' => '2026-03-08',
+      'nomor_ntpn' => 'NTPNPPN',
+      'id_billing' => 'BILLPPN',
+      'kode_ebupot' => 'EBPPN',
     ]);
 
     $method = new ReflectionMethod(KelolaBosController::class, 'barisRekonPajak');
@@ -448,9 +465,50 @@ class RekapPajakPenerimaTest extends TestCase
       ['05/03/2026', 'NTPN123', 'BILL456', 'EBUPOT789'],
       array_slice($pusat['rows'][0], 8)
     );
-    $this->assertSame('06/03/2026', $semua['rows'][1][8]);
-    $this->assertSame('SSPD123', $semua['rows'][1][9]);
-    $this->assertCount(1, $pusat['rows']);
+    // Baris SSPD: tanggal bayar tetap tampil, NTPN,
+    // ID billing, dan e-Bupot lama disembunyikan.
+    $barisSspd = null;
+    $barisPpn = null;
+    foreach ($semua['rows'] as $r) {
+      if ($r[6] === 'SSPD') {
+        $barisSspd = $r;
+      }
+      if ($r[6] === 'PPN') {
+        $barisPpn = $r;
+      }
+    }
+    $this->assertSame(
+      ['06/03/2026', '', '', ''],
+      array_slice($barisSspd, 8)
+    );
+    // Baris PPN: NTPN tampil, e-Bupot lama
+    // disembunyikan karena e-Bupot hanya untuk PPh.
+    $this->assertSame(
+      ['08/03/2026', 'NTPNPPN', 'BILLPPN', ''],
+      array_slice($barisPpn, 8)
+    );
+    $this->assertCount(2, $pusat['rows']);
+  }
+
+  #[Test]
+  public function aturan_ntpn_billing_dan_ebupot_per_jenis_pajak(): void
+  {
+    $ntpn = new ReflectionMethod(KelolaBosController::class, 'jenisPajakBisaNtpnBilling');
+    $ntpn->setAccessible(true);
+    $ebupot = new ReflectionMethod(KelolaBosController::class, 'jenisPajakBisaEbupot');
+    $ebupot->setAccessible(true);
+    $c = new KelolaBosController();
+
+    foreach (['pph_21', 'pph_22', 'pph_23', 'pph_4', 'pph', 'ppn'] as $jenis) {
+      $this->assertTrue($ntpn->invoke($c, $jenis), $jenis);
+    }
+    $this->assertFalse($ntpn->invoke($c, 'sspd'));
+
+    foreach (['pph_21', 'pph_22', 'pph_23', 'pph_4', 'pph'] as $jenis) {
+      $this->assertTrue($ebupot->invoke($c, $jenis), $jenis);
+    }
+    $this->assertFalse($ebupot->invoke($c, 'ppn'));
+    $this->assertFalse($ebupot->invoke($c, 'sspd'));
   }
 
   #[Test]

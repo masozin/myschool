@@ -45,8 +45,9 @@
             ({{ $dataSpj['label_periode'] }})
           @endif
           &middot; isi tanggal bayar, nomor NTPN, ID billing, dan kode e-Bupot
-          sesudah pajak disetor. Isian tersimpan dan ikut tampil di unduhan
-          Excel Rekon Pajak.
+          sesudah pajak disetor. Nomor NTPN dan ID billing hanya untuk PPh dan PPN,
+          kode e-Bupot hanya untuk PPh. Isian tersimpan dan ikut tampil
+          di unduhan Excel Rekon Pajak.
         </p>
       </div>
       <a href="{{ url('/kelola-bos/spj-bos') . '?' . http_build_query($paramKonteks) }}"
@@ -179,22 +180,43 @@
                     @endif
                   </td>
                   <td>
-                    <input type="text" name="baris[{{ $i }}][nomor_ntpn]"
-                      class="form-control form-control-sm" maxlength="100"
-                      value="{{ old('baris.' . $i . '.nomor_ntpn', $r['nomor_ntpn']) }}"
-                      placeholder="Nomor NTPN" {{ $bisaUbah ? '' : 'readonly' }}>
+                    @if ($r['bisa_ntpn_billing'])
+                      <input type="text" name="baris[{{ $i }}][nomor_ntpn]"
+                        class="form-control form-control-sm" maxlength="100"
+                        value="{{ old('baris.' . $i . '.nomor_ntpn', $r['nomor_ntpn']) }}"
+                        placeholder="Nomor NTPN" {{ $bisaUbah ? '' : 'readonly' }}>
+                    @endif
+                    @if (!$r['bisa_ntpn_billing'])
+                      <input type="text" class="form-control form-control-sm"
+                        value="" placeholder="Hanya PPh dan PPN"
+                        title="Nomor NTPN hanya untuk PPh dan PPN" disabled>
+                    @endif
                   </td>
                   <td>
-                    <input type="text" name="baris[{{ $i }}][id_billing]"
-                      class="form-control form-control-sm" maxlength="100"
-                      value="{{ old('baris.' . $i . '.id_billing', $r['id_billing']) }}"
-                      placeholder="ID Billing" {{ $bisaUbah ? '' : 'readonly' }}>
+                    @if ($r['bisa_ntpn_billing'])
+                      <input type="text" name="baris[{{ $i }}][id_billing]"
+                        class="form-control form-control-sm" maxlength="100"
+                        value="{{ old('baris.' . $i . '.id_billing', $r['id_billing']) }}"
+                        placeholder="ID Billing" {{ $bisaUbah ? '' : 'readonly' }}>
+                    @endif
+                    @if (!$r['bisa_ntpn_billing'])
+                      <input type="text" class="form-control form-control-sm"
+                        value="" placeholder="Hanya PPh dan PPN"
+                        title="ID Billing hanya untuk PPh dan PPN" disabled>
+                    @endif
                   </td>
                   <td>
-                    <input type="text" name="baris[{{ $i }}][kode_ebupot]"
-                      class="form-control form-control-sm" maxlength="100"
-                      value="{{ old('baris.' . $i . '.kode_ebupot', $r['kode_ebupot']) }}"
-                      placeholder="Kode E-Bupot" {{ $bisaUbah ? '' : 'readonly' }}>
+                    @if ($r['bisa_ebupot'])
+                      <input type="text" name="baris[{{ $i }}][kode_ebupot]"
+                        class="form-control form-control-sm" maxlength="100"
+                        value="{{ old('baris.' . $i . '.kode_ebupot', $r['kode_ebupot']) }}"
+                        placeholder="Kode E-Bupot" {{ $bisaUbah ? '' : 'readonly' }}>
+                    @endif
+                    @if (!$r['bisa_ebupot'])
+                      <input type="text" class="form-control form-control-sm"
+                        value="" placeholder="Hanya PPh"
+                        title="Kode e-Bupot hanya untuk PPh" disabled>
+                    @endif
                   </td>
                 </tr>
               @empty

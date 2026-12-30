@@ -6464,6 +6464,26 @@ class KelolaBosController extends Controller
   ];
 
   /**
+   * Nomor NTPN dan ID Billing hanya untuk pajak
+   * pusat PPh dan PPN. SSPD pajak daerah tidak
+   * memakai keduanya.
+   */
+  private function jenisPajakBisaNtpnBilling(string $jenis): bool
+  {
+    return $jenis === 'ppn' || str_starts_with($jenis, 'pph');
+  }
+
+  /**
+   * Kode e-Bupot hanya untuk PPh, termasuk PPh yang
+   * jenisnya belum dipilih. PPN dan SSPD tidak
+   * memakai e-Bupot.
+   */
+  private function jenisPajakBisaEbupot(string $jenis): bool
+  {
+    return str_starts_with($jenis, 'pph');
+  }
+
+  /**
    * Peta isian penyetoran Rekon Pajak tersimpan untuk
    * sekumpulan kunci grup: "kunci grup + jenis pajak"
    * => baris isiannya. Bila tabelnya belum termigrasi
@@ -6521,6 +6541,8 @@ class KelolaBosController extends Controller
         }
         $tersimpan = $isian[($g['kunci'] ?? '') . "\x1F" . $kunci] ?? null;
         $tanggalBayar = $tersimpan?->tanggal_bayar?->format('Y-m-d') ?? '';
+        $bisaNtpnBilling = $this->jenisPajakBisaNtpnBilling($kunci);
+        $bisaEbupot = $this->jenisPajakBisaEbupot($kunci);
         $rows[] = [
           'grup_kunci' => $g['kunci'] ?? '',
           'jenis_pajak' => $kunci,
@@ -6534,9 +6556,14 @@ class KelolaBosController extends Controller
           'tanggal_bayar_tampil' => $tanggalBayar !== ''
             ? \Carbon\Carbon::parse($tanggalBayar)->format('d/m/Y')
             : '',
-          'nomor_ntpn' => $tersimpan?->nomor_ntpn ?? '',
-          'id_billing' => $tersimpan?->id_billing ?? '',
-          'kode_ebupot' => $tersimpan?->kode_ebupot ?? '',
+          'bisa_ntpn_billing' => $bisaNtpnBilling,
+          'bisa_ebupot' => $bisaEbupot,
+          // Nilai lama yang melanggar aturan tidak
+          // ditampilkan lagi, baik di halaman isi
+          // data maupun di unduhan Excel.
+          'nomor_ntpn' => $bisaNtpnBilling ? ($tersimpan?->nomor_ntpn ?? '') : '',
+          'id_billing' => $bisaNtpnBilling ? ($tersimpan?->id_billing ?? '') : '',
+          'kode_ebupot' => $bisaEbupot ? ($tersimpan?->kode_ebupot ?? '') : '',
         ];
         $total += $jumlah;
       }
@@ -6677,6 +6704,21 @@ class KelolaBosController extends Controller
         );
       }
       $terlihat[$kunciBaris] = true;
+      if ((trim((string) ($b['nomor_ntpn'] ?? '')) !== ''
+          || trim((string) ($b['id_billing'] ?? '')) !== '')
+        && !$this->jenisPajakBisaNtpnBilling($b['jenis_pajak'])) {
+        return back()->withInput()->with(
+          'error',
+          'Nomor NTPN dan ID Billing hanya bisa diisi untuk PPh dan PPN. Baris SSPD tidak memakai keduanya.'
+        );
+      }
+      if (trim((string) ($b['kode_ebupot'] ?? '')) !== ''
+        && !$this->jenisPajakBisaEbupot($b['jenis_pajak'])) {
+        return back()->withInput()->with(
+          'error',
+          'Kode e-Bupot hanya bisa diisi untuk PPh. Baris PPN dan SSPD tidak memakai e-Bupot.'
+        );
+      }
     }
 
     \Illuminate\Support\Facades\DB::transaction(
