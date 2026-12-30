@@ -116,18 +116,30 @@ class DhSiswaController extends Controller
   }
 
   /**
-   * GET /daftar-hadir/cetak?rombel_id=..&bulan=7&tahun=2025&libur_mingguan=0
+   * GET /dh-siswa/cetak?rombel_id=..&bulan=7&tahun=2025
+   * bulan=semua mengunduh lembar semua bulan semester rombel
+   * itu dalam satu PDF. Hari libur mingguan diambil dari
+   * Profil Sekolah pemilik rombel, sumber yang sama dengan
+   * presensi siswa, bukan pilihan saat mengunduh.
    */
   public function cetak(Request $request)
   {
     $request->validate([
-      'rombel_id'      => ['required', 'exists:tabel_rombel,id'],
-      'bulan'          => ['required', 'integer', 'between:1,12'],
-      'tahun'          => ['required', 'integer'],
-      'libur_mingguan' => ['nullable', 'string'],
+      'rombel_id' => ['required', 'exists:tabel_rombel,id'],
+      'bulan'     => ['required'],
+      'tahun'     => ['nullable', 'integer'],
     ]);
 
-    $rombel = Rombel::with(['semester', 'ptk'])->findOrFail($request->rombel_id);
+    $semuaBulan = $request->input('bulan') === 'semua';
+    if (!$semuaBulan) {
+      $request->validate([
+        'bulan' => ['integer', 'between:1,12'],
+        'tahun' => ['required', 'integer'],
+      ]);
+    }
+
+    $rombel = Rombel::with(['semester', 'ptk', 'sekolah.detailTerbaru'])
+      ->findOrFail($request->rombel_id);
 
     // Unduhan mengikuti saringan halaman pilihan: hanya
     // rombel semester aktif yang boleh dipilih pengguna.
@@ -136,19 +148,21 @@ class DhSiswaController extends Controller
       403,
       'Kelas ini bukan kelas semester aktif yang Anda ampu.'
     );
-    $bulan = (int) $request->bulan;
-    $tahun = (int) $request->tahun;
 
-    $liburMingguan = collect(explode(',', $request->input('libur_mingguan', '0')))
-      ->map(fn($d) => (int) $d)
-      ->filter(fn($d) => $d >= 0 && $d <= 6)
+    // Hari libur mingguan dari Profil Sekolah pemilik rombel,
+    // sama seperti presensi siswa: detail sekolah terbaru,
+    // bawaan Minggu bila belum diatur.
+    $petaNamaHari = [
+      'Minggu' => 0, 'Senin' => 1, 'Selasa' => 2, 'Rabu' => 3,
+      'Kamis' => 4, 'Jumat' => 5, 'Sabtu' => 6,
+    ];
+    $namaHariLibur = $rombel->sekolah?->detailTerbaru?->libur_mingguan;
+    $liburMingguan = collect(is_array($namaHariLibur) && $namaHariLibur ? $namaHariLibur : ['Minggu'])
+      ->map(fn($n) => $petaNamaHari[$n] ?? null)
+      ->filter(fn($d) => $d !== null)
       ->unique()
       ->values()
       ->all();
-
-    if (empty($liburMingguan)) {
-      $liburMingguan = [0];
-    }
 
     $sekolahDetail = SekolahDetail::where('sekolah_id', $rombel->sekolah_id)
       ->where('semester_id', $rombel->semester_id)
@@ -162,9 +176,6 @@ class DhSiswaController extends Controller
       ->sortBy('nama_siswa')
       ->values();
 
-    $awal = Carbon::create($tahun, $bulan, 1);
-    $akhir = $awal->copy()->endOfMonth();
-    $jumlahHari = $akhir->day;
     $tahunPelajaran = $rombel->semester->tahun_pelajaran ?? null;
 
     // Agenda yang berlaku untuk sekolah pemilik rombel:
@@ -175,6 +186,76 @@ class DhSiswaController extends Controller
       ->orderBy('tanggal_mulai')
       ->get()
       : collect();
+
+    $daftarBulan = $semuaBulan
+      ? $this->daftarBulanSemester($rombel)
+      : [['bulan' => (int) $request->bulan, 'tahun' => (int) $request->tahun]];
+
+    abort_if(empty($daftarBulan), 422, 'Bulan semester kelas ini tidak dapat ditentukan.');
+
+    $daftarLembar = collect($daftarBulan)
+      ->map(fn($b) => $this->dataLembar($b['bulan'], $b['tahun'], $liburMingguan, $kegiatanData))
+      ->all();
+
+    $pdf = Pdf::loadView('content.dh-siswa.cetak', [
+      'namaSekolah'    => $sekolahDetail->nama_sekolah ?? '-',
+      'tahunPelajaran' => $tahunPelajaran ?? '-',
+      'namaRombel'     => $rombel->nama_rombel,
+      'daftarLembar'   => $daftarLembar,
+      'daftarSiswa'    => $daftarSiswa,
+      'warnaJenis'     => self::WARNA_JENIS_PDF,
+      'kepalaSekolah'  => $sekolahDetail->kepala_sekolah ?? '-',
+      'nipKepsek'      => $sekolahDetail->nip ?? '-',
+      'waliKelas'      => $rombel->ptk->nama_ptk ?? '-',
+      'nipWaliKelas'   => $rombel->ptk->nip ?? '-',
+    ])
+      // dompdf 'folio' portrait = 612 x 936pt = 21.6cm x 33cm persis.
+      // Landscape membalikkannya jadi 33cm x 21.6cm sesuai permintaan.
+      ->setPaper('folio', 'landscape');
+
+    if ($semuaBulan) {
+      $semester = strtolower($rombel->semester->semester ?? 'semester');
+      $tp = str_replace('/', '-', $tahunPelajaran ?? '');
+
+      return $pdf->download("daftar-hadir-{$rombel->nama_rombel}-semua-bulan-{$semester}-{$tp}.pdf");
+    }
+
+    return $pdf->download("daftar-hadir-{$rombel->nama_rombel}-{$request->bulan}-{$request->tahun}.pdf");
+  }
+
+  /**
+   * Bulan-bulan satu semester rombel: Ganjil Juli-Desember
+   * tahun awal, Genap Januari-Juni tahun akhir, sama seperti
+   * pilihan bulan di halaman unduh.
+   */
+  private function daftarBulanSemester(Rombel $rombel): array
+  {
+    $tahunPelajaran = $rombel->semester->tahun_pelajaran ?? '';
+    $bagian = explode('/', $tahunPelajaran);
+    if (count($bagian) !== 2 || !is_numeric($bagian[0]) || !is_numeric($bagian[1])) {
+      return [];
+    }
+
+    $ganjil = strtolower($rombel->semester->semester ?? '') === 'ganjil';
+    $bulanList = $ganjil ? [7, 8, 9, 10, 11, 12] : [1, 2, 3, 4, 5, 6];
+    $tahun = (int) ($ganjil ? $bagian[0] : $bagian[1]);
+
+    return collect($bulanList)
+      ->map(fn($b) => ['bulan' => $b, 'tahun' => $tahun])
+      ->all();
+  }
+
+  /**
+   * Data satu lembar bulan: kolom tanggal berwarna, daftar
+   * kegiatan bulan itu, dan tanggal tanda tangan akhir bulan.
+   * Prioritas warna kolom: kegiatan kalender pendidikan >
+   * libur mingguan Profil Sekolah > default.
+   */
+  private function dataLembar(int $bulan, int $tahun, array $liburMingguan, $kegiatanData): array
+  {
+    $awal = Carbon::create($tahun, $bulan, 1);
+    $akhir = $awal->copy()->endOfMonth();
+    $jumlahHari = $akhir->day;
 
     // Peta tanggal -> jenis (untuk pewarnaan kolom tanggal)
     $petaJenis = [];
@@ -191,8 +272,6 @@ class DhSiswaController extends Controller
       }
     }
 
-    // Bangun definisi tiap kolom tanggal: angka, huruf hari, & warna kolom.
-    // Prioritas warna: kegiatan kalender pendidikan > libur mingguan > default.
     $kolomTanggal = [];
     for ($d = 1; $d <= $jumlahHari; $d++) {
       $tglObj = Carbon::create($tahun, $bulan, $d);
@@ -235,29 +314,13 @@ class DhSiswaController extends Controller
       ];
     })->filter()->sortBy(fn($k) => (int) $k['label'])->values();
 
-    $lebarKolomTanggal = round(50 / max(count($kolomTanggal), 1), 3);
-
-    $pdf = Pdf::loadView('content.dh-siswa.cetak', [
-      'namaSekolah'       => $sekolahDetail->nama_sekolah ?? '-',
-      'tahunPelajaran'    => $tahunPelajaran ?? '-',
-      'namaRombel'        => $rombel->nama_rombel,
+    return [
       'namaBulan'         => self::NAMA_BULAN[$bulan],
       'tahun'             => $tahun,
       'kolomTanggal'      => $kolomTanggal,
-      'lebarKolomTanggal' => $lebarKolomTanggal,
-      'daftarSiswa'       => $daftarSiswa,
+      'lebarKolomTanggal' => round(50 / max(count($kolomTanggal), 1), 3),
       'daftarKegiatan'    => $daftarKegiatan,
-      'warnaJenis'        => self::WARNA_JENIS_PDF,
-      'kepalaSekolah'     => $sekolahDetail->kepala_sekolah ?? '-',
-      'nipKepsek'         => $sekolahDetail->nip ?? '-',
-      'waliKelas'         => $rombel->ptk->nama_ptk ?? '-',
-      'nipWaliKelas'      => $rombel->ptk->nip ?? '-',
       'tanggalTtd'        => $akhir->day . ' ' . self::NAMA_BULAN[$bulan] . ' ' . $tahun,
-    ])
-      // dompdf 'folio' portrait = 612 x 936pt = 21.6cm x 33cm persis.
-      // Landscape membalikkannya jadi 33cm x 21.6cm sesuai permintaan.
-      ->setPaper('folio', 'landscape');
-
-    return $pdf->download("daftar-hadir-{$rombel->nama_rombel}-{$bulan}-{$tahun}.pdf");
+    ];
   }
 }

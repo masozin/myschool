@@ -3,7 +3,7 @@
 
 <head>
   <meta charset="utf-8">
-  <title>Daftar Hadir {{ $namaRombel }} - {{ $namaBulan }} {{ $tahun }}</title>
+  <title>Daftar Hadir {{ $namaRombel }}</title>
   <style>
     @page {
       margin: 8mm 8mm 8mm 17mm;
@@ -162,6 +162,13 @@
     .ttd-space {
       height: 32px;
     }
+
+    /* Semua Bulan: satu lembar per bulan, lembar berikutnya
+       mulai halaman baru; lembar terakhir tanpa jeda sesudahnya
+       supaya tidak ada halaman kosong di akhir. */
+    .lembar + .lembar {
+      page-break-before: always;
+    }
   </style>
 </head>
 
@@ -169,7 +176,7 @@
 
   @php
     // Lebar kolom tetap (%) — total 8 kolom non-tanggal = 50%, sisanya (50%)
-    // dibagi rata ke semua kolom tanggal lewat $lebarKolomTanggal dari controller.
+    // dibagi rata ke semua kolom tanggal lewat lebar kolom tanggal dari controller.
     $lebarNo = 3;
     $lebarNama = 20;
     $lebarNis = 6;
@@ -178,6 +185,8 @@
     $lebarKeh = 5;
   @endphp
 
+  @foreach ($daftarLembar as $lembar)
+  <div class="lembar">
   <div class="judul">
     <h1>Daftar Hadir Murid {{ $namaSekolah }}</h1>
     <h2><strong> Pelajaran {{ $tahunPelajaran }}</strong></h2>
@@ -186,8 +195,8 @@
   <table class="info-kelas">
     <tr>
       <td style="width:50%;">Kelas &nbsp; : &nbsp; <strong>{{ $namaRombel }}</strong></td>
-      <td style="width:50%; text-align:right;">Bulan &nbsp; : &nbsp; <strong>{{ $namaBulan }}
-          {{ $tahun }}</strong></td>
+      <td style="width:50%; text-align:right;">Bulan &nbsp; : &nbsp; <strong>{{ $lembar['namaBulan'] }}
+          {{ $lembar['tahun'] }}</strong></td>
     </tr>
   </table>
 
@@ -199,8 +208,8 @@
         <th style="width: {{ $lebarNama }}%;"></th>
         <th style="width: {{ $lebarNis }}%;"></th>
         <th style="width: {{ $lebarNisn }}%;"></th>
-        @foreach ($kolomTanggal as $k)
-          <th style="width: {{ $lebarKolomTanggal }}%;"></th>
+        @foreach ($lembar['kolomTanggal'] as $k)
+          <th style="width: {{ $lembar['lebarKolomTanggal'] }}%;"></th>
         @endforeach
         <th style="width: {{ $lebarSia }}%;"></th>
         <th style="width: {{ $lebarSia }}%;"></th>
@@ -215,9 +224,9 @@
         <th rowspan="2" style="width: {{ $lebarNama }}%;">Nama</th>
         <th rowspan="2" style="width: {{ $lebarNis }}%;">NIS</th>
         <th rowspan="2" style="width: {{ $lebarNisn }}%;">NISN</th>
-        @foreach ($kolomTanggal as $k)
+        @foreach ($lembar['kolomTanggal'] as $k)
           <th
-            style="width: {{ $lebarKolomTanggal }}%; @if ($k['warna_bg']) background-color: {{ $k['warna_bg'] }}; @endif  font-size: 6pt;">
+            style="width: {{ $lembar['lebarKolomTanggal'] }}%; @if ($k['warna_bg']) background-color: {{ $k['warna_bg'] }}; @endif  font-size: 6pt;">
             {{ $k['angka'] }}</th>
         @endforeach
         <th rowspan="2" style="width: {{ $lebarSia }}%;">S</th>
@@ -228,7 +237,7 @@
 
       {{-- Header baris 2: huruf hari per kolom tanggal --}}
       <tr>
-        @foreach ($kolomTanggal as $k)
+        @foreach ($lembar['kolomTanggal'] as $k)
           <th
             style="@if ($k['warna_bg']) background-color: {{ $k['warna_bg'] }}; @endif  font-size: 6pt;">
             {{ $k['huruf'] }}</th>
@@ -242,7 +251,7 @@
           <td class="nama">{{ $siswa->nama_siswa }}</td>
           <td>{{ $siswa->registrasiTerbaru->nis ?? '-' }}</td>
           <td>{{ $siswa->nisn ?? '-' }}</td>
-          @foreach ($kolomTanggal as $k)
+          @foreach ($lembar['kolomTanggal'] as $k)
             <td style="@if ($k['warna_bg']) background-color: {{ $k['warna_bg'] }}; @endif"></td>
           @endforeach
           <td></td>
@@ -252,7 +261,7 @@
         </tr>
       @empty
         <tr>
-          <td colspan="{{ 4 + count($kolomTanggal) + 4 }}">Belum ada siswa di kelas ini.</td>
+          <td colspan="{{ 4 + count($lembar['kolomTanggal']) + 4 }}">Belum ada siswa di kelas ini.</td>
         </tr>
       @endforelse
 
@@ -263,7 +272,7 @@
           <td class="nama">&nbsp;</td>
           <td></td>
           <td></td>
-          @foreach ($kolomTanggal as $k)
+          @foreach ($lembar['kolomTanggal'] as $k)
             <td style="@if ($k['warna_bg']) background-color: {{ $k['warna_bg'] }}; @endif"></td>
           @endforeach
           <td></td>
@@ -275,7 +284,7 @@
 
       <tr class="baris-jumlah">
         <td colspan="4" class="label">Jumlah</td>
-        @foreach ($kolomTanggal as $k)
+        @foreach ($lembar['kolomTanggal'] as $k)
           <td style="@if ($k['warna_bg']) background-color: {{ $k['warna_bg'] }}; @endif"></td>
         @endforeach
         <td></td>
@@ -289,8 +298,8 @@
   <table class="bawah">
     <tr>
       <td class="kol-kegiatan">
-        <div class="judul-bawah">Daftar Kegiatan {{ $namaBulan }} {{ $tahun }}</div>
-        @forelse ($daftarKegiatan as $keg)
+        <div class="judul-bawah">Daftar Kegiatan {{ $lembar['namaBulan'] }} {{ $lembar['tahun'] }}</div>
+        @forelse ($lembar['daftarKegiatan'] as $keg)
           <div class="daftar-item {{ $keg['is_libur'] ? 'teks-libur' : '' }}">
             <strong>{{ $keg['label'] }}</strong> : {{ $keg['teks'] }}
           </div>
@@ -328,7 +337,7 @@
 
       <td class="kol-ttd">
         <div class="ttd-blok">
-          <p style="margin:0;">&hellip;&hellip;&hellip;&hellip;&hellip;&hellip;&hellip;, {{ $tanggalTtd }}</p>
+          <p style="margin:0;">&hellip;&hellip;&hellip;&hellip;&hellip;&hellip;&hellip;, {{ $lembar['tanggalTtd'] }}</p>
           <p style="margin:0;">Wali Kelas,</p>
           <div class="ttd-space"></div>
           <p style="margin:0;"><strong><u>{{ $waliKelas }}</u></strong></p>
@@ -337,6 +346,8 @@
       </td>
     </tr>
   </table>
+  </div>
+  @endforeach
 
 </body>
 

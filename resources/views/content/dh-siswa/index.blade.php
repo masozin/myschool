@@ -2,21 +2,14 @@
 
 @section('title', 'Daftar Hadir Siswa')
 
-@section('vendor-style')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.scss'])
-@endsection
-
-@section('vendor-script')
-  @vite(['resources/assets/vendor/libs/sweetalert2/sweetalert2.js'])
-@endsection
-
 @section('content')
 
   <div class="card">
     <div class="card-body">
       <h4 class="mb-1">Cetak Daftar Hadir Siswa</h4>
       <p class="text-muted mb-4">Pilih kelas dan bulan, lalu unduh lembar daftar hadir dalam format PDF (form kosong untuk
-        diisi manual oleh guru).</p>
+        diisi manual oleh guru). Hari libur mingguan mengikuti Profil Sekolah. Pilihan Semua Bulan mengunduh lembar
+        semua bulan semester ini dalam satu PDF.</p>
 
       @if ($pesanKosong)
         <div class="alert alert-warning mb-4" role="alert">{{ $pesanKosong }}</div>
@@ -87,6 +80,11 @@
           tahun: tahunAkhir
         }));
 
+        const semua = document.createElement('option');
+        semua.value = 'semua';
+        semua.textContent = 'Semua Bulan';
+        pilihBulan.appendChild(semua);
+
         daftarBulan.forEach(b => {
           const o = document.createElement('option');
           o.value = `${b.bulan}-${b.tahun}`;
@@ -116,75 +114,19 @@
         btnDownload.disabled = !this.value;
       });
 
-      const HARI_OPSI = [{
-          value: 0,
-          label: 'Minggu'
-        },
-        {
-          value: 1,
-          label: 'Senin'
-        },
-        {
-          value: 2,
-          label: 'Selasa'
-        },
-        {
-          value: 3,
-          label: 'Rabu'
-        },
-        {
-          value: 4,
-          label: 'Kamis'
-        },
-        {
-          value: 5,
-          label: "Jum'at"
-        },
-        {
-          value: 6,
-          label: 'Sabtu'
-        },
-      ];
-
-      btnDownload.addEventListener('click', async function() {
-        let liburMingguanTerpilih = [0];
-
-        const checkboxHtml = HARI_OPSI.map(h => `
-          <label class="d-flex align-items-center gap-2 mb-2" style="text-align:left;">
-            <input type="checkbox" class="form-check-input chk-libur-mingguan" value="${h.value}" ${h.value === 0 ? 'checked' : ''}>
-            <span>${h.label}</span>
-          </label>`).join('');
-
-        const result = await Swal.fire({
-          title: 'Pilih Hari Libur Mingguan',
-          html: `<div style="text-align:left;">${checkboxHtml}</div>`,
-          showCancelButton: true,
-          confirmButtonText: 'Download PDF',
-          cancelButtonText: 'Batal',
-          customClass: {
-            confirmButton: 'btn btn-primary me-2',
-            cancelButton: 'btn btn-outline-secondary'
-          },
-          buttonsStyling: false,
-          didOpen: () => {
-            document.querySelectorAll('.chk-libur-mingguan').forEach(chk => {
-              chk.addEventListener('change', () => {
-                liburMingguanTerpilih = Array.from(document.querySelectorAll(
-                  '.chk-libur-mingguan:checked')).map(c => c.value);
-              });
-            });
-          }
-        });
-
-        if (!result.isConfirmed) return;
-
-        const [bulan, tahun] = pilihBulan.value.split('-');
+      btnDownload.addEventListener('click', function() {
         const params = new URLSearchParams({
           rombel_id: pilihRombel.value,
-          bulan,
-          tahun,
-          libur_mingguan: liburMingguanTerpilih.join(',')
         });
+
+        if (pilihBulan.value === 'semua') {
+          params.set('bulan', 'semua');
+        } else {
+          const [bulan, tahun] = pilihBulan.value.split('-');
+          params.set('bulan', bulan);
+          params.set('tahun', tahun);
+        }
+
         window.location.href = `/dh-siswa/cetak?${params.toString()}`;
       });
     });
