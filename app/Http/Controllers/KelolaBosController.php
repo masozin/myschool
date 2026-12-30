@@ -6444,7 +6444,66 @@ class KelolaBosController extends Controller
   }
 
   /**
-   * Unduh Excel dokumen SPJ BOS (Rekap Pajak, KIB B,
+   * Baris Rekon Pajak (Kertas Kerja Rekonsiliasi atas
+   * Penyetoran Pajak Pusat) dari data Rekap Pajak yang
+   * sama: satu baris per jenis pajak per grup belanja,
+   * mengikuti format contoh kertas kerja kabupaten.
+   * Kode akun pajak diisi otomatis dari jenisnya
+   * (PPh 21 411121, PPh 22 411122, PPh 23 411124,
+   * PPh 4(2) 411128, PPN 411211); SSPD dan PPh tanpa
+   * jenis kodenya dikosongkan karena belum pasti.
+   * Tanggal bayar, nomor NTPN, ID billing, dan kode
+   * e-Bupot tidak tersimpan di MySchool, jadi kolomnya
+   * dikosongkan untuk diisi bendahara sesudah menyetor.
+   * Bila $pusatSaja, baris SSPD (pajak daerah) tidak
+   * ikut, sama dengan lembar kedua contohnya.
+   */
+  private function barisRekonPajak(array $rekap, string $namaSekolah, bool $pusatSaja): array
+  {
+    $jenisPajak = [
+      'pph_21' => ['PPh21', '411121'],
+      'pph_22' => ['PPh22', '411122'],
+      'pph_23' => ['PPh23', '411124'],
+      'pph_4' => ['PPh 4(2)', '411128'],
+      'pph' => ['PPh', ''],
+      'ppn' => ['PPN', '411211'],
+      'sspd' => ['SSPD', ''],
+    ];
+    $rows = [];
+    $total = 0.0;
+    foreach ($rekap['baris'] ?? [] as $g) {
+      foreach ($jenisPajak as $kunci => [$label, $kodeAkun]) {
+        if ($pusatSaja && $kunci === 'sspd') {
+          continue;
+        }
+        $jumlah = (float) ($g['pajak'][$kunci] ?? 0);
+        if ($jumlah == 0.0) {
+          continue;
+        }
+        $rows[] = [
+          count($rows) + 1,
+          $namaSekolah,
+          $g['no_bukti'] ?? '-',
+          (float) $g['pengeluaran'],
+          $g['uraian'],
+          $kodeAkun,
+          $label,
+          $jumlah,
+          '',
+          '',
+          '',
+          '',
+        ];
+        $total += $jumlah;
+      }
+    }
+
+    return ['rows' => $rows, 'total' => $total];
+  }
+
+  /**
+   * Unduh Excel dokumen SPJ BOS (Rekap Pajak, Rekon
+   * Pajak, KIB B,
    * KIB E, Rekap KIB) dari data yang sama dengan
    * dokumen cetaknya — satu sheet per dokumen, angka
    * tetap angka Excel. Kewenangan mengikuti rute
@@ -6452,7 +6511,7 @@ class KelolaBosController extends Controller
    */
   public function unduhSpjExcel(Request $request, string $jenis)
   {
-    if (!in_array($jenis, ['kib-b', 'kib-e', 'rekap-kib', 'rekap-pajak'], true)) {
+    if (!in_array($jenis, ['kib-b', 'kib-e', 'rekap-kib', 'rekap-pajak', 'rekon-pajak'], true)) {
       abort(404);
     }
     $k = $this->konteksSpjBos($request);
@@ -6482,7 +6541,74 @@ class KelolaBosController extends Controller
       'NIP. ' . ($d['pengurus_barang']['nip'] ?? '-'),
     ];
 
-    if ($jenis === 'rekap-pajak') {
+    if ($jenis === 'rekon-pajak') {
+      $periode = $d['tahap'] === 1
+        ? 'PERIODE JANUARI - JUNI TAHUN ANGGARAN ' . $d['tahun']
+        : 'PERIODE JULI - DESEMBER TAHUN ANGGARAN ' . $d['tahun'];
+      $sekolahKecamatan = Str::upper(trim($namaSekolah
+        . ($kecamatan !== '' ? ' Kecamatan ' . $kecamatan : '')));
+      $kabupatenProvinsi = Str::upper(trim(
+        ($d['detail']?->regency?->name ?? $d['nama_kabupaten'] ?? '')
+        . ' ' . ($d['detail']?->province?->name ?? '')
+      ));
+      $buatSheetRekon = function (string $namaSheet, bool $pusatSaja) use (
+        $d, $namaSekolah, $periode, $sekolahKecamatan, $kabupatenProvinsi
+      ) {
+        $rekon = $this->barisRekonPajak($d['pajak_rekap'], $namaSekolah, $pusatSaja);
+        $rows = $rekon['rows'];
+        if (!$rows) {
+          $rows[] = ['', $namaSekolah, '', '', 'Tidak ada belanja kena pajak pada tahap ini.', '', '', '', '', '', '', ''];
+        }
+        $rows[] = ['', '', '', 'TOTAL PAJAK', '', '', '', (float) $rekon['total'], '', '', '', ''];
+
+        return [
+          'nama' => $namaSheet,
+          'judul' => [
+            'KERTAS KERJA REKONSILIASI ATAS PENYETORAN PAJAK PUSAT',
+            $periode,
+            'DINAS PENDIDIKAN DAN KEBUDAYAAN',
+            $sekolahKecamatan,
+            $kabupatenProvinsi,
+          ],
+          'judulTebalSemua' => true,
+          'tanpaBarisKosongJudul' => true,
+          'kepalaPolos' => true,
+          'headingsAtas' => [
+            "NO\nURUT", 'NAMA SEKOLAH', 'BUKTI', '', 'KETERANGAN BELANJA', '',
+            'POTONGAN PAJAK', '', '', 'NOMOR NTPN', 'ID BILLING', 'KODE E-BUPOT',
+          ],
+          'headings' => [
+            '', '', "NO BUKTI\nKWITANSI", 'NILAI BELANJA', '', "KODE AKUN\nPAJAK",
+            'JENIS PAJAK', "JUMLAH PAJAK\nYANG DIBAYAR", 'TANGGAL BAYAR', '', '', '',
+          ],
+          'gabungKepala' => [
+            'A{atas}:A{bawah}', 'B{atas}:B{bawah}', 'C{atas}:D{atas}',
+            'E{atas}:E{bawah}', 'F{atas}:I{atas}', 'J{atas}:J{bawah}',
+            'K{atas}:K{bawah}', 'L{atas}:L{bawah}',
+          ],
+          'gabungBaris' => [count($rows) - 1 => 'D{baris}:E{baris}'],
+          'rows' => $rows,
+          'widths' => [6, 24, 13, 15, 46, 13, 12, 17, 14, 22, 19, 15],
+          'tengah' => [0, 2, 5, 6, 8, 9, 10, 11],
+          'uang' => [3, 7],
+          'bungkus' => [1, 4],
+          'tebalBaris' => [count($rows) - 1],
+          'ttdKolomKiri' => 3,
+          'ttdKolomKanan' => 9,
+          'ttdKiri' => ['', '', 'Mengetahui', 'Kepala Sekolah', '', '', '', $d['ttd']['kepala']['nama'] ?? '', 'NIP. ' . ($d['ttd']['kepala']['nip'] ?? '-')],
+          'ttdKanan' => ['', '', $d['tempat'] . ', ..............................', 'Bendahara', '', '', '', $d['ttd']['bendahara']['nama'] ?? '', 'NIP. ' . ($d['ttd']['bendahara']['nip'] ?? '-')],
+          'orientasi' => 'landscape',
+        ];
+      };
+
+      return Excel::download(
+        new SpjDokumenExport([
+          $buatSheetRekon('Rekon Pajak', false),
+          $buatSheetRekon('Pajak Pusat', true),
+        ]),
+        'rekon-pajak-tahap-' . $d['tahap_romawi'] . '-' . $d['tahun'] . '.xlsx'
+      );
+    } elseif ($jenis === 'rekap-pajak') {
       $t = $d['pajak_rekap']['total'];
       $jumlahPajak = $t['sspd'] + $t['pph'] + $t['ppn'];
       $kolomPajak = $d['pajak_rekap']['kolom'] ?? [];

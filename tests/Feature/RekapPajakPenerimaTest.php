@@ -345,4 +345,46 @@ class RekapPajakPenerimaTest extends TestCase
       $this->kelebihan('2026-07-01 00:00:00', '2027-01-01 00:00:00')
     );
   }
+
+  #[Test]
+  public function baris_rekon_pajak_satu_baris_per_jenis_dan_kode_akun_otomatis(): void
+  {
+    $this->belanja('NR1', 'Honor Pelatih', 800000);
+    $this->pajakBku('NR1', 40000, ['is_pph_21' => true]);
+    $this->belanja('NR2', 'Konsumsi Kombel', 280000);
+    $this->pajakBku('NR2', 5600, ['is_pph_23' => true]);
+    $this->pajakBku('NR2', 28000, ['is_sspd' => true]);
+
+    $method = new ReflectionMethod(KelolaBosController::class, 'barisRekonPajak');
+    $method->setAccessible(true);
+    $semua = $method->invoke(
+      new KelolaBosController(),
+      $this->rekap(),
+      'SD NEGERI 01 TOTO REJO',
+      false
+    );
+    $pusat = $method->invoke(
+      new KelolaBosController(),
+      $this->rekap(),
+      'SD NEGERI 01 TOTO REJO',
+      true
+    );
+
+    // Satu baris per jenis pajak: honor PPh21, lalu
+    // konsumsi PPh23 dan SSPD terpisah.
+    $this->assertCount(3, $semua['rows']);
+    $this->assertSame(
+      [1, 'SD NEGERI 01 TOTO REJO', 'BPU1', 800000.0, 'Honor Pelatih', '411121', 'PPh21', 40000.0, '', '', '', ''],
+      $semua['rows'][0]
+    );
+    $this->assertSame('411124', $semua['rows'][1][5]);
+    $this->assertSame('PPh23', $semua['rows'][1][6]);
+    $this->assertSame('', $semua['rows'][2][5]);
+    $this->assertSame('SSPD', $semua['rows'][2][6]);
+    $this->assertSame(73600.0, $semua['total']);
+
+    // Lembar pajak pusat tanpa SSPD.
+    $this->assertCount(2, $pusat['rows']);
+    $this->assertSame(45600.0, $pusat['total']);
+  }
 }

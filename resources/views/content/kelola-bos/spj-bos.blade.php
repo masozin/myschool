@@ -234,6 +234,7 @@
             'kib-e' => ['KIB E — Buku', 'Kartu Inventaris Barang buku dan aset tetap lainnya dari belanja modal tahap ini (mendatar).', 'ri-book-2-line'],
             'rekap-kib' => ['Rekap KIB B dan KIB E', 'Rekapitulasi nilai KIB B dan KIB E tahap ini.', 'ri-archive-line'],
             'rekap-pajak' => ['Rekap Pajak', 'Rekap pajak belanja per grup belanja pada tahap ini, lengkap dengan tanggal transaksi dan jenis PPh-nya (PPh 21, 23, dan lainnya).', 'ri-percent-line'],
+            'rekon-pajak' => ['Rekon Pajak', 'Kertas Kerja Rekonsiliasi atas Penyetoran Pajak Pusat tahap ini, satu baris per jenis pajak lengkap dengan kode akun pajaknya. Kolom tanggal bayar, NTPN, ID billing, dan kode e-Bupot diisi sendiri sesudah menyetor.', 'ri-scales-3-line'],
             'bpk-2022' => ['BPK Format v2022', 'Format BPK versi 2022 untuk laporan ke kabupaten (mendatar).', 'ri-government-line'],
             'bpk-2024' => ['BPK Format v2024', 'Format BPK versi 2024 untuk laporan ke kabupaten (mendatar).', 'ri-government-line'],
         ];
@@ -251,13 +252,15 @@
                 <div class="fw-semibold">{{ $info[0] }}</div>
                 <div class="text-muted small">{{ $info[1] }}</div>
               </div>
-              @if (in_array($jenis, ['kib-b', 'kib-e', 'rekap-kib', 'rekap-pajak'], true))
+              @if (in_array($jenis, ['kib-b', 'kib-e', 'rekap-kib', 'rekap-pajak', 'rekon-pajak'], true))
                 <a href="{{ url('/kelola-bos/spj-bos/excel/' . $jenis) . '?' . http_build_query($paramCetak) }}"
                   class="btn btn-outline-success btn-sm">
                   <i class="icon-base ri ri-file-excel-2-line me-1"></i>Unduh Excel</a>
               @endif
-              <a href="{{ $urlCetak($jenis) }}" target="_blank" class="btn btn-outline-primary btn-sm">
-                <i class="icon-base ri ri-printer-line me-1"></i>Cetak PDF</a>
+              @if ($jenis !== 'rekon-pajak')
+                <a href="{{ $urlCetak($jenis) }}" target="_blank" class="btn btn-outline-primary btn-sm">
+                  <i class="icon-base ri ri-printer-line me-1"></i>Cetak PDF</a>
+              @endif
             </div>
           @endforeach
         </div>

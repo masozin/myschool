@@ -42,6 +42,19 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
  *  ttdKanan  baris-baris blok tanda tangan kanan
  *  orientasi 'portrait' atau 'landscape'
  *  judulKiri indeks baris judul rata kiri
+ *  judulTebalSemua semua baris judul tebal ukuran 12
+ *  tanpaBarisKosongJudul kepala kolom langsung sesudah
+ *            judul, tanpa baris kosong pemisah
+ *  headingsAtas baris kepala kolom pertama bila kepala
+ *            kolomnya dua baris (headings baris kedua)
+ *  kepalaPolos kepala kolom tanpa warna latar
+ *  gabungKepala rentang gabungan kepala kolom, penanda
+ *            {atas} dan {bawah} diganti nomor barisnya
+ *  gabungBaris indeks baris data => rentang gabungan,
+ *            penanda {baris} diganti nomor barisnya
+ *  ttdKolomKiri/ttdKolomKanan indeks kolom awal blok
+ *            tanda tangan; tanpa keduanya blok kiri di
+ *            kolom pertama dan kanan di tengah
  */
 class SpjDokumenExport implements WithMultipleSheets
 {
@@ -58,12 +71,16 @@ class SpjDokumenExport implements WithMultipleSheets
 class SpjDokumenSheet implements FromArray, WithTitle, WithColumnWidths, WithStyles, WithEvents
 {
   private int $barisKepala;
+  private int $barisKepalaAtas;
   private int $jumlahKolom;
   private int $barisAkhirTabel;
 
   public function __construct(private array $s)
   {
-    $this->barisKepala = count($s['judul']) + 2; // judul + kosong
+    $jumlahBarisKepala = empty($s['headingsAtas']) ? 1 : 2;
+    $this->barisKepalaAtas = count($s['judul'])
+      + (empty($s['tanpaBarisKosongJudul']) ? 2 : 1);
+    $this->barisKepala = $this->barisKepalaAtas + $jumlahBarisKepala - 1;
     $this->jumlahKolom = count($s['headings']);
     $this->barisAkhirTabel = $this->barisKepala + count($s['rows']);
   }
@@ -76,10 +93,15 @@ class SpjDokumenSheet implements FromArray, WithTitle, WithColumnWidths, WithSty
   public function array(): array
   {
     $baris = array_map(fn($j) => [$j], $this->s['judul']);
-    // Baris kosong pemisah wajib berisi string kosong:
-    // baris array kosong dilewati penulis Excel dan
-    // menggeser kepala kolom (galat leger 2026-12-12).
-    $baris[] = [''];
+    if (empty($this->s['tanpaBarisKosongJudul'])) {
+      // Baris kosong pemisah wajib berisi string kosong:
+      // baris array kosong dilewati penulis Excel dan
+      // menggeser kepala kolom (galat leger 2026-12-12).
+      $baris[] = [''];
+    }
+    if (!empty($this->s['headingsAtas'])) {
+      $baris[] = $this->s['headingsAtas'];
+    }
     $baris[] = $this->s['headings'];
     $baris = array_merge($baris, $this->s['rows']);
 
@@ -92,12 +114,13 @@ class SpjDokumenSheet implements FromArray, WithTitle, WithColumnWidths, WithSty
     $ttdKanan = $this->s['ttdKanan'] ?? [];
     if ($ttdKiri || $ttdKanan) {
       $baris[] = [''];
-      $tengah = intdiv($this->jumlahKolom, 2);
+      $kolomKiri = $this->s['ttdKolomKiri'] ?? 0;
+      $kolomKanan = $this->s['ttdKolomKanan'] ?? intdiv($this->jumlahKolom, 2);
       $jumlahBarisTtd = max(count($ttdKiri), count($ttdKanan));
       for ($i = 0; $i < $jumlahBarisTtd; $i++) {
         $isi = array_fill(0, $this->jumlahKolom, '');
-        $isi[0] = $ttdKiri[$i] ?? '';
-        $isi[$tengah] = $ttdKanan[$i] ?? '';
+        $isi[$kolomKiri] = $ttdKiri[$i] ?? '';
+        $isi[$kolomKanan] = $ttdKanan[$i] ?? '';
         $baris[] = $isi;
       }
     }
@@ -134,29 +157,53 @@ class SpjDokumenSheet implements FromArray, WithTitle, WithColumnWidths, WithSty
       $r = $i + 1;
       $sheet->mergeCells("A{$r}:{$kolomAkhir}{$r}");
       $rataKiri = in_array($i, $this->s['judulKiri'] ?? [], true);
+      $tebalSemua = !empty($this->s['judulTebalSemua']);
       $sheet->getStyle("A{$r}")->getFont()
-        ->setBold(!$rataKiri && $i < 2)
-        ->setSize($rataKiri ? 11 : ($i === 0 ? 14 : 11));
+        ->setBold($tebalSemua || (!$rataKiri && $i < 2))
+        ->setSize($tebalSemua ? 12 : ($rataKiri ? 11 : ($i === 0 ? 14 : 11)));
       $sheet->getStyle("A{$r}")->getAlignment()
         ->setHorizontal($rataKiri
           ? Alignment::HORIZONTAL_LEFT
           : Alignment::HORIZONTAL_CENTER);
     }
 
-    $kepala = "A{$this->barisKepala}:{$kolomAkhir}{$this->barisKepala}";
-    $sheet->getStyle($kepala)->getFont()->setBold(true)->getColor()->setRGB('FFFFFF');
-    $sheet->getStyle($kepala)->getFill()
-      ->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('1F4E79');
+    $kepala = "A{$this->barisKepalaAtas}:{$kolomAkhir}{$this->barisKepala}";
+    $sheet->getStyle($kepala)->getFont()->setBold(true);
+    if (empty($this->s['kepalaPolos'])) {
+      $sheet->getStyle($kepala)->getFont()->getColor()->setRGB('FFFFFF');
+      $sheet->getStyle($kepala)->getFill()
+        ->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('1F4E79');
+    }
     $sheet->getStyle($kepala)->getAlignment()
       ->setHorizontal(Alignment::HORIZONTAL_CENTER)
       ->setVertical(Alignment::VERTICAL_CENTER)
       ->setWrapText(true);
-    $sheet->getRowDimension($this->barisKepala)->setRowHeight(36);
+    $sheet->getStyle($kepala)->getBorders()->getAllBorders()
+      ->setBorderStyle(Border::BORDER_THIN)
+      ->getColor()->setRGB(empty($this->s['kepalaPolos']) ? 'B4C6E7' : '000000');
+    for ($r = $this->barisKepalaAtas; $r <= $this->barisKepala; $r++) {
+      $sheet->getRowDimension($r)->setRowHeight(30);
+    }
+    foreach ($this->s['gabungKepala'] ?? [] as $rentang) {
+      $sheet->mergeCells(str_replace(
+        ['{atas}', '{bawah}'],
+        [(string) $this->barisKepalaAtas, (string) $this->barisKepala],
+        $rentang
+      ));
+    }
+    foreach ($this->s['gabungBaris'] ?? [] as $i => $rentang) {
+      $sheet->mergeCells(str_replace(
+        '{baris}',
+        (string) ($this->barisKepala + 1 + $i),
+        $rentang
+      ));
+    }
 
     if (count($this->s['rows']) > 0) {
       $badan = 'A' . ($this->barisKepala + 1) . ":{$kolomAkhir}{$this->barisAkhirTabel}";
       $sheet->getStyle($badan)->getBorders()->getAllBorders()
-        ->setBorderStyle(Border::BORDER_THIN)->getColor()->setRGB('B4C6E7');
+        ->setBorderStyle(Border::BORDER_THIN)
+        ->getColor()->setRGB(empty($this->s['kepalaPolos']) ? 'B4C6E7' : '000000');
       $sheet->getStyle($badan)->getAlignment()
         ->setVertical(Alignment::VERTICAL_CENTER);
 
@@ -204,22 +251,31 @@ class SpjDokumenSheet implements FromArray, WithTitle, WithColumnWidths, WithSty
     $ttdKanan = $this->s['ttdKanan'] ?? [];
     if ($ttdKiri || $ttdKanan) {
       $barisBerikut++; // baris kosong
-      $tengah = intdiv($this->jumlahKolom, 2);
+      $kolomKiri = $this->s['ttdKolomKiri'] ?? 0;
+      $tengah = $this->s['ttdKolomKanan'] ?? intdiv($this->jumlahKolom, 2);
+      $hurufKiri = $this->huruf($kolomKiri);
       $hurufTengah = $this->huruf($tengah);
       $hurufKiriAkhir = $this->huruf(max(0, $tengah - 1));
       $jumlahBarisTtd = max(count($ttdKiri), count($ttdKanan));
       for ($i = 0; $i < $jumlahBarisTtd; $i++) {
         $r = $barisBerikut + $i;
-        if ($tengah > 1) {
-          $sheet->mergeCells("A{$r}:{$hurufKiriAkhir}{$r}");
+        if (!isset($this->s['ttdKolomKiri'])) {
+          if ($tengah > 1) {
+            $sheet->mergeCells("A{$r}:{$hurufKiriAkhir}{$r}");
+          }
+          if ($tengah < $this->jumlahKolom - 1) {
+            $sheet->mergeCells("{$hurufTengah}{$r}:{$kolomAkhir}{$r}");
+          }
+          $sheet->getStyle("A{$r}")->getAlignment()
+            ->setHorizontal(Alignment::HORIZONTAL_CENTER);
+          $sheet->getStyle("{$hurufTengah}{$r}")->getAlignment()
+            ->setHorizontal(Alignment::HORIZONTAL_CENTER);
+        } else {
+          $sheet->getStyle("{$hurufKiri}{$r}")->getAlignment()
+            ->setHorizontal(Alignment::HORIZONTAL_LEFT);
+          $sheet->getStyle("{$hurufTengah}{$r}")->getAlignment()
+            ->setHorizontal(Alignment::HORIZONTAL_LEFT);
         }
-        if ($tengah < $this->jumlahKolom - 1) {
-          $sheet->mergeCells("{$hurufTengah}{$r}:{$kolomAkhir}{$r}");
-        }
-        $sheet->getStyle("A{$r}")->getAlignment()
-          ->setHorizontal(Alignment::HORIZONTAL_CENTER);
-        $sheet->getStyle("{$hurufTengah}{$r}")->getAlignment()
-          ->setHorizontal(Alignment::HORIZONTAL_CENTER);
       }
       // Nama penandatangan (baris sebelum NIP) ditebalkan
       // mengikuti dokumen cetaknya.
@@ -251,7 +307,7 @@ class SpjDokumenSheet implements FromArray, WithTitle, WithColumnWidths, WithSty
           ->setFitToHeight(0)
           ->setFitToPage(true);
         $sheet->getPageSetup()
-          ->setRowsToRepeatAtTopByStartAndEnd($this->barisKepala, $this->barisKepala);
+          ->setRowsToRepeatAtTopByStartAndEnd($this->barisKepalaAtas, $this->barisKepala);
         $sheet->getHeaderFooter()->setOddFooter('&C&"Calibri"&9Halaman &P dari &N');
         $sheet->getPageMargins()
           ->setTop(0.4)->setBottom(0.4)->setLeft(0.3)->setRight(0.3);
