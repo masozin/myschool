@@ -18,6 +18,10 @@
       <p class="text-muted mb-4">Pilih kelas dan bulan, lalu unduh lembar daftar hadir dalam format PDF (form kosong untuk
         diisi manual oleh guru).</p>
 
+      @if ($pesanKosong)
+        <div class="alert alert-warning mb-4" role="alert">{{ $pesanKosong }}</div>
+      @endif
+
       <div class="row g-3">
         <div class="col-12 col-md-6">
           <label for="pilih-rombel" class="form-label">Kelas</label>
@@ -25,7 +29,8 @@
             <option value="">-- Pilih Kelas --</option>
             @foreach ($rombelList as $rombel)
               <option value="{{ $rombel->id }}" data-tahun-pelajaran="{{ $rombel->semester->tahun_pelajaran ?? '' }}"
-                data-semester="{{ $rombel->semester->semester ?? '' }}">
+                data-semester="{{ $rombel->semester->semester ?? '' }}"
+                @selected($rombel->id === $rombelTerpilihId)>
                 {{ $rombel->nama_rombel }}
                 @if ($rombel->semester)
                   ({{ $rombel->semester->tahun_pelajaran }} - {{ $rombel->semester->semester }})
@@ -90,7 +95,22 @@
         });
 
         pilihBulan.disabled = false;
+
+        // Bulan berjalan langsung terpilih bila termasuk
+        // bulan semester kelas ini.
+        const sekarang = new Date();
+        const nilaiBulanIni = `${sekarang.getMonth() + 1}-${sekarang.getFullYear()}`;
+        if (Array.from(pilihBulan.options).some(o => o.value === nilaiBulanIni)) {
+          pilihBulan.value = nilaiBulanIni;
+          btnDownload.disabled = false;
+        }
       });
+
+      // Kelas pertama sudah terpilih dari server: jalankan
+      // pengisian bulan sekali saat halaman dibuka.
+      if (pilihRombel.value) {
+        pilihRombel.dispatchEvent(new Event('change'));
+      }
 
       pilihBulan.addEventListener('change', function() {
         btnDownload.disabled = !this.value;

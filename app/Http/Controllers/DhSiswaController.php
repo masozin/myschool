@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\KalenderPendidikan;
+use App\Models\Pengampu;
 use App\Models\Rombel;
 use App\Models\RombelAnggota;
 use App\Models\SekolahDetail;
@@ -41,14 +42,76 @@ class DhSiswaController extends Controller
   private const HARI_1_HURUF = ['M', 'S', 'S', 'R', 'K', 'J', 'S']; // 0=Minggu .. 6=Sabtu
 
   /**
-   * Halaman pilih Kelas + Bulan sebelum download.
+   * Rombel yang boleh dipilih pengguna pada semester yang
+   * sedang dibuka (semester sesi): Admin semua rombel,
+   * Operator dan Kepala Sekolah rombel sekolahnya, guru
+   * hanya rombel yang diampunya — sebagai wali kelas atau
+   * pengampu mata pelajaran — pada semester itu. Semester
+   * lain tidak pernah tampil.
+   */
+  private function rombelBolehDipilih()
+  {
+    $user = auth()->user();
+    $semesterId = session('semester_id');
+
+    $query = Rombel::with('semester')
+      ->where('semester_id', $semesterId)
+      ->orderBy('tingkat')
+      ->orderBy('nama_rombel');
+
+    if (!$user || !$semesterId) {
+      return $query->whereRaw('1 = 0');
+    }
+
+    if ($user->hasRole('Admin')) {
+      return $query;
+    }
+
+    if ($user->hasAnyRole(['Operator Sekolah', 'Kepala Sekolah'])) {
+      $sekolahId = $user->ptk?->sekolah_id;
+
+      return $sekolahId
+        ? $query->where('sekolah_id', $sekolahId)
+        : $query->whereRaw('1 = 0');
+    }
+
+    $ptkId = $user->ptk?->id;
+
+    if (!$ptkId) {
+      return $query->whereRaw('1 = 0');
+    }
+
+    $rombelPengampuIds = Pengampu::where('ptk_id', $ptkId)
+      ->where('semester_id', $semesterId)
+      ->pluck('rombel_id');
+
+    return $query->where(function ($q) use ($ptkId, $rombelPengampuIds) {
+      $q->where('ptk_id', $ptkId)
+        ->orWhereIn('id', $rombelPengampuIds);
+    });
+  }
+
+  /**
+   * Halaman pilih Kelas + Bulan sebelum download. Kelas
+   * pertama langsung terpilih supaya pilihan bulan langsung
+   * terisi tanpa klik tambahan.
    */
   public function index()
   {
-    $rombelList = Rombel::with('semester')->orderBy('nama_rombel')->get();
+    $rombelList = $this->rombelBolehDipilih()->get();
+    $user = auth()->user();
+
+    $pesanKosong = null;
+    if ($rombelList->isEmpty()) {
+      $pesanKosong = $user && $user->hasAnyRole(['Admin', 'Operator Sekolah', 'Kepala Sekolah'])
+        ? 'Belum ada kelas pada semester aktif ini.'
+        : 'Anda tidak mengampu kelas pada semester aktif ini, jadi belum ada lembar daftar hadir yang bisa diunduh. Hubungi Operator Sekolah bila Anda seharusnya menjadi wali kelas atau pengampu pada semester ini.';
+    }
 
     return view('content.dh-siswa.index', [
-      'rombelList' => $rombelList,
+      'rombelList'       => $rombelList,
+      'rombelTerpilihId' => $rombelList->first()?->id,
+      'pesanKosong'      => $pesanKosong,
     ]);
   }
 
@@ -65,6 +128,14 @@ class DhSiswaController extends Controller
     ]);
 
     $rombel = Rombel::with(['semester', 'ptk'])->findOrFail($request->rombel_id);
+
+    // Unduhan mengikuti saringan halaman pilihan: hanya
+    // rombel semester aktif yang boleh dipilih pengguna.
+    abort_unless(
+      $this->rombelBolehDipilih()->whereKey($rombel->id)->exists(),
+      403,
+      'Kelas ini bukan kelas semester aktif yang Anda ampu.'
+    );
     $bulan = (int) $request->bulan;
     $tahun = (int) $request->tahun;
 
