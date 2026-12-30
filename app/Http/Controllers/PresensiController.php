@@ -26,7 +26,7 @@ class PresensiController extends Controller
    * Halaman utama presensi (blade biasa).
    * Hanya menyiapkan dropdown rombel, grid siswa di-load via AJAX.
    */
-  public function index()
+  public function index(Request $request)
   {
     $user = Auth::user();
 
@@ -49,6 +49,17 @@ class PresensiController extends Controller
       ->orderBy('tingkat')
       ->orderBy('nama_rombel')
       ->get();
+
+    // Kelas pertama yang boleh dipilih langsung terpilih
+    // saat halaman dibuka, seperti Daftar Hadir Siswa.
+    // Rombel dari alamat tetap dihormati bila termasuk
+    // daftar yang boleh dipilih pengguna; kewenangan
+    // pilihan kelasnya sendiri tidak berubah.
+    $rombelDimintaId = (int) $request->query('rombel_id');
+    $rombelTerpilihId = $rombelList->contains('id', $rombelDimintaId)
+      ? $rombelDimintaId
+      : $rombelList->first()?->id;
+
     $semester     = Semester::find(session('semester_id'));
     $batasKoreksi = PresensiPengaturan::batasUntuk($user->ptk?->sekolah_id);
 
@@ -114,6 +125,7 @@ class PresensiController extends Controller
 
     return view('content.presensi.index', compact(
       'rombelList',
+      'rombelTerpilihId',
       'semester',
       'batasKoreksi',
       'kegiatanSemester',
