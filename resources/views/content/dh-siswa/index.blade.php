@@ -44,6 +44,9 @@
       <button id="btn-download-daftar-hadir" type="button" class="btn btn-primary mt-4" disabled>
         <i class="ri ri-file-pdf-2-line me-1"></i> Download PDF
       </button>
+      <button id="btn-download-cover" type="button" class="btn btn-outline-primary mt-4 ms-2" disabled>
+        <i class="ri ri-book-open-line me-1"></i> Download Cover
+      </button>
     </div>
   </div>
 
@@ -59,6 +62,7 @@
       const pilihRombel = document.getElementById('pilih-rombel');
       const pilihBulan = document.getElementById('pilih-bulan');
       const btnDownload = document.getElementById('btn-download-daftar-hadir');
+      const btnCover = document.getElementById('btn-download-cover');
 
       pilihRombel.addEventListener('change', function() {
         const opt = this.options[this.selectedIndex];
@@ -68,6 +72,7 @@
         pilihBulan.innerHTML = '<option value="">-- Pilih Bulan --</option>';
         pilihBulan.disabled = true;
         btnDownload.disabled = true;
+        btnCover.disabled = !this.value;
 
         if (!tahunPelajaran || !semester) return;
 
@@ -128,6 +133,10 @@
         }
 
         window.location.href = `/dh-siswa/cetak?${params.toString()}`;
+      });
+
+      btnCover.addEventListener('click', function() {
+        window.location.href = `/dh-siswa/cover?rombel_id=${pilihRombel.value}`;
       });
     });
   </script>

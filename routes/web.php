@@ -1381,6 +1381,7 @@ Route::controller(DhSiswaController::class)
   ->group(function () {
     Route::get('/', 'index')->name('index');
     Route::get('/cetak', 'cetak')->name('cetak');
+    Route::get('/cover', 'cover')->name('cover');
   });
 
 // routes/web.php

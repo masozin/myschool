@@ -7,6 +7,7 @@ use App\Models\Pengampu;
 use App\Models\Rombel;
 use App\Models\RombelAnggota;
 use App\Models\SekolahDetail;
+use App\Models\SekolahLogo;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -221,6 +222,75 @@ class DhSiswaController extends Controller
     }
 
     return $pdf->download("daftar-hadir-{$rombel->nama_rombel}-{$request->bulan}-{$request->tahun}.pdf");
+  }
+
+  /**
+   * GET /dh-siswa/cover?rombel_id=..
+   * Cover daftar hadir satu kelas pada semester aktif,
+   * mengikuti contoh cover manual: judul, logo kabupaten
+   * atau logo sekolah, kelas, wali kelas, NIP, lalu nama
+   * sekolah dan wilayahnya dari data.
+   */
+  public function cover(Request $request)
+  {
+    $request->validate([
+      'rombel_id' => ['required', 'exists:tabel_rombel,id'],
+    ]);
+
+    $rombel = Rombel::with(['semester', 'ptk', 'sekolah.detailTerbaru'])
+      ->findOrFail($request->rombel_id);
+
+    abort_unless(
+      $this->rombelBolehDipilih()->whereKey($rombel->id)->exists(),
+      403,
+      'Kelas ini bukan kelas semester aktif yang Anda ampu.'
+    );
+
+    $detail = SekolahDetail::with(['district', 'regency', 'province'])
+      ->where('sekolah_id', $rombel->sekolah_id)
+      ->where('semester_id', $rombel->semester_id)
+      ->first()
+      ?? $rombel->sekolah?->detailTerbaru;
+
+    // Logo kabupaten didahulukan, logo sekolah cadangan,
+    // seperti catatan pada contoh cover manual.
+    $logo = SekolahLogo::where('sekolah_id', $rombel->sekolah_id)
+      ->whereIn('tipe', [SekolahLogo::TIPE_LOGO_KABUPATEN, SekolahLogo::TIPE_LOGO_SEKOLAH])
+      ->get()
+      ->sortBy(fn($l) => $l->tipe === SekolahLogo::TIPE_LOGO_KABUPATEN ? 0 : 1)
+      ->first();
+
+    $logoPath = $logo && is_file($logo->absolute_path) ? $logo->absolute_path : null;
+    $logoLebar = 42;
+    $logoTinggi = 42;
+    if ($logoPath) {
+      $ukuran = @getimagesize($logoPath);
+      if ($ukuran && $ukuran[0] > 0 && $ukuran[1] > 0) {
+        $skala = min(42 / $ukuran[0], 42 / $ukuran[1]);
+        $logoLebar = round($ukuran[0] * $skala, 1);
+        $logoTinggi = round($ukuran[1] * $skala, 1);
+      }
+    }
+
+    $pdf = Pdf::loadView('content.dh-siswa.cover', [
+      'semester'       => $rombel->semester->semester ?? '-',
+      'tahunPelajaran' => $rombel->semester->tahun_pelajaran ?? '-',
+      'namaRombel'     => $rombel->nama_rombel,
+      'waliKelas'      => $rombel->ptk->nama_ptk ?? '-',
+      'nipWaliKelas'   => $rombel->ptk->nip ?? '-',
+      'namaSekolah'    => $detail->nama_sekolah ?? '-',
+      'kecamatan'      => $detail?->district?->name,
+      'kabupaten'      => $detail?->regency?->name,
+      'provinsi'       => $detail?->province?->name,
+      'logoPath'       => $logoPath,
+      'logoLebar'      => $logoLebar,
+      'logoTinggi'     => $logoTinggi,
+    ])->setPaper('folio', 'landscape');
+
+    $semester = strtolower($rombel->semester->semester ?? 'semester');
+    $tp = str_replace('/', '-', $rombel->semester->tahun_pelajaran ?? '');
+
+    return $pdf->download("cover-daftar-hadir-{$rombel->nama_rombel}-{$semester}-{$tp}.pdf");
   }
 
   /**
