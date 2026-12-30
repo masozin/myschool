@@ -1556,6 +1556,14 @@ Route::controller(KelolaBosController::class)
     // dokumen cetaknya, kewenangan sama.
     Route::get('/spj-bos/excel/{jenis}', 'unduhSpjExcel')->name('spj-bos.excel')
       ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
+    // Halaman input Rekon Pajak: isian tanggal bayar,
+    // NTPN, ID billing, kode e-Bupot per jenis pajak.
+    // Baca sama dokumen SPJ BOS; simpan tanpa Kepala
+    // Sekolah yang hanya membaca.
+    Route::get('/spj-bos/rekon-pajak', 'rekonPajak')->name('spj-bos.rekon-pajak')
+      ->middleware('role:Admin|Operator Sekolah|Kepala Sekolah|Bendahara');
+    Route::post('/spj-bos/rekon-pajak', 'rekonPajakSimpan')->name('spj-bos.rekon-pajak.simpan')
+      ->middleware('role:Admin|Operator Sekolah|Bendahara');
     // Pratinjau nomor surat berikutnya (penomoran surat
     // keluar sekolah) untuk isian nomor dokumen SPJ.
     Route::get('/spj-bos/nomor-berikutnya', 'spjNomorBerikutnya')->name('spj-bos.nomor')

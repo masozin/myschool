@@ -26,6 +26,7 @@ use App\Models\BosSpjGrupManual;
 use App\Models\BosSpjNamaBaris;
 use App\Models\BosSpjNomor;
 use App\Models\BosSpjPenerima;
+use App\Models\BosSpjRekonPajak;
 use App\Models\Penerima;
 use App\Models\Ptk;
 use App\Models\RombelAnggota;
@@ -5427,6 +5428,7 @@ class KelolaBosController extends Controller
     foreach ($belanja as $b) {
       $kunci = $this->kunciGrupKwitansi($b, $petaManual);
       $grup[$kunci] ??= [
+        'kunci' => $kunci,
         'uraian' => $b->uraian,
         'no_bukti_set' => [],
         'tanggal_awal' => null,
@@ -6444,35 +6446,72 @@ class KelolaBosController extends Controller
   }
 
   /**
-   * Baris Rekon Pajak (Kertas Kerja Rekonsiliasi atas
-   * Penyetoran Pajak Pusat) dari data Rekap Pajak yang
-   * sama: satu baris per jenis pajak per grup belanja,
-   * mengikuti format contoh kertas kerja kabupaten.
-   * Kode akun pajak diisi otomatis dari jenisnya
-   * (PPh 21 411121, PPh 22 411122, PPh 23 411124,
-   * PPh 4(2) 411128, PPN 411211); SSPD dan PPh tanpa
-   * jenis kodenya dikosongkan karena belum pasti.
-   * Tanggal bayar, nomor NTPN, ID billing, dan kode
-   * e-Bupot tidak tersimpan di MySchool, jadi kolomnya
-   * dikosongkan untuk diisi bendahara sesudah menyetor.
-   * Bila $pusatSaja, baris SSPD (pajak daerah) tidak
-   * ikut, sama dengan lembar kedua contohnya.
+   * Jenis pajak baris Rekon Pajak beserta label dan
+   * kode akun pajaknya. Kode akun diisi otomatis dari
+   * jenisnya (PPh 21 411121, PPh 22 411122, PPh 23
+   * 411124, PPh 4(2) 411128, PPN 411211); SSPD dan
+   * PPh tanpa jenis kodenya dikosongkan karena belum
+   * pasti.
    */
-  private function barisRekonPajak(array $rekap, string $namaSekolah, bool $pusatSaja): array
+  private const JENIS_REKON_PAJAK = [
+    'pph_21' => ['PPh21', '411121'],
+    'pph_22' => ['PPh22', '411122'],
+    'pph_23' => ['PPh23', '411124'],
+    'pph_4' => ['PPh 4(2)', '411128'],
+    'pph' => ['PPh', ''],
+    'ppn' => ['PPN', '411211'],
+    'sspd' => ['SSPD', ''],
+  ];
+
+  /**
+   * Peta isian penyetoran Rekon Pajak tersimpan untuk
+   * sekumpulan kunci grup: "kunci grup + jenis pajak"
+   * => baris isiannya. Bila tabelnya belum termigrasi
+   * (lokal belum menjalankan migrate), peta kosong
+   * agar unduhan tetap jalan dengan kolom kosong.
+   */
+  private function petaIsianRekonPajak(int $sekolahId, array $kunciList): array
   {
-    $jenisPajak = [
-      'pph_21' => ['PPh21', '411121'],
-      'pph_22' => ['PPh22', '411122'],
-      'pph_23' => ['PPh23', '411124'],
-      'pph_4' => ['PPh 4(2)', '411128'],
-      'pph' => ['PPh', ''],
-      'ppn' => ['PPN', '411211'],
-      'sspd' => ['SSPD', ''],
-    ];
+    if (!$kunciList
+      || !\Illuminate\Support\Facades\Schema::hasTable('bos_spj_rekon_pajak')) {
+      return [];
+    }
+    $peta = [];
+    $baris = BosSpjRekonPajak::where('sekolah_id', $sekolahId)
+      ->whereIn('grup_kunci', $kunciList)
+      ->get();
+    foreach ($baris as $r) {
+      $peta[$r->grup_kunci . "\x1F" . $r->jenis_pajak] = $r;
+    }
+
+    return $peta;
+  }
+
+  /**
+   * Baris Rekon Pajak terstruktur dari data Rekap
+   * Pajak yang sama: satu baris per jenis pajak per
+   * grup belanja, lengkap dengan kunci grup dan
+   * isian penyetoran tersimpan (tanggal bayar, nomor
+   * NTPN, ID billing, kode e-Bupot). Bila $pusatSaja,
+   * baris SSPD (pajak daerah) tidak ikut, sama dengan
+   * lembar kedua contoh kertas kerjanya.
+   */
+  private function barisRekonPajakTerstruktur(
+    array $rekap,
+    ?int $sekolahId,
+    bool $pusatSaja
+  ): array {
+    $kunciList = collect($rekap['baris'] ?? [])
+      ->pluck('kunci')
+      ->filter()
+      ->unique()
+      ->values()
+      ->all();
+    $isian = $sekolahId ? $this->petaIsianRekonPajak($sekolahId, $kunciList) : [];
     $rows = [];
     $total = 0.0;
     foreach ($rekap['baris'] ?? [] as $g) {
-      foreach ($jenisPajak as $kunci => [$label, $kodeAkun]) {
+      foreach (self::JENIS_REKON_PAJAK as $kunci => [$label, $kodeAkun]) {
         if ($pusatSaja && $kunci === 'sspd') {
           continue;
         }
@@ -6480,25 +6519,246 @@ class KelolaBosController extends Controller
         if ($jumlah == 0.0) {
           continue;
         }
+        $tersimpan = $isian[($g['kunci'] ?? '') . "\x1F" . $kunci] ?? null;
+        $tanggalBayar = $tersimpan?->tanggal_bayar?->format('Y-m-d') ?? '';
         $rows[] = [
-          count($rows) + 1,
-          $namaSekolah,
-          $g['no_bukti'] ?? '-',
-          (float) $g['pengeluaran'],
-          $g['uraian'],
-          $kodeAkun,
-          $label,
-          $jumlah,
-          '',
-          '',
-          '',
-          '',
+          'grup_kunci' => $g['kunci'] ?? '',
+          'jenis_pajak' => $kunci,
+          'label' => $label,
+          'kode_akun' => $kodeAkun,
+          'no_bukti' => $g['no_bukti'] ?? '-',
+          'pengeluaran' => (float) $g['pengeluaran'],
+          'uraian' => $g['uraian'],
+          'jumlah' => $jumlah,
+          'tanggal_bayar' => $tanggalBayar,
+          'tanggal_bayar_tampil' => $tanggalBayar !== ''
+            ? \Carbon\Carbon::parse($tanggalBayar)->format('d/m/Y')
+            : '',
+          'nomor_ntpn' => $tersimpan?->nomor_ntpn ?? '',
+          'id_billing' => $tersimpan?->id_billing ?? '',
+          'kode_ebupot' => $tersimpan?->kode_ebupot ?? '',
         ];
         $total += $jumlah;
       }
     }
 
     return ['rows' => $rows, 'total' => $total];
+  }
+
+  /**
+   * Baris Rekon Pajak untuk Excel (Kertas Kerja
+   * Rekonsiliasi atas Penyetoran Pajak Pusat),
+   * mengikuti format contoh kertas kerja kabupaten.
+   * Kolom tanggal bayar, nomor NTPN, ID billing, dan
+   * kode e-Bupot terisi dari isian halaman Rekon
+   * Pajak bila sudah disimpan bendahara.
+   */
+  private function barisRekonPajak(
+    array $rekap,
+    string $namaSekolah,
+    bool $pusatSaja,
+    ?int $sekolahId = null
+  ): array {
+    $terstruktur = $this->barisRekonPajakTerstruktur($rekap, $sekolahId, $pusatSaja);
+    $rows = [];
+    foreach ($terstruktur['rows'] as $r) {
+      $rows[] = [
+        count($rows) + 1,
+        $namaSekolah,
+        $r['no_bukti'],
+        $r['pengeluaran'],
+        $r['uraian'],
+        $r['kode_akun'],
+        $r['label'],
+        $r['jumlah'],
+        $r['tanggal_bayar_tampil'],
+        $r['nomor_ntpn'],
+        $r['id_billing'],
+        $r['kode_ebupot'],
+      ];
+    }
+
+    return ['rows' => $rows, 'total' => $terstruktur['total']];
+  }
+
+  /**
+   * Halaman input Rekon Pajak: baris pajak yang sama
+   * dengan unduhan Excel-nya, satu baris per jenis
+   * pajak, dengan isian tanggal bayar, nomor NTPN,
+   * ID billing, dan kode e-Bupot. Kepala Sekolah
+   * hanya melihat; yang mengubah Admin, Operator
+   * Sekolah, dan Bendahara (rute simpan dijaga
+   * terpisah).
+   */
+  public function rekonPajak(Request $request)
+  {
+    $konteks = $this->konteksUmum($request);
+    $k = $konteks['sekolahId'] ? $this->konteksSpjBos($request) : null;
+    $dataSpj = ($k && $k['tahun'] !== null) ? $this->dataSpjBos($k) : null;
+    $baris = $dataSpj
+      ? $this->barisRekonPajakTerstruktur(
+        $dataSpj['pajak_rekap'],
+        $k['sekolahId'],
+        false
+      )['rows']
+      : [];
+
+    return view('content.kelola-bos.rekon-pajak', $konteks + [
+      'dataSpj' => $dataSpj,
+      'barisRekon' => $baris,
+      'bisaUbah' => Auth::user()->hasAnyRole(
+        ['Admin', 'Operator Sekolah', 'Bendahara']
+      ),
+      'daftarTahun' => $k['daftarTahun'] ?? [],
+      'daftarSumber' => $k['daftarSumber'] ?? collect(),
+      'tahunTerpilih' => $k['tahun'] ?? null,
+      'tahapTerpilih' => $k['tahap'] ?? 1,
+      'sumberTerpilih' => $k['sumberId'] ?? null,
+      'paramKonteks' => array_filter([
+        'sekolah_id' => $request->input('sekolah_id'),
+        'tahun' => $k['tahun'] ?? null,
+        'tahap' => $k['tahap'] ?? null,
+        'sumber_dana' => $k['sumberId'] ?? null,
+      ], fn($v) => $v !== null && $v !== ''),
+    ]);
+  }
+
+  /**
+   * Simpan isian penyetoran Rekon Pajak satu tahap
+   * sekaligus. Baris yang dikirim harus persis baris
+   * Rekon Pajak cakupan ini (kunci grup + jenis
+   * pajak yang memang ada pajaknya), jadi isian
+   * tidak bisa menempel ke grup sekolah atau tahap
+   * lain. Baris yang keempat isiannya dikosongkan
+   * dihapus dari simpanan. Kunci grup sama dengan
+   * bukti BKU, sehingga isian tetap menempel
+   * sesudah sinkron ulang ARKAS.
+   */
+  public function rekonPajakSimpan(Request $request)
+  {
+    $k = $this->konteksSpjBos($request);
+    if (!$k || $k['tahun'] === null) {
+      abort(404);
+    }
+    if (!\Illuminate\Support\Facades\Schema::hasTable('bos_spj_rekon_pajak')) {
+      return back()->with(
+        'error',
+        'Tabel isian Rekon Pajak belum ada — jalankan php artisan migrate dulu.'
+      );
+    }
+    $validated = $request->validate([
+      'baris' => 'required|array|max:500',
+      'baris.*.grup_kunci' => 'required|string|max:255',
+      'baris.*.jenis_pajak' => 'required|string|in:'
+        . implode(',', array_keys(self::JENIS_REKON_PAJAK)),
+      'baris.*.tanggal_bayar' => 'nullable|date_format:Y-m-d',
+      'baris.*.nomor_ntpn' => 'nullable|string|max:100',
+      'baris.*.id_billing' => 'nullable|string|max:100',
+      'baris.*.kode_ebupot' => 'nullable|string|max:100',
+    ]);
+
+    $dataSpj = $this->dataSpjBos($k);
+    $diizinkan = [];
+    foreach ($this->barisRekonPajakTerstruktur(
+      $dataSpj['pajak_rekap'],
+      $k['sekolahId'],
+      false
+    )['rows'] as $r) {
+      $diizinkan[$r['grup_kunci'] . "\x1F" . $r['jenis_pajak']] = true;
+    }
+
+    $terlihat = [];
+    foreach ($validated['baris'] as $b) {
+      $kunciBaris = $b['grup_kunci'] . "\x1F" . $b['jenis_pajak'];
+      if (!isset($diizinkan[$kunciBaris]) || isset($terlihat[$kunciBaris])) {
+        return back()->withInput()->with(
+          'error',
+          'Sebagian baris tidak cocok dengan data Rekon Pajak tahap ini — muat ulang halaman lalu coba lagi.'
+        );
+      }
+      $terlihat[$kunciBaris] = true;
+    }
+
+    \Illuminate\Support\Facades\DB::transaction(
+      function () use ($validated, $k) {
+        foreach ($validated['baris'] as $b) {
+          $isian = [
+            'tanggal_bayar' => $b['tanggal_bayar'] ?? null,
+            'nomor_ntpn' => trim((string) ($b['nomor_ntpn'] ?? '')) ?: null,
+            'id_billing' => trim((string) ($b['id_billing'] ?? '')) ?: null,
+            'kode_ebupot' => trim((string) ($b['kode_ebupot'] ?? '')) ?: null,
+          ];
+          $kunciIsian = [
+            'sekolah_id' => $k['sekolahId'],
+            'grup_kunci' => $b['grup_kunci'],
+            'jenis_pajak' => $b['jenis_pajak'],
+          ];
+          if (array_filter($isian, fn($v) => $v !== null) === []) {
+            BosSpjRekonPajak::where($kunciIsian)->delete();
+            continue;
+          }
+          BosSpjRekonPajak::updateOrCreate(
+            $kunciIsian,
+            $isian + ['diisi_oleh' => Auth::id()]
+          );
+        }
+      }
+    );
+
+    return redirect()->route('kelola-bos.spj-bos.rekon-pajak', array_filter([
+      'sekolah_id' => $request->input('sekolah_id'),
+      'tahun' => $k['tahun'],
+      'tahap' => $k['tahap'],
+      'sumber_dana' => $k['sumberId'],
+    ], fn($v) => $v !== null && $v !== ''))->with(
+      'success',
+      'Isian Rekon Pajak tersimpan dan ikut tampil di unduhan Excel.'
+    );
+  }
+
+  /**
+   * Pindahkan isian Rekon Pajak grup-grup asal ke
+   * satu grup tujuan, mengikuti pola bukti BKU saat
+   * grup manual digabung, dipecah, atau dibubarkan.
+   * Bila beberapa asal membawa jenis pajak yang sama,
+   * isian pertama dipertahankan dan kolom kosongnya
+   * dilengkapi dari isian berikutnya, jadi tidak ada
+   * nomor yang tertimpa diam-diam.
+   */
+  private function pindahIsianRekonPajak(
+    int $sekolahId,
+    array $kunciAsal,
+    string $kunciTujuan
+  ): void {
+    if (!$kunciAsal
+      || !\Illuminate\Support\Facades\Schema::hasTable('bos_spj_rekon_pajak')) {
+      return;
+    }
+    $isianAsal = BosSpjRekonPajak::where('sekolah_id', $sekolahId)
+      ->whereIn('grup_kunci', $kunciAsal)
+      ->orderBy('id')
+      ->get();
+    foreach ($isianAsal as $isian) {
+      if ($isian->grup_kunci === $kunciTujuan) {
+        continue;
+      }
+      $tujuan = BosSpjRekonPajak::where('sekolah_id', $sekolahId)
+        ->where('grup_kunci', $kunciTujuan)
+        ->where('jenis_pajak', $isian->jenis_pajak)
+        ->first();
+      if (!$tujuan) {
+        $isian->grup_kunci = $kunciTujuan;
+        $isian->save();
+        continue;
+      }
+      foreach (['tanggal_bayar', 'nomor_ntpn', 'id_billing', 'kode_ebupot'] as $kolom) {
+        if (empty($tujuan->{$kolom}) && !empty($isian->{$kolom})) {
+          $tujuan->{$kolom} = $isian->{$kolom};
+        }
+      }
+      $tujuan->save();
+      $isian->delete();
+    }
   }
 
   /**
@@ -6552,9 +6812,14 @@ class KelolaBosController extends Controller
         . ' ' . ($d['detail']?->province?->name ?? '')
       ));
       $buatSheetRekon = function (string $namaSheet, bool $pusatSaja) use (
-        $d, $namaSekolah, $periode, $sekolahKecamatan, $kabupatenProvinsi
+        $d, $k, $namaSekolah, $periode, $sekolahKecamatan, $kabupatenProvinsi
       ) {
-        $rekon = $this->barisRekonPajak($d['pajak_rekap'], $namaSekolah, $pusatSaja);
+        $rekon = $this->barisRekonPajak(
+          $d['pajak_rekap'],
+          $namaSekolah,
+          $pusatSaja,
+          $k['sekolahId']
+        );
         $rows = $rekon['rows'];
         if (!$rows) {
           $rows[] = ['', $namaSekolah, '', '', 'Tidak ada belanja kena pajak pada tahap ini.', '', '', '', '', '', '', ''];
@@ -8058,6 +8323,11 @@ class KelolaBosController extends Controller
       BosSpjBukti::where('sekolah_id', $sekolahId)
         ->whereIn('grup_kunci', array_keys($grupSumber))
         ->update(['grup_kunci' => $kunciBaru]);
+      $this->pindahIsianRekonPajak(
+        $sekolahId,
+        array_keys($grupSumber),
+        $kunciBaru
+      );
 
       // Meta digabung menurut aturan di docblock
       // method. Statusnya mengikuti status turunan
@@ -8288,6 +8558,7 @@ class KelolaBosController extends Controller
         BosSpjBukti::where('sekolah_id', $sekolahId)
           ->where('grup_kunci', $kunciSumber)
           ->update(['grup_kunci' => $kunciPewaris]);
+        $this->pindahIsianRekonPajak($sekolahId, [$kunciSumber], $kunciPewaris);
       } elseif ($kunciPewaris && $kunciPewaris !== $kunciSumber) {
         // Warisan penerima & meta sumber → bagian pewaris
         // (kunci pewaris selalu kunci manual baru, tidak
@@ -8301,6 +8572,7 @@ class KelolaBosController extends Controller
         BosSpjBukti::where('sekolah_id', $sekolahId)
           ->where('grup_kunci', $kunciSumber)
           ->update(['grup_kunci' => $kunciPewaris]);
+        $this->pindahIsianRekonPajak($sekolahId, [$kunciSumber], $kunciPewaris);
       }
 
       // Grup manual sumber dibubarkan — keanggotaannya
@@ -8433,6 +8705,7 @@ class KelolaBosController extends Controller
       BosSpjBukti::where('sekolah_id', $sekolahId)
         ->where('grup_kunci', $kunci)
         ->update(['grup_kunci' => $target]);
+      $this->pindahIsianRekonPajak($sekolahId, [$kunci], $target);
 
       BosSpjGrupAnggota::where('sekolah_id', $sekolahId)
         ->where('grup_manual_id', $grupManualId)

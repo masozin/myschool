@@ -8,6 +8,7 @@ use App\Models\BosKasUmum;
 use App\Models\BosSpjGrupAnggota;
 use App\Models\BosSpjGrupManual;
 use App\Models\BosSpjPenerima;
+use App\Models\BosSpjRekonPajak;
 use App\Models\Sekolah;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
@@ -386,5 +387,110 @@ class RekapPajakPenerimaTest extends TestCase
     // Lembar pajak pusat tanpa SSPD.
     $this->assertCount(2, $pusat['rows']);
     $this->assertSame(45600.0, $pusat['total']);
+  }
+
+  #[Test]
+  public function isian_rekon_pajak_tersimpan_tampil_di_excel(): void
+  {
+    $this->belanja('NR3', 'Honor Pelatih', 800000);
+    $this->pajakBku('NR3', 40000, ['is_pph_21' => true]);
+    $this->belanja('NR4', 'Konsumsi Kombel', 280000);
+    $this->pajakBku('NR4', 28000, ['is_sspd' => true]);
+
+    // Kunci grup ikut terbawa baris Rekap Pajak,
+    // kunci yang sama dengan bukti BKU.
+    $rekap = $this->rekap();
+    $this->assertSame('nota:NR3', $this->barisUraian($rekap, 'Honor Pelatih')['kunci']);
+
+    BosSpjRekonPajak::create([
+      'sekolah_id' => $this->sekolah->id,
+      'grup_kunci' => 'nota:NR3',
+      'jenis_pajak' => 'pph_21',
+      'tanggal_bayar' => '2026-03-05',
+      'nomor_ntpn' => 'NTPN123',
+      'id_billing' => 'BILL456',
+      'kode_ebupot' => 'EBUPOT789',
+    ]);
+    BosSpjRekonPajak::create([
+      'sekolah_id' => $this->sekolah->id,
+      'grup_kunci' => 'nota:NR4',
+      'jenis_pajak' => 'sspd',
+      'tanggal_bayar' => '2026-03-06',
+      'nomor_ntpn' => 'SSPD123',
+    ]);
+
+    $method = new ReflectionMethod(KelolaBosController::class, 'barisRekonPajak');
+    $method->setAccessible(true);
+    $semua = $method->invoke(
+      new KelolaBosController(),
+      $rekap,
+      'SD NEGERI 01 TOTO REJO',
+      false,
+      $this->sekolah->id
+    );
+    $pusat = $method->invoke(
+      new KelolaBosController(),
+      $rekap,
+      'SD NEGERI 01 TOTO REJO',
+      true,
+      $this->sekolah->id
+    );
+
+    // Tanggal bayar, NTPN, ID billing, dan kode
+    // e-Bupot tampil di lembar Rekon Pajak maupun
+    // lembar Pajak Pusat; isian SSPD hanya di lembar
+    // pertama.
+    $this->assertSame(
+      ['05/03/2026', 'NTPN123', 'BILL456', 'EBUPOT789'],
+      array_slice($semua['rows'][0], 8)
+    );
+    $this->assertSame(
+      ['05/03/2026', 'NTPN123', 'BILL456', 'EBUPOT789'],
+      array_slice($pusat['rows'][0], 8)
+    );
+    $this->assertSame('06/03/2026', $semua['rows'][1][8]);
+    $this->assertSame('SSPD123', $semua['rows'][1][9]);
+    $this->assertCount(1, $pusat['rows']);
+  }
+
+  #[Test]
+  public function isian_rekon_pajak_ikut_pindah_saat_grup_digabung(): void
+  {
+    BosSpjRekonPajak::create([
+      'sekolah_id' => $this->sekolah->id,
+      'grup_kunci' => 'nota:NR5',
+      'jenis_pajak' => 'pph_21',
+      'nomor_ntpn' => 'NTPN-AWAL',
+    ]);
+    BosSpjRekonPajak::create([
+      'sekolah_id' => $this->sekolah->id,
+      'grup_kunci' => 'nota:NR6',
+      'jenis_pajak' => 'pph_21',
+      'tanggal_bayar' => '2026-03-07',
+      'nomor_ntpn' => 'NTPN-LAIN',
+      'id_billing' => 'BILL-LAIN',
+    ]);
+
+    $method = new ReflectionMethod(
+      KelolaBosController::class,
+      'pindahIsianRekonPajak'
+    );
+    $method->setAccessible(true);
+    $method->invoke(
+      new KelolaBosController(),
+      $this->sekolah->id,
+      ['nota:NR5', 'nota:NR6'],
+      'manual:99'
+    );
+
+    // Satu baris tersisa di grup tujuan: NTPN pertama
+    // dipertahankan, kolom kosong dilengkapi dari
+    // isian berikutnya.
+    $isian = BosSpjRekonPajak::where('sekolah_id', $this->sekolah->id)->get();
+    $this->assertCount(1, $isian);
+    $this->assertSame('manual:99', $isian[0]->grup_kunci);
+    $this->assertSame('NTPN-AWAL', $isian[0]->nomor_ntpn);
+    $this->assertSame('BILL-LAIN', $isian[0]->id_billing);
+    $this->assertSame('2026-03-07', $isian[0]->tanggal_bayar->format('Y-m-d'));
   }
 }
