@@ -261,12 +261,12 @@ class DhSiswaController extends Controller
       ->first();
 
     $logoPath = $logo && is_file($logo->absolute_path) ? $logo->absolute_path : null;
-    $logoLebar = 42;
-    $logoTinggi = 42;
+    $logoLebar = 36;
+    $logoTinggi = 36;
     if ($logoPath) {
       $ukuran = @getimagesize($logoPath);
       if ($ukuran && $ukuran[0] > 0 && $ukuran[1] > 0) {
-        $skala = min(42 / $ukuran[0], 42 / $ukuran[1]);
+        $skala = min(36 / $ukuran[0], 36 / $ukuran[1]);
         $logoLebar = round($ukuran[0] * $skala, 1);
         $logoTinggi = round($ukuran[1] * $skala, 1);
       }

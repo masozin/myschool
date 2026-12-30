@@ -26,13 +26,13 @@
     .bingkai-luar {
       border: 3px solid #696cff;
       padding: 2.5mm;
-      height: 186mm;
+      height: 184mm;
     }
 
     .bingkai-dalam {
       border: 1px solid #c9a227;
       background-color: #fafaff;
-      height: 180mm;
+      height: 178mm;
       padding: 3mm 8mm 0;
       position: relative;
     }
@@ -105,7 +105,7 @@
       font-weight: bold;
       letter-spacing: 1px;
       color: #3d3fa8;
-      margin: 8mm 0 2mm;
+      margin: 5mm 0 2mm;
       text-transform: uppercase;
     }
 
@@ -121,7 +121,7 @@
        ketupat di tengah, garis keemasan lagi. */
     table.pemisah {
       width: 95mm;
-      margin: 4.5mm auto 0;
+      margin: 3.5mm auto 0;
       border-collapse: collapse;
     }
 
@@ -142,13 +142,13 @@
     }
 
     .logo {
-      margin: 5mm 0 0;
+      margin: 4mm 0 0;
     }
 
     /* Panel info kelas: latar ungu sangat muda, garis
        tepi tipis, aksen keemasan di sisi kiri. */
     table.info {
-      margin: 7mm auto 0;
+      margin: 5mm auto 0;
       border-collapse: collapse;
       background-color: #f2f2ff;
       border: 1px solid #c5c6ff;
@@ -158,7 +158,7 @@
     }
 
     table.info td {
-      padding: 1.8mm 3.5mm;
+      padding: 1.5mm 3.5mm;
       vertical-align: top;
     }
 
@@ -172,11 +172,11 @@
       color: #c9a227;
       font-size: 11pt;
       letter-spacing: 6px;
-      margin: 7mm 0 0;
+      margin: 5mm 0 0;
     }
 
     .sekolah {
-      margin-top: 3.5mm;
+      margin-top: 3mm;
       text-transform: uppercase;
     }
 
@@ -191,7 +191,7 @@
       font-size: 14pt;
       font-weight: bold;
       margin: 0;
-      line-height: 1.45;
+      line-height: 1.4;
     }
   </style>
 </head>
